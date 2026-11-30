@@ -212,6 +212,45 @@ mod tests {
         );
     }
 
+    /// Counts every row update on `transcript_segments` from here on. Each text
+    /// update rebuilds that row's search entry, which is what makes rewriting
+    /// unchanged rows slow on a large archive.
+    fn count_segment_updates(store: &Store) {
+        store
+            .conn()
+            .execute_batch(
+                "CREATE TEMP TABLE segment_updates (n INTEGER NOT NULL);
+                 INSERT INTO segment_updates VALUES (0);
+                 CREATE TEMP TRIGGER count_segment_updates
+                 AFTER UPDATE ON main.transcript_segments
+                 BEGIN UPDATE segment_updates SET n = n + 1; END;",
+            )
+            .unwrap();
+    }
+
+    fn segment_updates(store: &Store) -> i64 {
+        store
+            .conn()
+            .query_row("SELECT n FROM segment_updates", [], |row| row.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn writes_only_the_segments_it_changes() {
+        let store = Store::open_in_memory().unwrap();
+        let meeting = store.create_meeting("Sync").unwrap();
+        heard(&store, meeting.id, 0, "Send it to blue fin ledger.");
+        heard(&store, meeting.id, 1000, "Nothing to fix.");
+        heard(&store, meeting.id, 2000, "Still nothing to fix.");
+        count_segment_updates(&store);
+
+        store.set_vocabulary(&ledger(&["blue fin ledger"])).unwrap();
+        assert_eq!(segment_updates(&store), 1);
+
+        store.set_vocabulary(&ledger(&["blue fin ledger"])).unwrap();
+        assert_eq!(segment_updates(&store), 1);
+    }
+
     #[test]
     fn refuses_a_vocabulary_saved_in_a_shape_it_cant_read() {
         let store = Store::open_in_memory().unwrap();
@@ -250,9 +289,12 @@ mod tests {
         let elapsed = started.elapsed();
 
         assert_eq!(changed, (SEGMENTS / 100) as usize);
-        // A debug build; a release build is several times faster.
+        // A debug build takes about 2 seconds on Apple Silicon, and shared CI
+        // runners take several times longer. The limit catches only a blowup,
+        // such as quadratic matching; `writes_only_the_segments_it_changes`
+        // guards against rewriting unchanged rows.
         assert!(
-            elapsed < Duration::from_secs(10),
+            elapsed < Duration::from_secs(60),
             "reapplying took {elapsed:?}"
         );
     }
