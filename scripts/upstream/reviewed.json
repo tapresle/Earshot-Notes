@@ -14,20 +14,7 @@
       "version": "0.1.160",
       "reason": "Brings 0.1.159's wrapper API changes and llama.cpp v0.6.0. No model in the registry needs it and it fixes no problem Earshot has, so per the update policy it waits until one does; taking it means the summary benchmark and moving RUNTIME_VERSION and each min_runtime.",
       "date": "2026-10-20"
-    },
-    {
-      "name": "llama-cpp-2",
-      "version": "0.1.161",
-      "reason": "Adds with_tensor_split, for splitting a model across several GPUs, and a cc bump. No model in the registry needs it and it fixes no problem Earshot has, so it waits for the same reason as 0.1.160.",
-      "date": "2026-11-30"
     }
   ],
-  "releases": [
-    {
-      "repo": "ggml-org/whisper.cpp",
-      "tag": "v1.9.6",
-      "reason": "Mostly CI changes and CUDA, SYCL, Vulkan, Hexagon, and RISC-V kernels that Earshot doesn't use. The one Apple Silicon change, a 4x4 NEON GEMM tile, is in the CPU backend, while Earshot builds with Metal and BLAS (scripts/build-whisper.sh). Nothing in the release fixes a problem Earshot has.",
-      "date": "2026-11-30"
-    }
-  ]
+  "releases": []
 }
