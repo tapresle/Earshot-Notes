@@ -309,7 +309,12 @@ describe("App", () => {
       await user.click(within(sidebar()).getByRole("button", { name: /Three/ }));
       await user.keyboard("{/Meta}");
 
+      expect(within(sidebar()).getByText("2 meetings selected")).toBeInTheDocument();
+
       stopFromMenuBar(1);
+      // Opening a meeting loads it first, and the fake backend answers with
+      // promises alone, so one timer tick lets any open finish before checking.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
       // Opening the meeting again would have reset the selection to it alone.
       expect(within(sidebar()).getByText("2 meetings selected")).toBeInTheDocument();
