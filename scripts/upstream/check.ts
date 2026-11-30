@@ -195,9 +195,8 @@ export async function checkReleaseFolders(
   reviewed: Reviewed = NOTHING_REVIEWED,
 ): Promise<Update | null> {
   const api = `https://huggingface.co/api/models/${folders.repo}`;
-  const entries = (await fetchJson(`${api}/tree/main/releases`)) as { type: string; path: string }[];
+  const entries = (await fetchJson(`${api}/tree/main/releases`)) as { path: string }[];
   const versions = entries
-    .filter((e) => e.type === "directory")
     .map((e) => e.path.replace(/^releases\//, ""))
     .filter((v) => /^\d+(\.\d+)*$/.test(v))
     .sort((a, b) => compareVersions(b, a));
