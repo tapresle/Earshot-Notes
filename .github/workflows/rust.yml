@@ -1,5 +1,5 @@
 # Rust format, lint, and tests. These need macOS 26 on Apple Silicon: the
-# prebuilt needle engine supports nothing else, and the build targets macOS 26.
+# prebuilt Cactus engine supports nothing else, and the build targets macOS 26.
 # It takes several minutes, so it runs only when Rust or its inputs change.
 name: Rust
 
@@ -54,7 +54,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            src-tauri/vendor/needle/macos-arm64/libneedle.a
+            src-tauri/vendor/cactus/macos-arm64/libcactus.a
             src-tauri/vendor/whisper/macos-arm64
             src-tauri/resources/models/whistle.cact
             src-tauri/tests/models

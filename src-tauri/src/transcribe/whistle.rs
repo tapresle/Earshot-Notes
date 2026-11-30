@@ -1,4 +1,4 @@
-//! Safe wrapper over the needle engine's Whistle speech model.
+//! Safe wrapper over the Cactus engine's Whistle speech model.
 //!
 //! The engine holds one process-global, non-thread-safe speech model. [`Whistle`]
 //! enforces that: only one instance can exist at a time, it is `Send` but not
@@ -71,11 +71,11 @@ impl Whistle {
 
         let cact = std::fs::read(path)?;
         // The engine copies the model during the call; `cact` can drop afterward.
-        let code = unsafe { needle_sys::needle_load(cact.as_ptr(), cact.len() as u64) };
+        let code = unsafe { needle_sys::cactus_load(cact.as_ptr(), cact.len() as u64) };
         if code < 0 {
             return Err(WhistleError::Load(last_error()));
         }
-        if unsafe { needle_sys::needle_models() } & needle_sys::NEEDLE_SPEECH == 0 {
+        if unsafe { needle_sys::cactus_models() } & needle_sys::CACTUS_SPEECH == 0 {
             return Err(WhistleError::Load(
                 "the file doesn't contain a speech model".into(),
             ));
@@ -112,7 +112,7 @@ impl Whistle {
         loop {
             let mut out = vec![0u8; capacity];
             let code = unsafe {
-                needle_sys::needle_transcribe(
+                needle_sys::cactus_transcribe(
                     pcm.as_ptr(),
                     pcm.len() as c_int,
                     LANGUAGE.as_ptr(),
@@ -123,21 +123,32 @@ impl Whistle {
                 )
             };
             if code < 0 {
-                return Err(WhistleError::Engine(last_error()));
-            }
-
-            // The engine truncates silently when the buffer is too small, so a
-            // full buffer means the output may be cut off.
-            let len = out.iter().position(|&b| b == 0).unwrap_or(capacity);
-            if len + 1 >= capacity {
-                if capacity >= MAX_OUTPUT_CAPACITY {
-                    return Err(WhistleError::OutputTooLarge);
-                }
-                capacity *= 4;
+                // A buffer that is too small fails with the size it needs.
+                capacity = retry_capacity(&last_error(), capacity)?;
                 continue;
             }
+
+            let len = out.iter().position(|&b| b == 0).unwrap_or(capacity);
             return parse_output(&out[..len]);
         }
+    }
+}
+
+const TOO_SMALL_PREFIX: &str = "output buffer is too small: ";
+const TOO_SMALL_SUFFIX: &str = " bytes needed";
+
+/// The capacity to retry with after a failed transcription, or the error to
+/// return when the failure isn't a buffer that was too small.
+fn retry_capacity(error: &str, capacity: usize) -> Result<usize, WhistleError> {
+    let needed = error
+        .strip_prefix(TOO_SMALL_PREFIX)
+        .and_then(|rest| rest.strip_suffix(TOO_SMALL_SUFFIX))
+        .and_then(|bytes| bytes.parse::<usize>().ok());
+    match needed {
+        Some(needed) if needed > MAX_OUTPUT_CAPACITY => Err(WhistleError::OutputTooLarge),
+        // A size that wouldn't grow the buffer would retry forever.
+        Some(needed) if needed > capacity => Ok(needed),
+        _ => Err(WhistleError::Engine(error.to_owned())),
     }
 }
 
@@ -148,7 +159,7 @@ impl Drop for Whistle {
 }
 
 fn last_error() -> String {
-    let ptr = unsafe { needle_sys::needle_last_error() };
+    let ptr = unsafe { needle_sys::cactus_last_error() };
     if ptr.is_null() {
         return "unknown engine error".into();
     }
@@ -197,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn grows_the_output_buffer_when_the_engine_fills_it() {
+    fn grows_the_output_buffer_to_the_size_the_engine_needs() {
         let mut reader = hound::WavReader::open("tests/fixtures/speech-en.wav").unwrap();
         let pcm: Vec<f32> = reader
             .samples::<i16>()
@@ -209,6 +220,43 @@ mod tests {
         let result = whistle.transcribe_with_capacity(&pcm, None, 16).unwrap();
 
         assert!(result.text.ends_with("budget report."));
+    }
+
+    #[test]
+    fn retries_with_the_size_the_engine_needs() {
+        let capacity = retry_capacity("output buffer is too small: 138 bytes needed", 16).unwrap();
+        assert_eq!(capacity, 138);
+    }
+
+    #[test]
+    fn refuses_output_over_the_limit() {
+        let error = format!(
+            "output buffer is too small: {} bytes needed",
+            MAX_OUTPUT_CAPACITY + 1
+        );
+        assert!(matches!(
+            retry_capacity(&error, 16),
+            Err(WhistleError::OutputTooLarge)
+        ));
+    }
+
+    #[test]
+    fn reports_a_needed_size_that_would_not_grow_the_buffer() {
+        assert!(matches!(
+            retry_capacity("output buffer is too small: 16 bytes needed", 16),
+            Err(WhistleError::Engine(_))
+        ));
+    }
+
+    #[test]
+    fn reports_other_engine_errors() {
+        let result = retry_capacity(
+            "no speech model loaded; pass a Whistle .cact to cactus_load",
+            16,
+        );
+        assert!(
+            matches!(result, Err(WhistleError::Engine(message)) if message.starts_with("no speech"))
+        );
     }
 
     #[test]
