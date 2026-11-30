@@ -245,6 +245,21 @@ fn act(detector: &mut Detector, users: &[MicUser], calls: &impl Calls) {
     }
 }
 
+/// The title and body of the notification that a call in this app started a
+/// recording.
+pub fn started_notification(app_name: &str) -> (String, String) {
+    let (heading, user) = match app_name.trim() {
+        "" => ("Recording a call".to_owned(), "An app"),
+        name => (format!("Recording {name} call"), name),
+    };
+    (
+        heading,
+        format!(
+            "{user} is using the microphone. To stop recording, use the Earshot Notes menu bar icon."
+        ),
+    )
+}
+
 /// The title of a meeting a call in this app started, such as "Zoom call".
 pub fn title(app_name: &str) -> String {
     if app_name.trim().is_empty() {
@@ -433,6 +448,21 @@ mod tests {
         assert_eq!(title("Zoom"), "Zoom call");
         assert_eq!(title(" Google Chrome "), "Google Chrome call");
         assert_eq!(title(""), "Call");
+    }
+
+    #[test]
+    fn the_notification_names_the_call_and_how_to_stop_it() {
+        assert_eq!(
+            started_notification("Zoom"),
+            (
+                "Recording Zoom call".into(),
+                "Zoom is using the microphone. To stop recording, use the Earshot Notes menu bar icon."
+                    .into()
+            )
+        );
+        let (title, body) = started_notification("");
+        assert_eq!(title, "Recording a call");
+        assert!(body.starts_with("An app is using the microphone."));
     }
 
     use std::sync::{Arc, Mutex};

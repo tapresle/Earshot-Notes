@@ -18,6 +18,7 @@
 #import <CoreAudio/CoreAudio.h>
 #import <Foundation/Foundation.h>
 #import <ServiceManagement/ServiceManagement.h>
+#import <UserNotifications/UserNotifications.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -462,6 +463,56 @@ void gc_mic_users_unwatch(void *handle) {
     });
     // Wait for a notification already queued so the callback never runs after this returns.
     dispatch_sync(w.queue, ^{});
+}
+
+// Notifications. UNUserNotificationCenter aborts the process when it isn't an
+// app bundle, as in tests and unbundled development builds, so every call
+// checks first.
+
+@interface GCNotificationPresenter : NSObject <UNUserNotificationCenterDelegate>
+@end
+
+@implementation GCNotificationPresenter
+// Shows notifications while Earshot Notes is the frontmost app too.
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+       willPresentNotification:(UNNotification *)notification
+         withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
+    (void)center; (void)notification;
+    completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList);
+}
+@end
+
+static UNUserNotificationCenter *notification_center(void) {
+    if (![[NSBundle mainBundle].bundlePath.pathExtension isEqualToString:@"app"]) return nil;
+    static GCNotificationPresenter *presenter;
+    static dispatch_once_t once;
+    UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
+    dispatch_once(&once, ^{
+        presenter = [GCNotificationPresenter new];
+        center.delegate = presenter;
+    });
+    return center;
+}
+
+void gc_notifications_request(void) {
+    [notification_center() requestAuthorizationWithOptions:UNAuthorizationOptionAlert
+                                          completionHandler:^(BOOL granted, NSError *failure) {
+                                              (void)granted; (void)failure;
+                                          }];
+}
+
+int32_t gc_notification_post(const char *title, const char *body) {
+    UNUserNotificationCenter *center = notification_center();
+    if (!center) return 0;
+    UNMutableNotificationContent *content = [UNMutableNotificationContent new];
+    content.title = [NSString stringWithUTF8String:title] ?: @"";
+    content.body = [NSString stringWithUTF8String:body] ?: @"";
+    UNNotificationRequest *request =
+        [UNNotificationRequest requestWithIdentifier:[NSUUID UUID].UUIDString
+                                             content:content
+                                             trigger:nil];
+    [center addNotificationRequest:request withCompletionHandler:nil];
+    return 1;
 }
 
 int32_t gc_mic_authorization_status(void) {

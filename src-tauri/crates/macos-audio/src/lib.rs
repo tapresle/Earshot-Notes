@@ -141,6 +141,24 @@ impl Drop for MicUsersWatcher {
     }
 }
 
+/// Asks for permission to show notifications if it hasn't been asked before,
+/// without waiting for the answer. Does nothing outside an app bundle.
+pub fn request_notifications() {
+    imp::request_notifications()
+}
+
+/// Shows a notification. macOS drops it when notifications are off for the
+/// app. Returns false when notifications aren't available, as outside an app
+/// bundle.
+pub fn notify(title: &str, body: &str) -> bool {
+    imp::notify(&c_text(title), &c_text(body))
+}
+
+/// The text as a C string, without the NULs a C string can't hold.
+fn c_text(text: &str) -> std::ffi::CString {
+    std::ffi::CString::new(text.replace('\0', "")).unwrap_or_default()
+}
+
 /// Hides the Dock icon after the app steps aside, the way menu bar apps do,
 /// so macOS doesn't redraw the whole menu bar. Call on the main thread.
 pub fn hide_dock_icon() {
@@ -275,6 +293,8 @@ mod imp {
             error_len: usize,
         ) -> *mut c_void;
         fn gc_mic_users_unwatch(handle: *mut c_void);
+        fn gc_notifications_request();
+        fn gc_notification_post(title: *const c_char, body: *const c_char) -> i32;
         fn gc_set_app_icon(image: *const u8, len: usize) -> i32;
         fn gc_hide_dock_icon();
         fn gc_show_dock_icon();
@@ -430,6 +450,14 @@ mod imp {
         unsafe { gc_mic_users_unwatch(handle) };
     }
 
+    pub fn request_notifications() {
+        unsafe { gc_notifications_request() }
+    }
+
+    pub fn notify(title: &std::ffi::CStr, body: &std::ffi::CStr) -> bool {
+        unsafe { gc_notification_post(title.as_ptr(), body.as_ptr()) == 1 }
+    }
+
     pub fn hide_dock_icon() {
         unsafe { gc_hide_dock_icon() }
     }
@@ -512,6 +540,12 @@ mod imp {
 
     pub fn unwatch_mic_users(_handle: *mut c_void) {}
 
+    pub fn request_notifications() {}
+
+    pub fn notify(_title: &std::ffi::CStr, _body: &std::ffi::CStr) -> bool {
+        false
+    }
+
     pub fn hide_dock_icon() {}
 
     pub fn show_dock_icon() {}
@@ -590,6 +624,19 @@ mod tests {
         // that dropping the watcher returns.
         let watcher = MicUsersWatcher::start(|| {}).unwrap();
         drop(watcher);
+    }
+
+    #[test]
+    fn notifies_nothing_outside_an_app_bundle_instead_of_crashing() {
+        // A test binary isn't an app bundle, where the notification center
+        // would abort the process.
+        request_notifications();
+        assert!(!notify("Recording Zoom call", "body"));
+    }
+
+    #[test]
+    fn drops_the_nuls_a_c_string_cannot_hold() {
+        assert_eq!(c_text("Zo\0om").to_str().unwrap(), "Zoom");
     }
 
     #[test]

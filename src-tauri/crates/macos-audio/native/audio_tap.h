@@ -65,6 +65,15 @@ void *gc_mic_users_watch(gc_device_change_callback callback, void *context, char
 // Stops watching. When this returns, the callback will not run again.
 void gc_mic_users_unwatch(void *handle);
 
+// Asks for permission to show notifications, if it hasn't been asked before,
+// without waiting for the answer. Does nothing outside an app bundle.
+void gc_notifications_request(void);
+
+// Shows a notification with this UTF-8 title and body. macOS drops it when
+// notifications are off for the app. Returns 1 if it was handed to macOS, or
+// 0 outside an app bundle, where notifications aren't available.
+int32_t gc_notification_post(const char *title, const char *body);
+
 // Microphone permission, matching AVAuthorizationStatus:
 // 0 not determined, 1 restricted, 2 denied, 3 authorized.
 int32_t gc_mic_authorization_status(void);
