@@ -7,7 +7,7 @@
 /gen/schemas
 
 # Native binaries fetched by scripts/fetch-native.sh
-/vendor/needle/*/libneedle.a
+/vendor/cactus/*/libcactus.a
 # whisper.cpp, built by scripts/build-whisper.sh
 /vendor/whisper/
 /resources/models/*.cact

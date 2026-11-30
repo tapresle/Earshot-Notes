@@ -1,4 +1,4 @@
-//! Runs the real needle engine against synthetic audio. Requires scripts/fetch-native.sh.
+//! Runs the real Cactus engine against synthetic audio. Requires scripts/fetch-native.sh.
 
 use std::path::Path;
 use std::sync::Mutex;

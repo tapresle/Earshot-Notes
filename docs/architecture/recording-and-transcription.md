@@ -130,7 +130,7 @@ flowchart TB
 
 - Previews wait until no segment is queued, so a segment is never later than today by more than one preview pass. Each source keeps only its latest preview, and a preview is dropped when its segment closes first, including while it runs. Each pipeline sends one preview at a time, a second after the last, and none when the open segment hasn't grown.
 - A preview gets the same filler cleanup and phantom filter as a segment, and `lib.rs` applies the vocabulary before emitting `transcript:preview` (`{ meetingId, source, startMs, text }`). Previews are never saved, so they reach no export, summary, or chat. `TranscriptPanel` shows them after the final segments, outside the live region, until a `transcript:preview` with empty text clears them.
-- needle holds one process-global, non-thread-safe model, so Whistle lives only on this thread. needle's own streaming API keeps one global stream and ignores keywords, so it isn't used (#91).
+- needle holds one process-global, non-thread-safe model, so Whistle lives only on this thread. The engine's own streaming API keeps one global stream, with no handle per stream, so it isn't used (#91). Engine 4.2.2's `cactus_stream_transcribe_process` accepts keywords, but still has no handle per stream.
 - Whistle and Whisper both receive 16 kHz mono clips of at most 28 seconds.
 - **Settings** > **Transcription** loads Whisper when chosen and frees it when you choose Whistle or remove the file.
 

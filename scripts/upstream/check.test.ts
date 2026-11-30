@@ -146,7 +146,7 @@ describe("reading pins", () => {
     const pins = readNativePins(repoFile("scripts/fetch-native.sh"));
 
     expect(pins.map((p) => [p.name, p.repo, p.path])).toEqual([
-      ["needle engine", "Cactus-Compute/needle3", "macos-arm64/libneedle.a"],
+      ["needle engine", "Cactus-Compute/cactus", "releases/4.2.2/macos-arm64/libcactus.a"],
       ["Whistle", "Cactus-Compute/whistle", "whistle.cact"],
     ]);
     expect(pins.every((p) => /^[0-9a-f]{40}$/.test(p.revision) && /^[0-9a-f]{64}$/.test(p.sha256))).toBe(true);
