@@ -646,7 +646,7 @@ Used by:
   - embed_plist 1.2.2 (https://github.com/nvzqz/embed-plist-rs)
   - hound 3.5.1 (https://github.com/ruuda/hound)
   - siphasher 1.0.4 (https://github.com/jedisct1/rust-siphash)
-  - ureq-proto 0.6.5 (https://github.com/algesten/ureq-proto)
+  - ureq-proto 0.7.1 (https://github.com/algesten/ureq-proto)
   - utf8_iter 1.0.4 (https://github.com/hsivonen/utf8_iter)
   - zeroize 1.9.0 (https://github.com/RustCrypto/utils)
 
@@ -1556,10 +1556,10 @@ Used by:
   - audioadapter-sample 5.2.0 (https://github.com/HEnquist/audioadapter-sample-rs)
   - audioadapter 5.0.0 (https://github.com/HEnquist/audioadapter-rs)
   - cpal 0.18.2 (https://github.com/RustAudio/cpal)
-  - minijinja 3.0.5 (https://github.com/mitsuhiko/minijinja)
+  - minijinja 3.1.0 (https://github.com/mitsuhiko/minijinja)
   - serialize-to-javascript-impl 0.1.2 (https://github.com/chippers/serialize-to-javascript)
   - serialize-to-javascript 0.1.2 (https://github.com/chippers/serialize-to-javascript)
-  - ureq 3.5.0 (https://github.com/algesten/ureq)
+  - ureq 3.5.2 (https://github.com/algesten/ureq)
 
                                  Apache License
                            Version 2.0, January 2004
@@ -2402,7 +2402,7 @@ Used by:
 Apache License 2.0 (Apache-2.0)
 
 Used by:
-  - rubato 5.0.1 (https://github.com/HEnquist/rubato)
+  - rubato 5.1.0 (https://github.com/HEnquist/rubato)
 
                                  Apache License
                            Version 2.0, January 2004
@@ -4097,8 +4097,8 @@ Used by:
   - log 0.4.35 (https://github.com/rust-lang/log)
   - markup5ever 0.39.0 (https://github.com/servo/html5ever)
   - mime 0.3.17 (https://github.com/hyperium/mime)
-  - minijinja-contrib 3.0.5 (https://github.com/mitsuhiko/minijinja)
-  - minijinja 3.0.5 (https://github.com/mitsuhiko/minijinja)
+  - minijinja-contrib 3.1.0 (https://github.com/mitsuhiko/minijinja)
+  - minijinja 3.1.0 (https://github.com/mitsuhiko/minijinja)
   - muda 0.20.0 (https://github.com/tauri-apps/muda)
   - num-complex 0.4.6 (https://github.com/rust-num/num-complex)
   - num-integer 0.1.47 (https://github.com/rust-num/num-integer)
@@ -4751,17 +4751,12 @@ limitations under the License.
 Apache License 2.0 (Apache-2.0)
 
 Used by:
-  - block-buffer 0.10.4 (https://github.com/RustCrypto/utils)
   - block-buffer 0.12.1 (https://github.com/RustCrypto/utils)
   - const-oid 0.10.2 (https://github.com/RustCrypto/formats)
-  - cpufeatures 0.2.17 (https://github.com/RustCrypto/utils)
   - cpufeatures 0.3.1 (https://github.com/RustCrypto/utils)
-  - crypto-common 0.1.7 (https://github.com/RustCrypto/traits)
   - crypto-common 0.2.2 (https://github.com/RustCrypto/traits)
-  - digest 0.10.7 (https://github.com/RustCrypto/traits)
   - digest 0.11.3 (https://github.com/RustCrypto/traits)
   - hybrid-array 0.4.15 (https://github.com/RustCrypto/hybrid-array)
-  - sha2 0.10.9 (https://github.com/RustCrypto/hashes)
   - sha2 0.11.1 (https://github.com/RustCrypto/hashes)
 
                               Apache License
@@ -6207,15 +6202,15 @@ Used by:
   - serde_repr 0.1.21 (https://github.com/dtolnay/serde-repr)
   - syn 2.0.119 (https://github.com/dtolnay/syn)
   - syn 3.0.6 (https://github.com/dtolnay/syn)
-  - tauri-codegen 2.7.4 (https://github.com/tauri-apps/tauri)
-  - tauri-macros 2.7.4 (https://github.com/tauri-apps/tauri)
+  - tauri-codegen 2.7.6 (https://github.com/tauri-apps/tauri)
+  - tauri-macros 2.7.6 (https://github.com/tauri-apps/tauri)
   - tauri-plugin-dialog 2.8.4 (https://github.com/tauri-apps/plugins-workspace)
   - tauri-plugin-fs 2.7.1 (https://github.com/tauri-apps/plugins-workspace)
-  - tauri-plugin-log 2.10.1 (https://github.com/tauri-apps/plugins-workspace)
-  - tauri-runtime-wry 2.12.3 (https://github.com/tauri-apps/tauri)
-  - tauri-runtime 2.12.2 (https://github.com/tauri-apps/tauri)
-  - tauri-utils 2.10.2 (https://github.com/tauri-apps/tauri)
-  - tauri 2.12.5 (https://github.com/tauri-apps/tauri)
+  - tauri-plugin-log 2.10.2 (https://github.com/tauri-apps/plugins-workspace)
+  - tauri-runtime-wry 2.12.5 (https://github.com/tauri-apps/tauri)
+  - tauri-runtime 2.12.4 (https://github.com/tauri-apps/tauri)
+  - tauri-utils 2.10.4 (https://github.com/tauri-apps/tauri)
+  - tauri 2.12.7 (https://github.com/tauri-apps/tauri)
   - thiserror-impl 2.0.21 (https://github.com/dtolnay/thiserror)
   - thiserror 2.0.21 (https://github.com/dtolnay/thiserror)
   - time-core 0.1.9 (https://github.com/time-rs/time)
@@ -7919,33 +7914,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
---------------------------------------------------------------------------------
-MIT License (MIT)
-
-Used by:
-  - generic-array 0.14.7 (https://github.com/fizyk20/generic-array.git)
-
-The MIT License (MIT)
-
-Copyright (c) 2015 Bartłomiej Kamiński
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 --------------------------------------------------------------------------------
 Mozilla Public License 2.0 (MPL-2.0)
 
