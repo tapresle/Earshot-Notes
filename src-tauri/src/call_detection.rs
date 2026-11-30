@@ -477,13 +477,13 @@ mod tests {
 
     #[test]
     fn the_app_that_held_the_microphone_longest_starts_the_call() {
-        let mut clock = Clock::new();
-        clock.at(0.0, &[zoom()]);
-        clock.at(1.0, &[zoom(), browser()]);
-        assert_eq!(
-            clock.at(5.0, &[browser(), zoom()]),
-            Some(Action::Start(zoom()))
-        );
+        // In either order the list reports them.
+        for later in [vec![browser(), zoom()], vec![zoom(), browser()]] {
+            let mut clock = Clock::new();
+            clock.at(0.0, &[zoom()]);
+            clock.at(1.0, &later);
+            assert_eq!(clock.at(5.0, &later), Some(Action::Start(zoom())));
+        }
     }
 
     #[test]
