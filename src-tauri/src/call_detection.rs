@@ -25,14 +25,7 @@ const EXCLUDED_BUNDLES: &[&str] = &[
     "com.apple.SpeechRecognitionCore.brokerd",
 ];
 
-/// An app that is using microphone input.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MicUser {
-    pub pid: i32,
-    pub bundle_id: String,
-    /// The name to show, such as "Zoom" or "Google Chrome".
-    pub name: String,
-}
+pub use macos_audio::MicUser;
 
 /// What the detector wants done.
 #[derive(Debug, Clone, PartialEq, Eq)]

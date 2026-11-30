@@ -98,6 +98,49 @@ impl Drop for OutputDeviceWatcher {
     }
 }
 
+/// A process using microphone input.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MicUser {
+    pub pid: i32,
+    /// The bundle identifier, or empty.
+    pub bundle_id: String,
+    /// The app to name it by, such as "Zoom", or empty. A helper inside
+    /// another app, such as a browser's audio service, is named after that app.
+    pub name: String,
+}
+
+/// The processes using microphone input now.
+pub fn mic_users() -> Result<Vec<MicUser>, String> {
+    imp::mic_users()
+}
+
+/// Watches which processes use microphone input. Dropping it stops watching;
+/// after drop returns, the callback has finished its last call.
+pub struct MicUsersWatcher {
+    handle: *mut c_void,
+    // Owned here and freed only after the native side has stopped calling it.
+    callback: *mut ChangeCallback,
+}
+
+// The handle is only touched in `drop`, and the native side serializes its callbacks.
+unsafe impl Send for MicUsersWatcher {}
+
+impl MicUsersWatcher {
+    /// Calls `on_change` on a background thread whenever the processes using
+    /// microphone input may have changed. `on_change` must not block.
+    pub fn start(on_change: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
+        imp::watch_mic_users(Box::new(on_change))
+    }
+}
+
+impl Drop for MicUsersWatcher {
+    fn drop(&mut self) {
+        imp::unwatch_mic_users(self.handle);
+        // SAFETY: the native side has stopped and drained its callback queue.
+        drop(unsafe { Box::from_raw(self.callback) });
+    }
+}
+
 /// Hides the Dock icon after the app steps aside, the way menu bar apps do,
 /// so macOS doesn't redraw the whole menu bar. Call on the main thread.
 pub fn hide_dock_icon() {
@@ -190,6 +233,17 @@ mod imp {
         device_name: [c_char; 128],
     }
 
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct RawMicUser {
+        pid: i32,
+        bundle_id: [c_char; 256],
+        name: [c_char; 128],
+    }
+
+    /// More processes than ever hold the microphone at once.
+    const MAX_MIC_USERS: usize = 64;
+
     type RawCallback = unsafe extern "C" fn(*mut c_void, *const f32, u32, u32, f64);
 
     unsafe extern "C" {
@@ -208,6 +262,19 @@ mod imp {
             error_len: usize,
         ) -> *mut c_void;
         fn gc_output_device_unwatch(handle: *mut c_void);
+        fn gc_mic_users(
+            users: *mut RawMicUser,
+            max: usize,
+            error: *mut c_char,
+            error_len: usize,
+        ) -> i32;
+        fn gc_mic_users_watch(
+            callback: unsafe extern "C" fn(*mut c_void),
+            context: *mut c_void,
+            error: *mut c_char,
+            error_len: usize,
+        ) -> *mut c_void;
+        fn gc_mic_users_unwatch(handle: *mut c_void);
         fn gc_set_app_icon(image: *const u8, len: usize) -> i32;
         fn gc_hide_dock_icon();
         fn gc_show_dock_icon();
@@ -311,6 +378,58 @@ mod imp {
         unsafe { gc_output_device_unwatch(handle) };
     }
 
+    fn text(raw: &[c_char]) -> String {
+        // SAFETY: the native side writes NUL-terminated strings with strlcpy.
+        unsafe { std::ffi::CStr::from_ptr(raw.as_ptr()) }
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    pub fn mic_users() -> Result<Vec<MicUser>, String> {
+        let empty = RawMicUser {
+            pid: 0,
+            bundle_id: [0; 256],
+            name: [0; 128],
+        };
+        let mut raw = vec![empty; MAX_MIC_USERS];
+        let mut error = [0 as c_char; 512];
+        let count =
+            unsafe { gc_mic_users(raw.as_mut_ptr(), raw.len(), error.as_mut_ptr(), error.len()) };
+        if count < 0 {
+            return Err(text(&error));
+        }
+        Ok(raw[..count as usize]
+            .iter()
+            .map(|user| MicUser {
+                pid: user.pid,
+                bundle_id: text(&user.bundle_id),
+                name: text(&user.name),
+            })
+            .collect())
+    }
+
+    pub fn watch_mic_users(callback: ChangeCallback) -> Result<MicUsersWatcher, String> {
+        let callback = Box::into_raw(Box::new(callback));
+        let mut error = [0 as c_char; 512];
+        let handle = unsafe {
+            gc_mic_users_watch(
+                change_trampoline,
+                callback.cast(),
+                error.as_mut_ptr(),
+                error.len(),
+            )
+        };
+        if handle.is_null() {
+            drop(unsafe { Box::from_raw(callback) });
+            return Err(text(&error));
+        }
+        Ok(MicUsersWatcher { handle, callback })
+    }
+
+    pub fn unwatch_mic_users(handle: *mut c_void) {
+        unsafe { gc_mic_users_unwatch(handle) };
+    }
+
     pub fn hide_dock_icon() {
         unsafe { gc_hide_dock_icon() }
     }
@@ -383,6 +502,16 @@ mod imp {
 
     pub fn unwatch(_handle: *mut c_void) {}
 
+    pub fn mic_users() -> Result<Vec<MicUser>, String> {
+        Err("listing the apps using the microphone isn't supported on this platform yet".into())
+    }
+
+    pub fn watch_mic_users(_callback: ChangeCallback) -> Result<MicUsersWatcher, String> {
+        Err("watching the apps using the microphone isn't supported on this platform yet".into())
+    }
+
+    pub fn unwatch_mic_users(_handle: *mut c_void) {}
+
     pub fn hide_dock_icon() {}
 
     pub fn show_dock_icon() {}
@@ -445,6 +574,21 @@ mod tests {
         // No device changes during the test; this proves the listener installs and
         // that dropping it returns, so the callback can be freed safely.
         let watcher = OutputDeviceWatcher::start(|| {}).unwrap();
+        drop(watcher);
+    }
+
+    #[test]
+    fn lists_the_apps_using_the_microphone_without_this_one() {
+        // The test opens no microphone, so it never appears in the list.
+        let users = mic_users().unwrap();
+        assert!(users.iter().all(|u| u.pid != std::process::id() as i32));
+    }
+
+    #[test]
+    fn watches_and_stops_watching_the_apps_using_the_microphone() {
+        // As with the output device, this proves the listeners install and
+        // that dropping the watcher returns.
+        let watcher = MicUsersWatcher::start(|| {}).unwrap();
         drop(watcher);
     }
 

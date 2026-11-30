@@ -42,6 +42,29 @@ void *gc_output_device_watch(gc_device_change_callback callback, void *context, 
 // Stops watching. When this returns, the callback will not run again.
 void gc_output_device_unwatch(void *handle);
 
+// A process using microphone input.
+typedef struct {
+    int32_t pid;
+    // The process's bundle identifier as UTF-8, or empty.
+    char bundle_id[256];
+    // The app to name it by, as UTF-8, or empty. A helper inside another app,
+    // such as a browser's audio service, is named after the outer app.
+    char name[128];
+} gc_mic_user;
+
+// Fills `users` with up to `max` processes using microphone input now, and
+// returns how many it wrote, or -1 with a message in `error`.
+int32_t gc_mic_users(gc_mic_user *users, size_t max, char *error, size_t error_len);
+
+// Starts watching which processes use microphone input, calling `callback` on
+// a private queue whenever that may have changed. Returns an opaque handle,
+// or NULL with a message in `error` on failure.
+void *gc_mic_users_watch(gc_device_change_callback callback, void *context, char *error,
+                         size_t error_len);
+
+// Stops watching. When this returns, the callback will not run again.
+void gc_mic_users_unwatch(void *handle);
+
 // Microphone permission, matching AVAuthorizationStatus:
 // 0 not determined, 1 restricted, 2 denied, 3 authorized.
 int32_t gc_mic_authorization_status(void);
