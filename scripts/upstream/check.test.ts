@@ -6,6 +6,7 @@ import {
   checkCrate,
   checkFile,
   checkRelease,
+  checkReleaseFolders,
   NOTHING_REVIEWED,
   compareVersions,
   readCratePin,
@@ -15,6 +16,7 @@ import {
   renderReport,
   type FetchJson,
   type FilePin,
+  type ReleaseFolders,
   type ReleasePin,
   type Reviewed,
 } from "./check";
@@ -45,6 +47,38 @@ const QWEN_UNCHANGED = [
       id: "14d6a0c6f786c9914abcc33c4c95c81439574020",
       title: "Add files using upload-large-folder tool",
       date: "2025-05-13T21:11:41.000Z",
+    },
+  },
+];
+// Recorded from the Cactus repository on 2026-11-30, trimmed to the fields the check reads, plus a
+// newer folder without a macOS build and a folder that isn't a version.
+const CACTUS_RELEASES = [
+  { type: "directory", path: "releases/4.1.4" },
+  { type: "directory", path: "releases/4.2.2" },
+  { type: "directory", path: "releases/4.3.0" },
+  { type: "directory", path: "releases/nightly" },
+  { type: "file", path: "releases/README.md" },
+];
+const CACTUS_4_2_2_SHA = "752bbc33ebe4ddf0028d0aaec20f006800c79f90e96248aa888017823f4870d5";
+const CACTUS_FILES = [
+  {
+    type: "file",
+    path: "releases/4.1.4/macos-arm64/libcactus.a",
+    lfs: { oid: "f00c3cf43e31db9399b7b1739146fa8ab293b6f3e71d7c7ab9c8a91042f8c5ef", size: 2072200 },
+    lastCommit: {
+      id: "f4ab2741203a282c6e7b89983de2b5e5b2e805a8",
+      title: "Publish Cactus engine 4.1.4",
+      date: "2026-11-18T16:41:25.000Z",
+    },
+  },
+  {
+    type: "file",
+    path: "releases/4.2.2/macos-arm64/libcactus.a",
+    lfs: { oid: CACTUS_4_2_2_SHA, size: 2369552 },
+    lastCommit: {
+      id: "7a7cdaecce37d83bea9060a1b8be81daba02c00c",
+      title: "Publish Cactus engine 4.2.2",
+      date: "2026-11-29T16:09:05.000Z",
     },
   },
 ];
@@ -101,6 +135,9 @@ function recorded(responses: Record<string, unknown>) {
 }
 
 const paths = (repo: string) => `https://huggingface.co/api/models/${repo}/paths-info/main`;
+const CACTUS: ReleaseFolders = { repo: "Cactus-Compute/cactus", file: "macos-arm64/libcactus.a" };
+const CACTUS_TREE_URL = "https://huggingface.co/api/models/Cactus-Compute/cactus/tree/main/releases";
+const NEEDLE_RELEASED: FilePin = { ...NEEDLE, releases: CACTUS };
 const CRATE_URL = "https://crates.io/api/v1/crates/llama-cpp-2";
 const RELEASE_URL = "https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest";
 
@@ -113,6 +150,15 @@ describe("reading pins", () => {
       ["Whistle", "Cactus-Compute/whistle", "whistle.cact"],
     ]);
     expect(pins.every((p) => /^[0-9a-f]{40}$/.test(p.revision) && /^[0-9a-f]{64}$/.test(p.sha256))).toBe(true);
+  });
+
+  it("watches the Cactus release folders for the engine, and nothing else", () => {
+    const pins = readNativePins(repoFile("scripts/fetch-native.sh"));
+
+    expect(pins.map((p) => [p.name, p.releases])).toEqual([
+      ["needle engine", CACTUS],
+      ["Whistle", undefined],
+    ]);
   });
 
   it("refuses a native pin it can't name, so a new pin isn't silently skipped", () => {
@@ -188,6 +234,73 @@ describe("checking Hugging Face files", () => {
     const { fetchJson } = recorded({ [paths(QWEN.repo)]: [] });
 
     expect((await checkFile(QWEN, fetchJson))?.upstream).toMatch(/No longer on `main`/);
+  });
+});
+
+describe("checking release folders", () => {
+  const cactus = (files: unknown[] = CACTUS_FILES) =>
+    recorded({ [CACTUS_TREE_URL]: CACTUS_RELEASES, [paths(CACTUS.repo)]: files });
+
+  it("reports the newest version that has the file, linked at the commit that published it", async () => {
+    const { fetchJson, requests } = cactus();
+
+    const update = await checkReleaseFolders(NEEDLE, CACTUS, fetchJson);
+
+    expect(requests).toEqual([
+      { url: CACTUS_TREE_URL, body: undefined },
+      {
+        url: paths(CACTUS.repo),
+        body: {
+          paths: ["4.3.0", "4.2.2", "4.1.4"].map((v) => `releases/${v}/macos-arm64/libcactus.a`),
+          expand: true,
+        },
+      },
+    ]);
+    expect(update?.name).toBe("needle engine");
+    expect(update?.pinned).toContain("https://huggingface.co/Cactus-Compute/needle3/tree/c7c415a3d1b3d929014bc6e866d51ebb971f7089");
+    expect(update?.upstream).toBe(
+      "[`4.2.2`](https://huggingface.co/Cactus-Compute/cactus/tree/7a7cdaecce37d83bea9060a1b8be81daba02c00c/releases/4.2.2) in `Cactus-Compute/cactus`, published on 2026-11-29",
+    );
+  });
+
+  it("reports nothing when the pin is the newest version's file", async () => {
+    const pin = { ...NEEDLE, repo: CACTUS.repo, path: "releases/4.2.2/macos-arm64/libcactus.a", sha256: CACTUS_4_2_2_SHA };
+
+    expect(await checkReleaseFolders(pin, CACTUS, cactus().fetchJson)).toBeNull();
+  });
+
+  it("doesn't report a declined version, but reports a newer one", async () => {
+    const declined = (version: string): Reviewed => ({
+      ...NOTHING_REVIEWED,
+      files: [
+        {
+          repo: CACTUS.repo,
+          path: `releases/${version}/macos-arm64/libcactus.a`,
+          sha256: CACTUS_4_2_2_SHA,
+          reason: "no gain on the fixtures",
+          date: "2026-11-30",
+        },
+      ],
+    });
+
+    expect(await checkReleaseFolders(NEEDLE, CACTUS, cactus().fetchJson, declined("4.2.2"))).toBeNull();
+    expect(await checkReleaseFolders(NEEDLE, CACTUS, cactus().fetchJson, declined("4.1.4"))).not.toBeNull();
+  });
+
+  it("fails loudly when the repository's layout changes", async () => {
+    const empty = recorded({ [CACTUS_TREE_URL]: [{ type: "file", path: "releases/README.md" }] });
+    await expect(checkReleaseFolders(NEEDLE, CACTUS, empty.fetchJson)).rejects.toThrow(/no releases\/<version>\/ folders/);
+
+    await expect(checkReleaseFolders(NEEDLE, CACTUS, cactus([]).fetchJson)).rejects.toThrow(/no release folder .* has macos-arm64\/libcactus\.a/);
+  });
+
+  it("is how every check looks at a pin that has release folders", async () => {
+    const { fetchJson, requests } = cactus();
+
+    const updates = await checkAll([NEEDLE_RELEASED], [], [], fetchJson);
+
+    expect(updates.map((u) => u.upstream)).toEqual([expect.stringContaining("[`4.2.2`]")]);
+    expect(requests.map((r) => r.url)).not.toContain(paths(NEEDLE.repo));
   });
 });
 
