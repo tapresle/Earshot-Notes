@@ -16,5 +16,12 @@
       "date": "2026-10-20"
     }
   ],
-  "releases": []
+  "releases": [
+    {
+      "repo": "ggml-org/whisper.cpp",
+      "tag": "v1.9.6",
+      "reason": "Slower: Whisper large-v3-turbo on Metal took 17 to 18% longer on every clip than v1.9.5 (speech-en 118 ms against 140 ms, run-to-run spread under 1 ms), in six passes per version in both run orders on an M5 Max. Clean speech gave the same text; noisy speech was mixed, with one 0 dB clip worse ('starts at 10' became 'starts with 10'). Measurements in the pull request that declined it.",
+      "date": "2026-11-30"
+    }
+  ]
 }

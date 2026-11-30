@@ -15,7 +15,7 @@ use crate::store::{ModelRecord, ModelSource, Store, StoreError};
 
 /// The llama-cpp-2 version this build runs, recorded as the minimum runtime of
 /// models known to work with it. Must match the exact version Cargo.toml pins.
-pub const RUNTIME_VERSION: &str = "0.1.158";
+pub const RUNTIME_VERSION: &str = "0.1.161";
 
 /// A model the app knows how to fetch and verify.
 #[derive(Debug, Clone, PartialEq)]
@@ -65,7 +65,7 @@ pub const QWEN_3_5_4B: KnownModel = KnownModel {
     sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
     size_bytes: 2_740_937_888,
     version: "Qwen3.5-4B Q4_K_M (unsloth 720bb03)",
-    min_runtime: "0.1.158",
+    min_runtime: "0.1.161",
     description: "Fast and light, with detailed summaries. A good fit for most meetings.",
     context_limit: MAX_CONTEXT,
 };
@@ -80,7 +80,7 @@ pub const GEMMA_4_E4B_QAT: KnownModel = KnownModel {
     sha256: "df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3",
     size_bytes: 4_215_695_776,
     version: "gemma-4-E4B-it-qat UD-Q4_K_XL (unsloth 8c5a9e4)",
-    min_runtime: "0.1.158",
+    min_runtime: "0.1.161",
     description: "Google's model, with well-organized summaries. A little slower.",
     context_limit: MAX_CONTEXT,
 };
@@ -95,7 +95,7 @@ pub const MINISTRAL_3_8B: KnownModel = KnownModel {
     sha256: "5dbc3647eb563b9f8d3c70ec3d906cce84b86bb35c5e0b8a36e7df3937ab7174",
     size_bytes: 5_198_386_720,
     version: "Ministral-3-8B-Instruct-2512 Q4_K_M (unsloth 1b83c27)",
-    min_runtime: "0.1.158",
+    min_runtime: "0.1.161",
     description: "Very complete summaries. The slowest option, and uses more memory.",
     context_limit: 16_384,
 };
@@ -110,7 +110,7 @@ pub const QWEN_3_5_9B: KnownModel = KnownModel {
     sha256: "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
     size_bytes: 5_680_522_464,
     version: "Qwen3.5-9B Q4_K_M (unsloth 99a1b21)",
-    min_runtime: "0.1.158",
+    min_runtime: "0.1.161",
     description: "The most detailed summaries. Slower, and uses more memory.",
     context_limit: MAX_CONTEXT,
 };
@@ -357,7 +357,7 @@ mod tests {
         assert_eq!(record.display_name, "Qwen3.5 4B");
         assert!(record.file_path.ends_with(QWEN_3_5_4B.file_name));
         assert_eq!(record.version.as_deref(), Some(QWEN_3_5_4B.version));
-        assert_eq!(record.min_runtime.as_deref(), Some("0.1.158"));
+        assert_eq!(record.min_runtime.as_deref(), Some("0.1.161"));
         assert_eq!(record.source_url, Some(QWEN_3_5_4B.url()));
     }
 
