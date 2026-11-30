@@ -132,6 +132,12 @@ function RecordingSection() {
         write={api.setRecordNewMeetings}
       />
       <SwitchRow
+        label="Record calls automatically"
+        help="Starts recording when another app, such as Zoom or a browser, uses the microphone for a few seconds, and stops 5 seconds after it lets go. A notification tells you when a recording starts."
+        read={api.recordCalls}
+        write={api.setRecordCalls}
+      />
+      <SwitchRow
         label="Summarize a meeting when I stop recording"
         help="Writes the summary with the local AI model once the last words are transcribed. A meeting that already has a summary keeps it."
         read={api.summarizeOnStop}

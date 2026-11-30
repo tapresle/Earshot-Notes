@@ -97,6 +97,15 @@ pub(crate) fn stop(app: &AppHandle) -> CommandResult<Option<i64>> {
     Ok(stopped)
 }
 
+/// Stops the recording only if it belongs to `meeting_id`, so a call that
+/// ends never stops a recording you started since. See [`stop`].
+pub(crate) fn stop_meeting(app: &AppHandle, meeting_id: i64) -> CommandResult<Option<i64>> {
+    let store = app.state::<Arc<Store>>();
+    let stopped = recording::stop_recording_of(&store, &app.state::<Arc<Recorder>>(), meeting_id)?;
+    stopped_recording(app, &store, stopped);
+    Ok(stopped)
+}
+
 /// Creates a meeting with this title and records it. A meeting that couldn't
 /// start recording is deleted again, so a failed attempt leaves nothing behind.
 /// Blocks like [`start`].

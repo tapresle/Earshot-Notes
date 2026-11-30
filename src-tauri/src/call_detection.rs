@@ -5,8 +5,15 @@
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+
+use macos_audio::MicUsersWatcher;
+use tauri::{AppHandle, Manager};
+
+use crate::commands::recording;
+use crate::recording::Recorder;
 
 /// How long an app must hold the microphone before it counts as a call, so
 /// Siri, dictation, and voice search, which open it briefly, never do.
@@ -48,7 +55,7 @@ struct Call {
 /// Turns snapshots of the apps using the microphone into start and stop actions.
 pub struct Detector {
     own_pid: i32,
-    own_bundle: &'static str,
+    own_bundle: String,
     hold: Duration,
     release: Duration,
     /// When each app that might be starting a call was first seen holding the microphone.
@@ -58,10 +65,10 @@ pub struct Detector {
 
 impl Detector {
     /// A detector that ignores this process and the app's bundle.
-    pub fn new(own_pid: i32, own_bundle: &'static str) -> Self {
+    pub fn new(own_pid: i32, own_bundle: impl Into<String>) -> Self {
         Self {
             own_pid,
-            own_bundle,
+            own_bundle: own_bundle.into(),
             hold: HOLD,
             release: RELEASE,
             holding_since: HashMap::new(),
@@ -269,6 +276,87 @@ pub fn title(app_name: &str) -> String {
     }
 }
 
+/// Whether calls are being watched. Holds whatever keeps the watch running,
+/// and dropping that stops it.
+#[derive(Default)]
+pub struct CallWatch(Mutex<Option<Box<dyn Send>>>);
+
+impl CallWatch {
+    /// Starts or stops watching for calls. `start` runs only when turning on
+    /// a watch that isn't running; if it fails, the watch stays off.
+    pub fn set(
+        &self,
+        on: bool,
+        start: impl FnOnce() -> Result<Box<dyn Send>, String>,
+    ) -> Result<(), String> {
+        let mut running = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        match (on, running.is_some()) {
+            (true, false) => *running = Some(start()?),
+            // Stopping joins the runner, which may be stopping a recording.
+            (false, true) => drop(running.take()),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Stops watching, if it is.
+    pub fn stop(&self) {
+        let _ = self.set(false, || Err(String::new()));
+    }
+}
+
+/// Starts watching for calls in other apps: the Core Audio watcher signals the
+/// runner, and the runner records calls through the app.
+pub fn watch(app: &AppHandle) -> Result<Box<dyn Send>, String> {
+    // Field order matters: the watcher stops before the runner it signals.
+    struct Watching {
+        _watcher: MicUsersWatcher,
+        _runner: Runner,
+    }
+    let detector = Detector::new(std::process::id() as i32, app.config().identifier.clone());
+    let runner = Runner::spawn(
+        detector,
+        Box::new(macos_audio::mic_users),
+        AppCalls(app.clone()),
+    )
+    .map_err(|e| e.to_string())?;
+    let watcher = MicUsersWatcher::start(runner.on_change())?;
+    macos_audio::request_notifications();
+    Ok(Box::new(Watching {
+        _watcher: watcher,
+        _runner: runner,
+    }))
+}
+
+/// Records calls through the same paths as the menu bar.
+struct AppCalls(AppHandle);
+
+impl Calls for AppCalls {
+    fn start(&self, title: &str) -> Result<i64, String> {
+        // Checked first so a call during a recording doesn't create and delete a meeting.
+        if let Some(meeting_id) = self.0.state::<Arc<Recorder>>().active_meeting() {
+            return Err(format!("meeting {meeting_id} is already recording"));
+        }
+        recording::record_new_meeting(&self.0, title)
+    }
+
+    fn stop(&self, meeting_id: i64) {
+        if let Err(error) = recording::stop_meeting(&self.0, meeting_id) {
+            log::error!(
+                "couldn't stop recording meeting {meeting_id} after its call ended: {}",
+                error.message
+            );
+        }
+    }
+
+    fn notify_started(&self, app_name: &str) {
+        let (title, body) = started_notification(app_name);
+        if !macos_audio::notify(&title, &body) {
+            log::info!("notifications aren't available, so the call's recording started silently");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -465,7 +553,55 @@ mod tests {
         assert!(body.starts_with("An app is using the microphone."));
     }
 
-    use std::sync::{Arc, Mutex};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    /// Flags when the watch it stands in for stops.
+    struct FakeWatch(Arc<AtomicBool>);
+
+    impl Drop for FakeWatch {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn the_call_watch_starts_once_when_turned_on_and_stops_when_turned_off() {
+        let watch = CallWatch::default();
+        let starts = AtomicUsize::new(0);
+        let stopped = Arc::new(AtomicBool::new(false));
+        let start = || {
+            starts.fetch_add(1, Ordering::SeqCst);
+            Ok(Box::new(FakeWatch(Arc::clone(&stopped))) as Box<dyn Send>)
+        };
+
+        watch.set(false, start).unwrap();
+        assert_eq!(starts.load(Ordering::SeqCst), 0);
+
+        watch.set(true, start).unwrap();
+        watch.set(true, start).unwrap();
+        assert_eq!(starts.load(Ordering::SeqCst), 1);
+        assert!(!stopped.load(Ordering::SeqCst));
+
+        watch.set(false, start).unwrap();
+        assert!(stopped.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn the_call_watch_stays_off_when_it_cannot_start() {
+        let watch = CallWatch::default();
+        assert_eq!(
+            watch.set(true, || Err("no Core Audio".into())),
+            Err("no Core Audio".into())
+        );
+        let started = AtomicBool::new(false);
+        watch
+            .set(true, || {
+                started.store(true, Ordering::SeqCst);
+                Ok(Box::new(()) as Box<dyn Send>)
+            })
+            .unwrap();
+        assert!(started.load(Ordering::SeqCst));
+    }
 
     /// A stand-in for the app that records what the runner asked of it.
     #[derive(Clone, Default)]

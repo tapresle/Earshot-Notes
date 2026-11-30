@@ -11,6 +11,9 @@ pub const ON: &str = "on";
 /// Whether **New meeting** in the window also starts recording; "on" starts
 /// it, absent means off.
 pub const RECORD_NEW_MEETINGS: &str = "record_new_meetings";
+/// Whether a call in another app starts and stops a recording (#28); "on"
+/// records calls, absent means off.
+pub const RECORD_CALLS: &str = "record_calls";
 /// Whether stopping a recording summarizes the meeting; "on" summarizes it,
 /// absent means off.
 pub const SUMMARIZE_ON_STOP: &str = "summarize_on_stop";
