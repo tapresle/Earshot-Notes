@@ -9,6 +9,8 @@
 // Pins are read from the files that define them, so this script never needs
 // editing when a pin moves. A Hugging Face pin counts as outdated only when
 // its pinned file changed on `main`; commits that touch only a README don't.
+// The needle engine is the exception: upstream publishes it in one folder per
+// version, so the check compares the pin with the newest version's file.
 // Upstream versions already reviewed and declined are listed in
 // scripts/upstream/reviewed.json and aren't reported again.
 
@@ -21,6 +23,15 @@ export interface FilePin {
   revision: string;
   path: string;
   sha256: string;
+  /** Where upstream publishes newer versions, when that isn't the pinned path on `main`. */
+  releases?: ReleaseFolders;
+}
+
+/** A Hugging Face repository that publishes each version in its own `releases/<version>/` folder. */
+export interface ReleaseFolders {
+  repo: string;
+  /** The file inside each version's folder. */
+  file: string;
 }
 
 /** A crate pinned in Cargo.lock. */
@@ -64,6 +75,15 @@ const NATIVE_NAMES: Record<string, string> = {
   WHISTLE: "Whistle",
 };
 
+/**
+ * Native pins whose newer versions are published as release folders. On 2026-11-05 Cactus Compute
+ * removed the engine from needle3 and now publishes it as the Cactus engine, one folder per version,
+ * deleting superseded folders. Looking there works whichever repository the pin names.
+ */
+const NATIVE_RELEASES: Record<string, ReleaseFolders> = {
+  NEEDLE: { repo: "Cactus-Compute/cactus", file: "macos-arm64/libcactus.a" },
+};
+
 export function readNativePins(script: string): FilePin[] {
   const variables = new Map<string, string>();
   for (const [, name, value] of script.matchAll(/^(\w+)="([^"$]*)"/gm)) {
@@ -81,6 +101,7 @@ export function readNativePins(script: string): FilePin[] {
       revision: required(variables, `${prefix}_REV`),
       path,
       sha256,
+      ...(NATIVE_RELEASES[prefix] && { releases: NATIVE_RELEASES[prefix] }),
     });
   }
   if (pins.length === 0) throw new Error("found no pins in fetch-native.sh; has its FILES format changed?");
@@ -143,7 +164,7 @@ export async function checkFile(
 ): Promise<Update | null> {
   const url = `https://huggingface.co/api/models/${pin.repo}/paths-info/main`;
   const [info] = (await fetchJson(url, { paths: [pin.path], expand: true })) as PathInfo[];
-  const pinned = `\`${pin.path}\` at [\`${short(pin.revision)}\`](https://huggingface.co/${pin.repo}/tree/${pin.revision})`;
+  const pinned = pinnedFile(pin);
   if (!info) {
     return {
       name: pin.name,
@@ -163,6 +184,42 @@ export async function checkFile(
     upstream: commit
       ? `Changed on ${commit.date.slice(0, 10)} in [\`${short(commit.id)}\`](https://huggingface.co/${pin.repo}/commit/${commit.id}): ${commit.title}`
       : `Changed. See [the history](https://huggingface.co/${pin.repo}/commits/main).`,
+  };
+}
+
+/** Reports a pinned file that differs from the same file in the newest version folder that has it. */
+export async function checkReleaseFolders(
+  pin: FilePin,
+  folders: ReleaseFolders,
+  fetchJson: FetchJson,
+  reviewed: Reviewed = NOTHING_REVIEWED,
+): Promise<Update | null> {
+  const api = `https://huggingface.co/api/models/${folders.repo}`;
+  const entries = (await fetchJson(`${api}/tree/main/releases`)) as { path: string }[];
+  const versions = entries
+    .map((e) => e.path.replace(/^releases\//, ""))
+    .filter((v) => /^\d+(\.\d+)*$/.test(v))
+    .sort((a, b) => compareVersions(b, a));
+  if (versions.length === 0) throw new Error(`${folders.repo} has no releases/<version>/ folders; has its layout changed?`);
+  const pathOf = (version: string) => `releases/${version}/${folders.file}`;
+  const infos = (await fetchJson(`${api}/paths-info/main`, { paths: versions.map(pathOf), expand: true })) as PathInfo[];
+  const byPath = new Map(infos.map((i) => [i.path, i]));
+  const version = versions.find((v) => byPath.has(pathOf(v)));
+  const info = version && byPath.get(pathOf(version));
+  if (!version || !info) throw new Error(`no release folder in ${folders.repo} has ${folders.file}`);
+  if (info.lfs?.oid === pin.sha256) return null;
+  const declined = reviewed.files.some(
+    (r) => r.repo === folders.repo && r.path === pathOf(version) && r.sha256 === info.lfs?.oid,
+  );
+  if (declined) return null;
+  // Link the folder at its commit: upstream deletes superseded folders from `main`.
+  const commit = info.lastCommit;
+  const folder = `https://huggingface.co/${folders.repo}/tree/${commit?.id ?? "main"}/releases/${version}`;
+  const published = commit ? `, published on ${commit.date.slice(0, 10)}` : "";
+  return {
+    name: pin.name,
+    pinned: pinnedFile(pin),
+    upstream: `[\`${version}\`](${folder}) in \`${folders.repo}\`${published}`,
   };
 }
 
@@ -244,7 +301,9 @@ export async function checkAll(
 ): Promise<Update[]> {
   const updates: Update[] = [];
   for (const pin of files) {
-    const update = await checkFile(pin, fetchJson, reviewed);
+    const update = pin.releases
+      ? await checkReleaseFolders(pin, pin.releases, fetchJson, reviewed)
+      : await checkFile(pin, fetchJson, reviewed);
     if (update) updates.push(update);
   }
   for (const pin of releases) {
@@ -262,6 +321,10 @@ function required(variables: Map<string, string>, name: string): string {
   const value = variables.get(name);
   if (!value) throw new Error(`fetch-native.sh doesn't set ${name}`);
   return value;
+}
+
+function pinnedFile(pin: FilePin): string {
+  return `\`${pin.path}\` at [\`${short(pin.revision)}\`](https://huggingface.co/${pin.repo}/tree/${pin.revision})`;
 }
 
 function short(revision: string): string {

@@ -102,16 +102,18 @@ Earshot pins exact versions, and nothing moves a pin without a pull request:
 - **llama.cpp:** `llama-cpp-2` pinned with `=` in `src-tauri/Cargo.toml`, matching `RUNTIME_VERSION`.
 - **Everything else:** `Cargo.lock`, `package-lock.json`, and the action SHAs.
 
-The upstream workflow reports the first four; it counts a Hugging Face pin as outdated only when the pinned file itself changed, so README edits don't show up, and whisper.cpp only when GitHub's latest release (never a prerelease) is newer than the pinned tag. Dependabot covers the rest and skips `llama-cpp-2` and `llama-cpp-sys-2`. A release takes an update when:
+The upstream workflow reports the first four; it counts a Hugging Face pin as outdated only when the pinned file itself changed, so README edits don't show up. The needle engine is the exception: since 2026-11-05 Cactus Compute publishes it as the Cactus engine in `Cactus-Compute/cactus`, one `releases/<version>/` folder per version, and deletes superseded folders, so the check compares the pin with `macos-arm64/libcactus.a` in the newest version's folder. It reports whisper.cpp only when GitHub's latest release (never a prerelease) is newer than the pinned tag. Dependabot covers the rest and skips `llama-cpp-2` and `llama-cpp-sys-2`.
 
-- **It fixes a security problem:** in the next release.
-- **llama.cpp:** a model you want needs it, or it fixes a problem Earshot has. Run the summary tests and the summary benchmark (`npm run benchmark`) on the new version, then update `RUNTIME_VERSION` and each model's `min_runtime` with the pin.
-- **needle and Whistle:** it improves accuracy or speed. Run the transcription tests and listen through recordings kept with **Keep audio recordings**. Move them together: each Whistle version has to match its engine.
-- **whisper.cpp:** it improves accuracy or speed, or fixes a problem Earshot has. Run the Whisper tests and listen through recordings kept with **Keep audio recordings** transcribed with Whisper large-v3-turbo.
+Earshot stays on the newest version of each pin. Take an update once its checks show no regression: the same or better accuracy and speed, and nothing Earshot relies on broken, such as the oldest supported macOS. An update doesn't have to improve anything. The checks for each pin:
+
+- **A security fix:** take it in the next release.
+- **llama.cpp:** run the summary tests and the summary benchmark (`npm run benchmark`) on the new version, then update `RUNTIME_VERSION` and each model's `min_runtime` with the pin.
+- **needle and Whistle:** run the transcription tests, compare text and phantom phrases on the fixtures and noise clips with the pinned version, and listen through recordings kept with **Keep audio recordings**. Move them together: each Whistle version has to match its engine.
+- **whisper.cpp:** run the Whisper tests and listen through recordings kept with **Keep audio recordings** transcribed with Whisper large-v3-turbo, then update `WHISPER_TURBO`'s `min_runtime` with the pin.
 - **A summary model's file changed:** compare the new file with the old one in the summary benchmark (`npm run benchmark`) before moving the pin. Earlier releases are unaffected: they download from the revision they pin and check its SHA-256.
 - **Dependabot's grouped updates:** when CI passes. Read the changelogs of major version bumps first.
 
-To decline an update, add it to `scripts/upstream/reviewed.json`, with the upstream file's SHA-256, the crate version, or the release tag, a reason, and the date. The weekly check stops reporting that version and reports the next one. Record the measurements behind the decision in the tracking issue.
+To decline an update that shows a regression or breaks something, add it to `scripts/upstream/reviewed.json`, with the upstream file's SHA-256, the crate version, or the release tag, a reason, and the date. The weekly check stops reporting that version and reports the next one. Record the measurements behind the decision in the tracking issue.
 
 Every pin change gets a line in the next release notes.
 
