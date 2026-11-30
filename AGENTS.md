@@ -102,7 +102,7 @@ Earshot pins exact versions, and nothing moves a pin without a pull request:
 - **llama.cpp:** `llama-cpp-2` pinned with `=` in `src-tauri/Cargo.toml`, matching `RUNTIME_VERSION`.
 - **Everything else:** `Cargo.lock`, `package-lock.json`, and the action SHAs.
 
-The upstream workflow reports the first four; it counts a Hugging Face pin as outdated only when the pinned file itself changed, so README edits don't show up, and whisper.cpp only when GitHub's latest release (never a prerelease) is newer than the pinned tag. Dependabot covers the rest and skips `llama-cpp-2` and `llama-cpp-sys-2`. A release takes an update when:
+The upstream workflow reports the first four; it counts a Hugging Face pin as outdated only when the pinned file itself changed, so README edits don't show up. The needle engine is the exception: since 2026-11-05 Cactus Compute publishes it as the Cactus engine in `Cactus-Compute/cactus`, one `releases/<version>/` folder per version, and deletes superseded folders, so the check compares the pin with `macos-arm64/libcactus.a` in the newest version's folder. It reports whisper.cpp only when GitHub's latest release (never a prerelease) is newer than the pinned tag. Dependabot covers the rest and skips `llama-cpp-2` and `llama-cpp-sys-2`. A release takes an update when:
 
 - **It fixes a security problem:** in the next release.
 - **llama.cpp:** a model you want needs it, or it fixes a problem Earshot has. Run the summary tests and the summary benchmark (`npm run benchmark`) on the new version, then update `RUNTIME_VERSION` and each model's `min_runtime` with the pin.
