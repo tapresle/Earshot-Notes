@@ -9235,7 +9235,7 @@ JavaScript packages
 ===================
 
 --------------------------------------------------------------------------------
-@tauri-apps/api 2.12.4 (Apache-2.0 OR MIT)
+@tauri-apps/api 2.12.5 (Apache-2.0 OR MIT)
 git+https://github.com/tauri-apps/tauri.git
 
 
