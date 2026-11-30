@@ -93,11 +93,32 @@ pub(crate) fn start(app: &AppHandle, meeting_id: i64) -> CommandResult<StartRepo
 pub(crate) fn stop(app: &AppHandle) -> CommandResult<Option<i64>> {
     let store = app.state::<Arc<Store>>();
     let stopped = recording::stop_recording(&store, &app.state::<Arc<Recorder>>())?;
+    stopped_recording(app, &store, stopped);
+    Ok(stopped)
+}
+
+/// Creates a meeting with this title and records it. A meeting that couldn't
+/// start recording is deleted again, so a failed attempt leaves nothing behind.
+/// Blocks like [`start`].
+pub(crate) fn record_new_meeting(app: &AppHandle, title: &str) -> Result<i64, String> {
+    let store = app.state::<Arc<Store>>();
+    let meeting = store.create_meeting(title).map_err(|e| e.to_string())?;
+    if let Err(error) = start(app, meeting.id) {
+        if let Err(cleanup) = store.delete_meeting(meeting.id) {
+            log::warn!("couldn't delete the meeting that failed to record: {cleanup}");
+        }
+        return Err(error.message);
+    }
+    Ok(meeting.id)
+}
+
+/// Tells the UI and the menu bar a recording stopped, and summarizes it if
+/// that setting is on.
+fn stopped_recording(app: &AppHandle, store: &Store, stopped: Option<i64>) {
     if let Some(meeting_id) = stopped {
         announce(app, None, tray::Status::Idle);
-        summarize_when_transcribed(app, &store, meeting_id);
+        summarize_when_transcribed(app, store, meeting_id);
     }
-    Ok(stopped)
 }
 
 /// With **Summarize a meeting when I stop recording** on, summarizes the

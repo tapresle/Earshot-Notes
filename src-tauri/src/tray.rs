@@ -10,7 +10,7 @@ use tauri::{App, AppHandle, Emitter, Manager, Wry};
 
 use crate::commands::recording;
 use crate::recording::{Recorder, SourceProblem};
-use crate::store::{Source, Store};
+use crate::store::Source;
 use crate::window;
 
 const TOGGLE: &str = "toggle-recording";
@@ -217,9 +217,12 @@ fn toggle_recording(app: &AppHandle) {
         }
         return;
     }
-    if let Err(message) = record_new_meeting(app) {
-        log::error!("couldn't start recording from the menu bar: {message}");
-        show_status(app, Status::Failed(message));
+    match recording::record_new_meeting(app, "") {
+        Ok(meeting_id) => log::info!("started recording meeting {meeting_id} from the menu bar"),
+        Err(message) => {
+            log::error!("couldn't start recording from the menu bar: {message}");
+            show_status(app, Status::Failed(message));
+        }
     }
 }
 
@@ -234,21 +237,6 @@ fn open_stopped_meeting(app: &AppHandle, stopped: Option<i64>) {
     if let Err(error) = app.emit("meeting:open", MeetingOpen { meeting_id }) {
         log::warn!("couldn't tell the UI to open meeting {meeting_id}: {error}");
     }
-}
-
-/// Creates an untitled meeting and records it. A meeting that couldn't start
-/// recording is deleted again, so a failed attempt leaves nothing behind.
-fn record_new_meeting(app: &AppHandle) -> Result<(), String> {
-    let store = app.state::<Arc<Store>>();
-    let meeting = store.create_meeting("").map_err(|e| e.to_string())?;
-    if let Err(error) = recording::start(app, meeting.id) {
-        if let Err(cleanup) = store.delete_meeting(meeting.id) {
-            log::warn!("couldn't delete the meeting that failed to record: {cleanup}");
-        }
-        return Err(error.message);
-    }
-    log::info!("started recording meeting {} from the menu bar", meeting.id);
-    Ok(())
 }
 
 #[cfg(test)]

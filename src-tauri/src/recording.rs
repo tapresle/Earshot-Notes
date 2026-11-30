@@ -232,6 +232,33 @@ pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>,
     let Some(active) = recorder.lock().take() else {
         return Ok(None);
     };
+    finish(store, active).map(Some)
+}
+
+/// Stops the active recording only if it belongs to `meeting_id`, so a stop
+/// meant for one recording never ends another that started since. Returns the
+/// meeting it stopped, if any.
+pub fn stop_recording_of(
+    store: &Store,
+    recorder: &Recorder,
+    meeting_id: i64,
+) -> Result<Option<i64>, RecordingError> {
+    let active = {
+        let mut active = recorder.lock();
+        if active.as_ref().map(|a| a.meeting_id) != Some(meeting_id) {
+            return Ok(None);
+        }
+        active.take()
+    };
+    match active {
+        Some(active) => finish(store, active).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Waits for a stopped recording's last segments to be queued for
+/// transcription, marks its meeting, and returns the meeting.
+fn finish(store: &Store, active: Active) -> Result<i64, RecordingError> {
     drop(active.captures);
     for pipeline in active.pipelines {
         if pipeline.join().is_err() {
@@ -242,7 +269,7 @@ pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>,
         }
     }
     store.end_recording(active.meeting_id)?;
-    Ok(Some(active.meeting_id))
+    Ok(active.meeting_id)
 }
 
 /// What one source's pipeline records into, and how it detects speech.
@@ -1205,6 +1232,40 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
 
         assert_eq!(stop_recording(&store, &Recorder::default()).unwrap(), None);
+    }
+
+    #[test]
+    fn stops_a_meeting_s_recording_only_while_it_is_the_active_one() {
+        let store = Store::open_in_memory().unwrap();
+        let call = store.create_meeting("Call").unwrap();
+        let other = store.create_meeting("Other").unwrap();
+        let recorder = Recorder::default();
+        let (worker, _jobs) = worker();
+        let record = |meeting_id| {
+            start_recording(
+                &store,
+                &recorder,
+                Ok((&worker, Engine::Whistle)),
+                meeting_id,
+                mic_only(fake_capture(vec![])),
+                ignore_issues(),
+                &no_recordings(),
+            )
+            .unwrap();
+        };
+
+        record(other.id);
+        assert_eq!(stop_recording_of(&store, &recorder, call.id).unwrap(), None);
+        assert_eq!(recorder.active_meeting(), Some(other.id));
+        stop_recording(&store, &recorder).unwrap();
+
+        record(call.id);
+        assert_eq!(
+            stop_recording_of(&store, &recorder, call.id).unwrap(),
+            Some(call.id)
+        );
+        assert_eq!(recorder.active_meeting(), None);
+        assert_eq!(stop_recording_of(&store, &recorder, call.id).unwrap(), None);
     }
 
     /// The resampler holds back about 20 ms that only a rate change flushes, so a
