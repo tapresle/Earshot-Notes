@@ -70,6 +70,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     sensitivity: { me: "normal", them: "normal" } as Record<string, string>,
     keepAudio: false,
     recordNewMeetings: false,
+    recordCalls: false,
     summarizeOnStop: false,
     keepModelLoaded: "fiveMinutes" as string,
     launchAtLogin: { enabled: false, needsApproval: false, available: true },
@@ -314,6 +315,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     record_new_meetings: () => state.recordNewMeetings,
     set_record_new_meetings: ({ enabled }) => {
       state.recordNewMeetings = Boolean(enabled);
+    },
+    record_calls: () => state.recordCalls,
+    set_record_calls: ({ enabled }) => {
+      state.recordCalls = Boolean(enabled);
     },
     summarize_on_stop: () => state.summarizeOnStop,
     set_summarize_on_stop: ({ enabled }) => {

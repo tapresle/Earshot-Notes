@@ -17,6 +17,7 @@ fn main() {
         "CoreAudio",
         "Foundation",
         "ServiceManagement",
+        "UserNotifications",
     ] {
         println!("cargo:rustc-link-lib=framework={framework}");
     }

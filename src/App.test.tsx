@@ -2174,6 +2174,42 @@ describe("App", () => {
       await waitFor(() => expect(backend.state.recordNewMeetings).toBe(false));
     });
 
+    it("turns recording calls automatically on and off", async () => {
+      const backend = fakeBackend();
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      const calls = await screen.findByRole("checkbox", { name: "Record calls automatically" });
+
+      expect(calls).not.toBeChecked();
+      await user.click(calls);
+      await waitFor(() => expect(backend.state.recordCalls).toBe(true));
+      expect(calls).toBeChecked();
+      expect(backend.state.recordNewMeetings).toBe(false);
+      await user.click(calls);
+      await waitFor(() => expect(backend.state.recordCalls).toBe(false));
+    });
+
+    it("explains why calls can't be watched and leaves the switch off", async () => {
+      const backend = fakeBackend();
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      const calls = await screen.findByRole("checkbox", { name: "Record calls automatically" });
+      const handle = backend.handle;
+      vi.mocked(invoke).mockImplementation((command, args) =>
+        command === "set_record_calls"
+          ? Promise.reject({ kind: "unavailable", message: "couldn't watch for calls: no audio" })
+          : handle(command, args),
+      );
+
+      await user.click(calls);
+
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(calls).not.toBeChecked();
+      expect(backend.state.recordCalls).toBe(false);
+    });
+
     it("turns summarizing on stop on and off", async () => {
       const backend = fakeBackend();
       const user = userEvent.setup();

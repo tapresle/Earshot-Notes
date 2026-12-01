@@ -1,18 +1,20 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use super::models::HuggingFaceSource;
 use super::models::models_dir;
 use super::{CommandError, CommandResult, ErrorKind, blocking};
 use crate::audio::mic::{self, InputDevice};
+use crate::call_detection::{self, CallWatch};
 use crate::chunker::Sensitivity;
 use crate::llm::resident::KeepLoaded;
 use crate::llm::worker::ModelWorker;
 use crate::models::{self, RemoveError};
 use crate::store::settings::{
-    INPUT_DEVICE, KEEP_MODEL_LOADED, RECORD_NEW_MEETINGS, SUMMARIZE_ON_STOP, sensitivity_key,
+    INPUT_DEVICE, KEEP_MODEL_LOADED, RECORD_CALLS, RECORD_NEW_MEETINGS, SUMMARIZE_ON_STOP,
+    sensitivity_key,
 };
 use crate::store::{ModelRecord, Source, Store};
 use crate::summarize::instructions;
@@ -211,6 +213,31 @@ pub async fn set_record_new_meetings(
 ) -> CommandResult<()> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.set_switch(RECORD_NEW_MEETINGS, enabled)?)).await
+}
+
+/// Whether a call in another app starts and stops a recording.
+#[tauri::command]
+pub async fn record_calls(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
+    let store = Arc::clone(&store);
+    blocking(move || Ok(store.switch(RECORD_CALLS)?)).await
+}
+
+/// Turns recording calls on or off, starting or stopping the watch for them.
+/// The setting is saved only once the watch started, so a failure leaves it off.
+#[tauri::command]
+pub async fn set_record_calls(app: AppHandle, enabled: bool) -> CommandResult<()> {
+    blocking(move || {
+        app.state::<CallWatch>()
+            .set(enabled, || call_detection::watch(&app))
+            .map_err(|error| CommandError {
+                kind: ErrorKind::Unavailable,
+                message: format!("couldn't watch for calls: {error}"),
+            })?;
+        Ok(app
+            .state::<Arc<Store>>()
+            .set_switch(RECORD_CALLS, enabled)?)
+    })
+    .await
 }
 
 /// Whether stopping a recording summarizes the meeting.

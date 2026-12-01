@@ -24,8 +24,11 @@ sequenceDiagram
     Tauri->>Store: read transcription_model
     Tauri->>TW: preload(engine): load Whisper if chosen
     Tauri->>MW: spawn (no model loaded yet)
-    Tauri->>Tauri: manage Store, Recorder, Recordings,<br/>Transcription, ModelWorker, Downloads
+    Tauri->>Tauri: manage Store, Recorder, Recordings,<br/>Transcription, ModelWorker, Downloads, CallWatch
     Tauri->>Tray: create the menu bar icon and menu
+    opt record_calls is on
+        Tauri->>Tauri: start watching for calls
+    end
     alt opened at login
         Tauri->>Win: hide the Dock icon, stay in the menu bar
     else opened by you
@@ -54,6 +57,17 @@ stateDiagram-v2
 - **Recording a new meeting from the window:** with **Start recording when I create a new meeting** on (`record_new_meetings` in `settings`), **New meeting** opens the meeting and its `RecordingControls` starts recording once, as if you clicked **Start recording**, so progress and errors look the same. Unlike the menu bar, the window keeps the meeting when recording can't start, and starts nothing while another meeting is recording.
 - **Summarizing when a recording stops:** stopping from the window or the menu bar goes through `commands::recording::stop`, which can summarize the meeting afterward, even with the window closed (see [the local AI model](local-ai-model.md)). Quitting doesn't.
 
+## Recording calls automatically
+
+With **Record calls automatically** on (`record_calls` in `settings`), a call in another app starts and stops a recording (#28).
+
+- **Detection:** Core Audio lists every process that uses audio, and `kAudioProcessPropertyIsRunningInput` says which ones are capturing. `macos_audio::MicUsersWatcher` listens to that list and to each process's input state, and `macos_audio::mic_users` reads it. A helper bundled inside another app, such as a browser's audio service, is named after the outer app.
+- **Rules:** `call_detection::Detector` is pure, with time passed in. Any app other than Earshot Notes and the system speech services that holds the microphone for 3 seconds starts a call. The call ends 5 seconds after that app quits or lets go, so a brief release, such as a switch to another microphone, keeps it going.
+- **Runner:** `call_detection::Runner` is a thread that wakes on a change or on the detector's next deadline, so it never polls. A call creates an untitled meeting through the same `commands::recording::record_new_meeting` as the menu bar, so summarizing names it like any other meeting, then shows a notification. A call during a recording you started records nothing.
+- **Stopping:** `commands::recording::stop_meeting` stops the recording only if it still belongs to the call's meeting, checked under the recorder's lock, so a call never stops a recording you started.
+- **Notifications:** `macos_audio::notify` uses `UNUserNotificationCenter`. Turning the setting on asks for permission once. Outside an app bundle, as in tests and `npm run tauri dev`, no notification shows, because the notification center aborts an unbundled process.
+- **The setting:** `set_record_calls` starts the watch before it saves the setting, so a watch that can't start leaves the setting off. Turning the setting off stops watching but leaves a running recording alone.
+
 ## Quitting
 
 **Quit** in the menu bar or the app menu calls `app.exit(0)`. `RunEvent::Exit` then frees everything native in order, because ggml's Metal backend aborts the process at exit while a model is loaded.
@@ -66,6 +80,7 @@ sequenceDiagram
     participant TW as TranscriptionWorker
     participant MW as ModelWorker
 
+    Exit->>Exit: stop watching for calls
     Exit->>Rec: stop any recording<br/>(drop captures, join pipelines, set ended_at)
     Exit->>TW: shutdown (up to 3 s):<br/>skip queued jobs, free Whistle and Whisper
     Exit->>MW: shutdown (up to 3 s):<br/>cancel the running job, free the model
@@ -143,6 +158,7 @@ whisper.cpp and llama.cpp each include ggml, and two copies can't be linked into
 |---|---|
 | Startup, commands list, quitting | `src-tauri/src/lib.rs` |
 | Menu bar | `src-tauri/src/tray.rs` |
+| Recording calls automatically | `src-tauri/src/call_detection.rs`, `src-tauri/crates/macos-audio` |
 | Window and Dock icon | `src-tauri/src/window.rs`, `src-tauri/crates/macos-audio` |
 | Export | `src-tauri/src/export.rs`, `src-tauri/src/commands/export.rs`, `src-tauri/src/store/export.rs` |
 | Update check | `src-tauri/src/updates.rs`, `src-tauri/src/commands/updates.rs` |

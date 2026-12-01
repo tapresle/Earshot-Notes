@@ -2,6 +2,7 @@
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
 pub mod audio;
+pub mod call_detection;
 pub mod chat;
 pub mod chunker;
 pub mod commands;
@@ -24,6 +25,7 @@ use std::sync::Arc;
 use tauri::{App, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 
+use call_detection::CallWatch;
 use chat::job::ChatEvent;
 use commands::recording::Transcription;
 use llm::generator::Generator;
@@ -113,8 +115,10 @@ pub fn run() {
             app.manage(Arc::new(Transcription(worker)));
             app.manage(Arc::new(model_worker));
             app.manage(models::manager::Downloads::default());
+            app.manage(CallWatch::default());
 
             tray::create(app)?;
+            watch_calls_if_on(app.handle());
             // The window starts hidden (see tauri.conf.json), so a launch at
             // login can stay in the menu bar without the window flashing open.
             if macos_audio::launched_as_login_item() {
@@ -175,6 +179,8 @@ pub fn run() {
             commands::settings::set_keep_model_loaded,
             commands::settings::record_new_meetings,
             commands::settings::set_record_new_meetings,
+            commands::settings::record_calls,
+            commands::settings::set_record_calls,
             commands::settings::summarize_on_stop,
             commands::settings::set_summarize_on_stop,
             commands::settings::summary_instructions,
@@ -200,6 +206,8 @@ pub fn run() {
                 window::show(app);
             }
             if let RunEvent::Exit = event {
+                // First, so no call starts a recording while the app exits.
+                app.state::<CallWatch>().stop();
                 let store = app.state::<Arc<Store>>();
                 if let Err(error) = recording::stop_recording(&store, &app.state::<Arc<Recorder>>())
                 {
@@ -217,6 +225,26 @@ pub fn run() {
 /// `transcript:segment` events, and previews of open segments as
 /// `transcript:preview` events, which are never saved. On failure, recording
 /// is disabled but the rest of the app keeps working.
+/// Starts watching for calls if **Record calls automatically** is on. A failure
+/// is logged; the setting stays on, so the next launch tries again.
+fn watch_calls_if_on(app: &tauri::AppHandle) {
+    match app
+        .state::<Arc<Store>>()
+        .switch(store::settings::RECORD_CALLS)
+    {
+        Ok(true) => {
+            if let Err(error) = app
+                .state::<CallWatch>()
+                .set(true, || call_detection::watch(app))
+            {
+                log::error!("couldn't watch for calls: {error}");
+            }
+        }
+        Ok(false) => {}
+        Err(error) => log::error!("couldn't read whether to record calls: {error}"),
+    }
+}
+
 fn spawn_transcription(
     app: &App,
     store: Arc<Store>,

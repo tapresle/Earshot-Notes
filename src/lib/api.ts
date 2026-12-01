@@ -433,6 +433,8 @@ export const api = {
   /** Whether **New meeting** also starts recording the meeting. */
   recordNewMeetings: () => invoke<boolean>("record_new_meetings"),
   setRecordNewMeetings: (enabled: boolean) => invoke<void>("set_record_new_meetings", { enabled }),
+  recordCalls: () => invoke<boolean>("record_calls"),
+  setRecordCalls: (enabled: boolean) => invoke<void>("set_record_calls", { enabled }),
   /** Whether stopping a recording summarizes the meeting. */
   summarizeOnStop: () => invoke<boolean>("summarize_on_stop"),
   setSummarizeOnStop: (enabled: boolean) => invoke<void>("set_summarize_on_stop", { enabled }),

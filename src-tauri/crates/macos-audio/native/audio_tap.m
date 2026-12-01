@@ -18,6 +18,7 @@
 #import <CoreAudio/CoreAudio.h>
 #import <Foundation/Foundation.h>
 #import <ServiceManagement/ServiceManagement.h>
+#import <UserNotifications/UserNotifications.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -290,6 +291,228 @@ void gc_output_device_unwatch(void *handle) {
     w->listener = nil;
     w->queue = nil;
     free(w);
+}
+
+// Which processes use microphone input. Core Audio keeps an object for every
+// process that uses audio; kAudioProcessPropertyIsRunningInput says whether it
+// is capturing now.
+
+static const AudioObjectPropertyAddress kProcessListAddress = {
+    kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal,
+    kAudioObjectPropertyElementMain};
+static const AudioObjectPropertyAddress kRunningInputAddress = {
+    kAudioProcessPropertyIsRunningInput, kAudioObjectPropertyScopeGlobal,
+    kAudioObjectPropertyElementMain};
+
+static NSArray<NSNumber *> *process_objects(OSStatus *status) {
+    UInt32 size = 0;
+    *status = AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &kProcessListAddress, 0,
+                                             NULL, &size);
+    if (*status != noErr) return nil;
+    NSMutableData *data = [NSMutableData dataWithLength:size];
+    *status = AudioObjectGetPropertyData(kAudioObjectSystemObject, &kProcessListAddress, 0, NULL,
+                                         &size, data.mutableBytes);
+    if (*status != noErr) return nil;
+    const AudioObjectID *ids = data.bytes;
+    UInt32 count = size / sizeof(AudioObjectID);
+    NSMutableArray<NSNumber *> *objects = [NSMutableArray arrayWithCapacity:count];
+    for (UInt32 i = 0; i < count; i++) [objects addObject:@(ids[i])];
+    return objects;
+}
+
+// The app a process belongs to. Browsers and Electron apps capture audio in a
+// helper bundled inside the app, so a bundle inside another .app is named
+// after the outermost one.
+static NSString *app_name(pid_t pid) {
+    NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+    NSString *path = app.bundleURL.path;
+    if (path) {
+        NSMutableArray<NSString *> *outer = [NSMutableArray array];
+        for (NSString *component in path.pathComponents) {
+            [outer addObject:component];
+            if ([component.pathExtension isEqualToString:@"app"]) {
+                NSString *outerPath = [NSString pathWithComponents:outer];
+                if (![outerPath isEqualToString:path]) {
+                    return [[NSFileManager defaultManager] displayNameAtPath:outerPath]
+                        .stringByDeletingPathExtension;
+                }
+                break;
+            }
+        }
+    }
+    return app.localizedName;
+}
+
+int32_t gc_mic_users(gc_mic_user *users, size_t max, char *error, size_t error_len) {
+    @autoreleasepool {
+        OSStatus status = noErr;
+        NSArray<NSNumber *> *objects = process_objects(&status);
+        if (!objects) {
+            set_error(error, error_len, @"Couldn't list the processes using audio", status);
+            return -1;
+        }
+        size_t written = 0;
+        for (NSNumber *object in objects) {
+            if (written == max) break;
+            AudioObjectID id = object.unsignedIntValue;
+            UInt32 running = 0;
+            UInt32 size = sizeof(running);
+            // A process can exit between listing and reading; skip it.
+            if (AudioObjectGetPropertyData(id, &kRunningInputAddress, 0, NULL, &size, &running) !=
+                    noErr ||
+                !running) {
+                continue;
+            }
+            AudioObjectPropertyAddress pidAddress = {kAudioProcessPropertyPID,
+                                                     kAudioObjectPropertyScopeGlobal,
+                                                     kAudioObjectPropertyElementMain};
+            pid_t pid = 0;
+            size = sizeof(pid);
+            if (AudioObjectGetPropertyData(id, &pidAddress, 0, NULL, &size, &pid) != noErr) {
+                continue;
+            }
+            AudioObjectPropertyAddress bundleAddress = {kAudioProcessPropertyBundleID,
+                                                        kAudioObjectPropertyScopeGlobal,
+                                                        kAudioObjectPropertyElementMain};
+            CFStringRef bundle = NULL;
+            size = sizeof(bundle);
+            if (AudioObjectGetPropertyData(id, &bundleAddress, 0, NULL, &size, &bundle) != noErr) {
+                bundle = NULL;
+            }
+            NSString *bundleId = (__bridge_transfer NSString *)bundle;
+            gc_mic_user *user = &users[written++];
+            user->pid = pid;
+            strlcpy(user->bundle_id, bundleId.UTF8String ?: "", sizeof(user->bundle_id));
+            strlcpy(user->name, app_name(pid).UTF8String ?: "", sizeof(user->name));
+        }
+        return (int32_t)written;
+    }
+}
+
+@interface GCMicUsersWatch : NSObject
+@property(nonatomic, strong) dispatch_queue_t queue;
+@property(nonatomic, copy) AudioObjectPropertyListenerBlock listListener;
+@property(nonatomic, copy) AudioObjectPropertyListenerBlock inputListener;
+// The process objects that have `inputListener` attached. Touched only on `queue`.
+@property(nonatomic, strong) NSMutableSet<NSNumber *> *watched;
+@end
+
+@implementation GCMicUsersWatch
+@end
+
+// Attaches the input listener to processes that appeared and detaches it from
+// ones that left. Runs on the watch's queue.
+static void follow_processes(GCMicUsersWatch *w) {
+    OSStatus status = noErr;
+    NSArray<NSNumber *> *objects = process_objects(&status);
+    if (!objects) return;
+    NSSet<NSNumber *> *current = [NSSet setWithArray:objects];
+    for (NSNumber *gone in [w.watched copy]) {
+        if ([current containsObject:gone]) continue;
+        // The object may already be gone, which removes its listeners anyway.
+        AudioObjectRemovePropertyListenerBlock(gone.unsignedIntValue, &kRunningInputAddress,
+                                               w.queue, w.inputListener);
+        [w.watched removeObject:gone];
+    }
+    for (NSNumber *object in current) {
+        if ([w.watched containsObject:object]) continue;
+        if (AudioObjectAddPropertyListenerBlock(object.unsignedIntValue, &kRunningInputAddress,
+                                                w.queue, w.inputListener) == noErr) {
+            [w.watched addObject:object];
+        }
+    }
+}
+
+void *gc_mic_users_watch(gc_device_change_callback callback, void *context, char *error,
+                         size_t error_len) {
+    GCMicUsersWatch *w = [GCMicUsersWatch new];
+    w.queue = dispatch_queue_create("earshot.mic-users", DISPATCH_QUEUE_SERIAL);
+    w.watched = [NSMutableSet set];
+    w.inputListener = ^(UInt32 count, const AudioObjectPropertyAddress *addresses) {
+        (void)count; (void)addresses;
+        callback(context);
+    };
+    __weak GCMicUsersWatch *weak = w;
+    w.listListener = ^(UInt32 count, const AudioObjectPropertyAddress *addresses) {
+        (void)count; (void)addresses;
+        GCMicUsersWatch *strong = weak;
+        if (strong) follow_processes(strong);
+        callback(context);
+    };
+    OSStatus status = AudioObjectAddPropertyListenerBlock(
+        kAudioObjectSystemObject, &kProcessListAddress, w.queue, w.listListener);
+    if (status != noErr) {
+        set_error(error, error_len, @"Couldn't watch the processes using audio", status);
+        return NULL;
+    }
+    dispatch_sync(w.queue, ^{ follow_processes(w); });
+    return (__bridge_retained void *)w;
+}
+
+void gc_mic_users_unwatch(void *handle) {
+    if (!handle) return;
+    GCMicUsersWatch *w = (__bridge_transfer GCMicUsersWatch *)handle;
+    AudioObjectRemovePropertyListenerBlock(kAudioObjectSystemObject, &kProcessListAddress, w.queue,
+                                           w.listListener);
+    dispatch_sync(w.queue, ^{
+        for (NSNumber *object in w.watched) {
+            AudioObjectRemovePropertyListenerBlock(object.unsignedIntValue, &kRunningInputAddress,
+                                                   w.queue, w.inputListener);
+        }
+        [w.watched removeAllObjects];
+    });
+    // Wait for a notification already queued so the callback never runs after this returns.
+    dispatch_sync(w.queue, ^{});
+}
+
+// Notifications. UNUserNotificationCenter aborts the process when it isn't an
+// app bundle, as in tests and unbundled development builds, so every call
+// checks first.
+
+@interface GCNotificationPresenter : NSObject <UNUserNotificationCenterDelegate>
+@end
+
+@implementation GCNotificationPresenter
+// Shows notifications while Earshot Notes is the frontmost app too.
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+       willPresentNotification:(UNNotification *)notification
+         withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
+    (void)center; (void)notification;
+    completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList);
+}
+@end
+
+static UNUserNotificationCenter *notification_center(void) {
+    if (![[NSBundle mainBundle].bundlePath.pathExtension isEqualToString:@"app"]) return nil;
+    static GCNotificationPresenter *presenter;
+    static dispatch_once_t once;
+    UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
+    dispatch_once(&once, ^{
+        presenter = [GCNotificationPresenter new];
+        center.delegate = presenter;
+    });
+    return center;
+}
+
+void gc_notifications_request(void) {
+    [notification_center() requestAuthorizationWithOptions:UNAuthorizationOptionAlert
+                                          completionHandler:^(BOOL granted, NSError *failure) {
+                                              (void)granted; (void)failure;
+                                          }];
+}
+
+int32_t gc_notification_post(const char *title, const char *body) {
+    UNUserNotificationCenter *center = notification_center();
+    if (!center) return 0;
+    UNMutableNotificationContent *content = [UNMutableNotificationContent new];
+    content.title = [NSString stringWithUTF8String:title] ?: @"";
+    content.body = [NSString stringWithUTF8String:body] ?: @"";
+    UNNotificationRequest *request =
+        [UNNotificationRequest requestWithIdentifier:[NSUUID UUID].UUIDString
+                                             content:content
+                                             trigger:nil];
+    [center addNotificationRequest:request withCompletionHandler:nil];
+    return 1;
 }
 
 int32_t gc_mic_authorization_status(void) {
