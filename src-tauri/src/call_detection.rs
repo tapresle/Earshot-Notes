@@ -1,7 +1,8 @@
 //! Notices calls by watching which apps use the microphone (#28). Any app
 //! other than Earshot Notes that holds the microphone for [`HOLD`] counts as a
 //! call; the recording it started stops [`RELEASE`] after that app quits or
-//! lets go of the microphone.
+//! lets go of the microphone. A call either starts recording right away, or
+//! asks first and records only if you choose **Record** within [`ASK_FOR`] (#207).
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -9,11 +10,14 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use macos_audio::MicUsersWatcher;
+use macos_audio::{MicUsersWatcher, NotificationAnswers};
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::commands::recording;
 use crate::recording::Recorder;
+use crate::store::Store;
+use crate::store::settings::CALL_START;
 
 /// How long an app must hold the microphone before it counts as a call, so
 /// Siri, dictation, and voice search, which open it briefly, never do.
@@ -22,6 +26,38 @@ pub const HOLD: Duration = Duration::from_secs(3);
 /// stops, so a brief release, such as a switch to another microphone, doesn't
 /// end it.
 pub const RELEASE: Duration = Duration::from_secs(5);
+/// How long the question whether to record a call waits for an answer. With no
+/// answer by then, the call isn't recorded.
+pub const ASK_FOR: Duration = Duration::from_secs(15);
+
+/// What a call does when it starts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CallStart {
+    /// Asks with a notification, and records only if you choose **Record**.
+    #[default]
+    Ask,
+    /// Records right away, and a notification says so.
+    Record,
+}
+
+impl CallStart {
+    /// Reads a stored value. A missing or unknown value is `Ask`.
+    pub fn from_setting(value: Option<&str>) -> Self {
+        match value {
+            Some("record") => CallStart::Record,
+            _ => CallStart::Ask,
+        }
+    }
+
+    /// The value stored for this choice.
+    pub fn as_setting(self) -> &'static str {
+        match self {
+            CallStart::Ask => "ask",
+            CallStart::Record => "record",
+        }
+    }
+}
 
 /// System speech services that hold the microphone without being a call.
 const EXCLUDED_BUNDLES: &[&str] = &[
@@ -122,6 +158,11 @@ impl Detector {
         }
     }
 
+    /// Whether a call is going on, recorded or not.
+    pub fn in_call(&self) -> bool {
+        self.call.is_some()
+    }
+
     /// When the result of [`update`](Self::update) can next change without a
     /// change in the apps using the microphone, if ever.
     pub fn next_deadline(&self) -> Option<Instant> {
@@ -153,6 +194,144 @@ pub trait Calls: Send + 'static {
     fn stop(&self, meeting_id: i64);
     /// Tells you a call in this app started a recording.
     fn notify_started(&self, app_name: &str);
+    /// What a call does when it starts, read as each call starts.
+    fn call_start(&self) -> CallStart;
+    /// Asks whether to record a call in this app, under this question id.
+    /// Returns false when it couldn't ask.
+    fn ask(&self, id: &str, app_name: &str) -> bool;
+    /// Takes back the question with this id.
+    fn withdraw(&self, id: &str);
+}
+
+/// A question about recording a call that hasn't been answered yet.
+struct Asking {
+    id: String,
+    app_name: String,
+    until: Instant,
+}
+
+/// Follows calls: turns the detector's actions into recordings or questions,
+/// and questions' answers into recordings. Time is passed in.
+pub struct Follow {
+    detector: Detector,
+    ask_for: Duration,
+    asking: Option<Asking>,
+    asked: u64,
+}
+
+impl Follow {
+    pub fn new(detector: Detector) -> Self {
+        Self {
+            detector,
+            ask_for: ASK_FOR,
+            asking: None,
+            asked: 0,
+        }
+    }
+
+    /// Acts on what the apps using the microphone are now.
+    pub fn update(&mut self, users: &[MicUser], now: Instant, calls: &impl Calls) {
+        match self.detector.update(users, now) {
+            Some(Action::Start(user)) => match calls.call_start() {
+                CallStart::Record => self.record(&user.name, calls, true),
+                CallStart::Ask => self.ask(&user.name, now, calls),
+            },
+            Some(Action::Stop(meeting_id)) => {
+                log::info!("the call recorded in meeting {meeting_id} ended");
+                calls.stop(meeting_id);
+            }
+            None => {}
+        }
+        if !self.detector.in_call() {
+            self.withdraw(calls, "the call ended");
+        }
+    }
+
+    /// Acts on an answer to the question with this id: records the call for
+    /// **Record**, as long as the question is still open.
+    pub fn answer(&mut self, id: &str, record: bool, now: Instant, calls: &impl Calls) {
+        self.expire(now, calls);
+        let Some(asking) = self.asking.take_if(|asking| asking.id == id) else {
+            log::info!("ignored an answer to question {id}, which is no longer open");
+            return;
+        };
+        if record {
+            self.record(&asking.app_name, calls, false);
+        } else {
+            log::info!("you chose not to record the call in {}", asking.app_name);
+        }
+    }
+
+    /// Takes back a question that has waited [`ASK_FOR`] without an answer.
+    pub fn expire(&mut self, now: Instant, calls: &impl Calls) {
+        if self
+            .asking
+            .as_ref()
+            .is_some_and(|asking| now >= asking.until)
+        {
+            self.withdraw(calls, "no one answered in time");
+        }
+    }
+
+    /// Takes back an open question, since following calls stopped.
+    pub fn finish(&mut self, calls: &impl Calls) {
+        self.withdraw(calls, "calls are no longer watched");
+    }
+
+    /// When something can next change without a change in the apps using the
+    /// microphone or an answer, if ever.
+    pub fn next_deadline(&self) -> Option<Instant> {
+        let until = self.asking.as_ref().map(|asking| asking.until);
+        match (self.detector.next_deadline(), until) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
+    }
+
+    fn record(&mut self, app_name: &str, calls: &impl Calls, notify: bool) {
+        match calls.start() {
+            Ok(meeting_id) => {
+                log::info!("a call in {app_name} started recording meeting {meeting_id}");
+                self.detector.started(meeting_id);
+                if notify {
+                    calls.notify_started(app_name);
+                }
+            }
+            Err(error) => log::info!("a call in {app_name} wasn't recorded: {error}"),
+        }
+    }
+
+    fn ask(&mut self, app_name: &str, now: Instant, calls: &impl Calls) {
+        self.asked += 1;
+        let id = format!("earshot-call-{}", self.asked);
+        if !calls.ask(&id, app_name) {
+            log::info!(
+                "couldn't ask whether to record the call in {app_name}, so it isn't recorded"
+            );
+            return;
+        }
+        self.asking = Some(Asking {
+            id,
+            app_name: app_name.to_owned(),
+            until: now + self.ask_for,
+        });
+    }
+
+    fn withdraw(&mut self, calls: &impl Calls, why: &str) {
+        if let Some(asking) = self.asking.take() {
+            log::info!(
+                "took back the question whether to record the call in {}: {why}",
+                asking.app_name
+            );
+            calls.withdraw(&asking.id);
+        }
+    }
+
+    #[cfg(test)]
+    fn with_ask_for(mut self, ask_for: Duration) -> Self {
+        self.ask_for = ask_for;
+        self
+    }
 }
 
 /// Lists the apps using microphone input right now.
@@ -160,6 +339,7 @@ pub type ListMicUsers = Box<dyn Fn() -> Result<Vec<MicUser>, String> + Send>;
 
 enum Signal {
     Changed,
+    Answer { id: String, record: bool },
     Stop,
 }
 
@@ -170,15 +350,11 @@ pub struct Runner {
 }
 
 impl Runner {
-    pub fn spawn(
-        detector: Detector,
-        list: ListMicUsers,
-        calls: impl Calls,
-    ) -> std::io::Result<Self> {
+    pub fn spawn(follow: Follow, list: ListMicUsers, calls: impl Calls) -> std::io::Result<Self> {
         let (signals, received) = channel();
         let thread = thread::Builder::new()
             .name("call-detection".into())
-            .spawn(move || run(detector, list, calls, received))?;
+            .spawn(move || run(follow, list, calls, received))?;
         Ok(Self {
             signals,
             thread: Some(thread),
@@ -194,6 +370,20 @@ impl Runner {
             let _ = signals.send(Signal::Changed);
         }
     }
+
+    /// A function to call with each answer to a question: its id, and true
+    /// for **Record**. It never blocks.
+    pub fn on_answer(&self) -> impl Fn(&str, bool) + Send + Sync + 'static {
+        // A `Sender` is `Send` but not `Sync`, and answers may come from any thread.
+        let signals = Mutex::new(self.signals.clone());
+        move |id, record| {
+            let signals = signals.lock().unwrap_or_else(|e| e.into_inner());
+            let _ = signals.send(Signal::Answer {
+                id: id.to_owned(),
+                record,
+            });
+        }
+    }
 }
 
 impl Drop for Runner {
@@ -207,49 +397,56 @@ impl Drop for Runner {
     }
 }
 
-fn run(mut detector: Detector, list: ListMicUsers, calls: impl Calls, signals: Receiver<Signal>) {
+fn run(mut follow: Follow, list: ListMicUsers, calls: impl Calls, signals: Receiver<Signal>) {
     loop {
         match list() {
-            Ok(users) => act(&mut detector, &users, &calls),
+            Ok(users) => follow.update(&users, Instant::now(), &calls),
             Err(error) => log::warn!("couldn't list the apps using the microphone: {error}"),
         }
-        let wait = detector
-            .next_deadline()
-            .map(|at| at.saturating_duration_since(Instant::now()));
-        let signal = match wait {
-            Some(wait) => match signals.recv_timeout(wait) {
-                Ok(signal) => signal,
-                Err(RecvTimeoutError::Timeout) => Signal::Changed,
-                Err(RecvTimeoutError::Disconnected) => Signal::Stop,
-            },
-            None => signals.recv().unwrap_or(Signal::Stop),
-        };
+        // Answers need no fresh list, so wait on until a change or a deadline.
+        loop {
+            follow.expire(Instant::now(), &calls);
+            let wait = follow
+                .next_deadline()
+                .map(|at| at.saturating_duration_since(Instant::now()));
+            let signal = match wait {
+                Some(wait) => match signals.recv_timeout(wait) {
+                    Ok(signal) => signal,
+                    Err(RecvTimeoutError::Timeout) => Signal::Changed,
+                    Err(RecvTimeoutError::Disconnected) => Signal::Stop,
+                },
+                None => signals.recv().unwrap_or(Signal::Stop),
+            };
+            match signal {
+                Signal::Changed => break,
+                Signal::Answer { id, record } => follow.answer(&id, record, Instant::now(), &calls),
+                Signal::Stop => return follow.finish(&calls),
+            }
+        }
         // One fresh list covers every change already waiting.
-        if matches!(signal, Signal::Stop) || signals.try_iter().any(|s| matches!(s, Signal::Stop)) {
-            return;
+        for signal in signals.try_iter() {
+            match signal {
+                Signal::Changed => {}
+                Signal::Answer { id, record } => follow.answer(&id, record, Instant::now(), &calls),
+                Signal::Stop => return follow.finish(&calls),
+            }
         }
     }
 }
 
-fn act(detector: &mut Detector, users: &[MicUser], calls: &impl Calls) {
-    match detector.update(users, Instant::now()) {
-        Some(Action::Start(user)) => match calls.start() {
-            Ok(meeting_id) => {
-                log::info!(
-                    "a call in {} started recording meeting {meeting_id}",
-                    user.name
-                );
-                detector.started(meeting_id);
-                calls.notify_started(&user.name);
-            }
-            Err(error) => log::info!("a call in {} wasn't recorded: {error}", user.name),
-        },
-        Some(Action::Stop(meeting_id)) => {
-            log::info!("the call recorded in meeting {meeting_id} ended");
-            calls.stop(meeting_id);
-        }
-        None => {}
-    }
+/// The title and body of the question whether to record a call in this app.
+pub fn ask_notification(app_name: &str) -> (String, String) {
+    let (heading, user) = match app_name.trim() {
+        "" => ("Record this call?".to_owned(), "An app"),
+        name => (format!("Record this {name} call?"), name),
+    };
+    (
+        heading,
+        format!(
+            "{user} is using the microphone. Earshot Notes records only if you choose Record within {} seconds.",
+            ASK_FOR.as_secs()
+        ),
+    )
 }
 
 /// The title and body of the notification that a call in this app started a
@@ -299,22 +496,25 @@ impl CallWatch {
 /// Starts watching for calls in other apps: the Core Audio watcher signals the
 /// runner, and the runner records calls through the app.
 pub fn watch(app: &AppHandle) -> Result<Box<dyn Send>, String> {
-    // Field order matters: the watcher stops before the runner it signals.
+    // Field order matters: the watcher and answers stop before the runner they signal.
     struct Watching {
         _watcher: MicUsersWatcher,
+        _answers: NotificationAnswers,
         _runner: Runner,
     }
     let detector = Detector::new(std::process::id() as i32, app.config().identifier.clone());
     let runner = Runner::spawn(
-        detector,
+        Follow::new(detector),
         Box::new(macos_audio::mic_users),
         AppCalls(app.clone()),
     )
     .map_err(|e| e.to_string())?;
     let watcher = MicUsersWatcher::start(runner.on_change())?;
+    let answers = NotificationAnswers::start(runner.on_answer());
     macos_audio::request_notifications();
     Ok(Box::new(Watching {
         _watcher: watcher,
+        _answers: answers,
         _runner: runner,
     }))
 }
@@ -346,6 +546,25 @@ impl Calls for AppCalls {
         if !macos_audio::notify(&title, &body) {
             log::info!("notifications aren't available, so the call's recording started silently");
         }
+    }
+
+    fn call_start(&self) -> CallStart {
+        match self.0.state::<Arc<Store>>().setting(CALL_START) {
+            Ok(value) => CallStart::from_setting(value.as_deref()),
+            Err(error) => {
+                log::warn!("couldn't read what a call does when it starts, so it asks: {error}");
+                CallStart::Ask
+            }
+        }
+    }
+
+    fn ask(&self, id: &str, app_name: &str) -> bool {
+        let (title, body) = ask_notification(app_name);
+        macos_audio::ask(id, &title, &body)
+    }
+
+    fn withdraw(&self, id: &str) {
+        macos_audio::remove_notification(id);
     }
 }
 
@@ -593,9 +812,22 @@ mod tests {
     struct FakeCalls {
         events: Arc<Mutex<Vec<String>>>,
         refuse: bool,
+        cannot_ask: bool,
+        start_as: Arc<Mutex<CallStart>>,
     }
 
     impl FakeCalls {
+        fn starting_as(start_as: CallStart) -> Self {
+            Self {
+                start_as: Arc::new(Mutex::new(start_as)),
+                ..Self::default()
+            }
+        }
+
+        fn push(&self, event: String) {
+            self.events.lock().unwrap().push(event);
+        }
+
         fn events(&self) -> Vec<String> {
             self.events.lock().unwrap().clone()
         }
@@ -612,7 +844,7 @@ mod tests {
 
     impl Calls for FakeCalls {
         fn start(&self) -> Result<i64, String> {
-            self.events.lock().unwrap().push("start".into());
+            self.push("start".into());
             if self.refuse {
                 Err("already recording".into())
             } else {
@@ -621,27 +853,254 @@ mod tests {
         }
 
         fn stop(&self, meeting_id: i64) {
-            self.events
-                .lock()
-                .unwrap()
-                .push(format!("stop {meeting_id}"));
+            self.push(format!("stop {meeting_id}"));
         }
 
         fn notify_started(&self, app_name: &str) {
-            self.events
-                .lock()
-                .unwrap()
-                .push(format!("notify {app_name}"));
+            self.push(format!("notify {app_name}"));
+        }
+
+        fn call_start(&self) -> CallStart {
+            *self.start_as.lock().unwrap()
+        }
+
+        fn ask(&self, id: &str, app_name: &str) -> bool {
+            self.push(format!("ask {id} {app_name}"));
+            !self.cannot_ask
+        }
+
+        fn withdraw(&self, id: &str) {
+            self.push(format!("withdraw {id}"));
         }
     }
 
+    /// Drives a `Follow` with a clock that starts at zero.
+    struct Script {
+        start: Instant,
+        follow: Follow,
+        calls: FakeCalls,
+    }
+
+    impl Script {
+        fn new(calls: FakeCalls) -> Self {
+            Self {
+                start: Instant::now(),
+                follow: Follow::new(Detector::new(OWN_PID, OWN_BUNDLE)),
+                calls,
+            }
+        }
+
+        fn asking() -> Self {
+            Self::new(FakeCalls::starting_as(CallStart::Ask))
+        }
+
+        fn at(&mut self, seconds: f64, users: &[MicUser]) {
+            self.follow
+                .update(users, self.start + secs(seconds), &self.calls);
+        }
+
+        fn answer(&mut self, seconds: f64, id: &str, record: bool) {
+            self.follow
+                .answer(id, record, self.start + secs(seconds), &self.calls);
+        }
+
+        fn expire(&mut self, seconds: f64) {
+            self.follow.expire(self.start + secs(seconds), &self.calls);
+        }
+
+        fn deadline(&self) -> Option<f64> {
+            self.follow
+                .next_deadline()
+                .map(|at| at.duration_since(self.start).as_secs_f64())
+        }
+
+        /// A Zoom call that started at zero and was asked about at 3 seconds.
+        fn asked_about_zoom() -> Self {
+            let mut script = Self::asking();
+            script.at(0.0, &[zoom()]);
+            script.at(3.0, &[zoom()]);
+            assert_eq!(script.calls.events(), ["ask earshot-call-1 Zoom"]);
+            script
+        }
+    }
+
+    #[test]
+    fn call_start_defaults_to_asking_and_reads_its_stored_values() {
+        assert_eq!(CallStart::default(), CallStart::Ask);
+        assert_eq!(CallStart::from_setting(None), CallStart::Ask);
+        assert_eq!(CallStart::from_setting(Some("bogus")), CallStart::Ask);
+        for start in [CallStart::Ask, CallStart::Record] {
+            assert_eq!(CallStart::from_setting(Some(start.as_setting())), start);
+        }
+    }
+
+    #[test]
+    fn records_right_away_when_set_to_record() {
+        let mut script = Script::new(FakeCalls::starting_as(CallStart::Record));
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        assert_eq!(script.calls.events(), ["start", "notify Zoom"]);
+    }
+
+    #[test]
+    fn asks_instead_of_recording_and_records_only_on_record() {
+        let mut script = Script::asked_about_zoom();
+        script.at(10.0, &[zoom()]);
+        assert_eq!(script.calls.events(), ["ask earshot-call-1 Zoom"]);
+
+        script.answer(12.0, "earshot-call-1", true);
+        assert_eq!(script.calls.events(), ["ask earshot-call-1 Zoom", "start"]);
+
+        // The recording stops with the call, the same as one started right away.
+        script.at(30.0, &[]);
+        script.at(35.0, &[]);
+        assert_eq!(
+            script.calls.events(),
+            ["ask earshot-call-1 Zoom", "start", "stop 7"]
+        );
+    }
+
+    #[test]
+    fn not_now_records_nothing_and_does_not_ask_again_for_that_call() {
+        let mut script = Script::asked_about_zoom();
+        script.answer(5.0, "earshot-call-1", false);
+        script.at(30.0, &[zoom()]);
+        script.at(40.0, &[]);
+        script.at(45.0, &[]);
+        assert_eq!(script.calls.events(), ["ask earshot-call-1 Zoom"]);
+        // A second answer to the same question does nothing.
+        script.answer(46.0, "earshot-call-1", true);
+        assert_eq!(script.calls.events(), ["ask earshot-call-1 Zoom"]);
+    }
+
+    #[test]
+    fn takes_back_a_question_unanswered_after_fifteen_seconds_and_records_nothing() {
+        let mut script = Script::asked_about_zoom();
+        assert_eq!(script.deadline(), Some(18.0));
+        script.expire(17.9);
+        assert_eq!(script.calls.events(), ["ask earshot-call-1 Zoom"]);
+        script.expire(18.0);
+        assert_eq!(
+            script.calls.events(),
+            ["ask earshot-call-1 Zoom", "withdraw earshot-call-1"]
+        );
+        assert_eq!(script.deadline(), None);
+
+        // Record after the time ran out records nothing, and the call isn't asked about again.
+        script.answer(19.0, "earshot-call-1", true);
+        script.at(30.0, &[zoom()]);
+        assert_eq!(
+            script.calls.events(),
+            ["ask earshot-call-1 Zoom", "withdraw earshot-call-1"]
+        );
+    }
+
+    #[test]
+    fn record_arriving_after_fifteen_seconds_records_nothing_even_before_the_timer_ran() {
+        let mut script = Script::asked_about_zoom();
+        script.answer(18.0, "earshot-call-1", true);
+        assert_eq!(
+            script.calls.events(),
+            ["ask earshot-call-1 Zoom", "withdraw earshot-call-1"]
+        );
+    }
+
+    #[test]
+    fn a_call_that_ends_before_an_answer_takes_its_question_back() {
+        let mut script = Script::asked_about_zoom();
+        script.at(5.0, &[]);
+        assert_eq!(script.deadline(), Some(10.0));
+        script.at(10.0, &[]);
+        assert_eq!(
+            script.calls.events(),
+            ["ask earshot-call-1 Zoom", "withdraw earshot-call-1"]
+        );
+        script.answer(11.0, "earshot-call-1", true);
+        assert_eq!(script.calls.events().len(), 2);
+    }
+
+    #[test]
+    fn an_answer_to_an_earlier_call_does_not_record_the_current_one() {
+        let mut script = Script::asked_about_zoom();
+        script.at(5.0, &[]);
+        script.at(10.0, &[]);
+        script.at(20.0, &[browser()]);
+        script.at(23.0, &[browser()]);
+        script.answer(24.0, "earshot-call-1", true);
+        assert_eq!(
+            script.calls.events(),
+            [
+                "ask earshot-call-1 Zoom",
+                "withdraw earshot-call-1",
+                "ask earshot-call-2 Example Browser",
+            ]
+        );
+        script.answer(25.0, "earshot-call-2", true);
+        assert_eq!(script.calls.events().last().unwrap(), "start");
+    }
+
+    #[test]
+    fn a_call_it_could_not_ask_about_is_neither_recorded_nor_asked_about_again() {
+        let mut script = Script::new(FakeCalls {
+            cannot_ask: true,
+            ..FakeCalls::starting_as(CallStart::Ask)
+        });
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(30.0, &[zoom()]);
+        assert_eq!(script.calls.events(), ["ask earshot-call-1 Zoom"]);
+        assert_eq!(script.deadline(), None);
+    }
+
+    #[test]
+    fn each_call_reads_what_to_do_as_it_starts() {
+        let calls = FakeCalls::starting_as(CallStart::Record);
+        let mut script = Script::new(calls.clone());
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(10.0, &[]);
+        script.at(15.0, &[]);
+        *calls.start_as.lock().unwrap() = CallStart::Ask;
+        script.at(20.0, &[zoom()]);
+        script.at(23.0, &[zoom()]);
+        assert_eq!(
+            calls.events(),
+            ["start", "notify Zoom", "stop 7", "ask earshot-call-1 Zoom"]
+        );
+    }
+
+    #[test]
+    fn finishing_takes_back_an_open_question() {
+        let mut script = Script::asked_about_zoom();
+        script.follow.finish(&script.calls);
+        assert_eq!(
+            script.calls.events(),
+            ["ask earshot-call-1 Zoom", "withdraw earshot-call-1"]
+        );
+    }
+
+    #[test]
+    fn the_question_names_the_app_and_the_time_to_answer() {
+        assert_eq!(
+            ask_notification("Zoom"),
+            (
+                "Record this Zoom call?".into(),
+                "Zoom is using the microphone. Earshot Notes records only if you choose Record within 15 seconds."
+                    .into()
+            )
+        );
+        let (title, body) = ask_notification(" ");
+        assert_eq!(title, "Record this call?");
+        assert!(body.starts_with("An app is using the microphone."));
+    }
+
     /// A fake list of the apps using the microphone, and a runner reading it.
-    fn spawn_runner(calls: &FakeCalls) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
+    fn spawn_runner(calls: &FakeCalls, ask_for: f64) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
         let users = Arc::new(Mutex::new(Vec::new()));
         let listed = Arc::clone(&users);
         let detector = Detector::new(OWN_PID, OWN_BUNDLE).with_timing(secs(0.03), secs(0.06));
         let runner = Runner::spawn(
-            detector,
+            Follow::new(detector).with_ask_for(secs(ask_for)),
             Box::new(move || Ok(listed.lock().unwrap().clone())),
             calls.clone(),
         )
@@ -650,9 +1109,48 @@ mod tests {
     }
 
     #[test]
+    fn the_runner_asks_and_records_when_you_choose_record() {
+        let calls = FakeCalls::starting_as(CallStart::Ask);
+        let (users, runner) = spawn_runner(&calls, 60.0);
+        *users.lock().unwrap() = vec![zoom()];
+        runner.on_change()();
+        calls.wait_for(&["ask earshot-call-1 Zoom"]);
+
+        runner.on_answer()("earshot-call-1", true);
+        calls.wait_for(&["ask earshot-call-1 Zoom", "start"]);
+
+        users.lock().unwrap().clear();
+        runner.on_change()();
+        calls.wait_for(&["ask earshot-call-1 Zoom", "start", "stop 7"]);
+    }
+
+    #[test]
+    fn the_runner_takes_back_an_unanswered_question_on_its_own() {
+        let calls = FakeCalls::starting_as(CallStart::Ask);
+        let (users, runner) = spawn_runner(&calls, 0.1);
+        *users.lock().unwrap() = vec![zoom()];
+        runner.on_change()();
+        calls.wait_for(&["ask earshot-call-1 Zoom", "withdraw earshot-call-1"]);
+    }
+
+    #[test]
+    fn stopping_the_runner_takes_back_an_open_question() {
+        let calls = FakeCalls::starting_as(CallStart::Ask);
+        let (users, runner) = spawn_runner(&calls, 60.0);
+        *users.lock().unwrap() = vec![zoom()];
+        runner.on_change()();
+        calls.wait_for(&["ask earshot-call-1 Zoom"]);
+        drop(runner);
+        assert_eq!(
+            calls.events(),
+            ["ask earshot-call-1 Zoom", "withdraw earshot-call-1"]
+        );
+    }
+
+    #[test]
     fn the_runner_records_notifies_and_stops_a_call() {
-        let calls = FakeCalls::default();
-        let (users, runner) = spawn_runner(&calls);
+        let calls = FakeCalls::starting_as(CallStart::Record);
+        let (users, runner) = spawn_runner(&calls, 0.1);
         let changed = runner.on_change();
 
         *users.lock().unwrap() = vec![zoom()];
@@ -668,9 +1166,9 @@ mod tests {
     fn the_runner_neither_notifies_nor_stops_a_call_it_could_not_record() {
         let calls = FakeCalls {
             refuse: true,
-            ..FakeCalls::default()
+            ..FakeCalls::starting_as(CallStart::Record)
         };
-        let (users, runner) = spawn_runner(&calls);
+        let (users, runner) = spawn_runner(&calls, 0.1);
         let changed = runner.on_change();
 
         *users.lock().unwrap() = vec![zoom()];
@@ -684,8 +1182,8 @@ mod tests {
 
     #[test]
     fn dropping_the_runner_stops_it_while_it_waits_on_a_deadline() {
-        let calls = FakeCalls::default();
-        let (users, runner) = spawn_runner(&calls);
+        let calls = FakeCalls::starting_as(CallStart::Record);
+        let (users, runner) = spawn_runner(&calls, 0.1);
         *users.lock().unwrap() = vec![zoom()];
         runner.on_change()();
         drop(runner);
