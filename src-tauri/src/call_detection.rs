@@ -147,8 +147,8 @@ impl Detector {
 
 /// What the runner does with a call. A trait so tests can stand in for the app.
 pub trait Calls: Send + 'static {
-    /// Starts recording a new meeting with this title and returns the meeting.
-    fn start(&self, title: &str) -> Result<i64, String>;
+    /// Starts recording a new untitled meeting and returns the meeting.
+    fn start(&self) -> Result<i64, String>;
     /// Stops this meeting's recording, if it's still the active one.
     fn stop(&self, meeting_id: i64);
     /// Tells you a call in this app started a recording.
@@ -233,7 +233,7 @@ fn run(mut detector: Detector, list: ListMicUsers, calls: impl Calls, signals: R
 
 fn act(detector: &mut Detector, users: &[MicUser], calls: &impl Calls) {
     match detector.update(users, Instant::now()) {
-        Some(Action::Start(user)) => match calls.start(&title(&user.name)) {
+        Some(Action::Start(user)) => match calls.start() {
             Ok(meeting_id) => {
                 log::info!(
                     "a call in {} started recording meeting {meeting_id}",
@@ -265,15 +265,6 @@ pub fn started_notification(app_name: &str) -> (String, String) {
             "{user} is using the microphone. To stop recording, use the Earshot Notes menu bar icon."
         ),
     )
-}
-
-/// The title of a meeting a call in this app started, such as "Zoom call".
-pub fn title(app_name: &str) -> String {
-    if app_name.trim().is_empty() {
-        "Call".into()
-    } else {
-        format!("{} call", app_name.trim())
-    }
 }
 
 /// Whether calls are being watched. Holds whatever keeps the watch running,
@@ -332,12 +323,13 @@ pub fn watch(app: &AppHandle) -> Result<Box<dyn Send>, String> {
 struct AppCalls(AppHandle);
 
 impl Calls for AppCalls {
-    fn start(&self, title: &str) -> Result<i64, String> {
+    fn start(&self) -> Result<i64, String> {
         // Checked first so a call during a recording doesn't create and delete a meeting.
         if let Some(meeting_id) = self.0.state::<Arc<Recorder>>().active_meeting() {
             return Err(format!("meeting {meeting_id} is already recording"));
         }
-        recording::record_new_meeting(&self.0, title)
+        // Untitled, like a meeting started from the menu bar, so summarizing names it.
+        recording::record_new_meeting(&self.0, "")
     }
 
     fn stop(&self, meeting_id: i64) {
@@ -532,13 +524,6 @@ mod tests {
     }
 
     #[test]
-    fn titles_a_meeting_after_the_app() {
-        assert_eq!(title("Zoom"), "Zoom call");
-        assert_eq!(title(" Google Chrome "), "Google Chrome call");
-        assert_eq!(title(""), "Call");
-    }
-
-    #[test]
     fn the_notification_names_the_call_and_how_to_stop_it() {
         assert_eq!(
             started_notification("Zoom"),
@@ -626,8 +611,8 @@ mod tests {
     }
 
     impl Calls for FakeCalls {
-        fn start(&self, title: &str) -> Result<i64, String> {
-            self.events.lock().unwrap().push(format!("start {title}"));
+        fn start(&self) -> Result<i64, String> {
+            self.events.lock().unwrap().push("start".into());
             if self.refuse {
                 Err("already recording".into())
             } else {
@@ -672,11 +657,11 @@ mod tests {
 
         *users.lock().unwrap() = vec![zoom()];
         changed();
-        calls.wait_for(&["start Zoom call", "notify Zoom"]);
+        calls.wait_for(&["start", "notify Zoom"]);
 
         users.lock().unwrap().clear();
         changed();
-        calls.wait_for(&["start Zoom call", "notify Zoom", "stop 7"]);
+        calls.wait_for(&["start", "notify Zoom", "stop 7"]);
     }
 
     #[test]
@@ -690,11 +675,11 @@ mod tests {
 
         *users.lock().unwrap() = vec![zoom()];
         changed();
-        calls.wait_for(&["start Zoom call"]);
+        calls.wait_for(&["start"]);
         users.lock().unwrap().clear();
         changed();
         thread::sleep(Duration::from_millis(150));
-        assert_eq!(calls.events(), ["start Zoom call"]);
+        assert_eq!(calls.events(), ["start"]);
     }
 
     #[test]
