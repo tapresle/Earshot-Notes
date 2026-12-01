@@ -374,10 +374,9 @@ impl Runner {
     /// A function to call with each answer to a question: its id, and true
     /// for **Record**. It never blocks.
     pub fn on_answer(&self) -> impl Fn(&str, bool) + Send + Sync + 'static {
-        // A `Sender` is `Send` but not `Sync`, and answers may come from any thread.
-        let signals = Mutex::new(self.signals.clone());
+        let signals = self.signals.clone();
         move |id, record| {
-            let signals = signals.lock().unwrap_or_else(|e| e.into_inner());
+            // Fails only once the runner stopped, when answers no longer matter.
             let _ = signals.send(Signal::Answer {
                 id: id.to_owned(),
                 record,
