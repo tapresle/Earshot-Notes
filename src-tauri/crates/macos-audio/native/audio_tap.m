@@ -19,6 +19,7 @@
 #import <Foundation/Foundation.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import <UserNotifications/UserNotifications.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -469,6 +470,16 @@ void gc_mic_users_unwatch(void *handle) {
 // app bundle, as in tests and unbundled development builds, so every call
 // checks first.
 
+static NSString *const kAskCategory = @"earshot.ask";
+static NSString *const kRecordAction = @"earshot.record";
+static NSString *const kNotNowAction = @"earshot.not-now";
+
+static _Atomic(gc_notification_answer_callback) answer_callback;
+
+void gc_notifications_on_answer(gc_notification_answer_callback callback) {
+    atomic_store(&answer_callback, callback);
+}
+
 @interface GCNotificationPresenter : NSObject <UNUserNotificationCenterDelegate>
 @end
 
@@ -480,6 +491,21 @@ void gc_mic_users_unwatch(void *handle) {
     (void)center; (void)notification;
     completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList);
 }
+
+// Passes Record and Not now on. Clicking the notification itself, or closing
+// it, answers nothing.
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+    didReceiveNotificationResponse:(UNNotificationResponse *)response
+             withCompletionHandler:(void (^)(void))completionHandler {
+    (void)center;
+    NSString *action = response.actionIdentifier;
+    gc_notification_answer_callback callback = atomic_load(&answer_callback);
+    BOOL record = [action isEqualToString:kRecordAction];
+    if (callback && (record || [action isEqualToString:kNotNowAction])) {
+        callback(response.notification.request.identifier.UTF8String, record ? 1 : 0);
+    }
+    completionHandler();
+}
 @end
 
 static UNUserNotificationCenter *notification_center(void) {
@@ -490,6 +516,20 @@ static UNUserNotificationCenter *notification_center(void) {
     dispatch_once(&once, ^{
         presenter = [GCNotificationPresenter new];
         center.delegate = presenter;
+        UNNotificationAction *record =
+            [UNNotificationAction actionWithIdentifier:kRecordAction
+                                                 title:@"Record"
+                                               options:UNNotificationActionOptionNone];
+        UNNotificationAction *notNow =
+            [UNNotificationAction actionWithIdentifier:kNotNowAction
+                                                 title:@"Not now"
+                                               options:UNNotificationActionOptionNone];
+        UNNotificationCategory *ask =
+            [UNNotificationCategory categoryWithIdentifier:kAskCategory
+                                                   actions:@[ record, notNow ]
+                                         intentIdentifiers:@[]
+                                                   options:UNNotificationCategoryOptionNone];
+        [center setNotificationCategories:[NSSet setWithObject:ask]];
     });
     return center;
 }
@@ -513,6 +553,48 @@ int32_t gc_notification_post(const char *title, const char *body) {
                                              trigger:nil];
     [center addNotificationRequest:request withCompletionHandler:nil];
     return 1;
+}
+
+int32_t gc_notification_ask(const char *identifier, const char *title, const char *body) {
+    UNUserNotificationCenter *center = notification_center();
+    NSString *ident = [NSString stringWithUTF8String:identifier];
+    if (!center || ident.length == 0) return 0;
+    UNMutableNotificationContent *content = [UNMutableNotificationContent new];
+    content.title = [NSString stringWithUTF8String:title] ?: @"";
+    content.body = [NSString stringWithUTF8String:body] ?: @"";
+    content.categoryIdentifier = kAskCategory;
+    UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:ident
+                                                                          content:content
+                                                                          trigger:nil];
+    [center addNotificationRequest:request withCompletionHandler:nil];
+    return 1;
+}
+
+void gc_notification_remove(const char *identifier) {
+    UNUserNotificationCenter *center = notification_center();
+    NSString *ident = [NSString stringWithUTF8String:identifier];
+    if (!center || ident.length == 0) return;
+    [center removePendingNotificationRequestsWithIdentifiers:@[ ident ]];
+    [center removeDeliveredNotificationsWithIdentifiers:@[ ident ]];
+}
+
+int32_t gc_notifications_status(void) {
+    UNUserNotificationCenter *center = notification_center();
+    if (!center) return -1;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    __block int32_t status = -1;
+    [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        switch (settings.authorizationStatus) {
+            case UNAuthorizationStatusNotDetermined: status = 0; break;
+            case UNAuthorizationStatusDenied: status = 1; break;
+            default: status = 2; break;
+        }
+        dispatch_semaphore_signal(done);
+    }];
+    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) != 0) {
+        return -1;
+    }
+    return status;
 }
 
 int32_t gc_mic_authorization_status(void) {

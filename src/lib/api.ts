@@ -64,6 +64,12 @@ export interface SpeechSensitivity {
 /** How long the local AI model stays loaded after a request. */
 export type KeepLoaded = "never" | "fiveMinutes" | "fifteenMinutes" | "always";
 
+/** What a call does when it starts. */
+export type CallStart = "ask" | "record";
+
+/** Whether Earshot Notes may show notifications; "unavailable" when macOS can't say. */
+export type NotificationPermission = "unavailable" | "notAsked" | "denied" | "allowed";
+
 export interface SourceProblem {
   source: Source;
   message: string;
@@ -435,6 +441,9 @@ export const api = {
   setRecordNewMeetings: (enabled: boolean) => invoke<void>("set_record_new_meetings", { enabled }),
   recordCalls: () => invoke<boolean>("record_calls"),
   setRecordCalls: (enabled: boolean) => invoke<void>("set_record_calls", { enabled }),
+  callStart: () => invoke<CallStart>("call_start"),
+  setCallStart: (start: CallStart) => invoke<void>("set_call_start", { start }),
+  notificationPermission: () => invoke<NotificationPermission>("notification_permission"),
   /** Whether stopping a recording summarizes the meeting. */
   summarizeOnStop: () => invoke<boolean>("summarize_on_stop"),
   setSummarizeOnStop: (enabled: boolean) => invoke<void>("set_summarize_on_stop", { enabled }),
