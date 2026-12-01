@@ -74,6 +74,26 @@ void gc_notifications_request(void);
 // 0 outside an app bundle, where notifications aren't available.
 int32_t gc_notification_post(const char *title, const char *body);
 
+// Called with a question's UTF-8 identifier and 1 for Record or 0 for Not now.
+// Clicking the notification itself or closing it calls nothing.
+typedef void (*gc_notification_answer_callback)(const char *identifier, int32_t record);
+
+// Sets the one function that receives answers to questions. It may run on any
+// thread and must not block.
+void gc_notifications_on_answer(gc_notification_answer_callback callback);
+
+// Shows a notification with Record and Not now buttons, under this UTF-8
+// identifier. Returns 1 if it was handed to macOS, or 0 outside an app bundle.
+int32_t gc_notification_ask(const char *identifier, const char *title, const char *body);
+
+// Removes the notification with this UTF-8 identifier, shown or not yet shown.
+void gc_notification_remove(const char *identifier);
+
+// Whether the app may show notifications: -1 unavailable (outside an app
+// bundle, or macOS didn't answer in time), 0 not asked yet, 1 denied,
+// 2 allowed. Waits up to 2 seconds; don't call on the main thread.
+int32_t gc_notifications_status(void);
+
 // Microphone permission, matching AVAuthorizationStatus:
 // 0 not determined, 1 restricted, 2 denied, 3 authorized.
 int32_t gc_mic_authorization_status(void);

@@ -154,6 +154,95 @@ pub fn notify(title: &str, body: &str) -> bool {
     imp::notify(&c_text(title), &c_text(body))
 }
 
+/// Whether the app may show notifications.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotificationPermission {
+    /// Outside an app bundle, or macOS didn't answer in time.
+    Unavailable,
+    NotAsked,
+    Denied,
+    Allowed,
+}
+
+impl NotificationPermission {
+    fn from_code(code: i32) -> Self {
+        match code {
+            0 => NotificationPermission::NotAsked,
+            1 => NotificationPermission::Denied,
+            2 => NotificationPermission::Allowed,
+            _ => NotificationPermission::Unavailable,
+        }
+    }
+}
+
+/// Whether the app may show notifications. Waits up to 2 seconds for macOS,
+/// so don't call it on the main thread.
+pub fn notification_permission() -> NotificationPermission {
+    NotificationPermission::from_code(imp::notification_status())
+}
+
+/// Shows a notification with **Record** and **Not now** buttons under this
+/// identifier; [`NotificationAnswers`] receives the answer. macOS drops it when
+/// notifications are off for the app. Returns false when notifications aren't
+/// available, as outside an app bundle.
+pub fn ask(id: &str, title: &str, body: &str) -> bool {
+    imp::ask(&c_text(id), &c_text(title), &c_text(body))
+}
+
+/// Removes the notification with this identifier, whether or not it's showing.
+pub fn remove_notification(id: &str) {
+    imp::remove_notification(&c_text(id))
+}
+
+type AnswerCallback = dyn Fn(&str, bool) + Send + Sync;
+
+/// The handler for answers, with the generation of the [`NotificationAnswers`]
+/// that set it.
+static ANSWERS: std::sync::Mutex<Option<(u64, std::sync::Arc<AnswerCallback>)>> =
+    std::sync::Mutex::new(None);
+static ANSWERS_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Receives the answers to [`ask`]. There's one receiver at a time: starting a
+/// new one replaces the last. Dropping it stops answers reaching its callback.
+pub struct NotificationAnswers {
+    generation: u64,
+}
+
+impl NotificationAnswers {
+    /// Calls `on_answer` with a question's identifier and true for **Record**
+    /// or false for **Not now**, on any thread. `on_answer` must not block.
+    pub fn start(on_answer: impl Fn(&str, bool) + Send + Sync + 'static) -> Self {
+        let generation = ANSWERS_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        *answers() = Some((generation, std::sync::Arc::new(on_answer)));
+        imp::receive_answers();
+        Self { generation }
+    }
+}
+
+impl Drop for NotificationAnswers {
+    fn drop(&mut self) {
+        let mut answers = answers();
+        if matches!(&*answers, Some((generation, _)) if *generation == self.generation) {
+            *answers = None;
+        }
+    }
+}
+
+fn answers() -> std::sync::MutexGuard<'static, Option<(u64, std::sync::Arc<AnswerCallback>)>> {
+    ANSWERS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Passes an answer to the current receiver, if there is one.
+fn answered(id: &str, record: bool) {
+    // Cloned so the callback runs without the lock held.
+    let callback = answers()
+        .as_ref()
+        .map(|(_, callback)| std::sync::Arc::clone(callback));
+    if let Some(callback) = callback {
+        callback(id, record);
+    }
+}
+
 /// The text as a C string, without the NULs a C string can't hold.
 fn c_text(text: &str) -> std::ffi::CString {
     std::ffi::CString::new(text.replace('\0', "")).unwrap_or_default()
@@ -295,6 +384,14 @@ mod imp {
         fn gc_mic_users_unwatch(handle: *mut c_void);
         fn gc_notifications_request();
         fn gc_notification_post(title: *const c_char, body: *const c_char) -> i32;
+        fn gc_notifications_on_answer(callback: unsafe extern "C" fn(*const c_char, i32));
+        fn gc_notification_ask(
+            identifier: *const c_char,
+            title: *const c_char,
+            body: *const c_char,
+        ) -> i32;
+        fn gc_notification_remove(identifier: *const c_char);
+        fn gc_notifications_status() -> i32;
         fn gc_set_app_icon(image: *const u8, len: usize) -> i32;
         fn gc_hide_dock_icon();
         fn gc_show_dock_icon();
@@ -458,6 +555,32 @@ mod imp {
         unsafe { gc_notification_post(title.as_ptr(), body.as_ptr()) == 1 }
     }
 
+    unsafe extern "C" fn answer_trampoline(identifier: *const c_char, record: i32) {
+        if identifier.is_null() {
+            return;
+        }
+        // SAFETY: the native side passes a NUL-terminated string that lives for the call.
+        let id = unsafe { std::ffi::CStr::from_ptr(identifier) }.to_string_lossy();
+        answered(&id, record == 1);
+    }
+
+    pub fn receive_answers() {
+        static REGISTERED: std::sync::Once = std::sync::Once::new();
+        REGISTERED.call_once(|| unsafe { gc_notifications_on_answer(answer_trampoline) });
+    }
+
+    pub fn ask(id: &std::ffi::CStr, title: &std::ffi::CStr, body: &std::ffi::CStr) -> bool {
+        unsafe { gc_notification_ask(id.as_ptr(), title.as_ptr(), body.as_ptr()) == 1 }
+    }
+
+    pub fn remove_notification(id: &std::ffi::CStr) {
+        unsafe { gc_notification_remove(id.as_ptr()) }
+    }
+
+    pub fn notification_status() -> i32 {
+        unsafe { gc_notifications_status() }
+    }
+
     pub fn hide_dock_icon() {
         unsafe { gc_hide_dock_icon() }
     }
@@ -546,6 +669,18 @@ mod imp {
         false
     }
 
+    pub fn receive_answers() {}
+
+    pub fn ask(_id: &std::ffi::CStr, _title: &std::ffi::CStr, _body: &std::ffi::CStr) -> bool {
+        false
+    }
+
+    pub fn remove_notification(_id: &std::ffi::CStr) {}
+
+    pub fn notification_status() -> i32 {
+        -1
+    }
+
     pub fn hide_dock_icon() {}
 
     pub fn show_dock_icon() {}
@@ -632,6 +767,66 @@ mod tests {
         // would abort the process.
         request_notifications();
         assert!(!notify("Recording Zoom call", "body"));
+    }
+
+    #[test]
+    fn asks_nothing_outside_an_app_bundle_instead_of_crashing() {
+        assert!(!ask("call-1", "Record this Zoom call?", "body"));
+        remove_notification("call-1");
+        assert_eq!(
+            notification_permission(),
+            NotificationPermission::Unavailable
+        );
+    }
+
+    #[test]
+    fn decodes_notification_permission_codes() {
+        assert_eq!(
+            NotificationPermission::from_code(-1),
+            NotificationPermission::Unavailable
+        );
+        assert_eq!(
+            NotificationPermission::from_code(0),
+            NotificationPermission::NotAsked
+        );
+        assert_eq!(
+            NotificationPermission::from_code(1),
+            NotificationPermission::Denied
+        );
+        assert_eq!(
+            NotificationPermission::from_code(2),
+            NotificationPermission::Allowed
+        );
+    }
+
+    #[test]
+    fn answers_reach_only_the_current_receiver() {
+        // One test, since the receiver is process-wide.
+        use std::sync::{Arc, Mutex};
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let receiver = |name: &'static str| {
+            let got = Arc::clone(&got);
+            move |id: &str, record: bool| got.lock().unwrap().push(format!("{name} {id} {record}"))
+        };
+
+        let first = NotificationAnswers::start(receiver("first"));
+        answered("call-1", true);
+        let second = NotificationAnswers::start(receiver("second"));
+        answered("call-2", false);
+        // Dropping the replaced receiver leaves the newer one in place.
+        drop(first);
+        answered("call-3", true);
+        drop(second);
+        answered("call-4", true);
+
+        assert_eq!(
+            *got.lock().unwrap(),
+            [
+                "first call-1 true",
+                "second call-2 false",
+                "second call-3 true"
+            ]
+        );
     }
 
     #[test]
