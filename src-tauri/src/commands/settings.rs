@@ -7,19 +7,19 @@ use super::models::HuggingFaceSource;
 use super::models::models_dir;
 use super::{CommandError, CommandResult, ErrorKind, blocking};
 use crate::audio::mic::{self, InputDevice};
-use crate::call_detection::{self, CallWatch};
+use crate::call_detection::{self, CallStart, CallWatch};
 use crate::chunker::Sensitivity;
 use crate::llm::resident::KeepLoaded;
 use crate::llm::worker::ModelWorker;
 use crate::models::{self, RemoveError};
 use crate::store::settings::{
-    INPUT_DEVICE, KEEP_MODEL_LOADED, RECORD_CALLS, RECORD_NEW_MEETINGS, SUMMARIZE_ON_STOP,
-    sensitivity_key,
+    CALL_START, INPUT_DEVICE, KEEP_MODEL_LOADED, RECORD_CALLS, RECORD_NEW_MEETINGS,
+    SUMMARIZE_ON_STOP, sensitivity_key,
 };
 use crate::store::{ModelRecord, Source, Store};
 use crate::summarize::instructions;
 use crate::summarize::prompt::{DEFAULT_INSTRUCTIONS, READING_RULES};
-use macos_audio::LoginItem;
+use macos_audio::{LoginItem, NotificationPermission as MacNotificationPermission};
 
 /// The microphones connected now. Listing can take a moment, so it runs off the main thread.
 #[tauri::command]
@@ -238,6 +238,55 @@ pub async fn set_record_calls(app: AppHandle, enabled: bool) -> CommandResult<()
             .set_switch(RECORD_CALLS, enabled)?)
     })
     .await
+}
+
+fn call_start_in(store: &Store) -> CommandResult<CallStart> {
+    Ok(CallStart::from_setting(
+        store.setting(CALL_START)?.as_deref(),
+    ))
+}
+
+/// What a call does when it starts: asks first, or records right away.
+#[tauri::command]
+pub async fn call_start(store: State<'_, Arc<Store>>) -> CommandResult<CallStart> {
+    let store = Arc::clone(&store);
+    blocking(move || call_start_in(&store)).await
+}
+
+/// Changes what a call does when it starts, from the next call on.
+#[tauri::command]
+pub async fn set_call_start(store: State<'_, Arc<Store>>, start: CallStart) -> CommandResult<()> {
+    let store = Arc::clone(&store);
+    blocking(move || Ok(store.set_setting(CALL_START, Some(start.as_setting()))?)).await
+}
+
+/// Whether Earshot Notes may show notifications, which asking about a call needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NotificationPermission {
+    /// macOS can't say, as outside an app bundle.
+    Unavailable,
+    NotAsked,
+    Denied,
+    Allowed,
+}
+
+impl From<MacNotificationPermission> for NotificationPermission {
+    fn from(value: MacNotificationPermission) -> Self {
+        match value {
+            MacNotificationPermission::Unavailable => NotificationPermission::Unavailable,
+            MacNotificationPermission::NotAsked => NotificationPermission::NotAsked,
+            MacNotificationPermission::Denied => NotificationPermission::Denied,
+            MacNotificationPermission::Allowed => NotificationPermission::Allowed,
+        }
+    }
+}
+
+/// Whether Earshot Notes may show notifications. Waits on macOS, so it runs
+/// off the main thread.
+#[tauri::command]
+pub async fn notification_permission() -> CommandResult<NotificationPermission> {
+    blocking(|| Ok(macos_audio::notification_permission().into())).await
 }
 
 /// Whether stopping a recording summarizes the meeting.
@@ -526,6 +575,44 @@ mod tests {
         assert_eq!(
             serde_json::to_value(KeepLoaded::FifteenMinutes).unwrap(),
             serde_json::json!("fifteenMinutes")
+        );
+    }
+
+    #[test]
+    fn a_call_asks_first_until_you_choose_otherwise() {
+        let store = Store::open_in_memory().unwrap();
+        assert_eq!(call_start_in(&store).unwrap(), CallStart::Ask);
+
+        store
+            .set_setting(CALL_START, Some(CallStart::Record.as_setting()))
+            .unwrap();
+
+        assert_eq!(call_start_in(&store).unwrap(), CallStart::Record);
+        assert_eq!(
+            serde_json::to_value(CallStart::Record).unwrap(),
+            serde_json::json!("record")
+        );
+        assert_eq!(
+            serde_json::from_value::<CallStart>(serde_json::json!("ask")).unwrap(),
+            CallStart::Ask
+        );
+    }
+
+    #[test]
+    fn names_notification_permission_for_the_page() {
+        assert_eq!(
+            serde_json::to_value(NotificationPermission::from(
+                MacNotificationPermission::NotAsked
+            ))
+            .unwrap(),
+            serde_json::json!("notAsked")
+        );
+        assert_eq!(
+            serde_json::to_value(NotificationPermission::from(
+                MacNotificationPermission::Denied
+            ))
+            .unwrap(),
+            serde_json::json!("denied")
         );
     }
 }
