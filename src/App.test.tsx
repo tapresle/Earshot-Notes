@@ -2210,6 +2210,53 @@ describe("App", () => {
       expect(backend.state.recordCalls).toBe(false);
     });
 
+    it("asks first by default and saves what a call does, shown only while recording calls is on", async () => {
+      const backend = fakeBackend();
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      const calls = await screen.findByRole("checkbox", { name: "Record calls automatically" });
+      expect(screen.queryByLabelText("When a call starts")).not.toBeInTheDocument();
+
+      await user.click(calls);
+      const start = await screen.findByLabelText("When a call starts");
+      expect(start).toHaveValue("ask");
+      await user.selectOptions(start, "Record right away");
+      await waitFor(() => expect(backend.state.callStart).toBe("record"));
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+
+      await user.click(calls);
+      await waitFor(() => expect(screen.queryByLabelText("When a call starts")).not.toBeInTheDocument());
+    });
+
+    it("warns that calls can't ask while notifications are off, until you record right away", async () => {
+      const backend = fakeBackend();
+      backend.state.recordCalls = true;
+      backend.state.notificationPermission = "denied";
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+
+      expect(await screen.findByText(/Notifications are off for Earshot Notes/)).toBeInTheDocument();
+      await user.selectOptions(screen.getByLabelText("When a call starts"), "Record right away");
+      await waitFor(() => expect(screen.queryByText(/Notifications are off/)).not.toBeInTheDocument());
+    });
+
+    it("checks notification permission again when the window comes back", async () => {
+      const backend = fakeBackend();
+      backend.state.recordCalls = true;
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      await screen.findByLabelText("When a call starts");
+      expect(screen.queryByText(/Notifications are off/)).not.toBeInTheDocument();
+
+      backend.state.notificationPermission = "denied";
+      window.dispatchEvent(new Event("focus"));
+
+      expect(await screen.findByText(/Notifications are off for Earshot Notes/)).toBeInTheDocument();
+    });
+
     it("turns summarizing on stop on and off", async () => {
       const backend = fakeBackend();
       const user = userEvent.setup();

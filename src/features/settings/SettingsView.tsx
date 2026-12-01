@@ -3,12 +3,14 @@ import {
   api,
   errorMessage,
   isCommandError,
+  type CallStart,
   type InputDevice,
   type InstalledModels,
   type KeepLoaded,
   type LaunchAtLogin,
   type InstalledModel as InstalledModelInfo,
   type ModelRecord,
+  type NotificationPermission,
   type Sensitivity,
   type Source,
   type SpeechSensitivity,
@@ -131,12 +133,7 @@ function RecordingSection() {
         read={api.recordNewMeetings}
         write={api.setRecordNewMeetings}
       />
-      <SwitchRow
-        label="Record calls automatically"
-        help="Starts recording when another app, such as Zoom or a browser, uses the microphone for a few seconds, and stops 5 seconds after it lets go. A notification tells you when a recording starts."
-        read={api.recordCalls}
-        write={api.setRecordCalls}
-      />
+      <RecordCallsRows />
       <SwitchRow
         label="Summarize a meeting when I stop recording"
         help="Writes the summary with the local AI model once the last words are transcribed. A meeting that already has a summary keeps it."
@@ -144,6 +141,121 @@ function RecordingSection() {
         write={api.setSummarizeOnStop}
       />
     </section>
+  );
+}
+
+/** The switch for recording calls, and while it's on, what a call does when it starts. */
+function RecordCallsRows() {
+  const [on, setOn] = useState(false);
+  const read = useCallback(async () => {
+    const enabled = await api.recordCalls();
+    setOn(enabled);
+    return enabled;
+  }, []);
+  const write = useCallback(async (enabled: boolean) => {
+    await api.setRecordCalls(enabled);
+    setOn(enabled);
+  }, []);
+
+  return (
+    <>
+      <SwitchRow
+        label="Record calls automatically"
+        help="Notices when another app, such as Zoom or a browser, uses the microphone for a few seconds. A recording stops 5 seconds after the app lets go."
+        read={read}
+        write={write}
+      />
+      {on && <CallStartRow />}
+    </>
+  );
+}
+
+const CALL_START_CHOICES: { value: CallStart; label: string }[] = [
+  { value: "ask", label: "Ask me first" },
+  { value: "record", label: "Record right away" },
+];
+
+function CallStartRow() {
+  const [start, setStart] = useState<CallStart | null>(null);
+  const [permission, setPermission] = useState<NotificationPermission | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    api
+      .callStart()
+      .then(setStart)
+      .catch((e) => setError(errorMessage(e)));
+  }, []);
+
+  // Read again when the window comes back, as after changing it in System Settings.
+  useEffect(() => {
+    let current = true;
+    const check = () => {
+      api
+        .notificationPermission()
+        .then((value) => {
+          if (current) setPermission(value);
+        })
+        .catch(() => {
+          // Only the warning depends on it, so a failed check shows none.
+        });
+    };
+    check();
+    window.addEventListener("focus", check);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", check);
+    };
+  }, []);
+
+  async function choose(value: CallStart) {
+    setSaved(false);
+    setError(null);
+    try {
+      await api.setCallStart(value);
+      setStart(value);
+      setSaved(true);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
+  return (
+    <>
+      {start !== null && (
+        <div className="settings-row">
+          <label htmlFor="call-start">When a call starts</label>
+          <select id="call-start" value={start} onChange={(e) => void choose(e.target.value as CallStart)}>
+            {CALL_START_CHOICES.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <p className="settings-help">
+        Ask me first shows a notification with Record and Not now. With no answer in 15 seconds, the call isn't
+        recorded. Record right away starts recording and shows a notification that it did.
+      </p>
+      {start === "ask" && permission === "denied" && (
+        <p className="field-warning">
+          Notifications are off for Earshot Notes, so calls can't ask and aren't recorded. Turn them on in System
+          Settings &gt; Notifications, or choose Record right away.
+        </p>
+      )}
+      {saved && (
+        <p className="settings-saved" role="status">
+          Saved
+        </p>
+      )}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 
