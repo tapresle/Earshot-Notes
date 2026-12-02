@@ -17,11 +17,10 @@ interface ChatPanelProps {
   state: ChatState;
   model: ModelRecord | null;
   onModelReady: (model: ModelRecord) => void;
-  active: boolean;
   onShowNotes: (passage: string) => void;
 }
 
-export function ChatPanel({ state, model, onModelReady, active, onShowNotes }: ChatPanelProps) {
+export function ChatPanel({ state, model, onModelReady, onShowNotes }: ChatPanelProps) {
   const { loading, loadError, messages, run } = state;
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -40,7 +39,7 @@ export function ChatPanel({ state, model, onModelReady, active, onShowNotes }: C
       </div>
     );
   }
-  if (!model) return active ? <ModelSetup onReady={onModelReady} /> : null;
+  if (!model) return <ModelSetup onReady={onModelReady} />;
 
   const hideCitations: RenderCitation = () => null;
 

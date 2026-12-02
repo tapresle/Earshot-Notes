@@ -16,7 +16,7 @@ const stageText = (stage: SummaryStage): string => {
   }
 };
 
-export function SummaryPanel({ state, active }: { state: SummaryState; active: boolean }) {
+export function SummaryPanel({ state }: { state: SummaryState }) {
   const { loading, loadError, summary, model, run } = state;
 
   if (loading) return <p className="empty-hint">Loading summary…</p>;
@@ -53,7 +53,7 @@ export function SummaryPanel({ state, active }: { state: SummaryState; active: b
         </p>
       )}
       {!model ? (
-        active && <ModelSetup onReady={state.setModel} />
+        <ModelSetup onReady={state.setModel} />
       ) : summary ? (
         <>
           <p className="summary-meta">

@@ -1149,6 +1149,8 @@ describe("App", () => {
   });
 
   describe("summaries", () => {
+    const summaryTab = () => within(screen.getByRole("tabpanel", { name: "Summary" }));
+
     async function openMeeting(title: string) {
       const user = userEvent.setup();
       render(<App />);
@@ -1397,7 +1399,7 @@ describe("App", () => {
       const user = await openMeeting("Sync");
       await user.click(screen.getByRole("tab", { name: "Summary" }));
 
-      expect(await screen.findByText("Recommended")).toBeInTheDocument();
+      expect(await summaryTab().findByText("Recommended")).toBeInTheDocument();
       await user.click(within(screen.getByRole("group", { name: "Qwen3.5 4B" })).getByRole("button", { name: "Download (2.7 GB)" }));
 
       expect(backend.state.downloading).toBe(true);
@@ -1410,7 +1412,7 @@ describe("App", () => {
       expect(screen.getByRole("status")).toHaveTextContent("1.4 GB of 2.7 GB (50%)");
       expect(screen.getByRole("progressbar", { name: "Downloading Qwen3.5 4B" })).toHaveAttribute("value", "1370468944");
       emit("model:download-progress", { modelId: "qwen3.5-4b-q4_k_m", phase: "verifying" });
-      expect(screen.getByText("Verifying the download…")).toBeInTheDocument();
+      expect(summaryTab().getByText("Verifying the download…")).toBeInTheDocument();
 
       emit("model:download-done", { model: testModel() });
 
@@ -1422,9 +1424,9 @@ describe("App", () => {
       const user = await openMeeting("Sync");
       await user.click(screen.getByRole("tab", { name: "Summary" }));
 
-      expect(await screen.findByText("The most detailed summaries. Slower, and uses more memory.")).toBeInTheDocument();
-      expect(screen.getByText("Fast and light, with detailed summaries. A good fit for most meetings.")).toBeInTheDocument();
-      expect(screen.getAllByText("Recommended")).toHaveLength(1);
+      expect(await summaryTab().findByText("The most detailed summaries. Slower, and uses more memory.")).toBeInTheDocument();
+      expect(summaryTab().getByText("Fast and light, with detailed summaries. A good fit for most meetings.")).toBeInTheDocument();
+      expect(summaryTab().getAllByText("Recommended")).toHaveLength(1);
       const qwen = screen.getByRole("group", { name: "Qwen3.5 9B" });
 
       await user.click(within(qwen).getByRole("button", { name: "Download (5.7 GB)" }));
@@ -1494,7 +1496,7 @@ describe("App", () => {
 
       await user.click(screen.getByRole("tab", { name: "Summary" }));
 
-      expect(await screen.findByText(/0.3 GB of 2.7 GB \(10%\)/)).toBeInTheDocument();
+      expect(await summaryTab().findByText(/0.3 GB of 2.7 GB \(10%\)/)).toBeInTheDocument();
     });
   });
 
@@ -1645,21 +1647,49 @@ describe("App", () => {
       expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     });
 
-    it("offers the model setup in the Chat tab, one copy at a time", async () => {
+    it("offers the model setup in the Chat tab", async () => {
       const { user } = await openChat(undefined, false);
 
       expect(await screen.findByRole("heading", { name: "Add a local AI model" })).toBeInTheDocument();
       expect(screen.queryByLabelText("Ask about this meeting")).not.toBeInTheDocument();
-      expect(document.querySelectorAll(".model-setup")).toHaveLength(1);
       await user.click(screen.getByRole("tab", { name: "Summary" }));
       expect(await screen.findByRole("heading", { name: "Add a local AI model" })).toBeInTheDocument();
-      expect(document.querySelectorAll(".model-setup")).toHaveLength(1);
 
       vi.mocked(open).mockResolvedValue("/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf");
       await user.click(await screen.findByRole("button", { name: "Import model file" }));
       expect(await screen.findByText(/No summary yet/)).toBeInTheDocument();
       await user.click(screen.getByRole("tab", { name: "Chat" }));
       expect(await screen.findByLabelText("Ask about this meeting")).toBeInTheDocument();
+    });
+
+    it("shows one download in both the Chat and Summary tabs", async () => {
+      const { backend, user } = await openChat(undefined, false);
+      await user.click(
+        within(await screen.findByRole("group", { name: "Qwen3.5 4B" })).getByRole("button", { name: "Download (2.7 GB)" }),
+      );
+      expect(document.querySelectorAll(".model-setup")).toHaveLength(2);
+      expect(listeners.get("model:download-progress")?.size).toBe(1);
+
+      await user.click(screen.getByRole("tab", { name: "Summary" }));
+      expect(screen.getByRole("status")).toHaveTextContent("0.0 GB of 2.7 GB (0%)");
+      emit("model:download-progress", {
+        modelId: "qwen3.5-4b-q4_k_m",
+        phase: "downloading",
+        received: 1_370_468_944,
+        total: 2_740_937_888,
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("1.4 GB of 2.7 GB (50%)");
+      await user.click(screen.getByRole("tab", { name: "Chat" }));
+      expect(screen.getByRole("status")).toHaveTextContent("1.4 GB of 2.7 GB (50%)");
+
+      backend.state.downloading = false;
+      backend.state.model = testModel();
+      emit("model:download-done", { model: testModel() });
+
+      expect(await screen.findByLabelText("Ask about this meeting")).toBeInTheDocument();
+      await user.click(screen.getByRole("tab", { name: "Summary" }));
+      expect(await screen.findByText(/No summary yet/)).toBeInTheDocument();
+      expect(document.querySelectorAll(".model-setup")).toHaveLength(0);
     });
   });
 
@@ -2509,6 +2539,45 @@ describe("App", () => {
       expect(
         within(await screen.findByRole("group", { name: "Qwen3.5 4B" })).getByRole("button", { name: "Download (2.7 GB)" }),
       ).toBeInTheDocument();
+    });
+
+    it("shows a model as installed once its download finishes", async () => {
+      const backend = fakeBackend([seedMeeting(1, "Sync")]);
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      const card = await screen.findByRole("group", { name: "Qwen3.5 4B" });
+      await user.click(within(card).getByRole("button", { name: "Download (2.7 GB)" }));
+      expect(within(card).getByRole("status")).toHaveTextContent("0.0 GB of 2.7 GB (0%)");
+
+      const downloaded = { ...testModel(), source: "download" as const };
+      backend.state.downloading = false;
+      backend.state.installed = [downloaded];
+      backend.state.model = downloaded;
+      emit("model:download-done", { model: downloaded });
+
+      expect(await screen.findByRole("radio", { name: /Qwen3.5 4B/ })).toBeChecked();
+      await waitFor(() =>
+        expect(within(screen.getByRole("group", { name: "Qwen3.5 4B" })).getByText("Installed")).toBeInTheDocument(),
+      );
+    });
+
+    it("shows an imported model as installed", async () => {
+      const backend = fakeBackend([seedMeeting(1, "Sync")]);
+      vi.mocked(open).mockResolvedValue("/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf");
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      expect(
+        within(await screen.findByRole("group", { name: "Qwen3.5 4B" })).getByRole("button", { name: "Download (2.7 GB)" }),
+      ).toBeInTheDocument();
+      backend.state.installed = [testModel("/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf")];
+
+      await user.click(screen.getByRole("button", { name: "Import model file" }));
+
+      await waitFor(() =>
+        expect(within(screen.getByRole("group", { name: "Qwen3.5 4B" })).getByText("Installed")).toBeInTheDocument(),
+      );
     });
 
     it("treats a model that's already gone as removed", async () => {

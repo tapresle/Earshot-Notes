@@ -1,61 +1,21 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { api, errorMessage, type AvailableModel, type ModelRecord } from "../../lib/api";
 import { ModelOrigin } from "./ModelOrigin";
+import { useModelDownloads } from "./modelDownloads";
 
 function gigabytes(bytes: number): string {
   return `${(bytes / 1e9).toFixed(1)} GB`;
 }
 
 export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void }) {
-  const [models, setModels] = useState<AvailableModel[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { models, loadError, error: downloadError, refresh, download, cancel, onReady: onDownloadReady } =
+    useModelDownloads();
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
-  const refresh = useCallback(() => {
-    api
-      .availableModels()
-      .then((list) => {
-        setModels(list);
-        setLoadError(null);
-      })
-      .catch((e) => setLoadError(errorMessage(e)));
-  }, []);
-
   useEffect(refresh, [refresh]);
 
-  useEffect(() => {
-    const update = (id: string, change: (model: AvailableModel) => AvailableModel) =>
-      setModels((list) => list?.map((m) => (m.id === id ? change(m) : m)) ?? list);
-    const subscriptions = [
-      api.onDownloadProgress(({ modelId, ...download }) => update(modelId, (m) => ({ ...m, download }))),
-      api.onDownloadDone(({ model }) => onReady(model)),
-      api.onDownloadFailed(({ modelId, message, cancelled }) => {
-        if (!cancelled) setError(`${message.charAt(0).toUpperCase()}${message.slice(1)}.`);
-        refresh();
-        update(modelId, (m) => ({ ...m, download: null }));
-      }),
-    ];
-    return () => {
-      for (const subscription of subscriptions) subscription.then((stop) => stop()).catch(() => {});
-    };
-  }, [onReady, refresh]);
-
-  async function download(model: AvailableModel) {
-    setError(null);
-    try {
-      await api.downloadModel(model.id);
-      setModels((list) =>
-        list?.map((m) =>
-          m.id === model.id
-            ? { ...m, download: { phase: "downloading", received: m.partialBytes, total: m.sizeBytes } }
-            : m,
-        ) ?? list,
-      );
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }
+  useEffect(() => onDownloadReady(onReady), [onDownloadReady, onReady]);
 
   async function importFile() {
     setError(null);
@@ -64,6 +24,7 @@ export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void 
       if (!path) return;
       setImporting(true);
       onReady(await api.importModel(path));
+      refresh();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -87,14 +48,22 @@ export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void 
         <ModelCard
           key={model.id}
           model={model}
-          onDownload={() => void download(model)}
-          onCancel={() => void api.cancelDownload().catch((e) => setError(errorMessage(e)))}
+          onDownload={() => {
+            setError(null);
+            void download(model);
+          }}
+          onCancel={cancel}
           onError={setError}
         />
       ))}
       {error && (
         <p className="field-error" role="alert">
           {error}
+        </p>
+      )}
+      {downloadError && (
+        <p className="field-error" role="alert">
+          {downloadError}
         </p>
       )}
       <p className="model-import">

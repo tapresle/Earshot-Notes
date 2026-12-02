@@ -21,6 +21,7 @@ import { ExportAllButton } from "../export/ExportBar";
 import { ModelOrigin } from "../models/ModelOrigin";
 import { Markdown } from "../summary/Markdown";
 import { ModelSetup } from "../models/ModelSetup";
+import { useModelDownloads } from "../models/modelDownloads";
 import { missingTerms, SOFTWARE_TERMS } from "./softwareTerms";
 import { SummariesSection } from "./SummariesSection";
 import { TranscriptionSection } from "./TranscriptionSection";
@@ -615,6 +616,7 @@ function gigabytes(bytes: number): string {
 function LocalModelSection() {
   const [installed, setInstalled] = useState<InstalledModels | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { refresh: refreshAvailable } = useModelDownloads();
 
   const load = useCallback(() => {
     api
@@ -647,7 +649,10 @@ function LocalModelSection() {
               model={model}
               selected={installed.selectedId === model.id}
               onSelect={() => void select(model)}
-              onRemoved={load}
+              onRemoved={() => {
+                load();
+                refreshAvailable();
+              }}
               onError={setError}
             />
           ))}
@@ -659,7 +664,7 @@ function LocalModelSection() {
         </p>
       )}
       {installed && installed.models.length > 0 && <KeepLoadedRow />}
-      <ModelSetup key={installed?.models.map((m) => m.id).join() ?? ""} onReady={load} />
+      <ModelSetup onReady={load} />
     </section>
   );
 }
