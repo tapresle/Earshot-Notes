@@ -245,6 +245,12 @@ function CallStartRow() {
           Settings &gt; Notifications, or choose Record right away.
         </p>
       )}
+      {start === "ask" && permission === "notAsked" && (
+        <p className="field-warning">
+          Earshot Notes hasn't been allowed to show notifications yet, so calls can't ask and aren't recorded. Allow
+          them when macOS asks, or in System Settings &gt; Notifications.
+        </p>
+      )}
       {saved && (
         <p className="settings-saved" role="status">
           Saved
