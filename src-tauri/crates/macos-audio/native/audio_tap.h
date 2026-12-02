@@ -74,10 +74,11 @@ void gc_mic_users_unwatch(void *handle);
 // without waiting for the answer. Does nothing outside an app bundle.
 void gc_notifications_request(void);
 
-// Shows a notification with this UTF-8 title and body. macOS drops it when
-// notifications are off for the app. Returns 1 if it was handed to macOS, or
-// 0 outside an app bundle, where notifications aren't available.
-int32_t gc_notification_post(const char *title, const char *body);
+// Shows a notification with this UTF-8 title and body, and waits up to 2
+// seconds for macOS to accept it. Returns 1 once accepted, 0 outside an app
+// bundle, where notifications aren't available, or -1 with macOS's reason in
+// `error`. Accepted isn't shown: settings or Focus can still hide it.
+int32_t gc_notification_post(const char *title, const char *body, char *error, size_t error_len);
 
 // Called with a question's UTF-8 identifier and 1 for Record or 0 for Not now.
 // Clicking the notification itself or closing it calls nothing.
@@ -88,8 +89,14 @@ typedef void (*gc_notification_answer_callback)(const char *identifier, int32_t 
 void gc_notifications_on_answer(gc_notification_answer_callback callback);
 
 // Shows a notification with Record and Not now buttons, under this UTF-8
-// identifier. Returns 1 if it was handed to macOS, or 0 outside an app bundle.
-int32_t gc_notification_ask(const char *identifier, const char *title, const char *body);
+// identifier. Returns as `gc_notification_post` does.
+int32_t gc_notification_ask(const char *identifier, const char *title, const char *body,
+                            char *error, size_t error_len);
+
+// Writes a one-line description of the app's notification settings, such as
+// its permission and alert style, into `description`. Returns 1, or 0 outside
+// an app bundle or when macOS didn't answer within 2 seconds.
+int32_t gc_notifications_describe(char *description, size_t description_len);
 
 // Removes the notification with this UTF-8 identifier, shown or not yet shown.
 void gc_notification_remove(const char *identifier);

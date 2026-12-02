@@ -554,33 +554,101 @@ void gc_notifications_request(void) {
                                           }];
 }
 
-int32_t gc_notification_post(const char *title, const char *body) {
+// Hands a notification to macOS and waits up to 2 seconds for it to accept.
+// Returns 1 once accepted, 0 outside an app bundle, or -1 with macOS's reason
+// in `error`.
+static int32_t post(NSString *identifier, const char *title, const char *body,
+                    NSString *category, char *error, size_t error_len) {
     UNUserNotificationCenter *center = notification_center();
     if (!center) return 0;
     UNMutableNotificationContent *content = [UNMutableNotificationContent new];
     content.title = [NSString stringWithUTF8String:title] ?: @"";
     content.body = [NSString stringWithUTF8String:body] ?: @"";
-    UNNotificationRequest *request =
-        [UNNotificationRequest requestWithIdentifier:[NSUUID UUID].UUIDString
-                                             content:content
-                                             trigger:nil];
-    [center addNotificationRequest:request withCompletionHandler:nil];
+    if (category) content.categoryIdentifier = category;
+    UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:identifier
+                                                                          content:content
+                                                                          trigger:nil];
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    __block NSString *failure = nil;
+    [center addNotificationRequest:request
+             withCompletionHandler:^(NSError *refused) {
+                 if (refused) {
+                     failure = [NSString stringWithFormat:@"%@ (%@ %ld)", refused.localizedDescription,
+                                                          refused.domain, (long)refused.code];
+                 }
+                 dispatch_semaphore_signal(done);
+             }];
+    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) != 0) {
+        if (error && error_len) strlcpy(error, "macOS didn't accept it within 2 seconds", error_len);
+        return -1;
+    }
+    if (failure) {
+        if (error && error_len) strlcpy(error, failure.UTF8String ?: "", error_len);
+        return -1;
+    }
     return 1;
 }
 
-int32_t gc_notification_ask(const char *identifier, const char *title, const char *body) {
-    UNUserNotificationCenter *center = notification_center();
-    NSString *ident = [NSString stringWithUTF8String:identifier];
-    if (!center || ident.length == 0) return 0;
-    UNMutableNotificationContent *content = [UNMutableNotificationContent new];
-    content.title = [NSString stringWithUTF8String:title] ?: @"";
-    content.body = [NSString stringWithUTF8String:body] ?: @"";
-    content.categoryIdentifier = kAskCategory;
-    UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:ident
-                                                                          content:content
-                                                                          trigger:nil];
-    [center addNotificationRequest:request withCompletionHandler:nil];
-    return 1;
+int32_t gc_notification_post(const char *title, const char *body, char *error, size_t error_len) {
+    @autoreleasepool {
+        return post([NSUUID UUID].UUIDString, title, body, nil, error, error_len);
+    }
+}
+
+int32_t gc_notification_ask(const char *identifier, const char *title, const char *body,
+                            char *error, size_t error_len) {
+    @autoreleasepool {
+        NSString *ident = [NSString stringWithUTF8String:identifier];
+        if (ident.length == 0) {
+            if (error && error_len) strlcpy(error, "the question has no identifier", error_len);
+            return -1;
+        }
+        return post(ident, title, body, kAskCategory, error, error_len);
+    }
+}
+
+static NSString *setting_name(UNNotificationSetting setting) {
+    switch (setting) {
+        case UNNotificationSettingEnabled: return @"on";
+        case UNNotificationSettingDisabled: return @"off";
+        default: return @"unsupported";
+    }
+}
+
+int32_t gc_notifications_describe(char *description, size_t description_len) {
+    @autoreleasepool {
+        UNUserNotificationCenter *center = notification_center();
+        if (!center) return 0;
+        dispatch_semaphore_t done = dispatch_semaphore_create(0);
+        __block NSString *text = nil;
+        [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *s) {
+            NSString *authorization;
+            switch (s.authorizationStatus) {
+                case UNAuthorizationStatusNotDetermined: authorization = @"not asked"; break;
+                case UNAuthorizationStatusDenied: authorization = @"denied"; break;
+                case UNAuthorizationStatusAuthorized: authorization = @"allowed"; break;
+                case UNAuthorizationStatusProvisional: authorization = @"provisional"; break;
+                default: authorization = @"other"; break;
+            }
+            NSString *style;
+            switch (s.alertStyle) {
+                case UNAlertStyleBanner: style = @"banners"; break;
+                case UNAlertStyleAlert: style = @"alerts"; break;
+                default: style = @"none"; break;
+            }
+            text = [NSString stringWithFormat:@"permission %@, style %@, alerts %@, "
+                                              @"Notification Center %@, lock screen %@",
+                                              authorization, style, setting_name(s.alertSetting),
+                                              setting_name(s.notificationCenterSetting),
+                                              setting_name(s.lockScreenSetting)];
+            dispatch_semaphore_signal(done);
+        }];
+        if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) != 0) {
+            return 0;
+        }
+        strlcpy(description, text.UTF8String ?: "", description_len);
+        return 1;
+    }
 }
 
 void gc_notification_remove(const char *identifier) {

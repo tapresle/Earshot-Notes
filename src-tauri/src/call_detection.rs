@@ -216,13 +216,18 @@ pub struct Follow {
     detector: Detector,
     ask_for: Duration,
     asking: Option<Asking>,
+    ids: String,
     asked: u64,
 }
 
 impl Follow {
-    pub fn new(detector: Detector) -> Self {
+    /// Questions are identified as `{ids}-1`, `{ids}-2`, and so on. Pass an
+    /// `ids` prefix that no earlier watch used, so a question never reuses
+    /// the identifier of one macOS still shows or remembers.
+    pub fn new(detector: Detector, ids: impl Into<String>) -> Self {
         Self {
             detector,
+            ids: ids.into(),
             ask_for: ASK_FOR,
             asking: None,
             asked: 0,
@@ -303,7 +308,8 @@ impl Follow {
 
     fn ask(&mut self, app_name: &str, now: Instant, calls: &impl Calls) {
         self.asked += 1;
-        let id = format!("earshot-call-{}", self.asked);
+        let id = format!("{}-{}", self.ids, self.asked);
+        log::info!("asking whether to record the call in {app_name} as {id}");
         if !calls.ask(&id, app_name) {
             log::info!(
                 "couldn't ask whether to record the call in {app_name}, so it isn't recorded"
@@ -502,8 +508,13 @@ pub fn watch(app: &AppHandle) -> Result<Box<dyn Send>, String> {
         _runner: Runner,
     }
     let detector = Detector::new(std::process::id() as i32, app.config().identifier.clone());
+    // Unique across launches and watches, so macOS never sees an identifier twice.
+    let started = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
     let runner = Runner::spawn(
-        Follow::new(detector),
+        Follow::new(detector, format!("earshot-call-{started}")),
         Box::new(macos_audio::mic_users),
         AppCalls(app.clone()),
     )
@@ -542,8 +553,8 @@ impl Calls for AppCalls {
 
     fn notify_started(&self, app_name: &str) {
         let (title, body) = started_notification(app_name);
-        if !macos_audio::notify(&title, &body) {
-            log::info!("notifications aren't available, so the call's recording started silently");
+        if let Err(error) = macos_audio::notify(&title, &body) {
+            log::warn!("the call's recording started without a notification: {error}");
         }
     }
 
@@ -558,8 +569,17 @@ impl Calls for AppCalls {
     }
 
     fn ask(&self, id: &str, app_name: &str) -> bool {
+        let settings =
+            macos_audio::notification_settings().unwrap_or_else(|| "macOS didn't say".to_owned());
+        log::info!("notification settings when asking {id}: {settings}");
         let (title, body) = ask_notification(app_name);
-        macos_audio::ask(id, &title, &body)
+        match macos_audio::ask(id, &title, &body) {
+            Ok(()) => true,
+            Err(error) => {
+                log::warn!("couldn't ask {id}: {error}");
+                false
+            }
+        }
     }
 
     fn withdraw(&self, id: &str) {
@@ -884,7 +904,7 @@ mod tests {
         fn new(calls: FakeCalls) -> Self {
             Self {
                 start: Instant::now(),
-                follow: Follow::new(Detector::new(OWN_PID, OWN_BUNDLE)),
+                follow: Follow::new(Detector::new(OWN_PID, OWN_BUNDLE), "earshot-call"),
                 calls,
             }
         }
@@ -1069,6 +1089,19 @@ mod tests {
     }
 
     #[test]
+    fn numbers_questions_under_the_prefix_it_was_given() {
+        let calls = FakeCalls::starting_as(CallStart::Ask);
+        let mut follow = Follow::new(
+            Detector::new(OWN_PID, OWN_BUNDLE),
+            "earshot-call-1764700000000",
+        );
+        let start = Instant::now();
+        follow.update(&[zoom()], start, &calls);
+        follow.update(&[zoom()], start + secs(3.0), &calls);
+        assert_eq!(calls.events(), ["ask earshot-call-1764700000000-1 Zoom"]);
+    }
+
+    #[test]
     fn finishing_takes_back_an_open_question() {
         let mut script = Script::asked_about_zoom();
         script.follow.finish(&script.calls);
@@ -1099,7 +1132,7 @@ mod tests {
         let listed = Arc::clone(&users);
         let detector = Detector::new(OWN_PID, OWN_BUNDLE).with_timing(secs(0.03), secs(0.06));
         let runner = Runner::spawn(
-            Follow::new(detector).with_ask_for(secs(ask_for)),
+            Follow::new(detector, "earshot-call").with_ask_for(secs(ask_for)),
             Box::new(move || Ok(listed.lock().unwrap().clone())),
             calls.clone(),
         )

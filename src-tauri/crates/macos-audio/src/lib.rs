@@ -154,11 +154,48 @@ pub fn request_notifications() {
     imp::request_notifications()
 }
 
-/// Shows a notification. macOS drops it when notifications are off for the
-/// app. Returns false when notifications aren't available, as outside an app
-/// bundle.
-pub fn notify(title: &str, body: &str) -> bool {
+/// Why macOS didn't take a notification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotifyError {
+    /// Outside an app bundle, where notifications aren't available.
+    Unavailable,
+    /// macOS refused it, or didn't answer in time, for this reason.
+    Refused(String),
+}
+
+impl std::fmt::Display for NotifyError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NotifyError::Unavailable => {
+                f.write_str("notifications aren't available outside an app bundle")
+            }
+            NotifyError::Refused(reason) => write!(f, "macOS refused the notification: {reason}"),
+        }
+    }
+}
+
+impl NotifyError {
+    /// Decodes a native result: 1 accepted, 0 unavailable, else refused.
+    fn check(code: i32, reason: String) -> Result<(), Self> {
+        match code {
+            1 => Ok(()),
+            0 => Err(NotifyError::Unavailable),
+            _ => Err(NotifyError::Refused(reason)),
+        }
+    }
+}
+
+/// Shows a notification, waiting up to 2 seconds for macOS to accept it.
+/// Accepted isn't the same as shown: macOS settings or Focus can still hide it.
+pub fn notify(title: &str, body: &str) -> Result<(), NotifyError> {
     imp::notify(&c_text(title), &c_text(body))
+}
+
+/// A one-line description of the app's notification settings, such as its
+/// permission and alert style, or `None` when macOS can't say, as outside an
+/// app bundle. Waits up to 2 seconds, so don't call it on the main thread.
+pub fn notification_settings() -> Option<String> {
+    imp::notification_settings()
 }
 
 /// Whether the app may show notifications.
@@ -189,10 +226,9 @@ pub fn notification_permission() -> NotificationPermission {
 }
 
 /// Shows a notification with **Record** and **Not now** buttons under this
-/// identifier; [`NotificationAnswers`] receives the answer. macOS drops it when
-/// notifications are off for the app. Returns false when notifications aren't
-/// available, as outside an app bundle.
-pub fn ask(id: &str, title: &str, body: &str) -> bool {
+/// identifier; [`NotificationAnswers`] receives the answer. Waits for macOS to
+/// accept it, as [`notify`] does.
+pub fn ask(id: &str, title: &str, body: &str) -> Result<(), NotifyError> {
     imp::ask(&c_text(id), &c_text(title), &c_text(body))
 }
 
@@ -391,13 +427,21 @@ mod imp {
         ) -> *mut c_void;
         fn gc_mic_users_unwatch(handle: *mut c_void);
         fn gc_notifications_request();
-        fn gc_notification_post(title: *const c_char, body: *const c_char) -> i32;
+        fn gc_notification_post(
+            title: *const c_char,
+            body: *const c_char,
+            error: *mut c_char,
+            error_len: usize,
+        ) -> i32;
         fn gc_notifications_on_answer(callback: unsafe extern "C" fn(*const c_char, i32));
         fn gc_notification_ask(
             identifier: *const c_char,
             title: *const c_char,
             body: *const c_char,
+            error: *mut c_char,
+            error_len: usize,
         ) -> i32;
+        fn gc_notifications_describe(description: *mut c_char, description_len: usize) -> i32;
         fn gc_notification_remove(identifier: *const c_char);
         fn gc_notifications_status() -> i32;
         fn gc_set_app_icon(image: *const u8, len: usize) -> i32;
@@ -565,8 +609,24 @@ mod imp {
         unsafe { gc_notifications_request() }
     }
 
-    pub fn notify(title: &std::ffi::CStr, body: &std::ffi::CStr) -> bool {
-        unsafe { gc_notification_post(title.as_ptr(), body.as_ptr()) == 1 }
+    pub fn notify(title: &std::ffi::CStr, body: &std::ffi::CStr) -> Result<(), NotifyError> {
+        let mut error = [0 as c_char; 512];
+        let code = unsafe {
+            gc_notification_post(
+                title.as_ptr(),
+                body.as_ptr(),
+                error.as_mut_ptr(),
+                error.len(),
+            )
+        };
+        NotifyError::check(code, text(&error))
+    }
+
+    pub fn notification_settings() -> Option<String> {
+        let mut description = [0 as c_char; 512];
+        let code =
+            unsafe { gc_notifications_describe(description.as_mut_ptr(), description.len()) };
+        (code == 1).then(|| text(&description))
     }
 
     unsafe extern "C" fn answer_trampoline(identifier: *const c_char, record: i32) {
@@ -583,8 +643,22 @@ mod imp {
         REGISTERED.call_once(|| unsafe { gc_notifications_on_answer(answer_trampoline) });
     }
 
-    pub fn ask(id: &std::ffi::CStr, title: &std::ffi::CStr, body: &std::ffi::CStr) -> bool {
-        unsafe { gc_notification_ask(id.as_ptr(), title.as_ptr(), body.as_ptr()) == 1 }
+    pub fn ask(
+        id: &std::ffi::CStr,
+        title: &std::ffi::CStr,
+        body: &std::ffi::CStr,
+    ) -> Result<(), NotifyError> {
+        let mut error = [0 as c_char; 512];
+        let code = unsafe {
+            gc_notification_ask(
+                id.as_ptr(),
+                title.as_ptr(),
+                body.as_ptr(),
+                error.as_mut_ptr(),
+                error.len(),
+            )
+        };
+        NotifyError::check(code, text(&error))
     }
 
     pub fn remove_notification(id: &std::ffi::CStr) {
@@ -683,14 +757,22 @@ mod imp {
 
     pub fn request_notifications() {}
 
-    pub fn notify(_title: &std::ffi::CStr, _body: &std::ffi::CStr) -> bool {
-        false
+    pub fn notify(_title: &std::ffi::CStr, _body: &std::ffi::CStr) -> Result<(), NotifyError> {
+        Err(NotifyError::Unavailable)
+    }
+
+    pub fn notification_settings() -> Option<String> {
+        None
     }
 
     pub fn receive_answers() {}
 
-    pub fn ask(_id: &std::ffi::CStr, _title: &std::ffi::CStr, _body: &std::ffi::CStr) -> bool {
-        false
+    pub fn ask(
+        _id: &std::ffi::CStr,
+        _title: &std::ffi::CStr,
+        _body: &std::ffi::CStr,
+    ) -> Result<(), NotifyError> {
+        Err(NotifyError::Unavailable)
     }
 
     pub fn remove_notification(_id: &std::ffi::CStr) {}
@@ -784,7 +866,11 @@ mod tests {
         // A test binary isn't an app bundle, where the notification center
         // would abort the process.
         request_notifications();
-        assert!(!notify("Recording Zoom call", "body"));
+        assert_eq!(
+            notify("Recording Zoom call", "body"),
+            Err(NotifyError::Unavailable)
+        );
+        assert_eq!(notification_settings(), None);
     }
 
     /// A running copy of `sleep` at `relative` inside a fresh folder, killed
@@ -848,11 +934,32 @@ mod tests {
 
     #[test]
     fn asks_nothing_outside_an_app_bundle_instead_of_crashing() {
-        assert!(!ask("call-1", "Record this Zoom call?", "body"));
+        assert_eq!(
+            ask("call-1", "Record this Zoom call?", "body"),
+            Err(NotifyError::Unavailable)
+        );
         remove_notification("call-1");
         assert_eq!(
             notification_permission(),
             NotificationPermission::Unavailable
+        );
+    }
+
+    #[test]
+    fn decodes_whether_macos_took_a_notification() {
+        assert_eq!(NotifyError::check(1, String::new()), Ok(()));
+        assert_eq!(
+            NotifyError::check(0, String::new()),
+            Err(NotifyError::Unavailable)
+        );
+        let refused = NotifyError::check(-1, "Notifications are not allowed".into());
+        assert_eq!(
+            refused,
+            Err(NotifyError::Refused("Notifications are not allowed".into()))
+        );
+        assert_eq!(
+            refused.unwrap_err().to_string(),
+            "macOS refused the notification: Notifications are not allowed"
         );
     }
 
