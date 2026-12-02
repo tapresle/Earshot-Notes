@@ -22,7 +22,7 @@ describe("findComments", () => {
 
   it("skips comment markers inside Rust strings, raw strings, and char literals", () => {
     const source = [
-      'let url = "https://example.com"; let raw = r#"// not "quoted" here"#;',
+      'let url = "https://example.com"; let raw = r#"say "// hi"#;',
       "let slash = '/'; fn f<'a>(x: &'a str) {}",
       "let quote = '\"'; let star = \"/* no */\";",
     ].join("\n");
@@ -39,16 +39,20 @@ describe("findComments", () => {
     expect(texts("src/a.ts", source)).toEqual([]);
   });
 
+  it("finds a comment after a regular expression that holds a quote", () => {
+    expect(texts("src/a.ts", "const quote = /\"/; // Real.")).toEqual(["// Real."]);
+  });
+
   it("finds JSX comments", () => {
     expect(texts("src/A.tsx", "<div>{/* Hidden. */}</div>")).toEqual(["/* Hidden. */"]);
   });
 
   it("treats only block comments as comments in CSS", () => {
-    expect(texts("src/a.css", 'a { background: url("//cdn"); } /* Note. */')).toEqual(["/* Note. */"]);
+    expect(texts("src/a.css", 'a { background: url(//cdn.example/a.png); } /* Note. */')).toEqual(["/* Note. */"]);
   });
 
-  it("finds hash comments, skipping shebangs, quoted hashes, and shell length expansions", () => {
-    const source = ['#!/bin/bash', '# Comment.', 'echo "#not" ${#items} # Trailing.', "x='#no'"].join("\n");
+  it("finds hash comments, skipping shebangs, quoted hashes, and hashes inside words", () => {
+    const source = ['#!/bin/bash', '# Comment.', 'echo "a #not" ${#items} # Trailing.', "x='#no'"].join("\n");
     expect(texts("scripts/a.sh", source)).toEqual(["# Comment.", "# Trailing."]);
   });
 

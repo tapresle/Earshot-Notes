@@ -90,7 +90,7 @@ function slashComments(source: string, ext: string): Span[] {
   return spans;
 }
 
-function hashComments(source: string, ext: string): Span[] {
+function hashComments(source: string): Span[] {
   const spans: Span[] = [];
   let lineStart = 0;
   for (const line of source.split("\n")) {
@@ -104,7 +104,7 @@ function hashComments(source: string, ext: string): Span[] {
         quote = char;
       } else if (char === "#" && (column === 0 || /[ \t]/.test(line[column - 1]))) {
         const shebang = lineStart === 0 && line.startsWith("#!");
-        if (!shebang && !(ext === "sh" && line[column - 1] === "$")) {
+        if (!shebang) {
           spans.push({ start: lineStart + column, end: lineStart + line.length });
         }
         break;
@@ -133,7 +133,7 @@ function htmlComments(source: string): Span[] {
 export function findComments(file: string, source: string): Comment[] {
   const ext = extension(file);
   const spans =
-    ext === "html" ? htmlComments(source) : HASH_LANGUAGES.has(ext) ? hashComments(source, ext) : slashComments(source, ext);
+    ext === "html" ? htmlComments(source) : HASH_LANGUAGES.has(ext) ? hashComments(source) : slashComments(source, ext);
   return spans.map(({ start, end }) => ({
     file,
     line: source.slice(0, start).split("\n").length,
