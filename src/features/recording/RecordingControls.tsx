@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { api, errorMessage, type Source, type SourceProblem } from "../../lib/api";
 import { CONSENT_NOTICE } from "./consent";
+import { startRecording, type StartOutcome } from "./startRecording";
 
 interface RecordingControlsProps {
   meetingId: number;
@@ -8,15 +9,6 @@ interface RecordingControlsProps {
   onRecordingChange: (meetingId: number | null) => void;
   start?: Promise<StartOutcome>;
   onStartShown?: () => void;
-}
-
-export type StartOutcome = { ok: true; problems: SourceProblem[] } | { ok: false; error: string };
-
-export function startRecording(meetingId: number): Promise<StartOutcome> {
-  return api.startRecording(meetingId).then(
-    (report) => ({ ok: true, problems: report.unavailable }),
-    (error: unknown) => ({ ok: false, error: errorMessage(error) }),
-  );
 }
 
 const sourceName: Record<Source, string> = {

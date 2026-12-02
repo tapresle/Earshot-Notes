@@ -10,7 +10,7 @@ import { MeetingView } from "./features/meetings/MeetingView";
 import { TranscriptPanel } from "./features/transcript/TranscriptPanel";
 import { ExportSelectionBar, SaveStatusText, useFolderExport, useMeetingExport } from "./features/export/ExportBar";
 import { DeleteMeetingDialog, type DeleteMeetingDialogHandle } from "./features/meetings/DeleteMeetingDialog";
-import { startRecording, type StartOutcome } from "./features/recording/RecordingControls";
+import { startRecording, type StartOutcome } from "./features/recording/startRecording";
 import { SettingsView } from "./features/settings/SettingsView";
 import { SetupChecklist } from "./features/setup/SetupChecklist";
 import { select, type Selection } from "./features/meetings/selection";

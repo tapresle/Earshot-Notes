@@ -5,7 +5,8 @@ import { ChatPanel } from "../chat/ChatPanel";
 import { useChat } from "../chat/useChat";
 import { Notepad, type NotepadHandle } from "../notepad/Notepad";
 import { ExportMeetingButton } from "../export/ExportBar";
-import { RecordingControls, type StartOutcome } from "../recording/RecordingControls";
+import { RecordingControls } from "../recording/RecordingControls";
+import type { StartOutcome } from "../recording/startRecording";
 import { SummarizeButton, SummaryPanel } from "../summary/SummaryPanel";
 import { useSummary } from "../summary/useSummary";
 
