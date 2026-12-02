@@ -182,10 +182,10 @@ fn write_new(path: &Path, contents: &str) -> io::Result<PathBuf> {
     Err(io::Error::other("too many files with the same name"))
 }
 
-fn local(ms: i64, tz: &TimeZone) -> jiff::Zoned {
+fn local(ms: i64, tz: &TimeZone) -> jiff::ZonedDateTime {
     Timestamp::from_millisecond(ms)
         .unwrap_or(Timestamp::UNIX_EPOCH)
-        .to_zoned(tz.clone())
+        .to_zoned_datetime(tz.clone())
 }
 
 /// `hh:mm:ss` from a meeting offset.

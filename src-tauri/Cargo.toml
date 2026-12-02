@@ -37,7 +37,7 @@ minijinja-contrib = { version = "3", features = ["pycompat"] }
 sha2 = "0.11.0"
 tauri-plugin-dialog = "2"
 ureq = "3"
-jiff = "0.2.37"
+jiff = "1.0.3"
 log = "0.4"
 tauri-plugin-log = "2"
 hound = "3"
