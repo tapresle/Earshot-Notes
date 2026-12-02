@@ -52,6 +52,11 @@ typedef struct {
     char name[128];
 } gc_mic_user;
 
+// Writes the app to name this process by into `name` as UTF-8, or an empty
+// string when there's none. A helper inside another app is named after the
+// outer app.
+void gc_process_app_name(int32_t pid, char *name, size_t name_len);
+
 // Fills `users` with up to `max` processes using microphone input now, and
 // returns how many it wrote, or -1 with a message in `error`.
 int32_t gc_mic_users(gc_mic_user *users, size_t max, char *error, size_t error_len);

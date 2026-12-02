@@ -114,6 +114,13 @@ pub fn mic_users() -> Result<Vec<MicUser>, String> {
     imp::mic_users()
 }
 
+/// The app to name a process by, such as "Zoom", or empty when there's none.
+/// A helper inside another app, such as a browser's audio service, is named
+/// after that app.
+pub fn process_app_name(pid: i32) -> String {
+    imp::process_app_name(pid)
+}
+
 /// Watches which processes use microphone input. Dropping it stops watching;
 /// after drop returns, the callback has finished its last call.
 pub struct MicUsersWatcher {
@@ -375,6 +382,7 @@ mod imp {
             error: *mut c_char,
             error_len: usize,
         ) -> i32;
+        fn gc_process_app_name(pid: i32, name: *mut c_char, name_len: usize);
         fn gc_mic_users_watch(
             callback: unsafe extern "C" fn(*mut c_void),
             context: *mut c_void,
@@ -500,6 +508,12 @@ mod imp {
         unsafe { std::ffi::CStr::from_ptr(raw.as_ptr()) }
             .to_string_lossy()
             .into_owned()
+    }
+
+    pub fn process_app_name(pid: i32) -> String {
+        let mut name = [0 as c_char; 128];
+        unsafe { gc_process_app_name(pid, name.as_mut_ptr(), name.len()) };
+        text(&name)
     }
 
     pub fn mic_users() -> Result<Vec<MicUser>, String> {
@@ -653,6 +667,10 @@ mod imp {
 
     pub fn unwatch(_handle: *mut c_void) {}
 
+    pub fn process_app_name(_pid: i32) -> String {
+        String::new()
+    }
+
     pub fn mic_users() -> Result<Vec<MicUser>, String> {
         Err("listing the apps using the microphone isn't supported on this platform yet".into())
     }
@@ -767,6 +785,65 @@ mod tests {
         // would abort the process.
         request_notifications();
         assert!(!notify("Recording Zoom call", "body"));
+    }
+
+    /// A running copy of `sleep` at `relative` inside a fresh folder, killed
+    /// and removed on drop.
+    struct FakeProcess {
+        root: std::path::PathBuf,
+        child: std::process::Child,
+    }
+
+    impl FakeProcess {
+        fn start(relative: &str) -> Self {
+            static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let root = std::env::temp_dir().join(format!(
+                "macos-audio-test-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            ));
+            let executable = root.join(relative);
+            std::fs::create_dir_all(executable.parent().unwrap()).unwrap();
+            std::fs::copy("/bin/sleep", &executable).unwrap();
+            let child = std::process::Command::new(&executable)
+                .arg("30")
+                .spawn()
+                .unwrap();
+            Self { root, child }
+        }
+
+        fn pid(&self) -> i32 {
+            self.child.id() as i32
+        }
+    }
+
+    impl Drop for FakeProcess {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    #[test]
+    fn names_a_helper_after_the_app_it_is_bundled_in() {
+        // Electron and Chromium start helpers like this directly, so Launch
+        // Services doesn't know them as apps.
+        let helper = FakeProcess::start(
+            "Fake.app/Contents/Frameworks/Fake Helper.app/Contents/MacOS/Fake Helper",
+        );
+        assert_eq!(process_app_name(helper.pid()), "Fake");
+    }
+
+    #[test]
+    fn names_a_process_outside_any_app_after_its_executable() {
+        let tool = FakeProcess::start("bin/fake-tool");
+        assert_eq!(process_app_name(tool.pid()), "fake-tool");
+    }
+
+    #[test]
+    fn names_a_process_that_is_gone_as_nothing() {
+        assert_eq!(process_app_name(i32::MAX), "");
     }
 
     #[test]

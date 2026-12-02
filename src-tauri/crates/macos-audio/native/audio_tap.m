@@ -19,6 +19,7 @@
 #import <Foundation/Foundation.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import <UserNotifications/UserNotifications.h>
+#include <libproc.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -321,27 +322,39 @@ static NSArray<NSNumber *> *process_objects(OSStatus *status) {
     return objects;
 }
 
+// The process's executable path, from the kernel, or nil once it has exited.
+static NSString *process_path(pid_t pid) {
+    char path[PROC_PIDPATHINFO_MAXSIZE];
+    int length = proc_pidpath(pid, path, sizeof(path));
+    if (length <= 0) return nil;
+    return [[NSString alloc] initWithBytes:path length:(NSUInteger)length encoding:NSUTF8StringEncoding];
+}
+
 // The app a process belongs to. Browsers and Electron apps capture audio in a
-// helper bundled inside the app, so a bundle inside another .app is named
-// after the outermost one.
+// helper bundled inside the app and started directly, which Launch Services
+// doesn't know as an app. So the name comes from the executable's path: the
+// outermost .app in it, else the app Launch Services knows, else the
+// executable's own name.
 static NSString *app_name(pid_t pid) {
-    NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
-    NSString *path = app.bundleURL.path;
-    if (path) {
-        NSMutableArray<NSString *> *outer = [NSMutableArray array];
-        for (NSString *component in path.pathComponents) {
-            [outer addObject:component];
-            if ([component.pathExtension isEqualToString:@"app"]) {
-                NSString *outerPath = [NSString pathWithComponents:outer];
-                if (![outerPath isEqualToString:path]) {
-                    return [[NSFileManager defaultManager] displayNameAtPath:outerPath]
-                        .stringByDeletingPathExtension;
-                }
-                break;
-            }
+    NSString *path = process_path(pid);
+    NSMutableArray<NSString *> *outer = [NSMutableArray array];
+    for (NSString *component in path.pathComponents) {
+        [outer addObject:component];
+        if ([component.pathExtension isEqualToString:@"app"]) {
+            return [[NSFileManager defaultManager]
+                       displayNameAtPath:[NSString pathWithComponents:outer]]
+                .stringByDeletingPathExtension;
         }
     }
-    return app.localizedName;
+    NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+    if (app.localizedName.length > 0) return app.localizedName;
+    return path.lastPathComponent ?: @"";
+}
+
+void gc_process_app_name(int32_t pid, char *name, size_t name_len) {
+    @autoreleasepool {
+        strlcpy(name, app_name(pid).UTF8String ?: "", name_len);
+    }
 }
 
 int32_t gc_mic_users(gc_mic_user *users, size_t max, char *error, size_t error_len) {
