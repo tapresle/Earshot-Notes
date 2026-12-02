@@ -2242,6 +2242,20 @@ describe("App", () => {
       await waitFor(() => expect(screen.queryByText(/Notifications are off/)).not.toBeInTheDocument());
     });
 
+    it("warns that calls can't ask until notifications are allowed", async () => {
+      const backend = fakeBackend();
+      backend.state.recordCalls = true;
+      backend.state.notificationPermission = "notAsked";
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+
+      expect(await screen.findByText(/hasn't been allowed to show notifications yet/)).toBeInTheDocument();
+      backend.state.notificationPermission = "allowed";
+      window.dispatchEvent(new Event("focus"));
+      await waitFor(() => expect(screen.queryByText(/hasn't been allowed/)).not.toBeInTheDocument());
+    });
+
     it("checks notification permission again when the window comes back", async () => {
       const backend = fakeBackend();
       backend.state.recordCalls = true;

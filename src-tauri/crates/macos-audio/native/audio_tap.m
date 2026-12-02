@@ -19,6 +19,7 @@
 #import <Foundation/Foundation.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import <UserNotifications/UserNotifications.h>
+#include <libproc.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -321,27 +322,39 @@ static NSArray<NSNumber *> *process_objects(OSStatus *status) {
     return objects;
 }
 
+// The process's executable path, from the kernel, or nil once it has exited.
+static NSString *process_path(pid_t pid) {
+    char path[PROC_PIDPATHINFO_MAXSIZE];
+    int length = proc_pidpath(pid, path, sizeof(path));
+    if (length <= 0) return nil;
+    return [[NSString alloc] initWithBytes:path length:(NSUInteger)length encoding:NSUTF8StringEncoding];
+}
+
 // The app a process belongs to. Browsers and Electron apps capture audio in a
-// helper bundled inside the app, so a bundle inside another .app is named
-// after the outermost one.
+// helper bundled inside the app and started directly, which Launch Services
+// doesn't know as an app. So the name comes from the executable's path: the
+// outermost .app in it, else the app Launch Services knows, else the
+// executable's own name.
 static NSString *app_name(pid_t pid) {
-    NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
-    NSString *path = app.bundleURL.path;
-    if (path) {
-        NSMutableArray<NSString *> *outer = [NSMutableArray array];
-        for (NSString *component in path.pathComponents) {
-            [outer addObject:component];
-            if ([component.pathExtension isEqualToString:@"app"]) {
-                NSString *outerPath = [NSString pathWithComponents:outer];
-                if (![outerPath isEqualToString:path]) {
-                    return [[NSFileManager defaultManager] displayNameAtPath:outerPath]
-                        .stringByDeletingPathExtension;
-                }
-                break;
-            }
+    NSString *path = process_path(pid);
+    NSMutableArray<NSString *> *outer = [NSMutableArray array];
+    for (NSString *component in path.pathComponents) {
+        [outer addObject:component];
+        if ([component.pathExtension isEqualToString:@"app"]) {
+            return [[NSFileManager defaultManager]
+                       displayNameAtPath:[NSString pathWithComponents:outer]]
+                .stringByDeletingPathExtension;
         }
     }
-    return app.localizedName;
+    NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+    if (app.localizedName.length > 0) return app.localizedName;
+    return path.lastPathComponent ?: @"";
+}
+
+void gc_process_app_name(int32_t pid, char *name, size_t name_len) {
+    @autoreleasepool {
+        strlcpy(name, app_name(pid).UTF8String ?: "", name_len);
+    }
 }
 
 int32_t gc_mic_users(gc_mic_user *users, size_t max, char *error, size_t error_len) {
@@ -541,33 +554,101 @@ void gc_notifications_request(void) {
                                           }];
 }
 
-int32_t gc_notification_post(const char *title, const char *body) {
+// Hands a notification to macOS and waits up to 2 seconds for it to accept.
+// Returns 1 once accepted, 0 outside an app bundle, or -1 with macOS's reason
+// in `error`.
+static int32_t post(NSString *identifier, const char *title, const char *body,
+                    NSString *category, char *error, size_t error_len) {
     UNUserNotificationCenter *center = notification_center();
     if (!center) return 0;
     UNMutableNotificationContent *content = [UNMutableNotificationContent new];
     content.title = [NSString stringWithUTF8String:title] ?: @"";
     content.body = [NSString stringWithUTF8String:body] ?: @"";
-    UNNotificationRequest *request =
-        [UNNotificationRequest requestWithIdentifier:[NSUUID UUID].UUIDString
-                                             content:content
-                                             trigger:nil];
-    [center addNotificationRequest:request withCompletionHandler:nil];
+    if (category) content.categoryIdentifier = category;
+    UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:identifier
+                                                                          content:content
+                                                                          trigger:nil];
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    __block NSString *failure = nil;
+    [center addNotificationRequest:request
+             withCompletionHandler:^(NSError *refused) {
+                 if (refused) {
+                     failure = [NSString stringWithFormat:@"%@ (%@ %ld)", refused.localizedDescription,
+                                                          refused.domain, (long)refused.code];
+                 }
+                 dispatch_semaphore_signal(done);
+             }];
+    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) != 0) {
+        if (error && error_len) strlcpy(error, "macOS didn't accept it within 2 seconds", error_len);
+        return -1;
+    }
+    if (failure) {
+        if (error && error_len) strlcpy(error, failure.UTF8String ?: "", error_len);
+        return -1;
+    }
     return 1;
 }
 
-int32_t gc_notification_ask(const char *identifier, const char *title, const char *body) {
-    UNUserNotificationCenter *center = notification_center();
-    NSString *ident = [NSString stringWithUTF8String:identifier];
-    if (!center || ident.length == 0) return 0;
-    UNMutableNotificationContent *content = [UNMutableNotificationContent new];
-    content.title = [NSString stringWithUTF8String:title] ?: @"";
-    content.body = [NSString stringWithUTF8String:body] ?: @"";
-    content.categoryIdentifier = kAskCategory;
-    UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:ident
-                                                                          content:content
-                                                                          trigger:nil];
-    [center addNotificationRequest:request withCompletionHandler:nil];
-    return 1;
+int32_t gc_notification_post(const char *title, const char *body, char *error, size_t error_len) {
+    @autoreleasepool {
+        return post([NSUUID UUID].UUIDString, title, body, nil, error, error_len);
+    }
+}
+
+int32_t gc_notification_ask(const char *identifier, const char *title, const char *body,
+                            char *error, size_t error_len) {
+    @autoreleasepool {
+        NSString *ident = [NSString stringWithUTF8String:identifier];
+        if (ident.length == 0) {
+            if (error && error_len) strlcpy(error, "the question has no identifier", error_len);
+            return -1;
+        }
+        return post(ident, title, body, kAskCategory, error, error_len);
+    }
+}
+
+static NSString *setting_name(UNNotificationSetting setting) {
+    switch (setting) {
+        case UNNotificationSettingEnabled: return @"on";
+        case UNNotificationSettingDisabled: return @"off";
+        default: return @"unsupported";
+    }
+}
+
+int32_t gc_notifications_describe(char *description, size_t description_len) {
+    @autoreleasepool {
+        UNUserNotificationCenter *center = notification_center();
+        if (!center) return 0;
+        dispatch_semaphore_t done = dispatch_semaphore_create(0);
+        __block NSString *text = nil;
+        [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *s) {
+            NSString *authorization;
+            switch (s.authorizationStatus) {
+                case UNAuthorizationStatusNotDetermined: authorization = @"not asked"; break;
+                case UNAuthorizationStatusDenied: authorization = @"denied"; break;
+                case UNAuthorizationStatusAuthorized: authorization = @"allowed"; break;
+                case UNAuthorizationStatusProvisional: authorization = @"provisional"; break;
+                default: authorization = @"other"; break;
+            }
+            NSString *style;
+            switch (s.alertStyle) {
+                case UNAlertStyleBanner: style = @"banners"; break;
+                case UNAlertStyleAlert: style = @"alerts"; break;
+                default: style = @"none"; break;
+            }
+            text = [NSString stringWithFormat:@"permission %@, style %@, alerts %@, "
+                                              @"Notification Center %@, lock screen %@",
+                                              authorization, style, setting_name(s.alertSetting),
+                                              setting_name(s.notificationCenterSetting),
+                                              setting_name(s.lockScreenSetting)];
+            dispatch_semaphore_signal(done);
+        }];
+        if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) != 0) {
+            return 0;
+        }
+        strlcpy(description, text.UTF8String ?: "", description_len);
+        return 1;
+    }
 }
 
 void gc_notification_remove(const char *identifier) {
