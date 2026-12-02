@@ -245,23 +245,27 @@ mod tests {
 
     type Slot = Arc<Mutex<Option<OnSamples>>>;
     type Start = Result<(u32, u16), String>;
+    type Stopped = Arc<Mutex<Vec<&'static str>>>;
 
     #[derive(Clone, Default)]
     struct FakeTaps {
         taps: Arc<Mutex<Vec<Slot>>>,
         running: Arc<AtomicUsize>,
         script: Arc<Mutex<Vec<Start>>>,
+        stopped: Stopped,
     }
 
     struct FakeTap {
         slot: Slot,
         running: Arc<AtomicUsize>,
+        stopped: Stopped,
     }
 
     impl Drop for FakeTap {
         fn drop(&mut self) {
             self.slot.lock().unwrap().take();
             self.running.fetch_sub(1, Ordering::SeqCst);
+            self.stopped.lock().unwrap().push("tap");
         }
     }
 
@@ -280,6 +284,7 @@ mod tests {
             let tap = FakeTap {
                 slot,
                 running: self.running.clone(),
+                stopped: self.stopped.clone(),
             };
             Ok((Box::new(tap), format))
         }
@@ -319,6 +324,7 @@ mod tests {
     struct FakeWatch {
         on_change: Arc<Mutex<Option<OnChange>>>,
         watching: Arc<AtomicUsize>,
+        stopped: Stopped,
     }
 
     struct WatchHandle(FakeWatch);
@@ -327,6 +333,7 @@ mod tests {
         fn drop(&mut self) {
             self.0.on_change.lock().unwrap().take();
             self.0.watching.fetch_sub(1, Ordering::SeqCst);
+            self.0.stopped.lock().unwrap().push("watcher");
         }
     }
 
@@ -467,6 +474,29 @@ mod tests {
         assert_eq!(watch.watching.load(Ordering::SeqCst), 0);
         assert_eq!(taps.running.load(Ordering::SeqCst), 0);
         assert!(received.recv().is_err());
+    }
+
+    #[test]
+    fn stopping_stops_watching_before_the_tap() {
+        let taps = FakeTaps::scripted(vec![Ok((48_000, 2))]);
+        let watch = FakeWatch {
+            stopped: taps.stopped.clone(),
+            ..FakeWatch::default()
+        };
+        let (capture, _received, _issues) = follow(&taps, &watch);
+
+        let (done, finished) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            drop(capture);
+            let _ = done.send(());
+        });
+
+        assert!(
+            finished.recv_timeout(Duration::from_secs(5)).is_ok(),
+            "stopping never finished after {:?}",
+            taps.stopped.lock().unwrap()
+        );
+        assert_eq!(*taps.stopped.lock().unwrap(), ["watcher", "tap"]);
     }
 
     #[test]
