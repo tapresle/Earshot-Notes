@@ -218,6 +218,8 @@ pub struct Follow {
     asking: Option<Asking>,
     ids: String,
     asked: u64,
+    /// The apps last seen using the microphone, by pid, to log only changes.
+    seen: Vec<MicUser>,
 }
 
 impl Follow {
@@ -231,11 +233,15 @@ impl Follow {
             ask_for: ASK_FOR,
             asking: None,
             asked: 0,
+            seen: Vec::new(),
         }
     }
 
     /// Acts on what the apps using the microphone are now.
     pub fn update(&mut self, users: &[MicUser], now: Instant, calls: &impl Calls) {
+        if let Some(change) = self.note(users) {
+            log::info!("apps using the microphone: {change}");
+        }
         match self.detector.update(users, now) {
             Some(Action::Start(user)) => match calls.call_start() {
                 CallStart::Record => self.record(&user.name, calls, true),
@@ -250,6 +256,37 @@ impl Follow {
         if !self.detector.in_call() {
             self.withdraw(calls, "the call ended");
         }
+    }
+
+    /// Remembers the apps using the microphone, and describes them when they
+    /// differ from the last ones seen, in any order. Each is shown with its pid,
+    /// bundle id, and name, and marked when it can't start a call.
+    fn note(&mut self, users: &[MicUser]) -> Option<String> {
+        let mut sorted = users.to_vec();
+        sorted.sort_by_key(|user| user.pid);
+        if sorted == self.seen {
+            return None;
+        }
+        self.seen = sorted;
+        if self.seen.is_empty() {
+            return Some("none".into());
+        }
+        let described: Vec<String> = self
+            .seen
+            .iter()
+            .map(|user| {
+                let ignored = if self.detector.counts(user) {
+                    ""
+                } else {
+                    ", ignored"
+                };
+                format!(
+                    "{} ({}, pid {}{ignored})",
+                    user.name, user.bundle_id, user.pid
+                )
+            })
+            .collect();
+        Some(described.join("; "))
     }
 
     /// Acts on an answer to the question with this id: records the call for
@@ -1099,6 +1136,22 @@ mod tests {
         follow.update(&[zoom()], start, &calls);
         follow.update(&[zoom()], start + secs(3.0), &calls);
         assert_eq!(calls.events(), ["ask earshot-call-1764700000000-1 Zoom"]);
+    }
+
+    #[test]
+    fn describes_the_apps_using_the_microphone_only_when_they_change() {
+        let mut follow = Follow::new(Detector::new(OWN_PID, OWN_BUNDLE), "earshot-call");
+        let speech = app(50, "com.apple.corespeechd", "corespeechd");
+        assert_eq!(follow.note(&[]), None);
+        assert_eq!(
+            follow.note(&[zoom(), speech.clone()]).as_deref(),
+            Some(
+                "Zoom (us.zoom.xos, pid 20); corespeechd (com.apple.corespeechd, pid 50, ignored)"
+            )
+        );
+        // The same apps in another order are no change.
+        assert_eq!(follow.note(&[speech, zoom()]), None);
+        assert_eq!(follow.note(&[]).as_deref(), Some("none"));
     }
 
     #[test]
