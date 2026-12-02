@@ -57,6 +57,23 @@ describe("App under StrictMode", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("shows why a new meeting couldn't record only until you leave it", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Design sync")]);
+    backend.state.recordNewMeetings = true;
+    backend.state.startError = { kind: "unavailable", message: "microphone access is off" };
+    const user = userEvent.setup();
+    renderStrict();
+    await user.click(await screen.findByRole("button", { name: "New meeting" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Microphone access is off.");
+
+    await user.click(within(sidebar()).getByRole("button", { name: /Design sync/ }));
+    await user.click(within(sidebar()).getByRole("button", { name: /Untitled meeting/ }));
+
+    expect(await screen.findByRole("button", { name: "Start recording" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(calls("start_recording")).toHaveLength(1);
+  });
+
   it("opens the delete dialog once, with Cancel focused", async () => {
     fakeBackend([seedMeeting(1, "Retro")]);
     const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
