@@ -54,7 +54,7 @@ When the app's UI changes, a scene can fail to find a button or heading. The err
 | `stage.html` | Everything around the app: the intro, the problem scene, the headlines (`HEADS`) and chips (`CHIPS`) over the demo, the comparison table, the outro, and the end card credit. Scene start times are in `T`. |
 | `mix.mjs` | The soundtrack: the music cut on its bar lines, the sound effect for each cue, and the loudness measurement. |
 | `audio.mjs` | The music and sound effect sources, pinned by SHA-256. |
-| `timing.mjs` | The video's length and frame rate. |
+| `timing.mjs` | The video's length, frame rate, and beat grid (`bar`). `render.mjs` imports it, and `stage.html` loads it through Vite. |
 
 ### Timing
 
