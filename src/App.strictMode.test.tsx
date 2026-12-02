@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -71,6 +71,30 @@ describe("App under StrictMode", () => {
 
     expect(await screen.findByRole("button", { name: "Start recording" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(calls("start_recording")).toHaveLength(1);
+  });
+
+  it("shows why a new meeting couldn't record when you come back before seeing it", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Design sync")]);
+    backend.state.recordNewMeetings = true;
+    backend.state.startError = { kind: "unavailable", message: "microphone access is off" };
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "start_recording") await released;
+      return backend.handle(command, args);
+    });
+    const user = userEvent.setup();
+    renderStrict();
+    await user.click(await screen.findByRole("button", { name: "New meeting" }));
+    expect(await screen.findByRole("button", { name: "Starting…" })).toBeDisabled();
+
+    await user.click(within(sidebar()).getByRole("button", { name: /Design sync/ }));
+    expect(await screen.findByLabelText("Meeting title")).toHaveValue("Design sync");
+    await act(async () => release());
+    await user.click(within(sidebar()).getByRole("button", { name: /Untitled meeting/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Microphone access is off.");
     expect(calls("start_recording")).toHaveLength(1);
   });
 
