@@ -1,17 +1,39 @@
 use std::collections::VecDeque;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
 use crate::transcribe::whistle::SAMPLE_RATE;
 
-const FRAME: usize = SAMPLE_RATE as usize / 50;
-const PREROLL_FRAMES: usize = 10;
-const END_SILENCE_FRAMES: usize = 100;
-const TRAILING_SILENCE_FRAMES: usize = 25;
-const LONG_SEGMENT_FRAMES: usize = 20 * 50;
-const LONG_SEGMENT_SILENCE_FRAMES: usize = 8;
-const MAX_SEGMENT_FRAMES: usize = 28 * 50;
-const MIN_SPEECH_FRAMES: usize = 5;
+const FRAME_DURATION: Duration = Duration::from_millis(20);
+const FRAME: usize = samples_in(FRAME_DURATION);
+const PREROLL_FRAMES: usize = frames_in(Duration::from_millis(200));
+const END_SILENCE_FRAMES: usize = frames_in(Duration::from_secs(2));
+const TRAILING_SILENCE_FRAMES: usize = frames_in(Duration::from_millis(500));
+const LONG_SEGMENT_FRAMES: usize = frames_in(Duration::from_secs(20));
+const LONG_SEGMENT_SILENCE_FRAMES: usize = frames_in(Duration::from_millis(160));
+const MAX_SEGMENT_FRAMES: usize = frames_in(Duration::from_secs(28));
+const MIN_SPEECH_FRAMES: usize = frames_in(Duration::from_millis(100));
+
+const NANOS_PER_SECOND: u128 = 1_000_000_000;
+
+const fn samples_in(duration: Duration) -> usize {
+    let scaled = SAMPLE_RATE as u128 * duration.as_nanos();
+    assert!(
+        scaled.is_multiple_of(NANOS_PER_SECOND),
+        "the duration must hold a whole number of samples"
+    );
+    (scaled / NANOS_PER_SECOND) as usize
+}
+
+const fn frames_in(duration: Duration) -> usize {
+    let nanos = duration.as_nanos();
+    assert!(
+        nanos.is_multiple_of(FRAME_DURATION.as_nanos()),
+        "the duration must hold a whole number of frames"
+    );
+    (nanos / FRAME_DURATION.as_nanos()) as usize
+}
 
 pub const MIC_MIN_SPEECH_RMS: f32 = 0.01;
 pub const SYSTEM_MIN_SPEECH_RMS: f32 = 0.003;
@@ -299,6 +321,18 @@ mod tests {
             .collect();
         segments.extend(chunker.finish());
         segments
+    }
+
+    #[test]
+    fn converts_each_duration_to_its_frame_count() {
+        assert_eq!(FRAME, 320);
+        assert_eq!(PREROLL_FRAMES, 10);
+        assert_eq!(END_SILENCE_FRAMES, 100);
+        assert_eq!(TRAILING_SILENCE_FRAMES, 25);
+        assert_eq!(LONG_SEGMENT_FRAMES, 1000);
+        assert_eq!(LONG_SEGMENT_SILENCE_FRAMES, 8);
+        assert_eq!(MAX_SEGMENT_FRAMES, 1400);
+        assert_eq!(MIN_SPEECH_FRAMES, 5);
     }
 
     #[test]
