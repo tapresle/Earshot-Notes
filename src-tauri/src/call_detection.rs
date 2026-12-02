@@ -59,13 +59,16 @@ impl CallStart {
     }
 }
 
-/// System speech services that hold the microphone without being a call.
+/// System services that hold the microphone without being a call: speech
+/// services, and the screen capture service, which opens it alongside a
+/// calling app such as Slack.
 const EXCLUDED_BUNDLES: &[&str] = &[
     "com.apple.assistantd",
     "com.apple.Siri",
     "com.apple.corespeechd",
     "com.apple.SpeechRecognitionCore.speechrecognitiond",
     "com.apple.SpeechRecognitionCore.brokerd",
+    "com.apple.replayd",
 ];
 
 pub use macos_audio::MicUser;
@@ -216,21 +219,32 @@ pub struct Follow {
     detector: Detector,
     ask_for: Duration,
     asking: Option<Asking>,
+    ids: String,
     asked: u64,
+    /// The apps last seen using the microphone, by pid, to log only changes.
+    seen: Vec<MicUser>,
 }
 
 impl Follow {
-    pub fn new(detector: Detector) -> Self {
+    /// Questions are identified as `{ids}-1`, `{ids}-2`, and so on. Pass an
+    /// `ids` prefix that no earlier watch used, so a question never reuses
+    /// the identifier of one macOS still shows or remembers.
+    pub fn new(detector: Detector, ids: impl Into<String>) -> Self {
         Self {
             detector,
+            ids: ids.into(),
             ask_for: ASK_FOR,
             asking: None,
             asked: 0,
+            seen: Vec::new(),
         }
     }
 
     /// Acts on what the apps using the microphone are now.
     pub fn update(&mut self, users: &[MicUser], now: Instant, calls: &impl Calls) {
+        if let Some(change) = self.note(users) {
+            log::info!("apps using the microphone: {change}");
+        }
         match self.detector.update(users, now) {
             Some(Action::Start(user)) => match calls.call_start() {
                 CallStart::Record => self.record(&user.name, calls, true),
@@ -245,6 +259,37 @@ impl Follow {
         if !self.detector.in_call() {
             self.withdraw(calls, "the call ended");
         }
+    }
+
+    /// Remembers the apps using the microphone, and describes them when they
+    /// differ from the last ones seen, in any order. Each is shown with its pid,
+    /// bundle id, and name, and marked when it can't start a call.
+    fn note(&mut self, users: &[MicUser]) -> Option<String> {
+        let mut sorted = users.to_vec();
+        sorted.sort_by_key(|user| user.pid);
+        if sorted == self.seen {
+            return None;
+        }
+        self.seen = sorted;
+        if self.seen.is_empty() {
+            return Some("none".into());
+        }
+        let described: Vec<String> = self
+            .seen
+            .iter()
+            .map(|user| {
+                let ignored = if self.detector.counts(user) {
+                    ""
+                } else {
+                    ", ignored"
+                };
+                format!(
+                    "{} ({}, pid {}{ignored})",
+                    user.name, user.bundle_id, user.pid
+                )
+            })
+            .collect();
+        Some(described.join("; "))
     }
 
     /// Acts on an answer to the question with this id: records the call for
@@ -303,7 +348,8 @@ impl Follow {
 
     fn ask(&mut self, app_name: &str, now: Instant, calls: &impl Calls) {
         self.asked += 1;
-        let id = format!("earshot-call-{}", self.asked);
+        let id = format!("{}-{}", self.ids, self.asked);
+        log::info!("asking whether to record the call in {app_name} as {id}");
         if !calls.ask(&id, app_name) {
             log::info!(
                 "couldn't ask whether to record the call in {app_name}, so it isn't recorded"
@@ -502,8 +548,13 @@ pub fn watch(app: &AppHandle) -> Result<Box<dyn Send>, String> {
         _runner: Runner,
     }
     let detector = Detector::new(std::process::id() as i32, app.config().identifier.clone());
+    // Unique across launches and watches, so macOS never sees an identifier twice.
+    let started = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
     let runner = Runner::spawn(
-        Follow::new(detector),
+        Follow::new(detector, format!("earshot-call-{started}")),
         Box::new(macos_audio::mic_users),
         AppCalls(app.clone()),
     )
@@ -542,8 +593,8 @@ impl Calls for AppCalls {
 
     fn notify_started(&self, app_name: &str) {
         let (title, body) = started_notification(app_name);
-        if !macos_audio::notify(&title, &body) {
-            log::info!("notifications aren't available, so the call's recording started silently");
+        if let Err(error) = macos_audio::notify(&title, &body) {
+            log::warn!("the call's recording started without a notification: {error}");
         }
     }
 
@@ -558,8 +609,17 @@ impl Calls for AppCalls {
     }
 
     fn ask(&self, id: &str, app_name: &str) -> bool {
+        let settings =
+            macos_audio::notification_settings().unwrap_or_else(|| "macOS didn't say".to_owned());
+        log::info!("notification settings when asking {id}: {settings}");
         let (title, body) = ask_notification(app_name);
-        macos_audio::ask(id, &title, &body)
+        match macos_audio::ask(id, &title, &body) {
+            Ok(()) => true,
+            Err(error) => {
+                log::warn!("couldn't ask {id}: {error}");
+                false
+            }
+        }
     }
 
     fn withdraw(&self, id: &str) {
@@ -664,6 +724,22 @@ mod tests {
         clock.at(0.0, &[by_pid.clone(), by_bundle.clone()]);
         assert_eq!(clock.at(60.0, &[by_pid, by_bundle]), None);
         assert_eq!(clock.deadline(), None);
+    }
+
+    #[test]
+    fn a_slack_huddle_is_slack_s_call_not_the_screen_capture_service_s() {
+        // A huddle opens the microphone in Slack's helper and in replayd at the
+        // same moment, and Core Audio may list either first.
+        let slack = app(13040, "com.tinyspeck.slackmacgap.helper", "Slack");
+        let replayd = app(77527, "com.apple.replayd", "replayd");
+        for both in [
+            vec![replayd.clone(), slack.clone()],
+            vec![slack.clone(), replayd.clone()],
+        ] {
+            let mut clock = Clock::new();
+            clock.at(0.0, &both);
+            assert_eq!(clock.at(3.0, &both), Some(Action::Start(slack.clone())));
+        }
     }
 
     #[test]
@@ -884,7 +960,7 @@ mod tests {
         fn new(calls: FakeCalls) -> Self {
             Self {
                 start: Instant::now(),
-                follow: Follow::new(Detector::new(OWN_PID, OWN_BUNDLE)),
+                follow: Follow::new(Detector::new(OWN_PID, OWN_BUNDLE), "earshot-call"),
                 calls,
             }
         }
@@ -1069,6 +1145,35 @@ mod tests {
     }
 
     #[test]
+    fn numbers_questions_under_the_prefix_it_was_given() {
+        let calls = FakeCalls::starting_as(CallStart::Ask);
+        let mut follow = Follow::new(
+            Detector::new(OWN_PID, OWN_BUNDLE),
+            "earshot-call-1764700000000",
+        );
+        let start = Instant::now();
+        follow.update(&[zoom()], start, &calls);
+        follow.update(&[zoom()], start + secs(3.0), &calls);
+        assert_eq!(calls.events(), ["ask earshot-call-1764700000000-1 Zoom"]);
+    }
+
+    #[test]
+    fn describes_the_apps_using_the_microphone_only_when_they_change() {
+        let mut follow = Follow::new(Detector::new(OWN_PID, OWN_BUNDLE), "earshot-call");
+        let speech = app(50, "com.apple.corespeechd", "corespeechd");
+        assert_eq!(follow.note(&[]), None);
+        assert_eq!(
+            follow.note(&[zoom(), speech.clone()]).as_deref(),
+            Some(
+                "Zoom (us.zoom.xos, pid 20); corespeechd (com.apple.corespeechd, pid 50, ignored)"
+            )
+        );
+        // The same apps in another order are no change.
+        assert_eq!(follow.note(&[speech, zoom()]), None);
+        assert_eq!(follow.note(&[]).as_deref(), Some("none"));
+    }
+
+    #[test]
     fn finishing_takes_back_an_open_question() {
         let mut script = Script::asked_about_zoom();
         script.follow.finish(&script.calls);
@@ -1099,7 +1204,7 @@ mod tests {
         let listed = Arc::clone(&users);
         let detector = Detector::new(OWN_PID, OWN_BUNDLE).with_timing(secs(0.03), secs(0.06));
         let runner = Runner::spawn(
-            Follow::new(detector).with_ask_for(secs(ask_for)),
+            Follow::new(detector, "earshot-call").with_ask_for(secs(ask_for)),
             Box::new(move || Ok(listed.lock().unwrap().clone())),
             calls.clone(),
         )
