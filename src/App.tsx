@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api, errorMessage } from "./lib/api";
 import { MeetingList } from "./features/meetings/MeetingList";
 import { LoadMore } from "./features/meetings/LoadMore";
@@ -8,7 +9,8 @@ import { useDebounced } from "./features/meetings/useDebounced";
 import { MeetingView } from "./features/meetings/MeetingView";
 import { TranscriptPanel } from "./features/transcript/TranscriptPanel";
 import { ExportSelectionBar, SaveStatusText, useFolderExport, useMeetingExport } from "./features/export/ExportBar";
-import { DeleteMeetingDialog } from "./features/meetings/DeleteMeetingDialog";
+import { DeleteMeetingDialog, type DeleteMeetingDialogHandle } from "./features/meetings/DeleteMeetingDialog";
+import { startRecording, type StartOutcome } from "./features/recording/RecordingControls";
 import { SettingsView } from "./features/settings/SettingsView";
 import { SetupChecklist } from "./features/setup/SetupChecklist";
 import { select, type Selection } from "./features/meetings/selection";
@@ -26,10 +28,11 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [recordingMeetingId, setRecordingMeetingId] = useState<number | null>(null);
-  const [recordOnOpen, setRecordOnOpen] = useState<number | null>(null);
+  const [newRecording, setNewRecording] = useState<{ meetingId: number; start: Promise<StartOutcome> } | null>(null);
   const [selection, setSelection] = useState<Selection>({ ids: [], anchor: null });
   const [view, setView] = useState<View>("meetings");
   const [deleting, setDeleting] = useState<{ id: number; title: string } | null>(null);
+  const deleteDialog = useRef<DeleteMeetingDialogHandle>(null);
   const folderExport = useFolderExport();
   const meetingExport = useMeetingExport();
   const renameInList = useCallback(
@@ -126,8 +129,9 @@ export default function App() {
           return false;
         }),
       ]);
+      const start = record && recordingMeetingId === null ? recordNewMeeting(meeting.id) : null;
       updateMeetings((all) => [meeting, ...all]);
-      setRecordOnOpen(record && recordingMeetingId === null ? meeting.id : null);
+      setNewRecording(start && { meetingId: meeting.id, start });
       setSearch("");
       setSelectedId(meeting.id);
       setSelection({ ids: [meeting.id], anchor: meeting.id });
@@ -137,6 +141,19 @@ export default function App() {
     } finally {
       setCreating(false);
     }
+  }
+
+  function recordNewMeeting(meetingId: number): Promise<StartOutcome> {
+    const start = startRecording(meetingId);
+    void start.then((outcome) => {
+      if (outcome.ok) setRecordingMeetingId(meetingId);
+    });
+    return start;
+  }
+
+  function confirmDelete(id: number, title: string) {
+    flushSync(() => setDeleting({ id, title }));
+    deleteDialog.current?.open();
   }
 
   function removeMeeting(id: number) {
@@ -164,7 +181,7 @@ export default function App() {
           }
         }}
         onExport={(ids) => void (ids.length === 1 ? meetingExport.exportMeeting(ids[0]) : folderExport.exportTo(ids))}
-        onDelete={(id, title) => setDeleting({ id, title })}
+        onDelete={confirmDelete}
         onCreate={() => void createMeeting()}
         creating={creating}
         search={
@@ -247,16 +264,17 @@ export default function App() {
               meetingId={selectedId}
               recordingMeetingId={recordingMeetingId}
               onRecordingChange={setRecordingMeetingId}
-              autoStartRecording={recordOnOpen === selectedId}
-              onAutoStartRecording={() => setRecordOnOpen(null)}
+              recordingStart={newRecording?.meetingId === selectedId ? newRecording.start : undefined}
+              onRecordingStartShown={() => setNewRecording(null)}
               onRenamed={renameInList}
-              onDelete={(id, title) => setDeleting({ id, title })}
+              onDelete={confirmDelete}
             />
           ))}
       </main>
 
       {deleting && (
         <DeleteMeetingDialog
+          ref={deleteDialog}
           key={deleting.id}
           meetingId={deleting.id}
           title={meetings.find((m) => m.id === deleting.id)?.title ?? deleting.title}

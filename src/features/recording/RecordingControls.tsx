@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { api, errorMessage, type Source, type SourceProblem } from "../../lib/api";
 import { CONSENT_NOTICE } from "./consent";
 
@@ -6,8 +6,17 @@ interface RecordingControlsProps {
   meetingId: number;
   recordingMeetingId: number | null;
   onRecordingChange: (meetingId: number | null) => void;
-  autoStart?: boolean;
-  onAutoStart?: () => void;
+  start?: Promise<StartOutcome>;
+  onStartShown?: () => void;
+}
+
+export type StartOutcome = { ok: true; problems: SourceProblem[] } | { ok: false; error: string };
+
+export function startRecording(meetingId: number): Promise<StartOutcome> {
+  return api.startRecording(meetingId).then(
+    (report) => ({ ok: true, problems: report.unavailable }),
+    (error: unknown) => ({ ok: false, error: errorMessage(error) }),
+  );
 }
 
 const sourceName: Record<Source, string> = {
@@ -23,10 +32,10 @@ export function RecordingControls({
   meetingId,
   recordingMeetingId,
   onRecordingChange,
-  autoStart = false,
-  onAutoStart,
+  start,
+  onStartShown,
 }: RecordingControlsProps) {
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState(start !== undefined);
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<SourceProblem[]>([]);
   const isRecording = recordingMeetingId === meetingId;
@@ -47,30 +56,38 @@ export function RecordingControls({
     };
   }, [meetingId]);
 
-  const autoStarted = useRef(false);
-  const startAutomatically = useEffectEvent(() => {
-    if (autoStarted.current) return;
-    autoStarted.current = true;
-    onAutoStart?.();
-    if (recordingMeetingId === null) void toggle();
+  const showStart = useEffectEvent((outcome: StartOutcome) => {
+    show(outcome);
+    onStartShown?.();
   });
   useEffect(() => {
-    if (autoStart) startAutomatically();
-  }, [autoStart]);
+    if (!start) return;
+    let cancelled = false;
+    void start.then((outcome) => !cancelled && showStart(outcome));
+    return () => {
+      cancelled = true;
+    };
+  }, [start]);
+
+  function show(outcome: StartOutcome) {
+    if (outcome.ok) setProblems(outcome.problems);
+    else setError(outcome.error);
+    setPending(false);
+  }
 
   async function toggle() {
     setPending(true);
     setError(null);
+    if (!isRecording) {
+      const outcome = await startRecording(meetingId);
+      if (outcome.ok) onRecordingChange(meetingId);
+      show(outcome);
+      return;
+    }
     try {
-      if (isRecording) {
-        await api.stopRecording();
-        setProblems([]);
-        onRecordingChange(null);
-      } else {
-        const report = await api.startRecording(meetingId);
-        setProblems(report.unavailable);
-        onRecordingChange(meetingId);
-      }
+      await api.stopRecording();
+      setProblems([]);
+      onRecordingChange(null);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
