@@ -1,5 +1,4 @@
-use rusqlite::types::Value;
-
+use super::meetings::MeetingFilter;
 use super::{MeetingCursor, MeetingPage, Store, StoreError};
 
 const MAX_TERMS: usize = 8;
@@ -13,16 +12,16 @@ fn terms(query: &str) -> Vec<String> {
         .collect()
 }
 
-fn matches(param: usize) -> String {
+pub(super) fn matches(placeholder: &str) -> String {
     format!(
         "AND m.id IN (
-             SELECT rowid FROM meetings_fts WHERE meetings_fts MATCH ?{param}
+             SELECT rowid FROM meetings_fts WHERE meetings_fts MATCH {placeholder}
              UNION
-             SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?{param}
+             SELECT rowid FROM notes_fts WHERE notes_fts MATCH {placeholder}
              UNION
              SELECT s.meeting_id FROM transcript_fts
              JOIN transcript_segments s ON s.id = transcript_fts.rowid
-             WHERE transcript_fts MATCH ?{param}
+             WHERE transcript_fts MATCH {placeholder}
          )"
     )
 }
@@ -34,10 +33,11 @@ impl Store {
         after: Option<MeetingCursor>,
         limit: u32,
     ) -> Result<MeetingPage, StoreError> {
-        let terms = terms(query);
-        let filter: String = (4..4 + terms.len()).map(matches).collect();
-        let params = terms.into_iter().map(Value::Text).collect();
-        self.page_of_meetings(&filter, params, after, limit)
+        self.page_of_meetings(
+            &MeetingFilter::MatchingEveryTerm(terms(query)),
+            after,
+            limit,
+        )
     }
 }
 
@@ -186,6 +186,25 @@ mod tests {
         assert_eq!(
             found(&store, "sync"),
             vec!["Sync 5", "Sync 4", "Sync 3", "Sync 2", "Sync 1"]
+        );
+    }
+
+    #[test]
+    fn pages_through_matches_of_every_word() {
+        let store = store();
+        for title in [
+            "Budget sync 1",
+            "Budget only",
+            "Budget sync 2",
+            "Sync only",
+            "Budget sync 3",
+        ] {
+            store.create_meeting(title).unwrap();
+        }
+
+        assert_eq!(
+            found(&store, "budget sync"),
+            vec!["Budget sync 3", "Budget sync 2", "Budget sync 1"]
         );
     }
 
