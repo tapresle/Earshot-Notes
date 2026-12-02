@@ -36,7 +36,7 @@ These comments stay, because the code needs them where they are:
 
 `scripts/comments/baseline.json` records the comments each file may still have, beyond the exemptions. The check fails when a file has more comments than its baseline, and when it has fewer, so the baseline only shrinks. After you remove comments, run `node scripts/comments/check.ts --update` to lower the baseline. Never raise a count by hand to make the check pass.
 
-The `/delete-comment` Claude Code skill (`.claude/skills/delete-comment/`) repeats the categorization, for the whole codebase or only the files a branch changes.
+The `/delete-comments` Claude Code skill (`.claude/skills/delete-comments/`) repeats the categorization, for the whole codebase or only the files a branch changes.
 
 ## Consequences
 

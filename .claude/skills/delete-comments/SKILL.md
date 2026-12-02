@@ -1,5 +1,5 @@
 ---
-name: delete-comment
+name: delete-comments
 description: Remove code comments from Earshot Notes. Categorizes each comment as a tautology, stale, an excuse, or a decision record; deletes it; files an issue for each excuse; moves each decision record into the decision notes in docs/decisions; then lowers the comment baseline. Use when asked to delete or clean up comments, for the whole codebase or only the files the current branch changes.
 argument-hint: "[--changed | <path> ...]"
 ---
