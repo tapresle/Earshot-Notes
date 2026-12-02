@@ -59,13 +59,16 @@ impl CallStart {
     }
 }
 
-/// System speech services that hold the microphone without being a call.
+/// System services that hold the microphone without being a call: speech
+/// services, and the screen capture service, which opens it alongside a
+/// calling app such as Slack.
 const EXCLUDED_BUNDLES: &[&str] = &[
     "com.apple.assistantd",
     "com.apple.Siri",
     "com.apple.corespeechd",
     "com.apple.SpeechRecognitionCore.speechrecognitiond",
     "com.apple.SpeechRecognitionCore.brokerd",
+    "com.apple.replayd",
 ];
 
 pub use macos_audio::MicUser;
@@ -721,6 +724,22 @@ mod tests {
         clock.at(0.0, &[by_pid.clone(), by_bundle.clone()]);
         assert_eq!(clock.at(60.0, &[by_pid, by_bundle]), None);
         assert_eq!(clock.deadline(), None);
+    }
+
+    #[test]
+    fn a_slack_huddle_is_slack_s_call_not_the_screen_capture_service_s() {
+        // A huddle opens the microphone in Slack's helper and in replayd at the
+        // same moment, and Core Audio may list either first.
+        let slack = app(13040, "com.tinyspeck.slackmacgap.helper", "Slack");
+        let replayd = app(77527, "com.apple.replayd", "replayd");
+        for both in [
+            vec![replayd.clone(), slack.clone()],
+            vec![slack.clone(), replayd.clone()],
+        ] {
+            let mut clock = Clock::new();
+            clock.at(0.0, &both);
+            assert_eq!(clock.at(3.0, &both), Some(Action::Start(slack.clone())));
+        }
     }
 
     #[test]
