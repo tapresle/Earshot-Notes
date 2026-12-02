@@ -1,15 +1,3 @@
-// Prints the license notices for the JavaScript packages that ship in the app.
-//
-// Shipped packages are the production dependency tree in package-lock.json
-// (every package not marked `dev`). Dev dependencies such as Vite, ESLint and
-// the test tools only run at build time and aren't bundled.
-//
-// Each package's license files are read from node_modules, so run `npm install`
-// first. A package published without a license file can have one in
-// scripts/notices/npm-fallback/<package name>/. The script fails if a shipped
-// package has neither, or if node_modules doesn't match the lockfile.
-//
-// Usage: node scripts/notices/js-notices.mjs > notices.txt
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

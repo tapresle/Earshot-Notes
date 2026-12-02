@@ -1,26 +1,11 @@
-//! Removes filler words such as "um" and "uh" from transcribed text.
-//!
-//! People really say them, but they clutter the transcript, the chat context,
-//! and the summary input. Both engines write them out, and both spell a spoken
-//! "uh" as "ah", so "ah" counts too. Only whole words go: "umbrella" and
-//! "uh-huh" stay.
-
-/// Fillers, lowercase, without punctuation. Elongated forms such as "ummm"
-/// and "hmmm" match too (see `is_filler`).
 const FILLERS: &[&str] = &[
     "um", "uh", "uhm", "ah", "er", "erm", "hm", "hmm", "mm", "mhm",
 ];
-/// Punctuation that only joins a phrase to the next one.
 const JOINERS: [char; 3] = [',', ';', ':'];
 
-/// `text` without fillers, with spacing, punctuation, and capitalization fixed.
-/// Returns an empty string when no words are left.
 pub fn clean(text: &str) -> String {
     let mut kept: Vec<String> = Vec::new();
-    // Whether the next word starts a sentence.
     let mut sentence_start = true;
-    // Whether a filler that started a sentence was removed, so the next kept
-    // word takes its capital.
     let mut capitalize = false;
     let mut ended_on_filler = false;
     for token in text.split_whitespace() {
@@ -30,7 +15,6 @@ pub fn clean(text: &str) -> String {
             if sentence_start {
                 capitalize = true;
             } else if ends_sentence(after) {
-                // "We ship, uh." keeps its full stop: "We ship."
                 if let Some(last) = kept.last_mut() {
                     trim_joiners(last);
                     last.push_str(after);
@@ -47,7 +31,6 @@ pub fn clean(text: &str) -> String {
             token.to_string()
         });
     }
-    // "We ship, um" doesn't end on a comma.
     if ended_on_filler && let Some(last) = kept.last_mut() {
         trim_joiners(last);
     }
@@ -64,15 +47,12 @@ fn is_filler(word: &str) -> bool {
     if FILLERS.contains(&word.as_str()) {
         return true;
     }
-    // "ummm", "uhhh", "hmmm", "mmm". Not "err", which is a word.
     let mut collapsed: Vec<char> = word.chars().collect();
     collapsed.dedup();
     let collapsed: String = collapsed.into_iter().collect();
     word.len() > 2 && ["um", "uh", "hm", "m"].contains(&collapsed.as_str())
 }
 
-/// Splits "so," into "so" and ",". A hyphen or apostrophe inside a word stays
-/// with it, so "uh-huh" is never a filler.
 fn split_trailing_punctuation(token: &str) -> (&str, &str) {
     let end = token.trim_end_matches(|c: char| !c.is_alphanumeric()).len();
     let (word, after) = token.split_at(end);

@@ -1,5 +1,3 @@
-//! Runs one summary on the model worker's thread.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -25,7 +23,6 @@ pub enum SummaryEvent {
     Done {
         meeting_id: i64,
         summary: Summary,
-        /// The title given to a meeting that was still untitled, if any.
         title: Option<String>,
     },
     Failed {
@@ -35,7 +32,6 @@ pub enum SummaryEvent {
     },
 }
 
-/// Everything one summary needs, read when it was requested.
 pub struct SummaryJob {
     pub meeting_id: i64,
     pub model: ModelRecord,
@@ -43,8 +39,6 @@ pub struct SummaryJob {
     pub notes_markdown: String,
     pub segments: Vec<TranscriptSegment>,
     pub terms: Vec<String>,
-    /// The instructions for writing the notes, read when the summary was
-    /// requested, so saving new ones doesn't change it.
     pub instructions: String,
     pub upto_ms: i64,
     pub is_final: bool,
@@ -65,8 +59,6 @@ impl From<GenerateError> for JobError {
     }
 }
 
-/// Writes and saves the summary, then names the meeting if it's still
-/// untitled. Returns the event that reports the result.
 pub fn run(
     store: &Store,
     resident: &mut Resident,
@@ -91,7 +83,6 @@ pub fn run(
     }
 }
 
-/// Returns the summary and the new title, if any.
 fn summarize_and_save(
     store: &Store,
     resident: &mut Resident,
@@ -153,9 +144,6 @@ fn summarize_and_save(
     Ok((summary, title))
 }
 
-/// Names a meeting that still has the default title from its saved summary, and
-/// returns the new title. Never fails the summary: a problem is logged and the
-/// meeting keeps the default title.
 fn name_untitled(
     store: &Store,
     generator: &mut dyn Generator,
@@ -164,13 +152,10 @@ fn name_untitled(
     cancel: &AtomicBool,
 ) -> Option<String> {
     let named = (|| -> Result<Option<String>, Box<dyn std::error::Error>> {
-        // Re-read the title, since you may have renamed the meeting while the summary ran.
         if store.get_meeting(meeting_id)?.meeting.title != DEFAULT_TITLE {
             return Ok(None);
         }
         match suggest_title(generator, summary_markdown, cancel)? {
-            // Saved only if the title is still the default, so a rename made
-            // during generation wins.
             Some(title) => Ok(store.name_untitled_meeting(meeting_id, &title)?),
             None => Ok(None),
         }

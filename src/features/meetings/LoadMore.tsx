@@ -7,10 +7,6 @@ interface LoadMoreProps {
   onLoadMore: () => void;
 }
 
-/**
- * The end of a paged list. Loads the next page when it scrolls into view, and
- * offers a button for the same thing. After an error it waits for the button.
- */
 export function LoadMore({ hasMore, loading, error, onLoadMore }: LoadMoreProps) {
   const marker = useRef<HTMLDivElement>(null);
 

@@ -1,22 +1,13 @@
-//! Finds the source labels an answer cites, such as `[S3]` or `[S3, N1]`.
-//!
-//! The prompt labels each transcript segment `S<n>` and each notes passage
-//! `N<n>`. Answers cite them in square brackets. Only labels that were sent to
-//! the model become citations; anything else is dropped.
-
 use std::ops::Range;
 
-/// Longest bracketed group considered a citation, in bytes.
 const MAX_GROUP_BYTES: usize = 80;
 
-/// One bracketed group of labels and where it is in the text.
 #[derive(Debug, PartialEq)]
 struct Group<'a> {
     range: Range<usize>,
     labels: Vec<&'a str>,
 }
 
-/// Whether `label` looks like `S12` or `N3`.
 fn is_label(label: &str) -> bool {
     let mut chars = label.chars();
     matches!(chars.next(), Some('S' | 'N'))
@@ -50,7 +41,6 @@ fn groups(text: &str) -> Vec<Group<'_>> {
     found
 }
 
-/// Every label the text cites, in order of first appearance, without repeats.
 pub fn cited_labels(text: &str) -> Vec<String> {
     let mut labels: Vec<String> = Vec::new();
     for label in groups(text).into_iter().flat_map(|g| g.labels) {
@@ -61,9 +51,6 @@ pub fn cited_labels(text: &str) -> Vec<String> {
     labels
 }
 
-/// Rewrites each citation group with `name`, which returns how to show a
-/// label, such as `12:05`, or `None` to drop it. A group left with nothing is
-/// removed with the space before it. Repeated names in a group are shown once.
 pub fn rewrite(text: &str, name: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;

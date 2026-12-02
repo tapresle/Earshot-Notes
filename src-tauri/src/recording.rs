@@ -1,6 +1,3 @@
-//! Runs a recording: capture, then downmix, resample, chunk, and hand speech
-//! segments to the transcription worker.
-
 use std::ffi::CString;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
@@ -18,10 +15,7 @@ use crate::store::{Source, Store, StoreError};
 use crate::transcribe::whistle::SAMPLE_RATE;
 use crate::transcribe::worker::{Engine, Job, Request, TranscriptionWorker};
 
-/// Interleaved buffers the pipeline may fall behind by before capture drops audio
-/// (about 2.5 s at typical 10 ms device buffers).
 const CAPTURE_BACKLOG: usize = 256;
-/// How much audio passes between previews of the open segment (#169).
 const PREVIEW_INTERVAL_SAMPLES: usize = SAMPLE_RATE as usize;
 
 #[derive(Debug, thiserror::Error)]
@@ -38,7 +32,6 @@ pub enum RecordingError {
     Store(#[from] StoreError),
 }
 
-/// A stream that couldn't start, or that failed during the recording.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceProblem {
@@ -54,21 +47,16 @@ fn describe(problems: &[SourceProblem]) -> String {
         .join("; ")
 }
 
-/// What started. Recording continues when at least one stream is running.
 #[derive(Debug, Default, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartReport {
     pub unavailable: Vec<SourceProblem>,
 }
 
-/// The result of starting a capture: the running capture and its buffer layout.
 pub type CaptureStart = Result<(Box<dyn Capture>, CaptureFormat), CaptureError>;
 
-/// Starts one capture stream, sending interleaved buffers to the sender and
-/// runtime problems to the sink.
 pub type CaptureStarter = Box<dyn FnOnce(SyncSender<Buffer>, ErrorSink) -> CaptureStart + Send>;
 
-/// Receives problems that happen while recording, such as a disconnected device.
 pub type IssueSink = Arc<dyn Fn(i64, SourceProblem) + Send + Sync>;
 
 #[derive(Default)]
@@ -92,11 +80,6 @@ impl Recorder {
     }
 }
 
-/// Starts every source it can and records the meeting if at least one works.
-/// `transcription` is the worker and the engine for this recording's segments,
-/// or why transcription is unavailable.
-/// The meeting is marked as recording only after a capture is running, so a
-/// failed start leaves it unchanged.
 pub fn start_recording(
     store: &Store,
     recorder: &Recorder,
@@ -115,7 +98,6 @@ pub fn start_recording(
     }
     let offset_ms = store.recording_offset(meeting_id)?;
     let keep_audio = store.setting(KEEP_AUDIO)?.as_deref() == Some(ON);
-    // The vocabulary forbids control characters, so the terms never contain a NUL.
     let keywords = store
         .vocabulary()?
         .keywords()
@@ -188,7 +170,6 @@ pub fn start_recording(
             .name(format!("audio-pipeline-{source:?}"))
             .spawn(move || {
                 run_pipeline(frames, format, resampler, config, kept, |request| {
-                    // Previews and clears matter only while the worker runs.
                     let segment = matches!(request, Request::Segment(_));
                     if worker.send(request).is_err() && segment {
                         log::warn!(
@@ -219,15 +200,12 @@ pub fn start_recording(
     Ok(report)
 }
 
-/// A source's stored speech sensitivity.
 fn sensitivity(store: &Store, source: Source) -> Result<Sensitivity, StoreError> {
     Ok(Sensitivity::from_setting(
         store.setting(sensitivity_key(source))?.as_deref(),
     ))
 }
 
-/// Stops the active recording, waits for its last segments to be queued for
-/// transcription, and returns the meeting it belonged to.
 pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>, RecordingError> {
     let Some(active) = recorder.lock().take() else {
         return Ok(None);
@@ -235,9 +213,6 @@ pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>,
     finish(store, active).map(Some)
 }
 
-/// Stops the active recording only if it belongs to `meeting_id`, so a stop
-/// meant for one recording never ends another that started since. Returns the
-/// meeting it stopped, if any.
 pub fn stop_recording_of(
     store: &Store,
     recorder: &Recorder,
@@ -256,8 +231,6 @@ pub fn stop_recording_of(
     }
 }
 
-/// Waits for a stopped recording's last segments to be queued for
-/// transcription, marks its meeting, and returns the meeting.
 fn finish(store: &Store, active: Active) -> Result<i64, RecordingError> {
     drop(active.captures);
     for pipeline in active.pipelines {
@@ -272,23 +245,17 @@ fn finish(store: &Store, active: Active) -> Result<i64, RecordingError> {
     Ok(active.meeting_id)
 }
 
-/// What one source's pipeline records into, and how it detects speech.
 #[derive(Debug, Clone)]
 pub struct Pipeline {
     pub source: Source,
     pub meeting_id: i64,
-    /// Where this recording starts in the meeting's timeline.
     pub offset_ms: i64,
-    /// The absolute floor below which audio isn't speech.
     pub min_speech_rms: f32,
-    /// Vocabulary terms that bias transcription, one per line.
     pub keywords: Option<Arc<CString>>,
-    /// The model that transcribes this pipeline's segments.
     pub engine: Engine,
 }
 
 impl Pipeline {
-    /// A pipeline that detects speech at `sensitivity`, using the floor for its source.
     pub fn new(source: Source, meeting_id: i64, offset_ms: i64, sensitivity: Sensitivity) -> Self {
         let min_speech_rms = match source {
             Source::Me => sensitivity.mic_floor(),
@@ -304,26 +271,17 @@ impl Pipeline {
         }
     }
 
-    /// Biases this pipeline's transcription toward `keywords`.
     pub fn with_keywords(mut self, keywords: Option<Arc<CString>>) -> Self {
         self.keywords = keywords;
         self
     }
 
-    /// Transcribes this pipeline's segments with `engine`.
     pub fn with_engine(mut self, engine: Engine) -> Self {
         self.engine = engine;
         self
     }
 }
 
-/// Converts captured buffers into transcription jobs until the capture closes,
-/// handing the 16 kHz audio to `kept` first when the recording keeps its audio.
-/// While a segment is open, it also asks for a preview of it about once a
-/// second, one at a time, and clears the preview once the segment closes.
-/// `resampler` starts at the capture's initial rate. When a buffer arrives at
-/// another rate, the pipeline replaces it, first flushing the old one so later
-/// segments keep their timing.
 pub fn run_pipeline(
     frames: Receiver<Buffer>,
     format: CaptureFormat,
@@ -389,7 +347,6 @@ pub fn run_pipeline(
         }
     };
     let mut rate = resampler.input_rate();
-    // None while the capture runs at a rate that can't be resampled.
     let mut resampler = Some(resampler);
     for buffer in frames {
         if buffer.sample_rate != rate {
@@ -424,29 +381,19 @@ pub fn run_pipeline(
     }
 }
 
-/// When a pipeline asks for previews of its open segment.
 #[derive(Default)]
 struct Previews {
-    /// Open-segment audio since the last preview was sent.
     since_last: usize,
-    /// The start of the open segment that has a preview to clear, in ms
-    /// from the start of the recording.
     shown: Option<u64>,
-    /// How many samples the last preview held.
     last_len: usize,
-    /// Set while the worker still holds this pipeline's last preview.
     pending: Arc<AtomicBool>,
 }
 
 impl Previews {
-    /// Counts audio toward the next preview while a segment is open, so the
-    /// first preview comes a second after speech starts.
     fn heard(&mut self, samples: usize, open: bool) {
         self.since_last = if open { self.since_last + samples } else { 0 };
     }
 
-    /// The start of a previewed segment that is no longer the open one, so
-    /// its preview should be cleared. `open` is the open segment's start.
     fn closed(&mut self, open: Option<u64>) -> Option<u64> {
         let shown = self.shown?;
         if open == Some(shown) {
@@ -456,10 +403,6 @@ impl Previews {
         Some(shown)
     }
 
-    /// Whether to send a preview of the open segment starting at `start`,
-    /// now `len` samples long: a second after the last one, once the worker
-    /// has finished it, and only if it heard more (a pause adds nothing, as
-    /// it's trimmed). Returns the flag to send with it.
     fn due(&mut self, start: u64, len: usize) -> Option<Arc<AtomicBool>> {
         if self.since_last < PREVIEW_INTERVAL_SAMPLES
             || self.pending.load(Ordering::Acquire)
@@ -488,7 +431,6 @@ mod tests {
     const RATE: u32 = 48_000;
     const PITCH_HZ: f32 = 440.0;
 
-    /// A 440 Hz tone at `rate` with a 40 ms pause every 250 ms, like speech.
     fn tone_at(rate: u32, ms: u32) -> Vec<f32> {
         let period = rate as usize / 4;
         let gap = rate as usize * 40 / 1000;
@@ -515,7 +457,6 @@ mod tests {
         silence_at(RATE, ms)
     }
 
-    /// Interleaves mono audio at `rate` into stereo 10 ms buffers, like a device would deliver.
     fn stereo_buffers_at(rate: u32, mono: &[f32]) -> Vec<Buffer> {
         mono.chunks(rate as usize / 100)
             .map(|chunk| Buffer {
@@ -529,8 +470,6 @@ mod tests {
         stereo_buffers_at(RATE, mono)
     }
 
-    /// The pitch of a job's audio over the 100 ms starting `from_ms` into the
-    /// recording, from its zero crossings.
     fn pitch_hz(job: &Job, offset_ms: i64, from_ms: i64) -> f32 {
         let start = ((offset_ms + from_ms - job.start_ms) * 16) as usize;
         let window = &job.samples[start..start + 1600];
@@ -541,7 +480,6 @@ mod tests {
         crossings as f32 * 10.0 / 2.0
     }
 
-    /// A capture that delivers the given buffers from a background thread, then closes.
     fn fake_capture(buffers: Vec<Buffer>) -> CaptureStarter {
         Box::new(move |tx, _on_error| {
             thread::spawn(move || {
@@ -569,7 +507,6 @@ mod tests {
         vec![(Source::Me, starter)]
     }
 
-    /// Recordings for tests that never keep audio, so nothing is written there.
     fn no_recordings() -> Recordings {
         Recordings::new(std::path::PathBuf::from("/nonexistent/earshot-recordings"))
     }
@@ -578,12 +515,10 @@ mod tests {
         Arc::new(|_, _| {})
     }
 
-    /// Runs stereo buffers through a pipeline that starts at `rate` and collects its jobs.
     fn run_buffers(source: Source, rate: u32, buffers: Vec<Buffer>) -> Vec<Job> {
         run_buffers_at(source, Sensitivity::Normal, rate, buffers)
     }
 
-    /// Like `run_buffers`, detecting speech at `sensitivity`.
     fn run_buffers_at(
         source: Source,
         sensitivity: Sensitivity,
@@ -599,9 +534,6 @@ mod tests {
             .collect()
     }
 
-    /// Like `run_buffers_at`, collecting every request: segments, previews,
-    /// and clears. With `finish_previews`, each preview is finished as soon
-    /// as it's sent, as by a worker with nothing else to do.
     fn run_requests(
         source: Source,
         sensitivity: Sensitivity,
@@ -637,7 +569,6 @@ mod tests {
         requests
     }
 
-    /// Runs mono audio through the pipeline as 48 kHz stereo and collects its jobs.
     fn pipeline_jobs(source: Source, audio: &[f32]) -> Vec<Job> {
         run_buffers(source, RATE, stereo_buffers(audio))
     }
@@ -684,8 +615,6 @@ mod tests {
         );
     }
 
-    /// Each request as "segment <start>", "preview <start> <ms of audio>", or
-    /// "clear <start>".
     fn describe_requests(audio: &[f32], finish_previews: bool) -> Vec<String> {
         let buffers = stereo_buffers(audio);
         run_requests(
@@ -712,9 +641,6 @@ mod tests {
 
         let requests = describe_requests(&audio, true);
 
-        // Speech opens a segment at 800 ms (with pre-roll) in a meeting
-        // that started this recording at 60 s. Previews follow a second after
-        // it opens, each with more audio, then the segment, then the clear.
         let (last, previews) = requests.split_last().unwrap();
         let (segment, previews) = previews.split_last().unwrap();
         assert_eq!(segment, "segment 60800", "{requests:?}");
@@ -728,7 +654,6 @@ mod tests {
                 words.next().unwrap().parse().unwrap()
             })
             .collect();
-        // A pause adds no audio, so it adds no preview.
         assert!(lengths.windows(2).all(|w| w[0] < w[1]), "{requests:?}");
         assert!((1000..=1400).contains(&lengths[0]), "{requests:?}");
     }
@@ -744,7 +669,6 @@ mod tests {
     fn sends_one_preview_at_a_time() {
         let audio = [silence(1000), tone(5000), silence(2500)].concat();
 
-        // The worker never finishes the first preview.
         let previews = describe_requests(&audio, false)
             .into_iter()
             .filter(|r| r.starts_with("preview"))
@@ -778,7 +702,6 @@ mod tests {
         assert_eq!(jobs.len(), 1);
         let job = &jobs[0];
         assert_eq!((job.meeting_id, job.source), (7, Source::Me));
-        // Speech starts at 1000 ms; the job includes 200 ms of pre-roll.
         assert!(
             (60_780..=60_800).contains(&job.start_ms),
             "{}",
@@ -808,14 +731,12 @@ mod tests {
             "{}",
             job.start_ms
         );
-        // Inside the tone's first 210 ms burst, which starts at 1000 ms.
         let pitch = pitch_hz(job, 60_000, 1050);
         assert!((pitch - PITCH_HZ).abs() <= 10.0, "{pitch}");
     }
 
     #[test]
     fn keeps_timing_and_pitch_when_the_capture_rate_changes() {
-        // A Bluetooth headset drops from 48 kHz to 24 kHz partway through.
         let low = 24_000;
         let before = stereo_buffers(&[silence(1000), tone(1500), silence(1500)].concat());
         let after = stereo_buffers_at(
@@ -836,13 +757,11 @@ mod tests {
             "{:?}",
             jobs.iter().map(|j| j.start_ms).collect::<Vec<_>>()
         );
-        // Speech starts at 1000 ms and 5500 ms; each job has 200 ms of pre-roll.
         assert!(
             (60_780..=60_800).contains(&jobs[0].start_ms),
             "{}",
             jobs[0].start_ms
         );
-        // Audio lost or added at the switch would move the second job by a frame.
         assert_eq!(jobs[1].start_ms - jobs[0].start_ms, 4500);
         for (job, speech_ms) in jobs.iter().zip([1000, 5500]) {
             assert_eq!(job.samples.len() as i64, (job.end_ms - job.start_ms) * 16);
@@ -856,7 +775,6 @@ mod tests {
 
     #[test]
     fn hears_quieter_speech_from_system_audio_than_from_the_microphone() {
-        // About 0.005 RMS while speaking: a quiet call participant.
         let audio: Vec<f32> = [silence(1000), tone(1500), silence(1000)]
             .concat()
             .iter()
@@ -867,9 +785,7 @@ mod tests {
         assert!(pipeline_jobs(Source::Me, &audio).is_empty());
     }
 
-    /// Speech at about `rms` while speaking, with a second of silence either side.
     fn speech_at_rms(rms: f32) -> Vec<f32> {
-        // The tone's RMS while speaking is about 0.212 (0.3 / sqrt 2).
         let scale = rms / (0.3 / std::f32::consts::SQRT_2);
         [silence(1000), tone(1500), silence(1000)]
             .concat()
@@ -907,7 +823,6 @@ mod tests {
         Err("no model")
     }
 
-    /// Submitted jobs land in the returned receiver instead of being transcribed.
     fn worker() -> (TranscriptionWorker, Queue) {
         TranscriptionWorker::from_queue()
     }
@@ -945,7 +860,6 @@ mod tests {
         let meeting = store.create_meeting("Sync").unwrap();
         let recorder = Recorder::default();
         let (worker, jobs) = worker();
-        // Ends mid-speech, so only stopping flushes the segment.
         let buffers = stereo_buffers(&[silence(500), tone(1000)].concat());
 
         let report = start_recording(
@@ -1268,8 +1182,6 @@ mod tests {
         assert_eq!(stop_recording_of(&store, &recorder, call.id).unwrap(), None);
     }
 
-    /// The resampler holds back about 20 ms that only a rate change flushes, so a
-    /// kept file can be that much shorter than the audio sent.
     const KEPT_TOLERANCE: usize = 40 * 16;
 
     fn read_wav(path: &std::path::Path) -> (hound::WavSpec, Vec<i16>) {
@@ -1278,7 +1190,6 @@ mod tests {
         (reader.spec(), samples)
     }
 
-    /// Records the meeting from both sources with the given audio, keeping its audio.
     fn record_both(
         store: &Store,
         recordings: &Recordings,
@@ -1301,8 +1212,6 @@ mod tests {
             recordings,
         )
         .unwrap();
-        // Stopping waits for the pipelines, which end once the fake captures have
-        // sent every buffer, and each pipeline completes its file before it ends.
         stop_recording(store, &recorder).unwrap();
     }
 
@@ -1313,7 +1222,6 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         let meeting = store.create_meeting("Kept").unwrap();
         store.set_setting(KEEP_AUDIO, Some(ON)).unwrap();
-        // Silence only: speech detection drops all of it, but the file keeps it.
         let quiet = silence(2000);
 
         record_both(&store, &recordings, meeting.id, &quiet, &tone(1000));
@@ -1370,7 +1278,6 @@ mod tests {
         let offset = files[2].strip_suffix("-me.wav").unwrap();
         assert!(offset.parse::<i64>().unwrap() > 0, "{files:?}");
         assert_eq!(files[3], format!("{offset}-them.wav"));
-        // The first pair is untouched.
         let (_, first) = read_wav(&recordings.file_path(meeting.id, 0, Source::Me));
         assert!(first.len().abs_diff(500 * 16) <= KEPT_TOLERANCE);
     }
@@ -1379,7 +1286,6 @@ mod tests {
     fn a_blocked_writer_never_delays_transcription_jobs() {
         let (writer, release, written) = crate::recordings::testing::blocked_writer();
         let kept = KeptAudio::spawn(writer).unwrap();
-        // Seventeen and a half seconds of speech bursts, more than the writer's backlog holds.
         let audio: Vec<f32> = (0..5)
             .flat_map(|_| [tone(1000), silence(2500)].concat())
             .collect();
@@ -1410,14 +1316,12 @@ mod tests {
             )
         });
 
-        // Every burst becomes a job while the writer is still stuck on its first write.
         for _ in 0..5 {
             jobs.recv_timeout(Duration::from_secs(5)).unwrap();
         }
         assert!(written.lock().unwrap().is_empty());
         release.send(()).unwrap();
         pipeline.join().unwrap();
-        // The audio that didn't fit while blocked is kept as silence, so the length still matches.
         let written = written.lock().unwrap().len();
         assert!(written.abs_diff(17_500 * 16) <= KEPT_TOLERANCE, "{written}");
     }

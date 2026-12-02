@@ -7,25 +7,17 @@ import { useToday } from "./useToday";
 
 interface MeetingListProps {
   meetings: Meeting[];
-  /** The open meeting. */
   selectedId: number | null;
-  /** Meetings selected for a bulk action, including the open one. */
   selectedIds: number[];
   recordingMeetingId: number | null;
   onSelect: (id: number, mode: SelectMode) => void;
-  /** Exports one meeting to a file, or several to a folder. */
   onExport: (ids: number[]) => void;
-  /** Asks before deleting the meeting. */
   onDelete: (id: number, title: string) => void;
   onCreate: () => void;
   creating: boolean;
-  /** Shown after the last meeting, scrolling with the list, such as Load more. */
   listEnd?: ReactNode;
-  /** Kept at the bottom of the sidebar while the list scrolls. */
   footer?: ReactNode;
-  /** Shown under the New meeting button, such as a search field. */
   search?: ReactNode;
-  /** Shown when there are no meetings to list. */
   emptyHint?: string;
 }
 
@@ -60,7 +52,6 @@ export function MeetingList({
 
   function openMenu(meetingId: number, event: MouseEvent<HTMLElement> | { currentTarget: HTMLElement }) {
     const opener = event.currentTarget;
-    // From the keyboard, open under the meeting rather than at the pointer.
     const atPointer = "clientX" in event && (event.clientX !== 0 || event.clientY !== 0);
     const box = opener.getBoundingClientRect();
     setMenu({
@@ -71,7 +62,6 @@ export function MeetingList({
     });
   }
 
-  /** Several meetings when the menu opens on one of a multi-selection, which can only be exported. */
   function menuFor(meetingId: number): { label: string; items: MenuItem[] } {
     const title = meetings.find((m) => m.id === meetingId)?.title ?? "Meeting";
     if (multiSelect && selectedIds.includes(meetingId)) {
@@ -98,7 +88,6 @@ export function MeetingList({
         {search}
       </div>
 
-      {/* Only the list scrolls; New meeting, search, and the footer stay in place. */}
       <div className="sidebar-list">
       {groups.length === 0 ? (
         <p className="empty-hint sidebar-hint">{emptyHint}</p>

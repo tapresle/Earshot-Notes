@@ -6,7 +6,6 @@ function gigabytes(bytes: number): string {
   return `${(bytes / 1e9).toFixed(1)} GB`;
 }
 
-/** Shown until a local AI model is installed: download a known model or import a file. */
 export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void }) {
   const [models, setModels] = useState<AvailableModel[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -33,7 +32,7 @@ export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void 
       api.onDownloadDone(({ model }) => onReady(model)),
       api.onDownloadFailed(({ modelId, message, cancelled }) => {
         if (!cancelled) setError(`${message.charAt(0).toUpperCase()}${message.slice(1)}.`);
-        refresh(); // Picks up the size of the partial file for resuming.
+        refresh();
         update(modelId, (m) => ({ ...m, download: null }));
       }),
     ];

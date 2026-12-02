@@ -1,9 +1,3 @@
-//! Raw bindings to `vendor/cactus/<platform>/cactus.h`.
-//!
-//! The engine keeps one process-global, non-thread-safe model per kind (text and
-//! speech). Negative return values signal failure; `cactus_last_error` returns the
-//! reason. Callers must serialize every call into this library.
-
 use std::ffi::{c_char, c_float, c_int, c_uchar, c_ulonglong};
 
 pub const CACTUS_TEXT: c_int = 1;

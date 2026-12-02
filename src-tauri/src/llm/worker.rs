@@ -1,7 +1,3 @@
-//! Runs one summary or chat question at a time on a background thread, which
-//! owns the model they share, and reports progress. The model stays loaded
-//! between requests for as long as `KeepLoaded` says.
-
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -21,15 +17,11 @@ use crate::summarize::job::{self as summary_job, SummaryEvent, SummaryJob};
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", tag = "stage")]
 pub enum Stage {
-    /// Loading the model into memory.
     Loading,
-    /// Condensing part `part` of `parts` of a long transcript.
     Reading { part: usize, parts: usize },
-    /// Writing the notes; text streams from here on.
     Writing,
 }
 
-/// The kind of request the model is working on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Work {
     Summary,
@@ -59,7 +51,6 @@ pub enum WorkerError {
     Store(#[from] StoreError),
 }
 
-/// The request in progress, if any.
 struct Running {
     meeting_id: i64,
     work: Work,
@@ -70,27 +61,20 @@ type Active = Arc<Mutex<Option<Running>>>;
 
 enum Message {
     Summary(Box<SummaryJob>),
-    /// A meeting that just stopped recording, to summarize unless it has a summary.
     SummarizeStopped(i64),
     Chat(Box<ChatJob>),
-    /// How long an idle model stays loaded; `None` keeps it indefinitely.
     IdleLimit(Option<Duration>),
     Unload,
-    /// Frees the model and stops the thread, then confirms.
     Shutdown(Sender<()>),
 }
 
 pub struct ModelWorker {
     inbox: Sender<Message>,
     active: Active,
-    /// Set once the app starts quitting, so no new summary loads the model.
     closing: Arc<AtomicBool>,
 }
 
 impl ModelWorker {
-    /// Starts the worker thread, which keeps the model loaded as the stored
-    /// `KEEP_MODEL_LOADED` setting says. Summaries report through `on_event`,
-    /// and chat questions through `on_chat`.
     pub fn spawn(
         store: Arc<Store>,
         load: ModelLoader,
@@ -131,8 +115,6 @@ impl ModelWorker {
         }
     }
 
-    /// Changes how long the model stays loaded after each request. The idle
-    /// time starts over now, and `KeepLoaded::Never` frees it at once.
     pub fn keep_loaded(&self, keep: KeepLoaded) {
         self.set_idle_limit(keep.idle_limit());
     }
@@ -141,15 +123,10 @@ impl ModelWorker {
         let _ = self.inbox.send(Message::IdleLimit(limit));
     }
 
-    /// Frees the model once any running summary ends. Used when the selected
-    /// model changes or is removed.
     pub fn unload(&self) {
         let _ = self.inbox.send(Message::Unload);
     }
 
-    /// Cancels any running summary or answer, frees the model, and waits up
-    /// to `timeout` for the thread to confirm. ggml's Metal backend aborts the
-    /// process at exit if a model is still loaded.
     pub fn shutdown(&self, timeout: Duration) {
         self.closing.store(true, Ordering::Release);
         if let Some(running) = lock(&self.active).as_ref() {
@@ -164,8 +141,6 @@ impl ModelWorker {
         }
     }
 
-    /// Queues a summary of the meeting as it stands now. `is_final` marks a
-    /// meeting that has stopped recording.
     pub fn summarize(
         &self,
         store: &Store,
@@ -187,10 +162,6 @@ impl ModelWorker {
         Ok(())
     }
 
-    /// Summarizes a meeting that has just stopped recording, unless it
-    /// already has a summary (#142). It waits behind the request in progress,
-    /// if any, and reports a summary it can't start, except for a missing
-    /// model, as `SummaryEvent::Failed`.
     pub fn summarize_stopped(&self, meeting_id: i64) {
         if self
             .inbox
@@ -201,8 +172,6 @@ impl ModelWorker {
         }
     }
 
-    /// Queues a question about the meeting as it stands now. The answer sees
-    /// the earlier questions and answers.
     pub fn ask(&self, store: &Store, meeting_id: i64, question: &str) -> Result<(), WorkerError> {
         let question = question.trim();
         if question.is_empty() {
@@ -242,12 +211,10 @@ impl ModelWorker {
         Ok(())
     }
 
-    /// Asks the running summary to stop. Returns whether one was running.
     pub fn cancel_summary(&self) -> bool {
         self.cancel_work(Work::Summary)
     }
 
-    /// Asks the answer being written to stop. Returns whether one was.
     pub fn cancel_chat(&self) -> bool {
         self.cancel_work(Work::Chat)
     }
@@ -262,20 +229,16 @@ impl ModelWorker {
         }
     }
 
-    /// Runs `f` only while no summary or answer is being written, and keeps
-    /// one from starting until it returns. Used to change models safely.
     pub fn when_idle<T>(&self, f: impl FnOnce() -> T) -> Result<T, WorkerError> {
         let active = lock(&self.active);
         refuse_if_busy(&active)?;
         Ok(f())
     }
 
-    /// The meeting being summarized, if any.
     pub fn active_summary(&self) -> Option<i64> {
         self.active_for(Work::Summary)
     }
 
-    /// The meeting whose question is being answered, if any.
     pub fn active_chat(&self) -> Option<i64> {
         self.active_for(Work::Chat)
     }
@@ -299,7 +262,6 @@ fn refuse_if_busy(active: &Option<Running>) -> Result<(), WorkerError> {
     }
 }
 
-/// A summary of the meeting as it stands now.
 fn summary_job(store: &Store, meeting_id: i64, is_final: bool) -> Result<SummaryJob, WorkerError> {
     let model = store.selected_model()?.ok_or(WorkerError::NoModel)?;
     let detail = store.get_meeting(meeting_id)?;
@@ -321,9 +283,6 @@ fn summary_job(store: &Store, meeting_id: i64, is_final: bool) -> Result<Summary
     })
 }
 
-/// The summary for a meeting that stopped recording, or `None` when it needs
-/// none: it has a summary already, partial or not, or there's no model, which
-/// the meeting's Summary tab explains as it does when you click Summarize.
 fn stopped_summary_job(store: &Store, meeting_id: i64) -> Result<Option<SummaryJob>, WorkerError> {
     if store.latest_summary(meeting_id)?.is_some() {
         log::debug!("meeting {meeting_id} already has a summary; not summarizing it on stop");
@@ -341,7 +300,6 @@ fn stopped_summary_job(store: &Store, meeting_id: i64) -> Result<Option<SummaryJ
     }
 }
 
-/// The vocabulary's terms, for the model to spell.
 fn terms(store: &Store) -> Result<Vec<String>, WorkerError> {
     Ok(store
         .vocabulary()?
@@ -351,26 +309,17 @@ fn terms(store: &Store) -> Result<Vec<String>, WorkerError> {
         .collect())
 }
 
-/// Runs jobs as they arrive, and frees the model once it has been idle for
-/// `idle_limit`.
-/// The worker thread's messages, and whether the app is quitting.
 struct Inbox<'a> {
     messages: &'a Receiver<Message>,
     closing: &'a AtomicBool,
 }
 
-/// What to do with a meeting that stopped recording.
 enum Stopped {
-    /// Summarize it; the job holds the slot.
     Start(Box<SummaryJob>),
-    /// A request made while it waited holds the slot, so it goes after that.
     Wait,
-    /// It needs no summary.
     Skip,
 }
 
-/// Takes the slot for a stopped meeting's summary, unless it needs none or a
-/// request made while it waited holds the slot.
 fn start_stopped(
     store: &Store,
     finished: &Active,
@@ -378,7 +327,6 @@ fn start_stopped(
 ) -> Result<Stopped, WorkerError> {
     let mut active = lock(finished);
     match active.as_ref() {
-        // A summary of this meeting was requested while this one waited.
         Some(running) if running.meeting_id == meeting_id && running.work == Work::Summary => {
             return Ok(Stopped::Skip);
         }
@@ -405,7 +353,6 @@ fn run_worker(
     on_summary: &dyn Fn(SummaryEvent),
     on_chat: &dyn Fn(ChatEvent),
 ) {
-    // Stopped meetings waiting for a request made in the meantime.
     let mut waiting = VecDeque::new();
     loop {
         let next_waiting = if lock(finished).is_none() {
@@ -434,7 +381,6 @@ fn run_worker(
         match message {
             Message::Summary(job) => {
                 let event = summary_job::run(store, &mut resident, *job, on_summary);
-                // Clear the slot before announcing, so the UI can start the next one.
                 *lock(finished) = None;
                 on_summary(event);
             }
@@ -484,13 +430,9 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::time::Duration;
 
-    /// Streams two pieces for the summary, optionally waiting for permission
-    /// between them, finds no tasks for its Next steps, then replies to the
-    /// title request with `title_reply`.
     struct FakeModel {
         gate: Option<mpsc::Receiver<()>>,
         generations: Arc<AtomicUsize>,
-        /// The system prompt of each call to `generate`.
         systems: Arc<Mutex<Vec<String>>>,
         title_reply: Result<&'static str, ()>,
         unloads: Arc<AtomicUsize>,
@@ -519,8 +461,6 @@ mod tests {
             cancel: &AtomicBool,
             on_text: &mut dyn FnMut(&str),
         ) -> Result<String, GenerateError> {
-            // The notes have no Next steps, so the summary asks for their
-            // tasks; there are none.
             if messages[0].content.starts_with("You list the tasks") {
                 return Ok(String::new());
             }
@@ -552,7 +492,6 @@ mod tests {
         events: mpsc::Receiver<SummaryEvent>,
         chat: mpsc::Receiver<ChatEvent>,
         meeting_id: i64,
-        /// Calls to `generate` across all jobs: the summary, then any title.
         generations: Arc<AtomicUsize>,
         loads: Arc<AtomicUsize>,
         systems: Arc<Mutex<Vec<String>>>,
@@ -671,7 +610,6 @@ mod tests {
         events.recv_timeout(Duration::from_secs(5)).unwrap()
     }
 
-    /// Waits for the job to finish, and returns its summary and new title.
     fn done(events: &mpsc::Receiver<SummaryEvent>) -> (Summary, Option<String>) {
         loop {
             match next(events) {
@@ -972,7 +910,6 @@ mod tests {
         ));
     }
 
-    /// Waits up to five seconds for `condition`, which another thread makes true.
     fn eventually(condition: impl Fn() -> bool) -> bool {
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while std::time::Instant::now() < deadline {
@@ -988,7 +925,6 @@ mod tests {
         counter.load(Ordering::Relaxed)
     }
 
-    /// Summarizes the meeting and waits for the result.
     fn summarize_once(h: &Harness) {
         h.worker.summarize(&h.store, h.meeting_id, true).unwrap();
         done(&h.events);
@@ -1001,7 +937,6 @@ mod tests {
 
         h.worker.summarize(&h.store, h.meeting_id, true).unwrap();
 
-        // No loading stage when the model is already loaded.
         assert_eq!(
             next(&h.events),
             SummaryEvent::Progress {
@@ -1095,7 +1030,6 @@ mod tests {
 
         h.worker.shutdown(Duration::from_secs(5));
 
-        // Shutdown waits for the thread to confirm, so the model is already freed.
         assert_eq!(count(&h.unloads), 1);
         assert!(matches!(
             h.worker.summarize(&h.store, h.meeting_id, true),
@@ -1108,7 +1042,6 @@ mod tests {
         let (release, gate) = mpsc::channel();
         let h = harness(Some(gate), true);
         h.worker.summarize(&h.store, h.meeting_id, true).unwrap();
-        // The model is generating once the first text arrives.
         while !matches!(next(&h.events), SummaryEvent::Text { .. }) {}
         let cancelled = || {
             lock(&h.worker.active)
@@ -1133,7 +1066,6 @@ mod tests {
         assert_eq!(h.store.latest_summary(h.meeting_id).unwrap(), None);
     }
 
-    /// Waits for the answer, and returns the saved question and answer.
     fn answered(h: &Harness) -> (ChatMessage, ChatMessage) {
         loop {
             match h.chat.recv_timeout(Duration::from_secs(5)).unwrap() {
@@ -1219,7 +1151,6 @@ mod tests {
         answered(&h);
     }
 
-    /// Another meeting with something to summarize.
     fn second_meeting(store: &Store) -> i64 {
         let meeting = store.create_meeting("Retro").unwrap();
         store
@@ -1235,8 +1166,6 @@ mod tests {
         meeting.id
     }
 
-    /// Waits until the worker has handled every message sent before this one.
-    /// Unlike `shutdown`, it doesn't mark the app as quitting first.
     fn drain(h: &Harness) {
         let (done, confirmed) = mpsc::channel();
         h.worker.inbox.send(super::Message::Shutdown(done)).unwrap();
@@ -1264,7 +1193,6 @@ mod tests {
         h.worker.summarize_stopped(h.meeting_id);
         h.worker.summarize_stopped(other);
 
-        // The first event belongs to the other meeting, so the first was skipped.
         let first = next(&h.events);
         assert!(matches!(first, SummaryEvent::Progress { meeting_id, .. } if meeting_id == other));
         let (summary, _) = done(&h.events);

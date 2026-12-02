@@ -1,4 +1,3 @@
-// Synthetic data only: these fixtures also render the committed screenshots.
 import type {
   ChatMessage,
   MeetingDetail,
@@ -15,7 +14,6 @@ type Args = Record<string, unknown>;
 const WHISPER_ID = "whisper-large-v3-turbo-q5_0";
 const WHISPER_BYTES = 574_041_195;
 
-// Stand-ins for `DEFAULT_INSTRUCTIONS` and `READING_RULES` in `summarize/prompt.rs`.
 export const FAKE_DEFAULT_INSTRUCTIONS = `You write meeting notes after a meeting ends, from its transcript and the note-taker's rough notes.
 
 Structure:
@@ -27,10 +25,6 @@ export const FAKE_READING_RULES = `- Only state what the transcript or notes sup
 - Reply with the notes only, no preamble.`;
 const MAX_INSTRUCTION_CHARS = 6000;
 
-/**
- * An in-memory stand-in for the Rust commands, shared by the tests and the
- * screenshot preview. `handle` answers a command the way `invoke` would.
- */
 export function createFakeBackend(seed: MeetingDetail[] = [], segments: TranscriptSegment[] = []) {
   const meetings = new Map(seed.map((m) => [m.id, { ...m }]));
   let nextId = Math.max(0, ...seed.map((m) => m.id)) + 1;
@@ -113,7 +107,6 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       if (state.listError) throw state.listError;
       state.queries.push((query as string | null) ?? null);
       const cursor = after as { createdAt: number; id: number } | null;
-      // Like the FTS5 search: every word must start a word in the title, notes, or transcript.
       const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u);
       const terms = wordsOf((query as string | null) ?? "").filter(Boolean);
       const matches = (m: MeetingDetail) => {
@@ -283,7 +276,6 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     vocabulary: () => state.vocabulary.map((t) => ({ ...t, heardAs: [...t.heardAs] })),
     set_vocabulary: ({ terms }) => {
       if (state.vocabularyError) throw state.vocabularyError;
-      // Trims like the real command, which also validates.
       state.vocabulary = (terms as VocabularyTerm[]).map((t) => ({
         term: t.term.trim(),
         heardAs: t.heardAs.map((h) => h.trim()).filter(Boolean),
@@ -292,7 +284,6 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     },
     summary_instructions: () => instructions(),
     set_summary_instructions: ({ text }) => {
-      // Mirrors `summarize::instructions::save`.
       const trimmed = ((text as string | null) ?? "").trim();
       if ([...trimmed].length > MAX_INSTRUCTION_CHARS) {
         throw { kind: "invalid", message: "summary instructions can be at most 6,000 characters" };
@@ -467,7 +458,6 @@ export function seedMeeting(id: number, title: string, notesMarkdown = ""): Meet
   return { id, title, createdAt, startedAt: null, endedAt: null, notesMarkdown, notesUpdatedAt: createdAt };
 }
 
-/** A saved question and its answer, with ids `id` and `id + 1`. */
 export function chatExchange(
   meetingId: number,
   id: number,

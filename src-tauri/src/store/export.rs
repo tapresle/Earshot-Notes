@@ -6,21 +6,16 @@ use super::chat::{CHAT_COLUMNS, chat_from_row};
 use super::meetings::{MEETING_COLUMNS, meeting_from_row};
 use super::{ChatMessage, Meeting, Source, Store, StoreError, Summary, TranscriptSegment};
 
-/// Everything export needs about one meeting.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportMeeting {
     pub meeting: Meeting,
     pub notes_markdown: String,
     pub segments: Vec<TranscriptSegment>,
-    /// The latest summary, final or partial.
     pub summary: Option<Summary>,
-    /// The saved conversation, oldest first.
     pub chat: Vec<ChatMessage>,
 }
 
 impl Store {
-    /// Loads the given meetings (or all of them when `ids` is `None`), oldest
-    /// first, with one query per table no matter how many meetings there are.
     pub fn export_meetings(&self, ids: Option<&[i64]>) -> Result<Vec<ExportMeeting>, StoreError> {
         let filter = ids.map(|ids| serde_json::to_string(ids).expect("ids serialize"));
         let conn = self.conn();

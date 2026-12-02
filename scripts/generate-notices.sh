@@ -1,17 +1,4 @@
 #!/usr/bin/env bash
-# Writes the license notices for every third-party Rust crate and JavaScript
-# package that ships in the app to src-tauri/resources/licenses/third-party-notices.txt.
-# The app bundles that file next to the Earshot Notes, needle, Whistle and llama.cpp licenses.
-#
-# Rust: cargo-about lists the normal dependencies of the app for the macOS
-# Apple Silicon target (see scripts/notices/about.toml). Install it with
-#   cargo install cargo-about --locked --features cli
-# JavaScript: scripts/notices/js-notices.mjs lists the production dependencies
-# in package-lock.json, reading license texts from node_modules (run `npm install` first).
-#
-# Usage:
-#   ./scripts/generate-notices.sh          Regenerate the notices file.
-#   ./scripts/generate-notices.sh --check  Fail if the committed file is out of date.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

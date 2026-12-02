@@ -1,5 +1,3 @@
-//! Microphone capture through cpal, using the system's default input device.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
@@ -13,7 +11,6 @@ use macos_audio::Permission as MacPermission;
 
 use super::{Buffer, Capture, CaptureError, CaptureFormat, ErrorSink};
 
-/// Holds the capture thread. Dropping it stops the stream and closes the sender.
 pub struct MicCapture {
     stop: Option<mpsc::Sender<()>>,
     thread: Option<JoinHandle<()>>,
@@ -30,17 +27,14 @@ impl Drop for MicCapture {
     }
 }
 
-/// A microphone the user can choose in settings.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InputDevice {
-    /// Stable across restarts and reconnects; stored in settings.
     pub id: String,
     pub name: String,
     pub is_default: bool,
 }
 
-/// The microphones connected now.
 pub fn input_devices() -> Result<Vec<InputDevice>, CaptureError> {
     let host = cpal::default_host();
     let default_id = host.default_input_device().and_then(|d| d.id().ok());
@@ -63,16 +57,9 @@ pub fn input_devices() -> Result<Vec<InputDevice>, CaptureError> {
         .collect())
 }
 
-/// Shown when the microphone chosen in settings isn't connected.
 pub const MISSING_DEVICE: &str =
     "your chosen microphone isn't connected, so the default microphone is being used";
 
-/// Starts capturing from `preferred` (a device id from settings) or the default
-/// microphone, asking for permission first if needed (this blocks until the
-/// prompt is answered). If the preferred device is missing, capture falls back
-/// to the default and says so through `on_error`. Interleaved buffers go to
-/// `frames`; when the pipeline falls behind, buffers are dropped rather than
-/// blocking the audio thread. Stream failures after start go to `on_error`.
 pub fn start(
     frames: SyncSender<Buffer>,
     on_error: ErrorSink,
@@ -130,7 +117,6 @@ fn run(
         }
     };
 
-    // Blocks until the MicCapture is dropped.
     let _ = stop.recv();
     drop(stream);
 
@@ -142,7 +128,6 @@ fn run(
     }
 }
 
-/// Picks the preferred device if it's connected, otherwise the default.
 fn resolve<D>(
     preferred: Option<&str>,
     find: impl FnOnce(&str) -> Option<D>,
@@ -226,8 +211,6 @@ where
             },
             move |error: cpal::Error| {
                 log::warn!("microphone stream error: {error}");
-                // Overruns, automatic reroutes to a new default device, and a
-                // refused real-time priority leave the stream running.
                 use cpal::ErrorKind::{DeviceChanged, RealtimeDenied, Xrun};
                 if !matches!(error.kind(), Xrun | DeviceChanged | RealtimeDenied) {
                     on_error(format!("the microphone stopped: {error}"));

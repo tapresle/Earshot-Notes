@@ -4,12 +4,9 @@ import { CONSENT_NOTICE } from "./consent";
 
 interface RecordingControlsProps {
   meetingId: number;
-  /** The meeting currently recording, if any. */
   recordingMeetingId: number | null;
   onRecordingChange: (meetingId: number | null) => void;
-  /** Start recording once, as soon as the meeting opens, unless another meeting is recording. */
   autoStart?: boolean;
-  /** Called when the automatic start is attempted, so it happens only once. */
   onAutoStart?: () => void;
 }
 
@@ -50,8 +47,6 @@ export function RecordingControls({
     };
   }, [meetingId]);
 
-  // Starts like clicking Start recording, so it shows the same progress and errors.
-  // The ref keeps React's development double run of effects from starting twice.
   const autoStarted = useRef(false);
   const startAutomatically = useEffectEvent(() => {
     if (autoStarted.current) return;

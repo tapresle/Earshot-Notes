@@ -1,5 +1,3 @@
-//! Decides between one pass and condensing in parts, then drives the model.
-
 use std::sync::atomic::AtomicBool;
 
 use super::note_taker::{NoteTaker, you_for_me};
@@ -10,23 +8,16 @@ use crate::llm::generator::{GenerateError, Generator};
 use crate::llm::template::Message;
 use crate::store::TranscriptSegment;
 
-/// Room for the finished notes: a quarter of the context, at most 4,096
-/// tokens. Output room comes out of the same context as the transcript, so a
-/// larger share would push meetings into condensing sooner, which loses detail.
 pub fn summary_tokens(context: usize) -> usize {
     (context / 4).min(4096)
 }
 
-/// Room for each condensed part of a long transcript: an eighth of the
-/// context, at most 1,024 tokens.
 pub fn part_tokens(context: usize) -> usize {
     (context / 8).min(1024)
 }
 
-/// Slack for tokenizer differences between counting and generating.
 const MARGIN_TOKENS: usize = 64;
 
-/// Room for a task list written after notes that left theirs out.
 const NEXT_STEPS_TOKENS: usize = 512;
 
 const NEXT_STEPS_HEADING: &str = "## Next steps";
@@ -41,9 +32,7 @@ pub enum SummaryError {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Progress {
-    /// Condensing part `part` of `parts` of a long transcript.
     Reading { part: usize, parts: usize },
-    /// Writing the notes; text now streams.
     Writing,
 }
 
@@ -51,15 +40,10 @@ pub struct Request<'a> {
     pub title: &'a str,
     pub notes_markdown: &'a str,
     pub segments: &'a [TranscriptSegment],
-    /// The vocabulary's terms, spelled as the summary should spell them.
     pub terms: &'a [String],
-    /// The instructions for writing the notes: yours, or the default.
     pub instructions: &'a str,
 }
 
-/// Summarizes a meeting. Only the final notes stream through `on_text`,
-/// followed by a Next steps section when one had to be added (see
-/// `missing_next_steps`). The notes call the note-taker "you" (see `note_taker`).
 pub fn summarize(
     generator: &mut dyn Generator,
     request: &Request,
@@ -85,9 +69,6 @@ pub fn summarize(
     Ok(you_for_me(&format!("{notes}{section}")))
 }
 
-/// Writes the Next steps section when the instructions ask for one and the
-/// notes left it out, from the notes and what they were written from:
-/// Qwen3.5 4B often stops after the last topic. Empty when nothing needs adding.
 fn missing_next_steps(
     generator: &mut dyn Generator,
     request: &Request,
@@ -126,7 +107,6 @@ fn has_next_steps(notes: &str) -> bool {
     })
 }
 
-/// The reply's bullets as `- task` lines, without a heading or a "none" line.
 fn task_bullets(reply: &str) -> Vec<String> {
     reply
         .lines()
@@ -143,7 +123,6 @@ fn task_bullets(reply: &str) -> Vec<String> {
         .collect()
 }
 
-/// What the notes were written from: the transcript, or its condensed parts.
 struct Input {
     text: String,
     condensed: bool,
@@ -181,7 +160,6 @@ fn write_notes(
         return Ok((notes, input));
     }
 
-    // Too long for one pass: condense in parts until the parts fit together.
     let overhead = generator.prompt_tokens(&part_messages(
         1,
         1,
@@ -201,7 +179,6 @@ fn write_notes(
             .collect::<Result<Vec<_>, _>>()?;
         let windows = prompt::windows(&pieces, &costs, budget);
         if windows.len() >= pieces.len() && pieces.len() > 1 {
-            // Condensing can't shrink this any further.
             return Err(GenerateError::ContextTooSmall.into());
         }
         let mut parts = Vec::with_capacity(windows.len());
@@ -258,7 +235,6 @@ mod tests {
 
     #[test]
     fn scales_output_room_with_the_context() {
-        // An 8K context, Ministral 3 8B at 16K, then the 32K models.
         assert_eq!((summary_tokens(8_192), part_tokens(8_192)), (2_048, 1_024));
         assert_eq!(
             (summary_tokens(16_384), part_tokens(16_384)),
@@ -268,20 +244,16 @@ mod tests {
             (summary_tokens(32_768), part_tokens(32_768)),
             (4_096, 1_024)
         );
-        // Small test models keep the same shares.
         assert_eq!((summary_tokens(2_048), part_tokens(2_048)), (512, 256));
     }
 
-    /// Notes that end with their Next steps, so no task call follows.
     const NOTES: &str = "## Notes\n- done\n\n## Next steps\n- Ship it (Priya)";
 
-    /// Counts one token per word and replies with canned text.
     struct FakeModel {
         context: usize,
         calls: Vec<String>,
         systems: Vec<String>,
         notes: &'static str,
-        /// The reply when asked for the tasks in notes without Next steps.
         tasks: &'static str,
     }
 
@@ -413,8 +385,6 @@ mod tests {
 
     #[test]
     fn condenses_a_long_meeting_in_parts_first() {
-        // 150 segments of 30 words is about 5,000 tokens; a 4,096 context leaves
-        // about 3,400 per part, so it takes two parts.
         let mut model = FakeModel::new(4096);
 
         let (result, progress, streamed) = run(&mut model, &segments(150, 30), "- agenda");
@@ -424,12 +394,10 @@ mod tests {
         assert_eq!(parts, 2, "{progress:?}");
         assert_eq!(progress[0], Progress::Reading { part: 1, parts });
         assert_eq!(progress[parts], Progress::Writing);
-        // Only the final notes stream to the UI, not the condensed parts.
         assert_eq!(streamed, NOTES);
         let last = model.calls.last().unwrap();
         assert!(last.contains("Part 1:\n- condensed part 1"), "{last}");
         assert!(last.contains("<notes>\n- agenda\n</notes>"), "{last}");
-        // Each part sees the notes too, so it knows what matters.
         let first = &model.calls[0];
         assert!(first.contains("<notes>\n- agenda\n</notes>"), "{first}");
     }

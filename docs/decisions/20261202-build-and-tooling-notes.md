@@ -19,6 +19,7 @@ These decisions were code comments until the codebase stopped using comments (se
 ### `.github/workflows/ci.yml`
 
 - `File overview`: Frontend checks and the license notices check. Both run on Linux: neither builds native code.
+- `- run: npm ci`: The notices list license texts from node_modules.
 
 ### `.github/workflows/rust.yml`
 

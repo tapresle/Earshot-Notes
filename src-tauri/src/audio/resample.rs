@@ -1,5 +1,3 @@
-//! Streaming conversion of mono audio from a device rate to 16 kHz.
-
 use audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Fft, FixedSync, Resampler};
 
@@ -14,9 +12,6 @@ pub struct ResampleError {
     message: String,
 }
 
-/// Accepts mono samples in pieces of any size and returns 16 kHz samples as
-/// they become available. The resampler's startup delay is trimmed, so output
-/// sample N lines up with input time N / 16 kHz.
 pub struct To16k {
     input_rate: u32,
     inner: Option<Inner>,
@@ -32,7 +27,6 @@ struct Inner {
 }
 
 impl Inner {
-    /// Resamples every whole chunk in `pending` and appends the output to `result`.
     fn drain(&mut self, result: &mut Vec<f32>) {
         let mut consumed = 0;
         while self.pending.len() - consumed >= self.fft.input_frames_next() {
@@ -107,10 +101,6 @@ impl To16k {
         result
     }
 
-    /// Returns the output still held back, so that everything this resampler
-    /// returned lasts as long as everything it received, to the nearest 16 kHz
-    /// sample. Call it before replacing the resampler, so later audio keeps
-    /// its timing.
     pub fn finish(self) -> Vec<f32> {
         let Some(mut inner) = self.inner else {
             return Vec::new();
@@ -118,7 +108,6 @@ impl To16k {
         let rate = u64::from(self.input_rate);
         let total = (inner.received * u64::from(SAMPLE_RATE) + rate / 2) / rate;
         let mut result = Vec::new();
-        // Silence pushes the held-back input, and the resampler's delay, through.
         while inner.emitted < total {
             let needed = inner.fft.input_frames_next();
             inner.pending.resize(needed, 0.0);
@@ -164,14 +153,12 @@ mod tests {
             .flat_map(|chunk| resampler.process(chunk))
             .collect();
 
-        // Up to one chunk stays buffered, plus the trimmed delay.
         let expected = 32_000;
         assert!(
             output.len() <= expected && output.len() > expected - 1500,
             "{}",
             output.len()
         );
-        // 440 Hz has 880 zero crossings per second; check the middle second.
         let crossings = zero_crossings(&output[8_000..24_000]);
         assert!((878..=882).contains(&crossings), "{crossings}");
     }

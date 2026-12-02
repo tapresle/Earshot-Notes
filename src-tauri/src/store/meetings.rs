@@ -26,10 +26,8 @@ pub struct MeetingDetail {
     pub notes_updated_at: i64,
 }
 
-/// The most meetings one page can hold.
 pub const MAX_PAGE_SIZE: u32 = 200;
 
-/// The position of the last meeting on a page. The next page starts after it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MeetingCursor {
@@ -38,16 +36,12 @@ pub struct MeetingCursor {
 }
 
 impl MeetingCursor {
-    /// Before every meeting, so the first page starts at the newest one.
     const START: Self = Self {
         created_at: i64::MAX,
         id: i64::MAX,
     };
 }
 
-/// Meetings after the cursor `(?1, ?2)` that also meet `filter`, newest first,
-/// at most `?3` of them. Parameters in `filter` start at `?4`.
-/// The `meetings_page` index serves both the seek and the order.
 fn page_query(filter: &str) -> String {
     format!(
         "SELECT {MEETING_COLUMNS} FROM meetings m
@@ -60,13 +54,10 @@ fn page_query(filter: &str) -> String {
 #[serde(rename_all = "camelCase")]
 pub struct MeetingPage {
     pub meetings: Vec<Meeting>,
-    /// Where the next page starts, or `None` on the last page.
     pub next: Option<MeetingCursor>,
 }
 
 impl MeetingPage {
-    /// Builds a page from up to `limit + 1` rows; the extra row only signals
-    /// that another page follows.
     pub(super) fn from_rows(mut meetings: Vec<Meeting>, limit: u32) -> Self {
         let more = meetings.len() > limit as usize;
         meetings.truncate(limit as usize);
@@ -93,7 +84,6 @@ pub(super) fn meeting_from_row(row: &Row) -> rusqlite::Result<Meeting> {
     })
 }
 
-/// Trims the title, falls back to the default when empty, and caps its length.
 fn normalize_title(title: &str) -> String {
     let trimmed = title.trim();
     if trimmed.is_empty() {
@@ -127,10 +117,6 @@ impl Store {
         })
     }
 
-    /// One page of meetings, newest first, starting after `after` (or at the
-    /// newest meeting). Pages are keyed on `(created_at, id)` rather than an
-    /// offset, so each page is an index seek, and meetings created or deleted
-    /// between pages don't shift the next one.
     pub fn list_meetings(
         &self,
         after: Option<MeetingCursor>,
@@ -139,8 +125,6 @@ impl Store {
         self.page_of_meetings("", Vec::new(), after, limit)
     }
 
-    /// A page of the meetings that meet `filter`, an SQL condition on `m`
-    /// that starts with `AND`, with `filter_params` bound from `?4`.
     pub(super) fn page_of_meetings(
         &self,
         filter: &str,
@@ -150,7 +134,6 @@ impl Store {
     ) -> Result<MeetingPage, StoreError> {
         let limit = limit.clamp(1, MAX_PAGE_SIZE);
         let after = after.unwrap_or(MeetingCursor::START);
-        // One more than asked for, to learn whether another page follows.
         let fetch = i64::from(limit) + 1;
         let params = [
             Value::Integer(after.created_at),
@@ -188,7 +171,6 @@ impl Store {
         .ok_or(StoreError::MeetingNotFound(id))
     }
 
-    /// Returns the stored title, which may differ from the input after normalization.
     pub fn rename_meeting(&self, id: i64, title: &str) -> Result<String, StoreError> {
         let title = normalize_title(title);
         let changed = self.conn().execute(
@@ -201,9 +183,6 @@ impl Store {
         Ok(title)
     }
 
-    /// Names a meeting that still has the default title, and returns the stored
-    /// title. Returns `None` when the meeting already has a title of its own, for
-    /// example from a rename, or when `title` normalizes to the default.
     pub fn name_untitled_meeting(
         &self,
         id: i64,
@@ -220,7 +199,6 @@ impl Store {
         Ok((changed > 0).then_some(title))
     }
 
-    /// Returns the new `updated_at` timestamp.
     pub fn update_notes(&self, id: i64, body_markdown: &str) -> Result<i64, StoreError> {
         let now = now_ms();
         let changed = self.conn().execute(
@@ -233,7 +211,6 @@ impl Store {
         Ok(now)
     }
 
-    /// Deletes the meeting and, through cascades, everything attached to it.
     pub fn delete_meeting(&self, id: i64) -> Result<(), StoreError> {
         let changed = self
             .conn()
@@ -300,7 +277,6 @@ mod tests {
         meetings.iter().map(|m| m.id).collect()
     }
 
-    /// Creates meetings with the given creation times, in that order.
     fn meetings_created_at(store: &Store, times: &[i64]) -> Vec<Meeting> {
         times
             .iter()
@@ -321,7 +297,6 @@ mod tests {
             .collect()
     }
 
-    /// Follows `next` from the first page to the last.
     fn all_pages(store: &Store, limit: u32) -> Vec<MeetingPage> {
         let mut pages = vec![store.list_meetings(None, limit).unwrap()];
         while let Some(next) = pages.last().unwrap().next {
@@ -333,7 +308,6 @@ mod tests {
     #[test]
     fn pages_through_every_meeting_once_in_order() {
         let store = store();
-        // Ties on created_at are broken by id, newest first.
         let made = meetings_created_at(&store, &[100, 200, 200, 200, 300, 400, 400]);
         let mut expected = made.clone();
         expected.sort_by_key(|m| std::cmp::Reverse((m.created_at, m.id)));
@@ -365,7 +339,6 @@ mod tests {
         let first = store.list_meetings(None, 2).unwrap();
         assert_eq!(ids(&first.meetings), vec![made[4].id, made[3].id]);
 
-        // A new meeting, and a deleted one that the cursor points at.
         store.create_meeting("Newer").unwrap();
         store.delete_meeting(made[3].id).unwrap();
         let second = store.list_meetings(first.next, 2).unwrap();

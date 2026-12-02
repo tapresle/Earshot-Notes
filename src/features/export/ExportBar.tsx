@@ -11,7 +11,6 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-/** Exports meetings to a folder the user picks, and tracks how it went. */
 export function useFolderExport() {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
@@ -32,8 +31,6 @@ export function useFolderExport() {
 
 export type FolderExport = ReturnType<typeof useFolderExport>;
 
-/** The sidebar footer while several meetings are selected: export them as
-    Markdown files. `folderExport` is shared with the meeting list's menu. */
 export function ExportSelectionBar({
   selectedIds,
   onClearSelection,
@@ -64,7 +61,6 @@ export function ExportSelectionBar({
   );
 }
 
-/** Exports every meeting, whatever the sidebar shows. */
 export function ExportAllButton() {
   const { status, exportTo, busy } = useFolderExport();
 
@@ -118,7 +114,6 @@ function ExportStatus({ status }: { status: Status }) {
 
 type SaveStatus = { kind: "idle" } | { kind: "done"; path: string } | { kind: "error"; message: string };
 
-/** Exports one meeting to a file the user picks, and tracks how it went. */
 export function useMeetingExport() {
   const [status, setStatus] = useState<SaveStatus>({ kind: "idle" });
 
@@ -135,7 +130,6 @@ export function useMeetingExport() {
   return { status, exportMeeting };
 }
 
-/** Where a single meeting's export was saved, or why it wasn't. */
 export function SaveStatusText({ status }: { status: SaveStatus }) {
   if (status.kind === "done") {
     return (
@@ -154,7 +148,6 @@ export function SaveStatusText({ status }: { status: SaveStatus }) {
   return null;
 }
 
-/** Exports one meeting to a file the user picks. */
 export function ExportMeetingButton({ meetingId }: { meetingId: number }) {
   const { status, exportMeeting } = useMeetingExport();
 

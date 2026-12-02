@@ -26,7 +26,6 @@ describe("useToday", () => {
   it("checks the day when the window regains focus", () => {
     const { result } = renderHook(() => useToday());
 
-    // A sleeping computer moves the clock without firing timers.
     vi.setSystemTime(new Date(2026, 9, 6, 9, 0));
     expect(result.current).toBe(new Date(2026, 9, 3).getTime());
 

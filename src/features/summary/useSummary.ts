@@ -12,18 +12,12 @@ export interface SummaryState {
   summary: Summary | null;
   model: ModelRecord | null;
   run: SummaryRun;
-  /** Starts a summary. Resolves to an error message, or null on success. */
   start: () => Promise<string | null>;
   cancel: () => void;
   setModel: (model: ModelRecord) => void;
   reload: () => void;
 }
 
-/**
- * The meeting's latest summary, the selected model, and any summary in progress.
- * `onStartedElsewhere` runs when a summary this view didn't start begins or
- * fails, such as the one that starts when you stop recording.
- */
 export function useSummary(meetingId: number, onStartedElsewhere: () => void): SummaryState {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -31,8 +25,6 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
   const [model, setModel] = useState<ModelRecord | null>(null);
   const [run, setRun] = useState<SummaryRun>({ kind: "idle" });
   const [attempt, setAttempt] = useState(0);
-  // Summarize marks its own run as running before the backend reports on it,
-  // so progress or a failure while idle comes from a run started elsewhere.
   const noticeElsewhere = useEffectEvent(() => {
     if (run.kind !== "running") onStartedElsewhere();
   });

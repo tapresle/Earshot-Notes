@@ -144,7 +144,6 @@ function RecordingSection() {
   );
 }
 
-/** The switch for recording calls, and while it's on, what a call does when it starts. */
 function RecordCallsRows() {
   const [on, setOn] = useState(false);
   const read = useCallback(async () => {
@@ -188,7 +187,6 @@ function CallStartRow() {
       .catch((e) => setError(errorMessage(e)));
   }, []);
 
-  // Read again when the window comes back, as after changing it in System Settings.
   useEffect(() => {
     let current = true;
     const check = () => {
@@ -198,7 +196,6 @@ function CallStartRow() {
           if (current) setPermission(value);
         })
         .catch(() => {
-          // Only the warning depends on it, so a failed check shows none.
         });
     };
     check();
@@ -265,7 +262,6 @@ function CallStartRow() {
   );
 }
 
-/** A checkbox for an on/off setting, with its help text and any error. */
 function SwitchRow({
   label,
   help,
@@ -491,7 +487,6 @@ function AudioRecordingsSection({ recording }: { recording: boolean }) {
       .catch((e) => setError(errorMessage(e)));
   }, []);
 
-  // A recording that just ended may have added files.
   useEffect(() => {
     api
       .recordingsSize()
@@ -499,7 +494,6 @@ function AudioRecordingsSection({ recording }: { recording: boolean }) {
       .catch((e) => setError(errorMessage(e)));
   }, [recording]);
 
-  // Focus Cancel when the confirmation opens, and return to the delete button when it closes.
   useEffect(() => {
     if (confirming) {
       opened.current = true;
@@ -665,7 +659,6 @@ function LocalModelSection() {
         </p>
       )}
       {installed && installed.models.length > 0 && <KeepLoadedRow />}
-      {/* Remounts when the installed models change, so download cards show what's installed now. */}
       <ModelSetup key={installed?.models.map((m) => m.id).join() ?? ""} onReady={load} />
     </section>
   );
@@ -753,7 +746,6 @@ function InstalledModel({
   const removeRef = useRef<HTMLButtonElement>(null);
   const opened = useRef(false);
 
-  // Focus Cancel when the confirmation opens, and return to Remove when it closes.
   useEffect(() => {
     if (confirming) {
       opened.current = true;
@@ -771,7 +763,7 @@ function InstalledModel({
       onRemoved();
     } catch (e) {
       if (isCommandError(e) && e.kind === "notFound") {
-        onRemoved(); // Already gone, so the list is just out of date.
+        onRemoved();
         return;
       }
       onError(errorMessage(e));
@@ -787,7 +779,6 @@ function InstalledModel({
         <span>
           <span className="model-choice-name">
             <strong>{model.displayName}</strong>
-            {/* The radio already announces the selection; the badge is for sighted users. */}
             {selected && (
               <span className="badge" aria-hidden="true">
                 Selected
@@ -902,7 +893,6 @@ function UpdatesSection() {
 interface VocabularyRow {
   key: number;
   term: string;
-  /** Mishearings, separated by commas. */
   heardAs: string;
 }
 

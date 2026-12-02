@@ -1,11 +1,5 @@
-//! Splits **My notes** into passages: paragraphs, list items, and headings.
-//! Each passage is a slice of the notes, so the UI can find it again.
-
-/// The notes' passages, in order. A list item keeps its indented continuation
-/// lines; a nested item is a passage of its own.
 pub fn passages(notes: &str) -> Vec<&str> {
     let mut found = Vec::new();
-    // Byte range of the passage being collected.
     let mut current: Option<(usize, usize)> = None;
     let mut offset = 0;
     for line in notes.split_inclusive('\n') {
@@ -21,7 +15,6 @@ pub fn passages(notes: &str) -> Vec<&str> {
             push(notes, current.take(), &mut found);
             current = Some((start, end));
         } else {
-            // A paragraph line, or a list item's continuation.
             current = Some(current.map_or((start, end), |(s, _)| (s, end)));
         }
     }

@@ -1,17 +1,3 @@
-// Draws the Earshot Notes app icon: white sound wave arcs on a violet gradient, in
-// the macOS icon grid's rounded square (824 points with 100-point margins on
-// a 1024 x 1024 canvas). Regenerate every icon size with:
-//
-//   swift src-tauri/icons/source/draw-icon.swift src-tauri/icons/source/icon.png
-//   npx tauri icon src-tauri/icons/source/icon.png
-//
-// then delete the android and ios folders and 64x64.png that `tauri icon`
-// also writes, because the app doesn't target them.
-//
-// The arcs come from the Icon Composer document's SVG layer. The outline comes
-// from the transparency of Earshot-1024.png, Icon Composer's export of that
-// document, so the corners match Apple's shape exactly; macOS 26 puts icons
-// whose shape doesn't match on a gray background.
 import AppKit
 import UniformTypeIdentifiers
 
@@ -34,7 +20,6 @@ func context() -> CGContext {
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 }
 
-/// The arcs as a bitmap cropped to their visible pixels.
 func glyph() -> CGImage {
     guard let svg = NSImage(contentsOf: glyphURL) else { fatalError("couldn't read \(glyphURL.path)") }
     var rect = CGRect(x: 0, y: 0, width: 2048, height: 2048 * svg.size.height / svg.size.width)
@@ -55,7 +40,6 @@ func glyph() -> CGImage {
     return image.cropping(to: CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1))!
 }
 
-// Full-bleed artwork, in bottom-left coordinates, matching the Icon Composer export.
 let art = context()
 let gradient = CGGradient(
     colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
@@ -64,7 +48,6 @@ let gradient = CGGradient(
 art.drawLinearGradient(
     gradient, start: CGPoint(x: 0, y: size), end: CGPoint(x: 0, y: 0), options: [])
 
-// The arcs span x 152 to 872 and y 156 to 868 (from the top) in the export.
 let arcs = glyph()
 let target = CGRect(x: 152, y: 156, width: 720, height: 712)
 let scale = min(target.width / CGFloat(arcs.width), target.height / CGFloat(arcs.height))
@@ -74,14 +57,12 @@ art.draw(arcs, in: CGRect(
     x: target.midX - drawn.width / 2, y: CGFloat(size) - target.midY - drawn.height / 2,
     width: drawn.width, height: drawn.height))
 
-// Cut out Apple's rounded square.
 guard let shapeSource = CGImageSourceCreateWithURL(shapeURL as CFURL, nil),
     let shape = CGImageSourceCreateImageAtIndex(shapeSource, 0, nil)
 else { fatalError("couldn't read \(shapeURL.path)") }
 art.setBlendMode(.destinationIn)
 art.draw(shape, in: CGRect(x: 0, y: 0, width: size, height: size))
 
-// Place it on the macOS grid.
 let icon = context()
 icon.interpolationQuality = .high
 icon.draw(art.makeImage()!, in: CGRect(x: 100, y: 100, width: 824, height: 824))

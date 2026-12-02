@@ -10,7 +10,6 @@ function capitalized(message: string): string {
   return `${message.charAt(0).toUpperCase()}${message.slice(1)}`;
 }
 
-/** Chooses between Whistle, bundled, and Whisper, downloaded on request (#25). */
 export function TranscriptionSection({ recording }: { recording: boolean }) {
   const [state, setState] = useState<TranscriptionModels | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +31,7 @@ export function TranscriptionSection({ recording }: { recording: boolean }) {
       api.onTranscriptionDownloadDone(load),
       api.onTranscriptionDownloadFailed(({ message, cancelled }) => {
         if (!cancelled) setError(`${capitalized(message)}.`);
-        load(); // Picks up the size of the partial file for resuming.
+        load();
       }),
     ];
     return () => {
@@ -133,7 +132,6 @@ function TranscriptionChoice({
   const opened = useRef(false);
   const { download } = model;
 
-  // Focus Cancel when the confirmation opens, and return to Remove when it closes.
   useEffect(() => {
     if (confirming) {
       opened.current = true;
@@ -170,7 +168,6 @@ function TranscriptionChoice({
         <span>
           <span className="model-choice-name">
             <strong>{model.displayName}</strong>
-            {/* The radio already announces the selection; the badge is for sighted users. */}
             {selected && (
               <span className="badge" aria-hidden="true">
                 Selected

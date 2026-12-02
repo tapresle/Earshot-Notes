@@ -1,22 +1,15 @@
-//! Names an untitled meeting from its finished summary.
-
 use std::sync::atomic::AtomicBool;
 
 use super::prompt::title_messages;
 use crate::llm::generator::{GenerateError, Generator};
 
-/// Room for the reply. A title of 15 words needs about half.
 const MAX_TITLE_TOKENS: usize = 48;
-/// Longest generated title kept, in characters.
 const MAX_TITLE_CHARS: usize = 120;
-/// Quotes and Markdown emphasis that models wrap titles in.
 const WRAPPERS: &[char] = &[
     '"', '\'', '\u{201C}', '\u{201D}', '\u{2018}', '\u{2019}', '*', '_', '`', '#',
 ];
 const TRAILING_PUNCTUATION: &[char] = &['.', ',', ';', ':', '!'];
 
-/// Asks the model for a short title for the summary. Returns `None` when the
-/// reply has nothing usable in it.
 pub fn suggest_title(
     generator: &mut dyn Generator,
     summary_markdown: &str,
@@ -31,9 +24,6 @@ pub fn suggest_title(
     Ok(clean_title(&reply))
 }
 
-/// Turns a model reply into a plain title: its first line, without Markdown
-/// markers, a "Title:" label, quotes, or trailing punctuation, and cut at a word
-/// boundary when it's too long.
 pub fn clean_title(reply: &str) -> Option<String> {
     let line = reply.lines().map(str::trim).find(|l| !l.is_empty())?;
     let line = line.trim_start_matches(|c: char| c.is_whitespace() || "#->*".contains(c));
@@ -48,8 +38,6 @@ fn strip_label(line: &str) -> &str {
     }
 }
 
-/// Removes wrapping quotes, emphasis, whitespace, and trailing punctuation,
-/// repeating until none are left, since models nest them (`"**Title**."`).
 fn trim_edges(mut text: &str) -> &str {
     loop {
         let next = text

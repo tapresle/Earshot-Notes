@@ -63,15 +63,10 @@ body {
   height: 100vh;
 }
 
-/* Without the transcript pane, the workspace takes its column too. */
 .app-shell.is-wide {
   grid-template-columns: 240px minmax(0, 1fr);
 }
 
-/* Each pane scrolls on its own. Positioning them makes each one the
-   containing block for absolutely positioned content inside it, such as
-   .sr-only inputs; otherwise that content escapes the pane and makes the
-   whole window scroll. */
 .sidebar,
 .workspace,
 .transcript-panel {
@@ -85,8 +80,6 @@ body {
   overflow-y: auto;
 }
 
-/* The sidebar itself doesn't scroll: only its meeting list does, between
-   New meeting and search above and the footer below. */
 .sidebar {
   overflow: hidden;
   padding-bottom: 0;
@@ -102,7 +95,6 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* Reach the sidebar's edges, so focus rings and the scrollbar aren't clipped. */
   margin: 0 -16px;
   padding: 0 16px 16px;
 }
@@ -123,8 +115,6 @@ body {
   border-left: 1px solid var(--border);
 }
 
-/* The jump control floats at the bottom of the pane while the user has
-   scrolled up, so the transcript lines behind it stay readable. */
 .transcript-jump {
   position: sticky;
   bottom: 8px;
@@ -233,13 +223,11 @@ body {
   color: var(--danger);
 }
 
-/* After .button.danger, which would otherwise keep a disabled button red. */
 .button.danger:disabled {
   border-color: var(--border-strong);
   color: var(--text-muted);
 }
 
-/* Red text without the border, for a delete that sits among subtle buttons. */
 .button.subtle.danger {
   border-color: transparent;
 }
@@ -324,8 +312,6 @@ body {
   color: var(--text-muted);
 }
 
-/* The selected tint lowers contrast below 4.5:1 for muted text, so
-   selected rows use the secondary color for their details. */
 .meeting-item[aria-current="page"] .meeting-meta,
 .meeting-item.is-selected .meeting-meta {
   color: var(--text-secondary);
@@ -396,7 +382,6 @@ body {
   margin-top: 16px;
 }
 
-/* Opens at the pointer, or under a meeting opened from the keyboard. */
 .context-menu {
   position: fixed;
   z-index: 10;
@@ -423,9 +408,6 @@ body {
   cursor: default;
 }
 
-/* Like a macOS menu, nothing is highlighted until you point at an item or
-   use the keyboard: the first item has focus from the start, so the arrow
-   keys work, but plain focus doesn't show. */
 .context-menu-item:focus {
   outline: none;
 }
@@ -555,7 +537,6 @@ body {
   margin: 2px 0 0;
 }
 
-/* Text still being heard: it changes until a pause makes it final. */
 .transcript-segment.is-tentative p {
   color: var(--text-muted);
   font-style: italic;
@@ -683,7 +664,6 @@ body {
   margin: 0;
 }
 
-/* Your questions sit to the right, in the accent tint; answers read like notes. */
 .chat-user {
   align-self: flex-end;
   max-width: 80%;
@@ -741,7 +721,6 @@ body {
   flex-direction: column;
   gap: 6px;
   padding: 8px 0 4px;
-  /* Matches .workspace, so messages scroll under it cleanly. */
   background: var(--surface-2);
 }
 
@@ -777,7 +756,6 @@ body {
   margin: 0;
 }
 
-/* A segment a chat citation just showed. */
 .transcript-segment.is-cited {
   border-radius: 4px;
   background: var(--selected);
@@ -1036,7 +1014,6 @@ body {
   font: inherit;
 }
 
-/* Label and select pairs that line up in two columns. */
 .settings-grid {
   display: grid;
   grid-template-columns: max-content minmax(0, 12rem);
@@ -1050,7 +1027,6 @@ body {
   font: inherit;
 }
 
-/* Term, mishearings, and a remove button on each row. */
 .vocabulary-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) max-content;
@@ -1103,7 +1079,6 @@ body {
   color: var(--text-secondary);
 }
 
-/* Read-only prompt text, and the editor that replaces it. */
 .instructions-text,
 .instructions-editor {
   box-sizing: border-box;
@@ -1189,8 +1164,6 @@ body {
   background: var(--selected);
 }
 
-/* The tint lowers contrast: muted text drops to 4.0:1 in dark mode, and a
-   tinted badge on a tinted card falls below 4.5:1 in dark mode. */
 .installed-model.selected .model-details {
   color: var(--text-secondary);
 }

@@ -1,5 +1,3 @@
-//! Runs the real Cactus engine against synthetic audio. Requires scripts/fetch-native.sh.
-
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -8,7 +6,6 @@ use earshot_lib::transcribe::whistle::{MAX_SAMPLES, SAMPLE_RATE, Whistle, Whistl
 
 const MODEL: &str = "resources/models/whistle.cact";
 
-// The engine allows one speech model per process, so tests take turns.
 static ENGINE: Mutex<()> = Mutex::new(());
 
 fn speech_fixture() -> Vec<f32> {
@@ -58,10 +55,6 @@ fn transcribes_as_english_without_detecting_the_language() {
     assert_eq!(result.language.as_deref(), Some("en"));
 }
 
-/// The fixture says invented names, generated with
-/// `say -v Samantha -o tests/fixtures/speech-vocabulary.wav --data-format=LEI16@16000 "We moved
-/// the quarterly invoices over to Bluefin Ledger yesterday, and Corvina approved the export."`.
-/// Without keywords, Whistle heard "Bluef in leisure".
 #[test]
 fn keywords_steer_toward_vocabulary_terms() {
     let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
@@ -90,9 +83,6 @@ fn keywords_steer_toward_vocabulary_terms() {
     assert!(!unrelated.text.contains("Bluefin"), "{:?}", unrelated.text);
 }
 
-/// What the microphone hears of `clean` from the speakers: `gain` of it,
-/// 250 ms late, with a 40 ms reflection and some noise. Synthetic, so it's
-/// the same every run.
 fn echo_of(clean: &[f32], gain: f32) -> Vec<f32> {
     const DELAY: usize = 4000;
     const REFLECTION: usize = 640;
@@ -129,7 +119,6 @@ fn recognizes_synthetic_echo_but_keeps_your_own_speech() {
     }
     let mine = whistle.transcribe(&mine_audio).unwrap().text;
     assert!(!is_echo(&mine, &[&theirs]), "{mine:?}");
-    // Talking over the echo: the quieter echo shouldn't make your words count as echo.
     let mut over = mine_audio;
     let echo = echo_of(&theirs_audio, 0.25);
     over.resize(over.len().max(echo.len()), 0.0);
@@ -203,7 +192,6 @@ fn reports_a_missing_model_file() {
         Whistle::load(Path::new("resources/models/missing.cact")),
         Err(WhistleError::Io(_))
     ));
-    // A failed load releases the slot.
     assert!(Whistle::load(Path::new(MODEL)).is_ok());
 }
 
@@ -235,7 +223,7 @@ mod worker {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
         let candidates = vec![
             PathBuf::from("resources/models/missing.cact"),
-            PathBuf::from("tests/fixtures/speech-en.wav"), // exists but isn't a model
+            PathBuf::from("tests/fixtures/speech-en.wav"),
             PathBuf::from(MODEL),
         ];
 
@@ -284,7 +272,7 @@ mod worker {
 
         worker.submit(job(0, vec![0.0; 16_000])).unwrap();
         worker.submit(job(5000, speech_fixture())).unwrap();
-        drop(worker); // closes the queue; the thread drains it, then releases the model
+        drop(worker);
 
         let (start_ms, text) = results.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(start_ms, 5000);
@@ -339,8 +327,6 @@ mod worker {
         let (worker, _) =
             TranscriptionWorker::spawn(vec![PathBuf::from(MODEL)], |_, _| {}, |_| {}).unwrap();
         let (ran_tx, ran) = mpsc::channel::<()>();
-        // Speech takes far longer to transcribe than the calls below take, so
-        // the callback is still queued when the shutdown starts.
         for start_ms in [0, 5000] {
             worker
                 .submit(Job {
@@ -367,8 +353,6 @@ mod worker {
         assert!(ran.recv_timeout(Duration::from_millis(200)).is_err());
     }
 
-    /// A worker whose saved segments and previews arrive, in order, as
-    /// "segment <source> <start>" and "preview <source> <start>: <text>".
     fn worker_with_events() -> (TranscriptionWorker, mpsc::Receiver<String>) {
         let (events_tx, events) = mpsc::channel();
         let previews_tx = events_tx.clone();
@@ -419,7 +403,6 @@ mod worker {
         (request, pending)
     }
 
-    /// Every event until the worker has been idle for a second.
     fn drain(events: &mpsc::Receiver<String>) -> Vec<String> {
         std::iter::from_fn(|| events.recv_timeout(Duration::from_secs(1)).ok()).collect()
     }
@@ -446,7 +429,6 @@ mod worker {
             "preview Them 3000: the quarterly planning meeting starts at 10 please bring the budget report"
         );
         assert!(!pending_after, "the pipeline may send the next one");
-        // Cleared, and never saved as a segment.
         assert_eq!(drain(&events), ["preview Them 3000: "]);
         worker.shutdown(Duration::from_secs(10));
     }
@@ -457,7 +439,6 @@ mod worker {
         let (worker, events) = worker_with_events();
         let (request, _) = preview(speech_job(Source::Me, 20_000));
 
-        // The preview arrives between two segments, while the first is running.
         worker.submit(speech_job(Source::Them, 0)).unwrap();
         worker.send(request).unwrap();
         worker.submit(speech_job(Source::Them, 10_000)).unwrap();
@@ -481,7 +462,6 @@ mod worker {
 
         worker.submit(speech_job(Source::Them, 0)).unwrap();
         worker.send(request).unwrap();
-        // The open segment closed and was queued before the preview could run.
         worker.submit(speech_job(Source::Me, 10_000)).unwrap();
 
         assert_eq!(drain(&events), ["segment Them 0", "segment Me 10000"]);
@@ -504,7 +484,6 @@ mod worker {
         worker.send(newer).unwrap();
         worker.send(silent).unwrap();
 
-        // Only the last one runs, and silence shows no text.
         assert_eq!(drain(&events), ["segment Them 0", "preview Me 10000: "]);
         assert!(!older_pending.load(Ordering::Acquire));
         worker.shutdown(Duration::from_secs(10));
@@ -512,14 +491,10 @@ mod worker {
 
     const WHISPER_MODEL: &str = "tests/models/ggml-tiny.en-q5_1.bin";
 
-    /// Runs one speech job on `engine` and returns the engine that transcribed
-    /// it, with its text.
     fn transcribe_on(engine: Engine) -> (Engine, String) {
         transcribe_samples_on(engine, speech_fixture()).expect("a transcript segment")
     }
 
-    /// Runs one job with `samples` on `engine` and returns the engine that
-    /// transcribed it, with its text, or `None` when the worker kept nothing.
     fn transcribe_samples_on(engine: Engine, samples: Vec<f32>) -> Option<(Engine, String)> {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
         let (results_tx, results) = mpsc::channel();
@@ -536,7 +511,6 @@ mod worker {
             |_| {},
         )
         .unwrap();
-        // As a recording does when it starts.
         worker.preload(&engine);
         worker
             .submit(Job {
@@ -553,21 +527,14 @@ mod worker {
                 engine,
             })
             .unwrap();
-        // Sends `None` once the job is handled, if it produced no result.
         worker
             .after_queued(move || done_tx.send(None).unwrap())
             .unwrap();
         let result = results.recv_timeout(Duration::from_secs(30)).unwrap();
-        // Frees Whisper before the test process exits.
         worker.shutdown(Duration::from_secs(10));
         result
     }
 
-    /// The fixtures say fillers, generated with
-    /// `say -v Samantha -o tests/fixtures/speech-fillers.wav --data-format=LEI16@16000 "Um, so,
-    /// uh, the deploy went out on Friday."` and
-    /// `say -v Samantha -o tests/fixtures/speech-only-fillers.wav --data-format=LEI16@16000
-    /// "Um. Uh. Hmm."`. Both engines write the fillers out ("Um, so, ah, ...").
     fn assert_removes_fillers(engine: Engine) {
         let (_, text) = transcribe_samples_on(
             engine.clone(),
@@ -650,7 +617,6 @@ mod worker {
         .unwrap();
         let whisper = Engine::Whisper(Arc::new(PathBuf::from(WHISPER_MODEL)));
 
-        // Chosen at startup, then Whistle chosen (freeing it), then Whisper again.
         worker.preload(&whisper);
         worker.preload(&Engine::Whistle);
         worker.preload(&whisper);
@@ -697,7 +663,6 @@ mod pipeline {
     use earshot_lib::transcribe::worker::Request;
     use std::sync::mpsc::sync_channel;
 
-    /// Linear interpolation to stereo at a device rate above 16 kHz.
     fn as_stereo_at(rate: u32, samples_16k: &[f32]) -> Vec<f32> {
         let frames = (samples_16k.len() - 1) * rate as usize / SAMPLE_RATE as usize;
         let mut out = Vec::with_capacity(frames * 2);
@@ -710,7 +675,6 @@ mod pipeline {
         out
     }
 
-    /// A pipeline for meeting 1 from its start, at the default sensitivity.
     fn pipeline(source: Source) -> Pipeline {
         Pipeline::new(source, 1, 0, Sensitivity::Normal)
     }
@@ -719,7 +683,6 @@ mod pipeline {
         as_stereo_at(48_000, samples_16k)
     }
 
-    /// Splits stereo audio into 10 ms device buffers at `rate`.
     fn buffers_at(rate: u32, stereo: &[f32]) -> Vec<Buffer> {
         stereo
             .chunks(rate as usize / 100 * 2)
@@ -778,7 +741,6 @@ mod pipeline {
 
     #[test]
     fn transcribes_speech_after_the_device_switches_to_a_lower_rate() {
-        // A Bluetooth headset drops from 48 kHz to 24 kHz when its microphone opens.
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
         let mut audio = vec![0.0; SAMPLE_RATE as usize];
         audio.extend(speech_fixture());
@@ -821,7 +783,6 @@ mod pipeline {
         for (_, text) in &segments {
             assert_eq!(text, expected, "{segments:#?}");
         }
-        // The second copy starts exactly one copy's length after the first.
         let copy_ms = (audio.len() - 1) as i64 * 1000 / SAMPLE_RATE as i64;
         let gap = segments[1].0 - segments[0].0;
         assert!((gap - copy_ms).abs() <= 20, "{gap} vs {copy_ms}");
@@ -833,12 +794,10 @@ mod pipeline {
         let sentence = speech_fixture();
         let pause = |ms: usize| vec![0.0; SAMPLE_RATE as usize * ms / 1000];
         let mut audio = pause(1000);
-        // Three sentences with clear pauses: one segment each.
         for _ in 0..3 {
             audio.extend(&sentence);
             audio.extend(pause(2500));
         }
-        // Then about 35 s of near-continuous speech, longer than one Whistle pass.
         for _ in 0..8 {
             audio.extend(&sentence);
             audio.extend(pause(100));
@@ -879,14 +838,12 @@ mod pipeline {
             .collect();
         let summary = format!("{segments:#?}");
 
-        // Several chunks, each within the engine's limit, in timeline order.
         assert!(segments.len() >= 5, "{summary}");
         for (start, end, _) in &segments {
             assert!(end - start <= 28_000, "{summary}");
         }
         assert!(segments.windows(2).all(|w| w[0].1 <= w[1].0), "{summary}");
 
-        // Every sentence was transcribed, including those after the 30 s mark.
         let all_text = segments
             .iter()
             .map(|(_, _, text)| text.as_str())
@@ -908,7 +865,6 @@ mod pipeline {
             "{summary}"
         );
 
-        // The last segment ends where the audio's speech ends, so timestamps didn't drift.
         let last_end = segments.last().unwrap().1;
         assert!(
             (total_ms - 1200..=total_ms).contains(&last_end),

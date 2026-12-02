@@ -7,8 +7,6 @@ use crate::llm::worker::ModelWorker;
 use crate::recording::Recorder;
 use crate::store::{Store, Summary};
 
-/// Summarizes the meeting as it stands. While it's recording, the summary
-/// covers the transcript so far and is marked partial.
 #[tauri::command]
 pub async fn summarize_meeting(
     store: State<'_, Arc<Store>>,

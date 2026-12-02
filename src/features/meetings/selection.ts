@@ -2,11 +2,9 @@ export type SelectMode = "single" | "toggle" | "range";
 
 export interface Selection {
   ids: number[];
-  /** Where the next range selection starts. */
   anchor: number | null;
 }
 
-/** Finder-style selection: a click selects one, Cmd-click toggles, Shift-click selects a range. */
 export function select(order: number[], current: Selection, clicked: number, mode: SelectMode): Selection {
   switch (mode) {
     case "single":

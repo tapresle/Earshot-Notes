@@ -1,22 +1,8 @@
-//! Writes "you" where the model calls the note-taker "Me" (#100).
-//!
-//! The transcript labels the note-taker's lines "Me", and models copy the
-//! label as a name: "Me suggested a fix", "(Me)" as a task's owner. Asking the
-//! model to write "you" instead made it credit participants' tasks to the
-//! note-taker, so the word is replaced in its output. Works on streamed text:
-//! only a word that could still become "Me" is held back.
-
-/// Replaces the whole word "Me" with "you", or "You" where a sentence, line,
-/// or list item starts, and the owner tag "(me)" with "(you)".
 #[derive(Debug)]
 pub struct NoteTaker {
-    /// The start of a word that could still be "Me", held until it's complete.
     held: String,
-    /// Inside a word that can no longer be "Me", already sent on.
     passing: bool,
-    /// Whether the next word starts a sentence, line, or list item.
     at_start: bool,
-    /// Whether the word in progress follows "(".
     after_paren: bool,
 }
 
@@ -32,7 +18,6 @@ impl Default for NoteTaker {
 }
 
 impl NoteTaker {
-    /// Returns the text that can be shown so far.
     pub fn push(&mut self, text: &str) -> String {
         let mut out = String::with_capacity(text.len());
         for c in text.chars() {
@@ -56,7 +41,6 @@ impl NoteTaker {
             self.after_paren = c == '(';
             match c {
                 '\n' | '.' | '!' | '?' | ':' => self.at_start = true,
-                // Markdown markers and spaces leave a line's start in place.
                 c if c.is_whitespace() || matches!(c, '*' | '-' | '#' | '>') => {}
                 _ => self.at_start = false,
             }
@@ -65,14 +49,12 @@ impl NoteTaker {
         out
     }
 
-    /// Returns the rest once the text has ended.
     pub fn finish(mut self) -> String {
         let mut out = String::new();
         self.end_word(&mut out, None);
         out
     }
 
-    /// Ends the word in progress at `next`, or at the end of the text.
     fn end_word(&mut self, out: &mut String, next: Option<char>) {
         if self.held.is_empty() && !self.passing {
             return;
@@ -89,7 +71,6 @@ impl NoteTaker {
     }
 }
 
-/// [`NoteTaker`] over a whole text.
 pub fn you_for_me(text: &str) -> String {
     let mut note_taker = NoteTaker::default();
     let mut out = note_taker.push(text);

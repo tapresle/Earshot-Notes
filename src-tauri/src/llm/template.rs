@@ -1,5 +1,3 @@
-//! Renders a model's own Jinja chat template, as embedded in its GGUF file.
-
 use minijinja::{Environment, Error, ErrorKind, Value, context};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -39,16 +37,12 @@ impl Message {
 #[error("couldn't format the prompt with the model's chat template: {0}")]
 pub struct TemplateError(String);
 
-/// Special tokens some templates reference by name.
 #[derive(Debug, Clone, Default)]
 pub struct SpecialTokens {
     pub bos: String,
     pub eos: String,
 }
 
-/// Renders the conversation with the generation prompt appended, ready for the
-/// model to write the assistant's reply. Templates that reject a system message
-/// get its instructions merged into the first user message instead.
 pub fn render(
     template: &str,
     messages: &[Message],

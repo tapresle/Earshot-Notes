@@ -21,7 +21,6 @@ use crate::summarize::instructions;
 use crate::summarize::prompt::{DEFAULT_INSTRUCTIONS, READING_RULES};
 use macos_audio::{LoginItem, NotificationPermission as MacNotificationPermission};
 
-/// The microphones connected now. Listing can take a moment, so it runs off the main thread.
 #[tauri::command]
 pub async fn input_devices() -> CommandResult<Vec<InputDevice>> {
     tauri::async_runtime::spawn_blocking(mic::input_devices)
@@ -36,14 +35,12 @@ pub async fn input_devices() -> CommandResult<Vec<InputDevice>> {
         })
 }
 
-/// The chosen microphone's id, or null for the system default.
 #[tauri::command]
 pub async fn input_device(store: State<'_, Arc<Store>>) -> CommandResult<Option<String>> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.setting(INPUT_DEVICE)?)).await
 }
 
-/// Chooses the microphone for future recordings; null means the system default.
 #[tauri::command]
 pub async fn set_input_device(
     store: State<'_, Arc<Store>>,
@@ -53,15 +50,11 @@ pub async fn set_input_device(
     blocking(move || Ok(store.set_setting(INPUT_DEVICE, device_id.as_deref())?)).await
 }
 
-/// Whether Earshot Notes opens at login. macOS keeps this, not the settings
-/// table, so it stays right when you change it in System Settings.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LaunchAtLogin {
     enabled: bool,
-    /// Turned on, but waiting for approval in System Settings > General > Login Items.
     needs_approval: bool,
-    /// False on a platform without login items.
     available: bool,
 }
 
@@ -80,7 +73,6 @@ pub async fn launch_at_login() -> CommandResult<LaunchAtLogin> {
     blocking(|| Ok(macos_audio::login_item().into())).await
 }
 
-/// Turns opening at login on or off, and returns the state macOS reports after.
 #[tauri::command]
 pub async fn set_launch_at_login(enabled: bool) -> CommandResult<LaunchAtLogin> {
     blocking(move || {
@@ -98,7 +90,6 @@ pub async fn set_launch_at_login(enabled: bool) -> CommandResult<LaunchAtLogin> 
     .await
 }
 
-/// How readily quiet audio counts as speech, for each side of the call.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpeechSensitivity {
@@ -126,14 +117,12 @@ fn set_speech_sensitivity_in(
     Ok(store.set_setting(sensitivity_key(source), Some(level.as_setting()))?)
 }
 
-/// The speech sensitivity the next recording uses for each source.
 #[tauri::command]
 pub async fn speech_sensitivity(store: State<'_, Arc<Store>>) -> CommandResult<SpeechSensitivity> {
     let store = Arc::clone(&store);
     blocking(move || speech_sensitivity_in(&store)).await
 }
 
-/// Sets a source's speech sensitivity for future recordings.
 #[tauri::command]
 pub async fn set_speech_sensitivity(
     store: State<'_, Arc<Store>>,
@@ -149,7 +138,6 @@ pub async fn set_speech_sensitivity(
 pub struct InstalledModel {
     #[serde(flatten)]
     model: ModelRecord,
-    /// Where the model comes from, when it's one the app knows.
     hugging_face: Option<HuggingFaceSource>,
 }
 
@@ -157,7 +145,6 @@ pub struct InstalledModel {
 #[serde(rename_all = "camelCase")]
 pub struct InstalledModels {
     models: Vec<InstalledModel>,
-    /// The model summaries use, if any.
     selected_id: Option<String>,
 }
 
@@ -182,7 +169,6 @@ fn installed(store: &Store) -> CommandResult<InstalledModels> {
     })
 }
 
-/// Selects the model for summaries, and frees the one loaded before.
 #[tauri::command]
 pub async fn select_model(
     store: State<'_, Arc<Store>>,
@@ -198,14 +184,12 @@ pub async fn select_model(
     .await
 }
 
-/// Whether **New meeting** in the window also starts recording.
 #[tauri::command]
 pub async fn record_new_meetings(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.switch(RECORD_NEW_MEETINGS)?)).await
 }
 
-/// Turns starting a recording with each new meeting on or off.
 #[tauri::command]
 pub async fn set_record_new_meetings(
     store: State<'_, Arc<Store>>,
@@ -215,15 +199,12 @@ pub async fn set_record_new_meetings(
     blocking(move || Ok(store.set_switch(RECORD_NEW_MEETINGS, enabled)?)).await
 }
 
-/// Whether a call in another app starts and stops a recording.
 #[tauri::command]
 pub async fn record_calls(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.switch(RECORD_CALLS)?)).await
 }
 
-/// Turns recording calls on or off, starting or stopping the watch for them.
-/// The setting is saved only once the watch started, so a failure leaves it off.
 #[tauri::command]
 pub async fn set_record_calls(app: AppHandle, enabled: bool) -> CommandResult<()> {
     blocking(move || {
@@ -246,25 +227,21 @@ fn call_start_in(store: &Store) -> CommandResult<CallStart> {
     ))
 }
 
-/// What a call does when it starts: asks first, or records right away.
 #[tauri::command]
 pub async fn call_start(store: State<'_, Arc<Store>>) -> CommandResult<CallStart> {
     let store = Arc::clone(&store);
     blocking(move || call_start_in(&store)).await
 }
 
-/// Changes what a call does when it starts, from the next call on.
 #[tauri::command]
 pub async fn set_call_start(store: State<'_, Arc<Store>>, start: CallStart) -> CommandResult<()> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.set_setting(CALL_START, Some(start.as_setting()))?)).await
 }
 
-/// Whether Earshot Notes may show notifications, which asking about a call needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum NotificationPermission {
-    /// macOS can't say, as outside an app bundle.
     Unavailable,
     NotAsked,
     Denied,
@@ -282,21 +259,17 @@ impl From<MacNotificationPermission> for NotificationPermission {
     }
 }
 
-/// Whether Earshot Notes may show notifications. Waits on macOS, so it runs
-/// off the main thread.
 #[tauri::command]
 pub async fn notification_permission() -> CommandResult<NotificationPermission> {
     blocking(|| Ok(macos_audio::notification_permission().into())).await
 }
 
-/// Whether stopping a recording summarizes the meeting.
 #[tauri::command]
 pub async fn summarize_on_stop(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.switch(SUMMARIZE_ON_STOP)?)).await
 }
 
-/// Turns summarizing each meeting when its recording stops on or off.
 #[tauri::command]
 pub async fn set_summarize_on_stop(
     store: State<'_, Arc<Store>>,
@@ -312,14 +285,12 @@ fn keep_model_loaded_in(store: &Store) -> CommandResult<KeepLoaded> {
     ))
 }
 
-/// How long the summary model stays loaded after a request.
 #[tauri::command]
 pub async fn keep_model_loaded(store: State<'_, Arc<Store>>) -> CommandResult<KeepLoaded> {
     let store = Arc::clone(&store);
     blocking(move || keep_model_loaded_in(&store)).await
 }
 
-/// Changes how long the summary model stays loaded, starting now.
 #[tauri::command]
 pub async fn set_keep_model_loaded(
     store: State<'_, Arc<Store>>,
@@ -335,13 +306,11 @@ pub async fn set_keep_model_loaded(
     .await
 }
 
-/// The instructions summaries follow, and the rules always added after them.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SummaryInstructions {
     default: &'static str,
     rules: &'static str,
-    /// Your own instructions; `None` when summaries follow the default.
     custom: Option<String>,
     max_chars: usize,
 }
@@ -377,8 +346,6 @@ pub async fn summary_instructions(
     blocking(move || Ok(SummaryInstructions::with(instructions::custom(&store)?))).await
 }
 
-/// Saves your summary instructions for the next summary. Null, empty text, or
-/// the default goes back to the default.
 #[tauri::command]
 pub async fn set_summary_instructions(
     store: State<'_, Arc<Store>>,
@@ -404,9 +371,6 @@ impl From<RemoveError> for CommandError {
     }
 }
 
-/// Deletes an installed summary model to free disk space. Refused while a
-/// summary is running. If it was the selected model, summaries switch to the
-/// newest remaining one.
 #[tauri::command]
 pub async fn remove_model(
     app: AppHandle,

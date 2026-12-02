@@ -1,5 +1,3 @@
-//! The audio kept from recordings: the setting, its size, and deleting it.
-
 use std::sync::Arc;
 
 use tauri::State;
@@ -17,22 +15,18 @@ fn io_error(what: &str, error: std::io::Error) -> CommandError {
     }
 }
 
-/// Whether the next recording keeps its audio.
 #[tauri::command]
 pub async fn keep_audio(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.setting(KEEP_AUDIO)?.as_deref() == Some(ON))).await
 }
 
-/// Turns keeping audio on or off for future recordings. Turning it off keeps
-/// the recordings that already exist.
 #[tauri::command]
 pub async fn set_keep_audio(store: State<'_, Arc<Store>>, enabled: bool) -> CommandResult<()> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.set_setting(KEEP_AUDIO, enabled.then_some(ON))?)).await
 }
 
-/// The total size of the kept recordings, in bytes.
 #[tauri::command]
 pub async fn recordings_size(recordings: State<'_, Arc<Recordings>>) -> CommandResult<u64> {
     let recordings = Arc::clone(&recordings);
@@ -60,8 +54,6 @@ fn delete_all_in(recorder: &Recorder, recordings: &Recordings) -> CommandResult<
         .map_err(|e| io_error("measure the recordings", e))
 }
 
-/// Deletes every kept recording and returns the size left, which is 0 unless
-/// something was added meanwhile. Refused while a recording is running.
 #[tauri::command]
 pub async fn delete_all_recordings(
     recorder: State<'_, Arc<Recorder>>,
@@ -71,7 +63,6 @@ pub async fn delete_all_recordings(
     blocking(move || delete_all_in(&recorder, &recordings)).await
 }
 
-/// Opens the recordings folder in Finder, creating it if needed.
 #[tauri::command]
 pub async fn show_recordings(recordings: State<'_, Arc<Recordings>>) -> CommandResult<()> {
     let recordings = Arc::clone(&recordings);
@@ -116,7 +107,6 @@ mod tests {
         let meeting = store.create_meeting("Live").unwrap();
         let recorder = Recorder::default();
         let (worker, _jobs) = TranscriptionWorker::from_queue();
-        // A capture that stays open until the recording stops.
         let starter: CaptureStarter = Box::new(|tx, _| {
             Ok((
                 Box::new(HeldCapture { _frames: tx }),
@@ -145,7 +135,6 @@ mod tests {
         stop_recording(&store, &recorder).unwrap();
     }
 
-    /// Holds the capture's sender, so the pipeline runs until the recording stops.
     struct HeldCapture {
         _frames: std::sync::mpsc::SyncSender<crate::audio::Buffer>,
     }

@@ -1,15 +1,10 @@
-# Checks weekly for newer versions of what Earshot pins (see
-# scripts/upstream/check.ts), and keeps one open "Upstream updates available"
-# issue current: opens it when something is newer, updates it while it stays
-# that way, and closes it once everything is current again.
 name: Upstream updates
 
 on:
   schedule:
-    - cron: "0 13 * * 1" # Mondays
+    - cron: "0 13 * * 1"
   workflow_dispatch:
 
-# Reads the repository and writes only the tracking issue.
 permissions:
   contents: read
   issues: write
@@ -30,7 +25,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-      # The check uses only Node's standard library, so it needs no npm ci.
       - run: node scripts/upstream/check.ts > "$RUNNER_TEMP/report.md"
       - name: Update the tracking issue
         run: |

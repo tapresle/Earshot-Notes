@@ -13,9 +13,6 @@ pub async fn create_meeting(store: State<'_, Arc<Store>>, title: String) -> Comm
     blocking(move || Ok(store.create_meeting(&title)?)).await
 }
 
-/// One page of meetings, newest first, limited to those that match `query`
-/// when it has any words. Pass the previous page's `next` as `after` to get
-/// the page that follows it.
 #[tauri::command]
 pub async fn list_meetings(
     store: State<'_, Arc<Store>>,
@@ -81,7 +78,6 @@ fn delete_meeting_in(
     })
 }
 
-/// Deletes a meeting and any audio kept from its recordings.
 #[tauri::command]
 pub async fn delete_meeting(
     store: State<'_, Arc<Store>>,

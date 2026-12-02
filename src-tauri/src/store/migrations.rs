@@ -1,10 +1,7 @@
-//! Forward-only schema migrations tracked with `PRAGMA user_version`.
-
 use rusqlite::Connection;
 
 use super::StoreError;
 
-/// Never edit or reorder an entry once it has shipped. Append new migrations.
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_meetings_and_notes.sql"),
     include_str!("../../migrations/0002_transcript_segments.sql"),
@@ -65,7 +62,6 @@ mod tests {
     #[test]
     fn indexes_meetings_saved_before_search_existed() {
         let mut conn = Connection::open_in_memory().unwrap();
-        // The schema as it was before 0005_meeting_search.sql.
         for sql in &MIGRATIONS[..4] {
             conn.execute_batch(sql).unwrap();
         }

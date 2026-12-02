@@ -4,7 +4,6 @@ import { formatOffset } from "./formatOffset";
 import { isNearBottom } from "./nearBottom";
 import { segmentElementId } from "./showSegment";
 
-/** Speaker labels, matching the labels in exports and summary prompts. */
 const speakerLabel: Record<TranscriptSegment["source"], string> = {
   me: "Me",
   them: "Meeting Participants",
@@ -19,7 +18,6 @@ type LoadState = { kind: "loading" } | { kind: "error"; message: string } | { ki
 
 type Previews = Partial<Record<Source, TranscriptPreview>>;
 
-/** Sets or, for empty text, clears a source's preview. */
 function withPreview(current: Previews, preview: TranscriptPreview): Previews {
   const next = { ...current };
   if (preview.text) next[preview.source] = preview;
@@ -27,7 +25,6 @@ function withPreview(current: Previews, preview: TranscriptPreview): Previews {
   return next;
 }
 
-/** Merges segments by id, leaves out removed ones, and keeps them in timeline order. */
 function merge(
   current: TranscriptSegment[],
   incoming: TranscriptSegment[],
@@ -41,8 +38,6 @@ function merge(
 }
 
 export function TranscriptPanel({ meetingId, recording }: TranscriptPanelProps) {
-  // The pane itself scrolls; MeetingTranscript watches it to tell whether
-  // the user is following the latest text.
   const panelRef = useRef<HTMLElement>(null);
   return (
     <aside ref={panelRef} className="transcript-panel" aria-label="Transcript">
@@ -70,19 +65,14 @@ function MeetingTranscript({
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [systemAudioAllowed, setSystemAudioAllowed] = useState(false);
-  // The pane follows new text while the user is at the bottom. A scroll up
-  // detaches it; scrolling back down, or the jump control, reattaches it.
   const [following, setFollowing] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
     const stops: (() => void)[] = [];
-    // Echo found after it was shown is removed. Remembered, so a transcript
-    // loaded before the removal can't bring it back.
     const removed = new Set<number>();
 
-    // Subscribe before loading so no segment slips between the two.
     Promise.all([
       api.onTranscriptSegment((segment) => {
         if (!cancelled && segment.meetingId === meetingId) setSegments((s) => merge(s, [segment], removed));
@@ -118,8 +108,6 @@ function MeetingTranscript({
       .catch(() => setSystemAudioAllowed(false));
   }, [recording]);
 
-  // A source's preview stays until the worker clears it, after the segment
-  // that replaces it, including the last ones after recording stops.
   const tentative = Object.values(previews).sort((a, b) => a.startMs - b.startMs);
   const tentativeText = tentative.map((p) => p.text).join("\n");
   const heardThem = segments.some((s) => s.source === "them") || previews.them !== undefined;
@@ -166,7 +154,6 @@ function MeetingTranscript({
       )}
       <ol className="transcript" aria-live="polite">
         {segments.map((segment) => (
-          // Chat citations find, scroll to, and focus segments by these attributes.
           <li
             key={segment.id}
             id={segmentElementId(segment.id)}
@@ -182,7 +169,6 @@ function MeetingTranscript({
           </li>
         ))}
       </ol>
-      {/* Outside the live region: this text changes every second until its segment is final. */}
       {tentative.length > 0 && (
         <ol className="transcript">
           {tentative.map((preview) => (

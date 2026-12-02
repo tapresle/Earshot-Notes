@@ -1,4 +1,3 @@
-// Log through the `log` macros so messages reach the log file.
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
 pub mod audio;
@@ -40,16 +39,10 @@ use transcribe::worker::TranscriptionWorker;
 
 const DATABASE_FILE: &str = "earshot.db";
 const WHISTLE_FILE: &str = "models/whistle.cact";
-/// Kept audio, when the setting is on.
 const RECORDINGS_DIR: &str = "recordings";
-/// How long quitting waits for the transcription worker and the model worker
-/// each to free their models.
 const EXIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
-/// The log file rolls over at this size, keeping only the newest file.
 const MAX_LOG_BYTES: u128 = 1_000_000;
 
-/// Logs to stderr and to a file in the system log folder
-/// (`~/Library/Logs/<bundle id>/Earshot Notes.log` on macOS, named after the product). Nothing is sent anywhere else.
 fn logger() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri_plugin_log::Builder::new()
         .clear_targets()
@@ -57,7 +50,6 @@ fn logger() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             Target::new(TargetKind::Stderr),
             Target::new(TargetKind::LogDir { file_name: None }),
         ])
-        // Dependencies only report problems; the app itself also reports what it did.
         .level(log::LevelFilter::Warn)
         .level_for(
             "earshot_lib",
@@ -79,7 +71,6 @@ pub fn run() {
         .plugin(logger())
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
-            // Closing the window keeps the app, and any recording, running in the menu bar.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 window::hide(window);
@@ -96,11 +87,9 @@ pub fn run() {
                 Err(error) => log::error!("couldn't close interrupted recordings: {error}"),
             }
 
-            // A model in the user's data folder (from a future update) wins over the bundled one.
             let bundled_whistle = app.path().resource_dir()?.join(WHISTLE_FILE);
             let candidates = vec![data_dir.join(WHISTLE_FILE), bundled_whistle];
             let worker = spawn_transcription(app, store.clone(), candidates);
-            // A chosen Whisper loads now and stays loaded, like Whistle.
             if let Ok(worker) = &worker {
                 match models::transcription::selected_engine(&store, &data_dir.join("models")) {
                     Ok(engine) => worker.preload(&engine),
@@ -119,8 +108,6 @@ pub fn run() {
 
             tray::create(app)?;
             watch_calls_if_on(app.handle());
-            // The window starts hidden (see tauri.conf.json), so a launch at
-            // login can stay in the menu bar without the window flashing open.
             if macos_audio::launched_as_login_item() {
                 log::info!("opened at login; staying in the menu bar");
                 window::hide_dock_icon(app.handle());
@@ -204,12 +191,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
-            // Clicking the Dock icon, while it shows, opens the window.
             if let RunEvent::Reopen { .. } = event {
                 window::show(app);
             }
             if let RunEvent::Exit = event {
-                // First, so no call starts a recording while the app exits.
                 app.state::<CallWatch>().stop();
                 let store = app.state::<Arc<Store>>();
                 if let Err(error) = recording::stop_recording(&store, &app.state::<Arc<Recorder>>())
@@ -224,12 +209,6 @@ pub fn run() {
         });
 }
 
-/// Starts the transcription worker. Saved segments are pushed to the UI as
-/// `transcript:segment` events, and previews of open segments as
-/// `transcript:preview` events, which are never saved. On failure, recording
-/// is disabled but the rest of the app keeps working.
-/// Starts watching for calls if **Record calls automatically** is on. A failure
-/// is logged; the setting stays on, so the next launch tries again.
 fn watch_calls_if_on(app: &tauri::AppHandle) {
     match app
         .state::<Arc<Store>>()
@@ -259,7 +238,6 @@ fn spawn_transcription(
     TranscriptionWorker::spawn(
         candidates,
         move |job, transcription| {
-            // Corrected with the vocabulary, and without echo, as it's saved.
             let meeting_id = job.meeting_id;
             let saved = store.insert_transcribed_segment(NewSegment {
                 meeting_id,
@@ -271,7 +249,6 @@ fn spawn_transcription(
             });
             match saved {
                 Ok(saved) => {
-                    // An updated segment goes out again under its ID, replacing the shown one.
                     for segment in saved.segment.iter().chain(&saved.updated) {
                         if let Err(error) = handle.emit("transcript:segment", segment) {
                             log::warn!("couldn't send a transcript segment to the UI: {error}");
@@ -293,7 +270,6 @@ fn spawn_transcription(
             }
         },
         move |mut preview| {
-            // Corrected with the vocabulary, as the segment will be when it's saved.
             match preview_store.vocabulary() {
                 Ok(vocabulary) => preview.text = vocabulary.apply(&preview.text).into_owned(),
                 Err(error) => log::warn!("couldn't read the vocabulary for a preview: {error}"),
@@ -313,10 +289,6 @@ fn spawn_transcription(
     })
 }
 
-/// Starts the model worker. Progress, streamed text, and results reach the UI as
-/// `summary:progress`, `summary:text`, `summary:done`, and `summary:failed`
-/// events, and for chat as `chat:progress`, `chat:text`, `chat:done`, and
-/// `chat:failed`.
 fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
     let handle = app.handle().clone();
     let load = Box::new(|model: &store::ModelRecord| {

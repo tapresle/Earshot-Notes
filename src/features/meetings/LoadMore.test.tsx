@@ -4,7 +4,6 @@ import { LoadMore } from "./LoadMore";
 
 type Callback = (entries: { isIntersecting: boolean }[]) => void;
 
-/** A stand-in for the browser's IntersectionObserver that tests can trigger. */
 function stubObserver() {
   const observers: { callback: Callback; disconnected: boolean }[] = [];
   vi.stubGlobal(
@@ -22,7 +21,6 @@ function stubObserver() {
     },
   );
   return {
-    /** Reports the marker as visible to every live observer. */
     scrollIntoView: () => observers.filter((o) => !o.disconnected).forEach((o) => o.callback([{ isIntersecting: true }])),
     live: () => observers.filter((o) => !o.disconnected).length,
   };

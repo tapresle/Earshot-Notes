@@ -2,10 +2,8 @@ import { useEffect, useState } from "react";
 import { api, errorMessage, type ModelRecord, type Permission, type PrivacyPane } from "../../lib/api";
 import { CONSENT_NOTICE } from "../recording/consent";
 
-/** Shown on first launch: permissions, a local AI model, a headphones tip, and a consent reminder. */
 export function SetupChecklist({ onOpenSettings, onFinish }: { onOpenSettings: () => void; onFinish: () => void }) {
   const [mic, setMic] = useState<Permission | null>(null);
-  // undefined while loading; null when macOS doesn't let the app check.
   const [systemAudio, setSystemAudio] = useState<Permission | null | undefined>(undefined);
   const [askedSystemAudio, setAskedSystemAudio] = useState(false);
   const [model, setModel] = useState<ModelRecord | null | undefined>(undefined);

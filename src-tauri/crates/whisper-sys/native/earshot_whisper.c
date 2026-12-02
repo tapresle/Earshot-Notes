@@ -9,15 +9,11 @@ struct earshot_whisper {
     struct whisper_context *ctx;
 };
 
-// Beam search with five beams, as whisper-cli runs by default, which is what
-// the #25 comparison measured.
 static const int BEAM_SIZE = 5;
 static const int THREADS = 4;
 
 static _Thread_local char last_error[512];
 
-// Keeps whisper.cpp and ggml quiet on stderr, and remembers the last error so
-// a failed load can say why.
 static void on_log(enum ggml_log_level level, const char *text, void *user_data) {
     (void)user_data;
     if (level != GGML_LOG_LEVEL_ERROR || text == NULL) {

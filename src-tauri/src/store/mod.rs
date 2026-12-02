@@ -1,5 +1,3 @@
-//! SQLite persistence for meetings and notes, and search over them.
-
 mod chat;
 mod export;
 mod meetings;
@@ -49,7 +47,6 @@ pub struct Store {
 }
 
 impl Store {
-    /// Opens or creates the database file and applies pending migrations.
     pub fn open(path: &Path) -> Result<Self, StoreError> {
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
@@ -69,7 +66,6 @@ impl Store {
     }
 
     fn conn(&self) -> MutexGuard<'_, Connection> {
-        // A panic while holding the lock can't leave SQLite in a torn state, so recover.
         self.conn.lock().unwrap_or_else(|e| e.into_inner())
     }
 }

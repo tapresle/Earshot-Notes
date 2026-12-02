@@ -1,9 +1,3 @@
-//! Tauri command handlers. Keep them thin: validate, call into a module, map errors.
-//!
-//! Synchronous commands run on the main thread, so a command that touches the
-//! database, the disk, or another thread is `async` and does that work through
-//! [`blocking`].
-
 pub mod chat;
 pub mod export;
 pub mod meetings;
@@ -23,8 +17,6 @@ use crate::llm::worker::WorkerError;
 use crate::recording::RecordingError;
 use crate::store::StoreError;
 
-/// The error shape the UI receives from every command: `kind`, `message`,
-/// and for `notFound`, `missing`.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct CommandError {
     #[serde(flatten)]
@@ -35,20 +27,13 @@ pub struct CommandError {
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ErrorKind {
-    /// The thing the action names doesn't exist, such as a deleted meeting.
-    NotFound {
-        missing: Missing,
-    },
-    /// The action conflicts with the current state, such as an active recording.
+    NotFound { missing: Missing },
     Conflict,
-    /// A device or model the action needs isn't available.
     Unavailable,
-    /// The input isn't acceptable, such as a file that isn't a model.
     Invalid,
     Internal,
 }
 
-/// What a `NotFound` error couldn't find, so the UI can say so.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum Missing {
@@ -56,8 +41,6 @@ pub enum Missing {
     Model,
 }
 
-/// Opens a URL with the system's default handler, such as the browser or
-/// System Settings. Callers build `target` themselves; never pass one from the UI.
 pub(crate) fn open_with_system(target: &str, what: &str) -> CommandResult<()> {
     let unavailable = |detail: String| CommandError {
         kind: ErrorKind::Unavailable,
@@ -126,8 +109,6 @@ impl From<RecordingError> for CommandError {
 
 pub type CommandResult<T> = Result<T, CommandError>;
 
-/// Runs blocking work, such as a SQLite query, on the async runtime's blocking
-/// thread pool, so it never holds up the main thread or an async worker.
 pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> CommandResult<T> + Send + 'static,
 ) -> CommandResult<T> {

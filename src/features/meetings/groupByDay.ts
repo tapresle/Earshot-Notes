@@ -5,7 +5,6 @@ export interface DayGroup {
   meetings: Meeting[];
 }
 
-/** The start of the local day containing `ms`. */
 export function startOfDay(ms: number): number {
   const date = new Date(ms);
   date.setHours(0, 0, 0, 0);
@@ -28,7 +27,6 @@ function dayLabel(dayStart: number, now: number, locale?: string): string {
   });
 }
 
-/** Groups meetings, already sorted newest first, by the local day they were created. */
 export function groupByDay(meetings: Meeting[], now: number, locale?: string): DayGroup[] {
   const groups: DayGroup[] = [];
   let currentDay: number | null = null;

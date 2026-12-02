@@ -10,7 +10,6 @@ function meeting(id: number): Meeting {
   return { id, title: `Meeting ${id}`, createdAt: 1000 - id, startedAt: null, endedAt: null };
 }
 
-/** `list_meetings` calls in order, each answered when the test says so. */
 function pendingPages() {
   const calls: { args: Record<string, unknown>; answer: (page: MeetingPage) => Promise<void> }[] = [];
   vi.mocked(invoke).mockImplementation(

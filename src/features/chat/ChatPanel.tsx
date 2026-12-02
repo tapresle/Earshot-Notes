@@ -6,7 +6,6 @@ import { formatOffset } from "../transcript/formatOffset";
 import { showSegment } from "../transcript/showSegment";
 import type { ChatState } from "./useChat";
 
-/** Matches `MAX_QUESTION_CHARS` in `chat/job.rs`. */
 const MAX_QUESTION_CHARS = 2000;
 
 const stageText: Record<ChatStage["stage"], string> = {
@@ -18,9 +17,7 @@ interface ChatPanelProps {
   state: ChatState;
   model: ModelRecord | null;
   onModelReady: (model: ModelRecord) => void;
-  /** Whether the Chat tab is showing; the model setup renders only then (see `SummaryPanel`). */
   active: boolean;
-  /** Opens **My notes** at a cited passage. */
   onShowNotes: (passage: string) => void;
 }
 
@@ -45,7 +42,6 @@ export function ChatPanel({ state, model, onModelReady, active, onShowNotes }: C
   }
   if (!model) return active ? <ModelSetup onReady={onModelReady} /> : null;
 
-  // While an answer streams, its sources aren't known yet, so labels are hidden.
   const hideCitations: RenderCitation = () => null;
 
   return (

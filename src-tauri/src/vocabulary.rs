@@ -1,18 +1,12 @@
-//! Names your meetings use, and what Whistle tends to hear instead. The terms
-//! bias transcription and guide summaries; the mishearings are corrected in
-//! transcripts.
-
 use std::borrow::Cow;
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-/// Limits that keep the keyword list and the summary prompt small.
 pub const MAX_TERMS: usize = 200;
 pub const MAX_HEARD_AS: usize = 20;
 pub const MAX_LENGTH: usize = 100;
 
-/// One name, spelled correctly, and what Whistle tends to hear instead.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Term {
@@ -45,16 +39,13 @@ pub enum VocabularyError {
     },
 }
 
-/// A checked vocabulary, ready to apply.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Vocabulary {
     terms: Vec<Term>,
-    /// Mishearings as lowercase words, longest first so the longest match wins.
     rules: Vec<(Vec<String>, String)>,
 }
 
 impl Vocabulary {
-    /// Trims every entry, drops empty mishearings, and checks the limits.
     pub fn new(terms: Vec<Term>) -> Result<Self, VocabularyError> {
         if terms.len() > MAX_TERMS {
             return Err(VocabularyError::TooManyTerms);
@@ -117,7 +108,6 @@ impl Vocabulary {
         self.terms.is_empty()
     }
 
-    /// The correct spellings, one per line, as needle's keyword biasing expects.
     pub fn keywords(&self) -> Option<String> {
         (!self.terms.is_empty()).then(|| {
             self.terms
@@ -128,8 +118,6 @@ impl Vocabulary {
         })
     }
 
-    /// Replaces each listed mishearing in `text` with its term. Matches whole
-    /// words in any case, with any whitespace between words.
     pub fn apply<'a>(&self, text: &'a str) -> Cow<'a, str> {
         if self.rules.is_empty() {
             return Cow::Borrowed(text);
@@ -156,7 +144,6 @@ impl Vocabulary {
         Cow::Owned(out)
     }
 
-    /// The longest rule matching the words starting at `start`, as its word count and term.
     fn rule_at(&self, text: &str, words: &[(usize, usize)], start: usize) -> Option<(usize, &str)> {
         self.rules.iter().find_map(|(rule, term)| {
             let candidate = words.get(start..start + rule.len())?;
@@ -174,10 +161,8 @@ impl Vocabulary {
     }
 }
 
-/// Trims an entry and checks its length and line breaks.
 fn checked(entry: &str) -> Result<String, VocabularyError> {
     let entry = entry.trim();
-    // Terms reach needle as a C string of lines, so they can't hold a NUL or a line break.
     if entry.chars().any(char::is_control) {
         return Err(VocabularyError::ControlCharacter(entry.to_owned()));
     }
@@ -187,8 +172,6 @@ fn checked(entry: &str) -> Result<String, VocabularyError> {
     Ok(entry.to_owned())
 }
 
-/// A mishearing's lowercase words, or `None` when it has anything besides
-/// letters, numbers, and spaces, which whole-word matching couldn't find.
 fn words_of(heard: &str) -> Option<Vec<String>> {
     if !heard
         .chars()
@@ -199,7 +182,6 @@ fn words_of(heard: &str) -> Option<Vec<String>> {
     Some(heard.split_whitespace().map(str::to_lowercase).collect())
 }
 
-/// The byte ranges of each run of letters and numbers in `text`.
 fn word_spans(text: &str) -> Vec<(usize, usize)> {
     let mut spans = Vec::new();
     let mut start = None;
@@ -223,7 +205,6 @@ fn word_spans(text: &str) -> Vec<(usize, usize)> {
 mod tests {
     use super::*;
 
-    // Invented names only.
     fn term(name: &str, heard_as: &[&str]) -> Term {
         Term {
             term: name.into(),

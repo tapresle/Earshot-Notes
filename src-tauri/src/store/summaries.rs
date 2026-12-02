@@ -59,7 +59,6 @@ impl Store {
         })
     }
 
-    /// The most recent summary of the meeting, final or not.
     pub fn latest_summary(&self, meeting_id: i64) -> Result<Option<Summary>, StoreError> {
         Ok(self
             .conn()

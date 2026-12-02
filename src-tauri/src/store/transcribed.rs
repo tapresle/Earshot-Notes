@@ -1,6 +1,3 @@
-//! Saving what Whistle transcribes: corrected with the vocabulary, and
-//! without echo (see `transcribe::echo`).
-
 use rusqlite::{Connection, params};
 
 use super::transcript::{NewSegment, Source, TranscriptSegment, insert_segment};
@@ -9,25 +6,14 @@ use super::{Store, StoreError};
 use crate::transcribe::echo::{WINDOW_MS, is_echo, without_echo};
 use crate::vocabulary::Vocabulary;
 
-/// What saving a transcribed segment changed.
 #[derive(Debug, Default, PartialEq)]
 pub struct Saved {
-    /// The saved segment, or `None` when it was an echo and was dropped.
     pub segment: Option<TranscriptSegment>,
-    /// Earlier "Me" segments removed as echoes of this one.
     pub removed: Vec<i64>,
-    /// Earlier "Me" segments that kept your words but lost echo of this one.
     pub updated: Vec<TranscriptSegment>,
 }
 
 impl Store {
-    /// Saves a segment as Whistle transcribed it, corrected with the saved
-    /// vocabulary, and drops echo either way round: a "Me" segment that
-    /// repeats nearby participants isn't saved, and a participant segment
-    /// removes the "Me" segments that repeated it before it arrived. A "Me"
-    /// segment that mixes your words with echo keeps only your words. Each
-    /// source closes segments on its own pauses, so either can come first.
-    /// Everything happens under one lock and in one transaction.
     pub fn insert_transcribed_segment(&self, mut segment: NewSegment) -> Result<Saved, StoreError> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
@@ -73,17 +59,12 @@ impl Store {
     }
 }
 
-/// The text to save for what Whistle heard, and what it heard when the
-/// vocabulary changed it.
 fn corrected(vocabulary: &Vocabulary, heard: String) -> (String, Option<String>) {
     let text = vocabulary.apply(&heard).into_owned();
     let heard = (text != heard).then_some(heard);
     (text, heard)
 }
 
-/// Removes the "Me" segments near `theirs` that repeat what participants
-/// said, and the echo inside those that mix it with your words. Returns the
-/// removed IDs and the updated segments.
 fn remove_echoes_of(
     conn: &Connection,
     vocabulary: &Vocabulary,
@@ -153,7 +134,6 @@ fn remove_echoes_of(
     Ok((removed, updated))
 }
 
-/// What participants said within the echo window of `start_ms` to `end_ms`.
 fn participant_lines(
     conn: &Connection,
     meeting_id: i64,
@@ -296,7 +276,6 @@ mod tests {
             "I'll send the final strings tonight.",
         );
 
-        // You quoting them a minute later isn't echo.
         let quoted = heard(
             &store,
             Source::Me,
@@ -310,7 +289,6 @@ mod tests {
 
     #[test]
     fn compares_the_vocabulary_corrected_text() {
-        // Invented names only.
         let store = store();
         store
             .set_vocabulary(
@@ -385,7 +363,6 @@ mod tests {
 
     #[test]
     fn keeps_vocabulary_corrections_in_a_segment_that_lost_echo() {
-        // Invented names only.
         let store = store();
         store
             .set_vocabulary(
@@ -414,7 +391,6 @@ mod tests {
                 .1
         };
         assert_eq!(text(&store), "okay, send the Bluefin Ledger totals");
-        // Reapplying the vocabulary starts from what Whistle heard, without the echo.
         store.set_vocabulary(&store.vocabulary().unwrap()).unwrap();
         assert_eq!(text(&store), "okay, send the Bluefin Ledger totals");
     }

@@ -3,7 +3,6 @@ import { api, type ChatMessage, type ChatStage, errorMessage } from "../../lib/a
 
 export type ChatRun =
   | { kind: "idle" }
-  /** `question` is empty when the answer was already running when the meeting opened. */
   | { kind: "running"; question: string; stage: ChatStage; text: string }
   | { kind: "failed"; question: string; message: string; cancelled: boolean };
 
@@ -12,16 +11,13 @@ export interface ChatState {
   loadError: string | null;
   messages: ChatMessage[];
   run: ChatRun;
-  /** The question being typed. A cancelled or failed question comes back here. */
   draft: string;
   setDraft: (draft: string) => void;
-  /** Asks a question. Resolves to an error message, or null once it's queued. */
   ask: (question: string) => Promise<string | null>;
   cancel: () => void;
   reload: () => void;
 }
 
-/** The meeting's saved conversation and any answer being written. */
 export function useChat(meetingId: number): ChatState {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -29,7 +25,6 @@ export function useChat(meetingId: number): ChatState {
   const [run, setRun] = useState<ChatRun>({ kind: "idle" });
   const [draft, setDraft] = useState("");
   const [attempt, setAttempt] = useState(0);
-  // The question being answered, for the failure handler to give back.
   const asked = useRef("");
 
   useEffect(() => {

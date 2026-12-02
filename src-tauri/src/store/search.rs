@@ -1,16 +1,9 @@
-//! Full-text search over meeting titles, notes, and transcripts, through the
-//! FTS5 indexes from migration 0005.
-
 use rusqlite::types::Value;
 
 use super::{MeetingCursor, MeetingPage, Store, StoreError};
 
-/// The most words a search uses. Later words are ignored.
 const MAX_TERMS: usize = 8;
 
-/// Turns what the user typed into one FTS5 prefix query per word. Each word is
-/// quoted, so FTS5 operators and punctuation in it are taken literally.
-/// Words with no letters or digits are dropped, since they can't match.
 fn terms(query: &str) -> Vec<String> {
     query
         .split_whitespace()
@@ -20,8 +13,6 @@ fn terms(query: &str) -> Vec<String> {
         .collect()
 }
 
-/// A condition that holds for meetings whose title, notes, or transcript
-/// matches the FTS5 query in parameter `?{param}`.
 fn matches(param: usize) -> String {
     format!(
         "AND m.id IN (
@@ -37,10 +28,6 @@ fn matches(param: usize) -> String {
 }
 
 impl Store {
-    /// One page of the meetings that match `query`, newest first, paged like
-    /// [`Store::list_meetings`]. Every word in the query must start a word
-    /// somewhere in the meeting's title, notes, or transcript; case and
-    /// accents are ignored. A query with no words lists every meeting.
     pub fn search_meetings(
         &self,
         query: &str,
@@ -48,7 +35,6 @@ impl Store {
         limit: u32,
     ) -> Result<MeetingPage, StoreError> {
         let terms = terms(query);
-        // Parameters ?1 to ?3 are the cursor and limit.
         let filter: String = (4..4 + terms.len()).map(matches).collect();
         let params = terms.into_iter().map(Value::Text).collect();
         self.page_of_meetings(&filter, params, after, limit)

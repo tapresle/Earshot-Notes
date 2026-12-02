@@ -16,7 +16,6 @@ import "./styles.css";
 
 type View = "meetings" | "settings" | "setup";
 
-/** How long typing must pause before the sidebar searches. */
 const SEARCH_DELAY_MS = 200;
 
 export default function App() {
@@ -27,13 +26,10 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [recordingMeetingId, setRecordingMeetingId] = useState<number | null>(null);
-  // A meeting just created with the "Start recording when I create a new meeting" setting on.
   const [recordOnOpen, setRecordOnOpen] = useState<number | null>(null);
   const [selection, setSelection] = useState<Selection>({ ids: [], anchor: null });
   const [view, setView] = useState<View>("meetings");
-  // The meeting waiting for you to confirm its deletion.
   const [deleting, setDeleting] = useState<{ id: number; title: string } | null>(null);
-  // Shared by the meeting list's menu and the selection bar.
   const folderExport = useFolderExport();
   const meetingExport = useMeetingExport();
   const renameInList = useCallback(
@@ -48,7 +44,6 @@ export default function App() {
       .catch((error) => console.error("couldn't read the setup state", error));
   }, []);
 
-  // A summary can name an untitled meeting, including one that isn't open.
   useEffect(() => {
     const unlisten = api.onSummaryDone(({ meetingId, title }) => {
       if (title) renameInList(meetingId, title);
@@ -65,20 +60,13 @@ export default function App() {
       .catch(() => setRecordingMeetingId(null));
   }, []);
 
-  // What the window shows, for the menu bar's event listeners. They register
-  // once and read this instead of re-registering on every change, which
-  // would drop an event that arrives between two registrations.
   const meetings = list.kind === "ready" ? list.meetings : [];
   const shown = useRef({ view, selectedId, meetings });
   useLayoutEffect(() => {
     shown.current = { view, selectedId, meetings };
   });
-  // Bumped on every openMeeting, so only the latest one opens its meeting.
   const openRequest = useRef(0);
 
-  // Opens a meeting in the meetings view: selects it, lists it in the sidebar,
-  // and switches away from Settings or the setup checklist. If you open
-  // something else while the meeting loads, what you picked stays.
   const openMeeting = useCallback(
     (meetingId: number) => {
       const request = ++openRequest.current;
@@ -90,7 +78,6 @@ export default function App() {
           if (request !== openRequest.current || now.view !== before.view || now.selectedId !== before.selectedId) {
             return;
           }
-          // A search that hides the meeting is cleared, so the sidebar lists it.
           if (!now.meetings.some((m) => m.id === meeting.id)) {
             updateMeetings((all) => (all.some((m) => m.id === meeting.id) ? all : [meeting, ...all]));
             setSearch("");
@@ -104,9 +91,6 @@ export default function App() {
     [updateMeetings],
   );
 
-  // Recordings can also start and stop from the menu bar. One started there
-  // records a new meeting, which opens here so the window shows it. A
-  // recording of the open meeting started from this window needs nothing more.
   useEffect(() => {
     const unlisten = api.onRecordingChanged(({ meetingId }) => {
       setRecordingMeetingId(meetingId);
@@ -118,10 +102,6 @@ export default function App() {
     };
   }, [openMeeting]);
 
-  // A stop from the menu bar opens the meeting that stopped (#184), so the
-  // transcript and summary you just finished are in front of you. The
-  // window's own stop stays where it is, and a meeting already on screen and
-  // in the sidebar needs nothing more, which keeps a multi-selection.
   useEffect(() => {
     const unlisten = api.onMeetingOpen(({ meetingId }) => {
       const now = shown.current;
@@ -141,16 +121,13 @@ export default function App() {
     try {
       const [meeting, record] = await Promise.all([
         api.createMeeting(),
-        // Without the setting, the meeting still opens and you can start recording yourself.
         api.recordNewMeetings().catch((error) => {
           console.error("couldn't read whether to record new meetings", error);
           return false;
         }),
       ]);
       updateMeetings((all) => [meeting, ...all]);
-      // Another recording keeps running; this meeting opens without starting a second one.
       setRecordOnOpen(record && recordingMeetingId === null ? meeting.id : null);
-      // A new meeting matches no search, so show the full list it belongs to.
       setSearch("");
       setSelectedId(meeting.id);
       setSelection({ ids: [meeting.id], anchor: meeting.id });
@@ -172,7 +149,6 @@ export default function App() {
   }
 
   return (
-    // Settings and setup have no transcript beside them, so they take its width too.
     <div className={view === "meetings" ? "app-shell" : "app-shell is-wide"}>
       <MeetingList
         meetings={meetings}
@@ -180,7 +156,6 @@ export default function App() {
         selectedIds={selection.ids}
         recordingMeetingId={recordingMeetingId}
         onSelect={(id, mode) => {
-          // Start a multi-selection from the open meeting, like Finder.
           const current = selection.ids.length > 0 || selectedId === null ? selection : { ids: [selectedId], anchor: selectedId };
           setSelection(select(meetings.map((m) => m.id), current, id, mode));
           if (mode === "single") {
@@ -197,7 +172,6 @@ export default function App() {
             value={search}
             onChange={(value) => {
               setSearch(value);
-              // Keep only the open meeting selected, since the list is about to change.
               setSelection({ ids: selectedId === null ? [] : [selectedId], anchor: selectedId });
             }}
           />
@@ -285,7 +259,6 @@ export default function App() {
         <DeleteMeetingDialog
           key={deleting.id}
           meetingId={deleting.id}
-          // The list has the latest title, if you renamed the meeting since it opened.
           title={meetings.find((m) => m.id === deleting.id)?.title ?? deleting.title}
           onDeleted={(id) => {
             removeMeeting(id);

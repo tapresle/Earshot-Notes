@@ -1,32 +1,12 @@
-// Benchmarks summary models (#8): summarizes the synthetic meetings in
-// src-tauri/tests/fixtures/meetings/ with each model through the app's own
-// summary code (the summary_eval example), at three lengths, and measures each
-// run's peak memory. Each run is its own process under `/usr/bin/time -l`.
-// Its maximum resident set size counts the model's memory-mapped weights and
-// Metal's buffers. The peak memory footprint leaves out the mapped weights, so
-// it's recorded but not compared with the budget.
-//
-//   npm run benchmark -- [--out results.jsonl] [model.gguf ...]
-//   npm run benchmark -- --report results.jsonl
-//
-// Without models, it runs every GGUF in src-tauri/tests/models/ except the
-// test model. Results go to docs/benchmarks/YYYYMMDD-summary-models.jsonl by
-// default. Each run is appended as one line, with
-// the machine's details, so runs from several Macs can share a file. Prints a
-// Markdown report at the end, or for an existing file with `--report`.
-
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The most memory the summary model may use during a call on a 16 GB Mac. */
 export const BUDGET_BYTES = 10 * 1024 ** 3;
 
-/** Meeting lengths: the fixtures as they are, and padded to an hour and two. */
 export const PAD_MINUTES = [0, 60, 120];
 
-/** What the room for the notes is, as `summarize::run::summary_tokens` sets it. */
 export const summaryTokens = (context: number) => Math.min(Math.floor(context / 4), 4096);
 
 export interface Machine {
@@ -35,7 +15,6 @@ export interface Machine {
   macos: string;
 }
 
-/** One run: summary_eval's `--json` output, with the machine and peak memory. */
 export interface Run {
   model: string;
   fixture: string;
@@ -51,13 +30,10 @@ export interface Run {
   found: number;
   expected: number;
   machine: Machine;
-  /** The mapped weights, Metal's buffers, and everything else resident. */
   peak_resident_bytes: number;
-  /** The same without the mapped weights. */
   peak_footprint_bytes: number;
 }
 
-/** Reads a figure, such as "peak memory footprint", from `/usr/bin/time -l` output on macOS. */
 export function parseTimeFigure(timeOutput: string, label: string): number {
   const line = timeOutput.split("\n").find((l) => l.trim().endsWith(label));
   const value = line ? Number(line.trim().split(/\s+/)[0]) : NaN;
@@ -67,26 +43,17 @@ export function parseTimeFigure(timeOutput: string, label: string): number {
   return value;
 }
 
-/**
- * The context the run created, in tokens. One pass creates a context of the
- * prompt plus the room for the notes. Condensing fills each part close to the
- * model's context size, so that's used as the estimate.
- */
 export function contextUsed(run: Run): number {
   return run.parts > 0
     ? run.context_size
     : Math.min(run.prompt_tokens + summaryTokens(run.context_size), run.context_size);
 }
 
-/** A straight line through peak memory against the context used. */
 export interface MemoryFit {
-  /** Memory that doesn't grow with the context: weights and fixed buffers. */
   baseBytes: number;
-  /** Memory each token of context adds: mostly the key-value cache. */
   bytesPerToken: number;
 }
 
-/** Least-squares fit of peak memory against context used. Needs two or more distinct contexts. */
 export function fitMemory(runs: Run[]): MemoryFit | null {
   const points = runs.map((run) => [contextUsed(run), run.peak_resident_bytes] as const);
   const n = points.length;
@@ -104,7 +71,6 @@ export function fitMemory(runs: Run[]): MemoryFit | null {
 const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 const seconds = (value: number | null) => (value === null ? "" : `${value.toFixed(1)} s`);
 
-/** Renders the runs as Markdown: one section per machine, one row per model. */
 export function renderReport(runs: Run[]): string {
   const out: string[] = [];
   const machines = new Map<string, Run[]>();

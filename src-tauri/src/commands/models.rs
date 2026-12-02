@@ -11,15 +11,12 @@ use crate::models::manager::{DownloadEvent, Downloads, EventSink, StartError};
 use crate::models::{self, ImportError, KNOWN_MODELS, KnownModel, QWEN_3_5_4B};
 use crate::store::{ModelRecord, Store};
 
-/// Exactly which file a model is, on Hugging Face.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct HuggingFaceSource {
     repo: &'static str,
     quantization: &'static str,
     revision: &'static str,
-    /// Which model, such as `large-v3-turbo-q5_0`, for a repository that
-    /// holds several models, where the quantization alone doesn't say.
     #[serde(skip_serializing_if = "Option::is_none")]
     variant: Option<&'static str>,
 }
@@ -36,8 +33,6 @@ impl From<&KnownModel> for HuggingFaceSource {
 }
 
 impl HuggingFaceSource {
-    /// The source of a model in a repository that holds several models,
-    /// named by its file without the `ggml-` prefix and extension.
     pub(super) fn naming_variant(model: &KnownModel) -> Self {
         let variant = model.file_name.trim_start_matches("ggml-");
         Self {
@@ -47,7 +42,6 @@ impl HuggingFaceSource {
     }
 }
 
-/// A model the app can download, and where it stands on this machine.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AvailableModel {
@@ -59,9 +53,7 @@ pub struct AvailableModel {
     hugging_face: HuggingFaceSource,
     recommended: bool,
     installed: bool,
-    /// Bytes already saved by an earlier, unfinished download.
     partial_bytes: u64,
-    /// Progress, while this model is downloading.
     download: Option<Phase>,
 }
 
@@ -114,8 +106,6 @@ pub async fn available_models(
     .await
 }
 
-/// Opens a known model's Hugging Face page in the browser. The UI names the
-/// model; the URL comes from the pinned registry.
 #[tauri::command]
 pub fn open_model_page(model_id: String) -> CommandResult<()> {
     let model = models::known_by_id(&model_id).ok_or_else(|| CommandError {
@@ -125,8 +115,6 @@ pub fn open_model_page(model_id: String) -> CommandResult<()> {
     open_with_system(&model.page_url(), "the model's Hugging Face page")
 }
 
-/// Downloads a known model by id. Only models in the pinned registry can be
-/// fetched; the UI never supplies a URL.
 #[tauri::command]
 pub fn download_model(
     app: AppHandle,
@@ -152,8 +140,6 @@ pub fn download_model(
     Ok(())
 }
 
-/// Sends a download's events to the UI as `<prefix>:download-progress`,
-/// `<prefix>:download-done` (with `done`'s payload), and `<prefix>:download-failed`.
 pub(super) fn event_sink<T: 'static>(
     app: &AppHandle,
     prefix: &'static str,
@@ -189,7 +175,6 @@ pub fn cancel_download(downloads: State<'_, Downloads>) -> bool {
     downloads.cancel()
 }
 
-/// Where models live: `<app data>/models`.
 pub fn models_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
     app.path()
         .app_data_dir()
@@ -218,9 +203,6 @@ pub async fn selected_model(store: State<'_, Arc<Store>>) -> CommandResult<Optio
     blocking(move || Ok(store.selected_model()?)).await
 }
 
-/// Copies a GGUF file the user picked into the models folder. It becomes the
-/// summary model only when no other model is installed.
-/// Hashing a multi-gigabyte file takes a few seconds, so this runs off the main thread.
 #[tauri::command]
 pub async fn import_model(
     app: AppHandle,
