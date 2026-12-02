@@ -52,7 +52,7 @@ Every check must pass before a pull request is reviewed. CI runs them too.
 
 | Check | Command |
 | --- | --- |
-| Frontend lint | `npm run lint` |
+| Frontend lint and the comment check | `npm run lint` |
 | Frontend typecheck | `npm run typecheck` |
 | Frontend tests | `npm test` |
 | Rust format (in `src-tauri/`) | `cargo fmt --check` |

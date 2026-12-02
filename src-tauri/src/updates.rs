@@ -1,7 +1,3 @@
-//! Checking GitHub for a newer release of Earshot Notes. The app only checks
-//! when you press **Check for updates**, and installs nothing: it shows the
-//! release notes and opens the release page in the browser.
-
 use std::fmt;
 use std::str::FromStr;
 use std::time::Duration;
@@ -10,18 +6,14 @@ use serde::{Deserialize, Serialize};
 
 const REPOSITORY: &str = "https://github.com/tapresle/Earshot-Notes";
 const LATEST_RELEASE: &str = "https://api.github.com/repos/tapresle/Earshot-Notes/releases/latest";
-/// Release notes are a few kilobytes; anything far larger isn't a release.
 const MAX_RESPONSE_BYTES: u64 = 1 << 20;
 
-/// A plain `MAJOR.MINOR.PATCH` version, as Earshot's releases use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version(u64, u64, u64);
 
 impl FromStr for Version {
     type Err = UpdateError;
 
-    /// Accepts `1.2.3` or `v1.2.3`, and nothing else, so a version can safely
-    /// become part of a URL.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let unreadable = || UpdateError::Unreadable(format!("{text:?} isn't a version"));
         let digits = text.strip_prefix('v').unwrap_or(text);
@@ -47,15 +39,12 @@ impl fmt::Display for Version {
     }
 }
 
-/// What a check found.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateCheck {
     pub current: String,
     pub latest: String,
-    /// Whether `latest` is newer than the running version.
     pub newer: bool,
-    /// The latest release's notes, as Markdown without links or the download section.
     pub notes: String,
 }
 
@@ -73,13 +62,11 @@ pub enum UpdateError {
     Unreadable(String),
 }
 
-/// A finished HTTP response.
 pub struct Response {
     pub status: u16,
     pub body: String,
 }
 
-/// Fetches a URL. A trait so tests can answer with recorded responses.
 pub trait Fetch {
     fn get(&self, url: &str) -> Result<Response, String>;
 }
@@ -90,14 +77,12 @@ struct Release {
     body: Option<String>,
 }
 
-/// Asks GitHub for the latest release and compares it with `current`.
 pub fn check(fetch: &dyn Fetch, current: &str) -> Result<UpdateCheck, UpdateError> {
     let running: Version = current.parse()?;
     let response = fetch.get(LATEST_RELEASE).map_err(UpdateError::Network)?;
     match response.status {
         200 => {}
         404 => return Err(UpdateError::NoRelease),
-        // GitHub answers 403 when the hourly limit for unauthenticated requests runs out.
         403 | 429 => return Err(UpdateError::RateLimited),
         status => return Err(UpdateError::Status(status)),
     }
@@ -112,16 +97,11 @@ pub fn check(fetch: &dyn Fetch, current: &str) -> Result<UpdateCheck, UpdateErro
     })
 }
 
-/// The release page for a version. The URL is built here, never taken from GitHub's answer.
 pub fn release_page(version: &str) -> Result<String, UpdateError> {
     let version: Version = version.parse()?;
     Ok(format!("{REPOSITORY}/releases/tag/v{version}"))
 }
 
-/// Prepares release notes for the app's Markdown renderer, which has no links:
-/// each link becomes its text, and the download section, which lists a file
-/// and its checksum, is left out because the release page has it. Headings
-/// move down a level to sit under the Updates heading in Settings.
 pub fn display_notes(body: &str) -> String {
     let mut kept = Vec::new();
     let mut skipping = false;
@@ -142,7 +122,6 @@ pub fn display_notes(body: &str) -> String {
     kept.join("\n").trim().to_owned()
 }
 
-/// Replaces each `[text](target)` with `text`.
 fn without_links(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
@@ -168,7 +147,6 @@ fn without_links(line: &str) -> String {
     out
 }
 
-/// Fetches over HTTPS with ureq.
 pub struct HttpFetch {
     agent: ureq::Agent,
 }
@@ -190,7 +168,6 @@ impl Fetch for HttpFetch {
         let response = self
             .agent
             .get(url)
-            // GitHub refuses requests without a user agent.
             .header(
                 "User-Agent",
                 concat!("Earshot-Notes/", env!("CARGO_PKG_VERSION")),
@@ -215,7 +192,6 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
 
-    /// Answers with one recorded response, and records the URLs asked for.
     struct Recorded {
         response: Result<(u16, &'static str), &'static str>,
         asked: RefCell<Vec<String>>,
@@ -242,7 +218,6 @@ mod tests {
         }
     }
 
-    // Trimmed from the shape of GitHub's response for a release; the notes are synthetic.
     const RELEASE_0_2_0: &str = r#"{
         "tag_name": "v0.2.0",
         "name": "Earshot Notes 0.2.0",
@@ -356,8 +331,6 @@ mod tests {
         );
     }
 
-    /// Needs the network: `cargo test --lib -- --ignored reads_a_real_github_release`.
-    /// Earshot's own repository is private, so this reads a public one.
     #[test]
     #[ignore]
     fn reads_a_real_github_release() {

@@ -1,5 +1,3 @@
-//! The first-run checklist: permissions and whether setup has been finished.
-
 use std::sync::Arc;
 
 use macos_audio::{Permission as MacPermission, SystemAudioTap};
@@ -36,8 +34,6 @@ pub fn mic_permission() -> Permission {
     macos_audio::mic_permission().into()
 }
 
-/// Shows the macOS microphone prompt if it hasn't been answered, and returns
-/// the result. Blocks until answered, so it runs off the main thread.
 #[tauri::command]
 pub async fn request_mic_permission() -> CommandResult<Permission> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -51,16 +47,11 @@ pub async fn request_mic_permission() -> CommandResult<Permission> {
     })
 }
 
-/// System audio recording permission, or null when macOS doesn't let the app check.
 #[tauri::command]
 pub fn system_audio_permission() -> Option<Permission> {
     macos_audio::system_audio_permission().map(Permission::from)
 }
 
-/// Shows the macOS system audio recording prompt if it hasn't been answered,
-/// and returns the result. When macOS doesn't let the app ask directly, this
-/// briefly starts the system audio tap instead, which makes macOS show the
-/// prompt, and returns null because the answer can't be read.
 #[tauri::command]
 pub async fn request_system_audio_permission() -> CommandResult<Option<Permission>> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -80,8 +71,6 @@ pub async fn request_system_audio_permission() -> CommandResult<Option<Permissio
     })
 }
 
-/// The Privacy & Security panes the app links to. A fixed list, so the UI
-/// can't open arbitrary URLs.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PrivacyPane {
@@ -95,7 +84,6 @@ impl PrivacyPane {
             PrivacyPane::Microphone => {
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
             }
-            // System audio recording is listed under Screen & System Audio Recording.
             PrivacyPane::SystemAudio => {
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
             }
@@ -114,7 +102,6 @@ pub async fn setup_complete(store: State<'_, Arc<Store>>) -> CommandResult<bool>
     blocking(move || Ok(store.setting(SETUP_COMPLETE)?.is_some())).await
 }
 
-/// Marks the checklist done, or brings it back when `complete` is false.
 #[tauri::command]
 pub async fn set_setup_complete(store: State<'_, Arc<Store>>, complete: bool) -> CommandResult<()> {
     let store = Arc::clone(&store);

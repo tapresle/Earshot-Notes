@@ -15,7 +15,6 @@ fn one(store: &Store, meeting_id: i64) -> Result<ExportMeeting, CommandError> {
         .ok_or_else(|| StoreError::MeetingNotFound(meeting_id).into())
 }
 
-/// The suggested file name for exporting one meeting.
 #[tauri::command]
 pub async fn export_file_name(
     store: State<'_, Arc<Store>>,
@@ -31,8 +30,6 @@ pub async fn export_file_name(
     .await
 }
 
-/// Writes one meeting to the path the user chose in the save dialog.
-/// Returns the path written, with `.md` added if it was missing.
 #[tauri::command]
 pub async fn export_meeting(
     store: State<'_, Arc<Store>>,
@@ -58,8 +55,6 @@ pub async fn export_meeting(
     .await
 }
 
-/// Writes one file per meeting into a folder: the given meetings, or all of
-/// them when `meeting_ids` is null.
 #[tauri::command]
 pub async fn export_meetings(
     store: State<'_, Arc<Store>>,

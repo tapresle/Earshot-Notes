@@ -1,7 +1,3 @@
-// Makes the highlight video from this checkout. See README.md.
-//   node video/make.mjs                    the whole video, about 15 minutes
-//   node video/make.mjs stills 16.5,54.9   PNGs at those seconds, to check a scene quickly
-//   node video/make.mjs audio              remixes the soundtrack onto the last render
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -16,8 +12,6 @@ const OUT = join(HERE, "out");
 const SILENT = join(OUT, "silent.mp4");
 const CUES = join(OUT, "cues.json");
 const NAME = "earshot-notes-highlight";
-// The soundtrack's loudness, set once by ear. A static gain reaches it, so
-// regenerating a longer or busier video keeps the same level.
 const TARGET_LUFS = -21.8;
 
 const [mode = "video", times] = process.argv.slice(2);
@@ -65,11 +59,9 @@ async function soundtrack() {
 
   const full = join(OUT, `${NAME}.mp4`);
   ffmpeg(["-i", SILENT, "-i", audio, "-map", "0:v", "-map", "1:a", "-c", "copy", "-t", String(DURATION), "-movflags", "+faststart", full]);
-  // A copy small enough to attach or send from a phone.
   const small = join(OUT, `${NAME}-small.mp4`);
   ffmpeg(["-i", full, "-vf", "scale=1280:-2", "-c:v", "libx264", "-preset", "slow", "-crf", "23",
     "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", small]);
-  // One frame every 4.5 s, to review the whole video at a glance.
   const sheet = join(OUT, "review-sheet.png");
   ffmpeg(["-i", full, "-vf", "fps=1/4.5,scale=480:-1,tile=6x3:padding=4", "-frames:v", "1", "-update", "1", sheet]);
 

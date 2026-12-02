@@ -1,31 +1,23 @@
-//! Audio capture and conversion to Whistle's input format (16 kHz mono f32).
-
 pub mod mic;
 pub mod resample;
 pub mod system;
 
 use std::sync::Arc;
 
-/// A running capture. Dropping it stops the capture and closes its sender.
 pub trait Capture: Send {}
 
-/// The layout of the interleaved buffers a capture sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CaptureFormat {
     pub sample_rate: u32,
     pub channels: u16,
 }
 
-/// Interleaved samples and the rate the device captured them at. The rate can
-/// change during a recording, for example when a Bluetooth headset switches
-/// profile, so it travels with every buffer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Buffer {
     pub samples: Vec<f32>,
     pub sample_rate: u32,
 }
 
-/// Receives user-facing descriptions of problems that happen after a capture started.
 pub type ErrorSink = Arc<dyn Fn(String) + Send + Sync>;
 
 #[derive(Debug, thiserror::Error)]
@@ -46,7 +38,6 @@ pub enum CaptureError {
     SystemAudioPermissionDenied,
 }
 
-/// Averages interleaved frames into one mono channel.
 pub fn downmix(interleaved: &[f32], channels: usize) -> Vec<f32> {
     if channels <= 1 {
         return interleaved.to_vec();

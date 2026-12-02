@@ -12,11 +12,9 @@ interface MeetingViewProps {
   meetingId: number;
   recordingMeetingId: number | null;
   onRecordingChange: (meetingId: number | null) => void;
-  /** Start recording as soon as the meeting opens (see `RecordingControls`). */
   autoStartRecording?: boolean;
   onAutoStartRecording?: () => void;
   onRenamed: (id: number, title: string) => void;
-  /** Asks before deleting the meeting. */
   onDelete: (id: number, title: string) => void;
 }
 
@@ -97,7 +95,6 @@ function LoadedMeeting({
 
   function showNotes(passage: string) {
     setTab("notes");
-    // The notes panel is hidden until the tab change renders.
     requestAnimationFrame(() => notepad.current?.select(passage));
   }
 
@@ -129,7 +126,6 @@ function LoadedMeeting({
         {tabButton("summary", "Summary")}
         {tabButton("chat", "Chat")}
       </div>
-      {/* The panels stay mounted so unsaved notes and a typed question survive switching tabs. */}
       <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" className="tab-panel" hidden={tab !== "notes"}>
         <Notepad ref={notepad} meetingId={meeting.id} initialMarkdown={meeting.notesMarkdown} />
       </div>
@@ -170,14 +166,10 @@ function LoadedMeeting({
 }
 
 function TitleField({ meeting, onRenamed }: { meeting: MeetingDetail; onRenamed: MeetingViewProps["onRenamed"] }) {
-  // The text in the field and the stored title, kept together so a title from a
-  // summary can tell whether you've started typing.
   const [field, setField] = useState({ value: meeting.title, saved: meeting.title });
   const [error, setError] = useState<string | null>(null);
   const setTitle = (value: string) => setField((current) => ({ ...current, value }));
 
-  // A summary can name an untitled meeting. Anything you're typing stays, and
-  // replaces that title when you commit it.
   useEffect(() => {
     const unlisten = api.onSummaryDone(({ meetingId, title }) => {
       if (meetingId !== meeting.id || !title) return;

@@ -1,10 +1,3 @@
-// Draws the menu bar icons: the app icon's sound wave arcs as black template
-// images, which macOS tints for the menu bar's appearance. The recording
-// variant adds a filled dot. Regenerate with:
-//
-//   swift src-tauri/icons/source/draw-tray-icons.swift src-tauri/icons/tray
-//
-// Each image is 36 x 36 pixels, the 2x size of an 18-point menu bar icon.
 import AppKit
 import UniformTypeIdentifiers
 
@@ -13,12 +6,8 @@ let outputDir = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? 
 let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let glyphURL = source.appendingPathComponent("Earshot.icon/Assets/EarshotIcon-white.svg")
 
-/// The thinnest stroke the arcs get, in the SVG's units. The app icon's outer
-/// arcs are thinner (1 to 1.5), which fades away at menu bar size; the inner
-/// arcs are left alone, because thickening them closes the gaps between them.
 let minimumStroke = 2.0
 
-/// The arcs, with thin strokes thickened, as a bitmap cropped to their visible pixels.
 func glyph() -> CGImage {
     guard var text = try? String(contentsOf: glyphURL, encoding: .utf8) else {
         fatalError("couldn't read \(glyphURL.path)")
@@ -54,12 +43,10 @@ func draw(recording: Bool, to name: String) {
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     ctx.interpolationQuality = .high
     let arcs = glyph()
-    // Arcs fill the icon when idle, and make room for the dot when recording.
     let box = recording ? CGRect(x: 1, y: 7, width: 28, height: 28) : CGRect(x: 2, y: 2, width: 32, height: 32)
     let scale = min(box.width / CGFloat(arcs.width), box.height / CGFloat(arcs.height))
     let drawn = CGSize(width: CGFloat(arcs.width) * scale, height: CGFloat(arcs.height) * scale)
     let at = CGRect(x: box.midX - drawn.width / 2, y: box.midY - drawn.height / 2, width: drawn.width, height: drawn.height)
-    // The SVG is white; draw it as a mask so the template is black.
     ctx.saveGState()
     ctx.clip(to: at, mask: arcs)
     ctx.setFillColor(CGColor(gray: 0, alpha: 1))

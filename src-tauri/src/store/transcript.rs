@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{Store, StoreError, now_ms};
 
-/// Which capture stream a segment came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Source {
@@ -12,7 +11,6 @@ pub enum Source {
 }
 
 impl Source {
-    /// The speaker label shown in transcripts, exports, and prompts.
     pub fn label(self) -> &'static str {
         match self {
             Source::Me => "Me",
@@ -63,8 +61,6 @@ pub struct TranscriptSegment {
 }
 
 impl Store {
-    /// How far into the meeting a recording starting now begins, in milliseconds.
-    /// The first recording starts at 0; a later one continues the meeting's timeline.
     pub fn recording_offset(&self, meeting_id: i64) -> Result<i64, StoreError> {
         let started_at: Option<i64> = self
             .conn()
@@ -78,7 +74,6 @@ impl Store {
         Ok(started_at.map_or(0, |started_at| now_ms() - started_at))
     }
 
-    /// Marks the meeting as recording, setting its start time on the first recording.
     pub fn begin_recording(&self, meeting_id: i64) -> Result<(), StoreError> {
         let changed = self.conn().execute(
             "UPDATE meetings SET started_at = COALESCE(started_at, ?1), ended_at = NULL WHERE id = ?2",
@@ -101,7 +96,6 @@ impl Store {
         Ok(())
     }
 
-    /// Closes recordings left open by a crash or forced quit. Call once at startup.
     pub fn close_interrupted_recordings(&self) -> Result<usize, StoreError> {
         Ok(self.conn().execute(
             "UPDATE meetings SET ended_at = ?1 WHERE started_at IS NOT NULL AND ended_at IS NULL",
@@ -113,7 +107,6 @@ impl Store {
         insert_segment(&self.conn(), segment, None)
     }
 
-    /// The meeting's transcript in timeline order.
     pub fn list_segments(&self, meeting_id: i64) -> Result<Vec<TranscriptSegment>, StoreError> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
@@ -137,8 +130,6 @@ impl Store {
     }
 }
 
-/// Saves a segment. `heard_text` is what Whistle heard, when the vocabulary
-/// corrected it into `segment.text`.
 pub(super) fn insert_segment(
     conn: &Connection,
     segment: NewSegment,

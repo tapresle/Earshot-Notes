@@ -2,39 +2,20 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{Source, Store, StoreError};
 
-/// The microphone to record from; absent means the system default.
 pub const INPUT_DEVICE: &str = "input_device_id";
-/// Whether recordings keep their audio; "on" keeps it, absent means off.
 pub const KEEP_AUDIO: &str = "keep_audio_recordings";
-/// The stored value of an on/off setting, such as `KEEP_AUDIO`, when it's on.
 pub const ON: &str = "on";
-/// Whether **New meeting** in the window also starts recording; "on" starts
-/// it, absent means off.
 pub const RECORD_NEW_MEETINGS: &str = "record_new_meetings";
-/// Whether a call in another app starts and stops a recording (#28); "on"
-/// records calls, absent means off.
 pub const RECORD_CALLS: &str = "record_calls";
-/// What a call does when it starts: `ask` (the default) or `record`.
 pub const CALL_START: &str = "call_start";
-/// Whether stopping a recording summarizes the meeting; "on" summarizes it,
-/// absent means off.
 pub const SUMMARIZE_ON_STOP: &str = "summarize_on_stop";
-/// How readily quiet microphone audio counts as speech; absent means normal.
 pub const MIC_SENSITIVITY: &str = "mic_speech_sensitivity";
-/// How readily quiet system audio counts as speech; absent means normal.
 pub const SYSTEM_SENSITIVITY: &str = "system_speech_sensitivity";
-/// The vocabulary's terms as JSON (`vocabulary::Term`).
 pub const VOCABULARY: &str = "vocabulary";
-/// Your own summary instructions (`summarize::instructions`); absent means the
-/// default.
 pub const SUMMARY_INSTRUCTIONS: &str = "summary_instructions";
-/// The transcription model for new recordings, by id; absent means Whistle.
 pub const TRANSCRIPTION_MODEL: &str = "transcription_model";
-/// How long the summary model stays loaded after a request
-/// (`llm::resident::KeepLoaded`); absent means five minutes.
 pub const KEEP_MODEL_LOADED: &str = "keep_model_loaded";
 
-/// The setting that holds a source's speech sensitivity.
 pub fn sensitivity_key(source: Source) -> &'static str {
     match source {
         Source::Me => MIC_SENSITIVITY,
@@ -52,17 +33,14 @@ impl Store {
             .optional()?)
     }
 
-    /// Whether an on/off setting is on; absent means off.
     pub fn switch(&self, key: &str) -> Result<bool, StoreError> {
         Ok(self.setting(key)?.as_deref() == Some(ON))
     }
 
-    /// Turns an on/off setting on, or removes it to turn it off.
     pub fn set_switch(&self, key: &str, on: bool) -> Result<(), StoreError> {
         self.set_setting(key, on.then_some(ON))
     }
 
-    /// Stores a setting, or removes it when `value` is `None`.
     pub fn set_setting(&self, key: &str, value: Option<&str>) -> Result<(), StoreError> {
         let conn = self.conn();
         match value {

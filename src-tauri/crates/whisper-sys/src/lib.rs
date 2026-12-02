@@ -1,24 +1,12 @@
-//! Loads `libearshot_whisper.dylib` and binds the functions in
-//! `native/earshot_whisper.h`.
-//!
-//! The library is opened with `dlopen` when Whisper is first used, rather than
-//! linked, so the app starts and transcribes with Whistle even when the library
-//! is missing. It stays loaded for the life of the process: ggml keeps global
-//! state that unloading would leave dangling.
-
 use std::ffi::{CStr, CString, c_char, c_float, c_int, c_void};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-/// The library's file name, in the app's `Contents/Frameworks` folder.
 pub const LIBRARY_FILE: &str = "libearshot_whisper.dylib";
 
-/// Where `scripts/build-whisper.sh` puts the library. Only debug builds look
-/// there, so a shipped app never loads code from outside its bundle.
 #[cfg(debug_assertions)]
 pub const VENDOR_LIBRARY: &str = env!("EARSHOT_WHISPER_VENDOR_LIBRARY");
 
-/// An opaque `earshot_whisper`: one loaded model.
 #[repr(C)]
 pub struct EarshotWhisper {
     _private: [u8; 0],
@@ -36,7 +24,6 @@ pub type TranscribeFn = unsafe extern "C" fn(
 pub type FreeFn = unsafe extern "C" fn(whisper: *mut EarshotWhisper);
 pub type LastErrorFn = unsafe extern "C" fn() -> *const c_char;
 
-/// The library's functions. See `native/earshot_whisper.h` for their contracts.
 #[derive(Clone, Copy)]
 pub struct Library {
     pub load: LoadFn,
@@ -55,7 +42,6 @@ unsafe extern "C" {
 }
 
 impl Library {
-    /// Opens the library at `path` and resolves its functions.
     pub fn open(path: &Path) -> Result<Self, String> {
         let path_c = CString::new(path.as_os_str().as_bytes())
             .map_err(|_| format!("{} contains a NUL byte", path.display()))?;

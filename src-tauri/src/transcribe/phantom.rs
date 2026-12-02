@@ -1,19 +1,7 @@
-//! Catches phrases the engines invent from clips with little real speech.
-//!
-//! Given a clip that is mostly silence, a cough, or call noise, Whistle and
-//! Whisper tend to reply with a common phrase such as "Thank you." Neither
-//! reports confidence, so a phrase on the list is dropped only when its clip
-//! was weak. The same phrase from a clear clip is kept.
-
 use crate::chunker::Speech;
 
-/// Less speech than this is too little to trust a listed phrase.
 const WEAK_SPEECH_MS: u64 = 300;
-/// Speech that only just cleared its threshold. A quiet call participant
-/// measures about 1.7, so this stays below that.
 const WEAK_MARGIN: f32 = 1.5;
-/// Phrases the engines invent, after `normalize`. A phrase repeated, such as
-/// "you you you" or "bye bye", counts too.
 const PHRASES: &[&str] = &[
     "thank you",
     "thank you very much",
@@ -28,11 +16,8 @@ const PHRASES: &[&str] = &[
     "you",
     "bye",
 ];
-/// Credits Whisper learned from subtitled videos, followed by any name, such
-/// as "Subtitles by the community".
 const PREFIXES: &[&str] = &["subtitles by"];
 
-/// Whether `text` is likely invented rather than heard.
 pub fn is_phantom(text: &str, speech: Speech) -> bool {
     let weak = speech.ms < WEAK_SPEECH_MS || speech.margin < WEAK_MARGIN;
     weak && is_listed(&normalize(text))
@@ -45,7 +30,6 @@ fn is_listed(text: &str) -> bool {
         || PHRASES.iter().any(|phrase| is_repeated(text, phrase))
 }
 
-/// Whether `text` is `phrase` once or more, such as "you you you".
 fn is_repeated(text: &str, phrase: &str) -> bool {
     let words: Vec<&str> = text.split(' ').collect();
     let phrase: Vec<&str> = phrase.split(' ').collect();
@@ -53,7 +37,6 @@ fn is_repeated(text: &str, phrase: &str) -> bool {
         && words.chunks(phrase.len()).all(|chunk| chunk == phrase)
 }
 
-/// Lowercases, turns punctuation into spaces, and collapses whitespace.
 fn normalize(text: &str) -> String {
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())

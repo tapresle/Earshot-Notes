@@ -26,12 +26,10 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 type Listener = (event: { payload: unknown }) => void;
 const listeners = new Map<string, Set<Listener>>();
 
-/** Delivers a backend event to the UI, like the Rust side's `emit`. */
 function emit(event: string, payload: unknown) {
   act(() => listeners.get(event)?.forEach((listener) => listener({ payload })));
 }
 
-/** The shared fake backend, answering the UI's `invoke` calls. */
 function fakeBackend(seed: MeetingDetail[] = [], segments: TranscriptSegment[] = []) {
   const backend = createFakeBackend(seed, segments);
   vi.mocked(invoke).mockImplementation(backend.handle);
@@ -95,7 +93,7 @@ describe("App", () => {
 
       const shown = fireEvent.contextMenu(meeting);
 
-      expect(shown).toBe(false); // The webview's own menu is prevented.
+      expect(shown).toBe(false);
       expect(screen.getByRole("menu", { name: "Design sync" })).toBeInTheDocument();
       expect(menuItems()).toEqual(["Export", "Delete"]);
       expect(screen.getByRole("menuitem", { name: "Export" })).toHaveFocus();
@@ -268,7 +266,6 @@ describe("App", () => {
   });
 
   describe("stopping from the menu bar", () => {
-    /** The events a menu bar stop sends: the stop, then the meeting to open. */
     function stopFromMenuBar(meetingId: number) {
       emit("recording:changed", { meetingId: null });
       emit("meeting:open", { meetingId });
@@ -312,11 +309,8 @@ describe("App", () => {
       expect(within(sidebar()).getByText("2 meetings selected")).toBeInTheDocument();
 
       stopFromMenuBar(1);
-      // Opening a meeting loads it first, and the fake backend answers with
-      // promises alone, so one timer tick lets any open finish before checking.
       await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-      // Opening the meeting again would have reset the selection to it alone.
       expect(within(sidebar()).getByText("2 meetings selected")).toBeInTheDocument();
       expect(screen.getByLabelText("Meeting title")).toHaveValue("One");
     });
@@ -386,7 +380,6 @@ describe("App", () => {
       await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
       await screen.findByRole("heading", { level: 1, name: "Settings" });
 
-      // Each new registration leaves a moment with no listener, and an event then is lost.
       expect(vi.mocked(listen).mock.calls.filter(([event]) => event === "meeting:open")).toHaveLength(1);
       expect(vi.mocked(listen).mock.calls.filter(([event]) => event === "recording:changed")).toHaveLength(1);
     });
@@ -400,7 +393,6 @@ describe("App", () => {
       emit("recording:changed", { meetingId: 1 });
 
       await user.click(await screen.findByRole("button", { name: "Stop recording" }));
-      // The window's stop only announces the change; `meeting:open` comes from the menu bar alone.
       emit("recording:changed", { meetingId: null });
 
       expect(screen.getByLabelText("Meeting title")).toHaveValue("Design sync");
@@ -845,7 +837,6 @@ describe("App", () => {
       "Meeting Participants 0:04We moved the invoices (still listening)",
     ]);
     expect(items[1]).toHaveClass("is-tentative");
-    // Outside the live region, so a screen reader isn't read every revision.
     expect(items[1].closest("[aria-live]")).toBeNull();
     expect(within(transcript).queryByText(/Listening/)).not.toBeInTheDocument();
     expect(within(transcript).queryByText(/Not for this meeting/)).not.toBeInTheDocument();
@@ -894,10 +885,6 @@ describe("App", () => {
   describe("transcript scrolling", () => {
     const pane = () => screen.getByRole("complementary", { name: "Transcript" }) as HTMLElement;
 
-    /**
-     * jsdom has no layout, so the pane's scroll metrics are faked, then a
-     * scroll event is dispatched the way the browser would after the change.
-     */
     function scrollPane(position: "bottom" | "top") {
       const metrics =
         position === "bottom"
@@ -1001,8 +988,6 @@ describe("App", () => {
       expect(showSegment(1, 0)).toBe(true);
       expect(scrollCalls()).toEqual([[{ block: "center" }]]);
 
-      // The browser fires a scroll event for the jump: the pane is now far
-      // from the bottom, so following stops and later segments stay put.
       scrollPane("top");
       vi.mocked(HTMLElement.prototype.scrollIntoView).mockClear();
 
@@ -1082,7 +1067,6 @@ describe("App", () => {
     render(<App />);
     await user.click(await within(sidebar()).findByRole("button", { name: /Design sync/ }));
 
-    // What the menu bar's Start recording does: a new meeting, recording.
     const meeting = (await backend.handle("create_meeting", { title: "" })) as { id: number };
     backend.state.recording = meeting.id;
     emit("recording:changed", { meetingId: meeting.id });
@@ -1520,7 +1504,6 @@ describe("App", () => {
       { kind: "notes" as const, label: "N1", text: "- Launch: May 4" },
     ];
 
-    /** Opens the meeting's Chat tab, with a model installed unless `withModel` is false. */
     async function openChat(notes = "- Launch: May 4\n- Hiring: two roles", withModel = true) {
       const backend = fakeBackend(
         [seedMeeting(1, "Sync", notes)],
@@ -1667,7 +1650,6 @@ describe("App", () => {
 
       expect(await screen.findByRole("heading", { name: "Add a local AI model" })).toBeInTheDocument();
       expect(screen.queryByLabelText("Ask about this meeting")).not.toBeInTheDocument();
-      // Hidden tabs don't render the setup, so only one copy listens for downloads.
       expect(document.querySelectorAll(".model-setup")).toHaveLength(1);
       await user.click(screen.getByRole("tab", { name: "Summary" }));
       expect(await screen.findByRole("heading", { name: "Add a local AI model" })).toBeInTheDocument();
@@ -1755,7 +1737,6 @@ describe("App", () => {
       await user.click(within(sidebar()).getByRole("button", { name: "Export selected" }));
       expect(await within(sidebar()).findByText(/Exported 2 meetings/)).toBeInTheDocument();
       expect(backend.state.exports[0].ids).toEqual([1, 3]);
-      // The open meeting doesn't change on a Cmd-click.
       expect(screen.getByLabelText("Meeting title")).toHaveValue("One");
     });
 
@@ -1868,7 +1849,6 @@ describe("App", () => {
     });
 
     describe("vocabulary", () => {
-      // Invented names only.
       async function openWith(setup: (state: ReturnType<typeof fakeBackend>["state"]) => void = () => {}) {
         const backend = fakeBackend([seedMeeting(1, "Sync")]);
         setup(backend.state);
@@ -2442,7 +2422,6 @@ describe("App", () => {
     it("offers to keep the model loaded only once a model is installed", async () => {
       await openSettings();
 
-      // The download card appears once the installed models have loaded.
       await screen.findByRole("button", { name: "Download (2.7 GB)" });
       expect(screen.queryByLabelText("Keep the model loaded")).not.toBeInTheDocument();
     });
@@ -2593,7 +2572,6 @@ describe("App", () => {
       expect(whisper).toBeDisabled();
       expect(screen.getByText("Fast and light, and works from the first launch.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Download (574 MB)" })).toBeInTheDocument();
-      // The repository holds every Whisper model, so the variant is named.
       expect(screen.getByText("large-v3-turbo-q5_0")).toBeInTheDocument();
     });
 

@@ -1,6 +1,3 @@
-//! The menu bar icon: shows whether Earshot Notes is recording, and starts or
-//! stops a recording, opens the window, or quits.
-
 use std::sync::{Arc, Mutex};
 
 use tauri::image::Image;
@@ -20,29 +17,21 @@ const QUIT: &str = "quit";
 const IDLE_ICON: Image<'static> = tauri::include_image!("icons/tray/idle.png");
 const RECORDING_ICON: Image<'static> = tauri::include_image!("icons/tray/recording.png");
 
-/// What the menu bar icon reports.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
     Idle,
-    /// Recording, without the sources in `missing`, which say why each one couldn't start.
-    Recording {
-        missing: Vec<SourceProblem>,
-    },
-    /// The last attempt to start recording from the menu bar failed.
+    Recording { missing: Vec<SourceProblem> },
     Failed(String),
 }
 
-/// The text and icon the menu shows for a status.
 #[derive(Debug, PartialEq)]
 struct View {
     status: String,
-    /// Why something is missing or failed, on its own line under the status.
     detail: Option<String>,
     toggle: &'static str,
     recording: bool,
 }
 
-/// Messages read as sentence fragments elsewhere in the UI; the menu shows them as sentences.
 fn sentence(message: &str) -> String {
     let mut chars = message.chars();
     let first = chars
@@ -94,18 +83,15 @@ fn view(status: &Status) -> View {
     }
 }
 
-/// The menu bar icon and the menu items that change.
 struct Tray {
     icon: TrayIcon,
     menu: Menu<Wry>,
     status: MenuItem<Wry>,
-    /// Shown under the status only when there's something to explain.
     detail: MenuItem<Wry>,
     detail_shown: bool,
     toggle: MenuItem<Wry>,
 }
 
-/// Adds the menu bar icon. Call once, during setup.
 pub fn create(app: &App) -> tauri::Result<()> {
     let initial = view(&Status::Idle);
     let status = MenuItem::with_id(app, "status", &initial.status, false, None::<&str>)?;
@@ -143,7 +129,6 @@ pub fn create(app: &App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Shows a recording status in the menu bar. Safe to call from any thread.
 pub fn show_status(app: &AppHandle, status: Status) {
     let Some(tray) = app.try_state::<Mutex<Tray>>() else {
         return;
@@ -179,7 +164,6 @@ impl Tray {
             IDLE_ICON
         };
         self.icon.set_icon(Some(icon))?;
-        // Setting the icon resets the template flag.
         self.icon.set_icon_as_template(true)
     }
 }
@@ -188,18 +172,14 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         TOGGLE => {
             let app = app.clone();
-            // Starting can wait on a permission prompt, and stopping on the
-            // audio pipelines, so neither runs on the main thread.
             tauri::async_runtime::spawn_blocking(move || toggle_recording(&app));
         }
         OPEN => window::show(app),
-        // Exiting stops any recording first (see `RunEvent::Exit` in lib.rs).
         QUIT => app.exit(0),
         _ => {}
     }
 }
 
-/// A stop from the menu bar opens the meeting that stopped.
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct MeetingOpen {
@@ -226,9 +206,6 @@ fn toggle_recording(app: &AppHandle) {
     }
 }
 
-/// A stop from the menu bar shows the window and opens the meeting that
-/// stopped, so its transcript and summary are right there (#184). A failed
-/// stop leaves the window alone; the failure surfaces as before.
 fn open_stopped_meeting(app: &AppHandle, stopped: Option<i64>) {
     let Some(meeting_id) = stopped else {
         return;
@@ -252,7 +229,6 @@ mod tests {
 
     #[test]
     fn sends_the_meeting_to_open_in_the_shape_the_window_reads() {
-        // `api.onMeetingOpen` in `src/lib/api.ts` reads `{ meetingId }`.
         let payload = serde_json::to_value(MeetingOpen { meeting_id: 7 }).unwrap();
         assert_eq!(payload, serde_json::json!({ "meetingId": 7 }));
     }

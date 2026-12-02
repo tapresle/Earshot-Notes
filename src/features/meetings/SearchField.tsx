@@ -3,7 +3,6 @@ interface SearchFieldProps {
   onChange: (value: string) => void;
 }
 
-/** The sidebar's search box. Escape clears it. */
 export function SearchField({ value, onChange }: SearchFieldProps) {
   return (
     <input

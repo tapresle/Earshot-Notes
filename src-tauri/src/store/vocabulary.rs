@@ -1,5 +1,3 @@
-//! The saved vocabulary, and correcting transcripts with it.
-
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::settings::VOCABULARY;
@@ -7,13 +5,10 @@ use super::{Store, StoreError};
 use crate::vocabulary::{Term, Vocabulary};
 
 impl Store {
-    /// The saved vocabulary, or an empty one when none is saved.
     pub fn vocabulary(&self) -> Result<Vocabulary, StoreError> {
         vocabulary(&self.conn())
     }
 
-    /// Saves the vocabulary and corrects every stored transcript with it, in
-    /// one transaction. Returns how many segments' text changed.
     pub fn set_vocabulary(&self, vocabulary: &Vocabulary) -> Result<usize, StoreError> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
@@ -53,9 +48,6 @@ pub(super) fn vocabulary(conn: &Connection) -> Result<Vocabulary, StoreError> {
     Vocabulary::new(terms).map_err(|e| unreadable(e.to_string()))
 }
 
-/// Corrects every segment from what Whistle heard, writing only rows that
-/// change. Text is updated only when it changes, so the search index is
-/// rebuilt for those rows alone.
 fn reapply(conn: &Connection, vocabulary: &Vocabulary) -> Result<usize, StoreError> {
     let mut text_changes = Vec::new();
     let mut heard_changes = Vec::new();
@@ -96,7 +88,6 @@ mod tests {
     use super::*;
     use crate::store::{NewSegment, Source, TranscriptSegment};
 
-    // Invented names only.
     fn ledger(heard_as: &[&str]) -> Vocabulary {
         Vocabulary::new(vec![Term {
             term: "Bluefin Ledger".into(),
@@ -212,9 +203,6 @@ mod tests {
         );
     }
 
-    /// Counts every row update on `transcript_segments` from here on. Each text
-    /// update rebuilds that row's search entry, which is what makes rewriting
-    /// unchanged rows slow on a large archive.
     fn count_segment_updates(store: &Store) {
         store
             .conn()
@@ -262,13 +250,11 @@ mod tests {
         ));
     }
 
-    /// About 1,000 hours of meetings: 360 ten-second segments an hour.
     #[test]
     fn reapplies_to_a_large_archive_quickly() {
         const SEGMENTS: i64 = 360_000;
         let store = Store::open_in_memory().unwrap();
         let meeting = store.create_meeting("Archive").unwrap();
-        // Generated in SQL: inserting row by row from a debug build takes longer than the test.
         store
             .conn()
             .execute(
@@ -289,10 +275,6 @@ mod tests {
         let elapsed = started.elapsed();
 
         assert_eq!(changed, (SEGMENTS / 100) as usize);
-        // A debug build takes about 2 seconds on Apple Silicon, and shared CI
-        // runners take several times longer. The limit catches only a blowup,
-        // such as quadratic matching; `writes_only_the_segments_it_changes`
-        // guards against rewriting unchanged rows.
         assert!(
             elapsed < Duration::from_secs(60),
             "reapplying took {elapsed:?}"

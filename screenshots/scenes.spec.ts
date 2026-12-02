@@ -1,9 +1,5 @@
-// One screenshot per scene in src/preview/scenes.ts, in light and dark mode.
-// `npm run screenshots` updates the images that changed; `npm run screenshots:check`
-// fails when the UI no longer matches them.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-/** The moment every scene is rendered at, in the configured time zone. */
 const NOW = new Date("2026-10-06T15:30:00-05:00");
 
 async function open(page: Page, scene: string) {
@@ -119,7 +115,6 @@ test("recording", async ({ page }) => {
   await open(page, "recording");
   await openMeeting(page, "Customer call");
   await expect(page.getByText("Transcripts, mostly in Markdown.")).toBeVisible();
-  // What the other side is still saying, before a pause makes it final (#169).
   await page.evaluate(() =>
     (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<unknown> } })
       .__TAURI_INTERNALS__.invoke("plugin:event|emit", {
@@ -136,8 +131,6 @@ test("recording-scrolled", async ({ page }) => {
   await openMeeting(page, "Customer call");
   await expect(page.getByText("Let's make that the first import to try next week.")).toBeVisible();
 
-  // The user scrolled up to reread; the pane waits for them instead of
-  // following the new text (#183).
   await page.locator(".transcript-panel").evaluate((pane) => pane.scrollTo(0, 0));
   await expect(page.getByRole("button", { name: "Jump to latest" })).toBeVisible();
   await expect(page).toHaveScreenshot("recording-scrolled.png");

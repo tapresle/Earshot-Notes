@@ -1,5 +1,3 @@
-// The music and sound effects, downloaded from Freesound on first use and
-// checked against pinned SHA-256 checksums. They aren't committed.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,7 +31,6 @@ export const SOURCES = {
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-/** Downloads any missing or changed file into `dir` and returns each sound's path by name. */
 export async function fetchAudio(dir) {
   mkdirSync(dir, { recursive: true });
   const paths = {};

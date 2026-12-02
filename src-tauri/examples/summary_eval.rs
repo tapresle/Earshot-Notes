@@ -1,34 +1,3 @@
-//! Summarizes synthetic meetings with a real model and checks which planted
-//! specifics survive into the notes (#70). Summary quality can't be asserted in
-//! tests, so this is a tool for comparing prompts, sampling, and approaches.
-//!
-//!   cargo run --release --example summary_eval -- \
-//!     --model tests/models/Qwen3.5-4B-Q4_K_M.gguf \
-//!     [--sampling faithful|gemma4] [--context TOKENS] [--approach single|extract] \
-//!     [--noisy] [--pad MINUTES] [--terms "Name One, Name Two"] [--json] \
-//!     tests/fixtures/meetings/*.json
-//!
-//! `--json` prints one JSON object per meeting instead of Markdown, with load
-//! time, time to the first text, writing speed, and token counts, for the
-//! model benchmark (`npm run benchmark`, #8).
-//!
-//! Known models run with their registry context limit, as in the app.
-//! `--context` sets the limit instead; a small value forces long-meeting
-//! condensing, which is how the "chunked" approach is measured. `--noisy`
-//! makes each transcript look like real speech recognition output (set
-//! `SHOW_TRANSCRIPT=1` to print the transcript each meeting was summarized from) (see
-//! [`noisy`]) without touching the planted specifics. `--pad MINUTES` spreads
-//! the meeting across that many minutes of unrelated status updates (see
-//! [`padded`]), to test whether specifics survive a long meeting.
-//!
-//! Each meeting also reports the heading each specific landed under, and can
-//! require groups of specifics to share a heading (`together`, #162). A
-//! fixture without a `title` is untitled: it's summarized under the app's
-//! default title and then named with the app's title code, and the title is
-//! checked against `title_words`. The prompt's own examples are forbidden in
-//! every meeting that doesn't contain them, because finding one in the notes
-//! means the model copied it.
-
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
@@ -42,8 +11,6 @@ use earshot_lib::summarize::run::{Progress, Request, summarize};
 use earshot_lib::summarize::title::suggest_title;
 use serde::{Deserialize, Serialize};
 
-/// Examples the summary prompts give, and the ones they gave before #162. Notes
-/// for a meeting that doesn't contain one have copied it from the prompt.
 const PROMPT_EXAMPLES: &[&str] = &[
     "Dana",
     "Lindgren",
@@ -57,37 +24,26 @@ const PROMPT_EXAMPLES: &[&str] = &[
 
 #[derive(Deserialize)]
 struct Meeting {
-    /// Absent for an untitled meeting.
     title: Option<String>,
     notes: String,
     segments: Vec<(Source, i64, String)>,
-    /// Specifics that must survive; each lists accepted spellings separated by `|`.
     expect: Vec<String>,
-    /// Text that must not appear, such as a value a speaker corrected.
     forbid: Vec<String>,
-    /// Groups of specifics that must each appear under one heading.
     #[serde(default)]
     together: Vec<Group>,
-    /// Words an untitled meeting's generated title must contain; each lists
-    /// accepted spellings separated by `|`.
     #[serde(default)]
     title_words: Vec<String>,
 }
 
 #[derive(Deserialize)]
 struct Group {
-    /// Text the heading must contain, with accepted spellings separated by
-    /// `|`. Any heading will do when it's absent.
     heading: Option<String>,
     expect: Vec<String>,
 }
 
-/// Where one specific appears in the notes.
 #[derive(Serialize)]
 struct Landing {
     specific: String,
-    /// The nearest heading above each line it appears on, in order, without
-    /// repeats. Empty when it's missing; "" for lines before the first heading.
     headings: Vec<String>,
 }
 
@@ -99,13 +55,11 @@ struct Options {
     extract: bool,
     noisy: bool,
     pad_minutes: u64,
-    /// Vocabulary terms, as the app passes them.
     terms: Vec<String>,
     json: bool,
     meetings: Vec<PathBuf>,
 }
 
-/// One meeting's result, as `--json` prints it.
 #[derive(Serialize)]
 struct Outcome {
     model: String,
@@ -115,36 +69,23 @@ struct Outcome {
     noisy: bool,
     load_seconds: f64,
     context_size: usize,
-    /// Tokens of the one-pass prompt, whether or not it fit.
     prompt_tokens: usize,
-    /// 0 when the meeting fit in one pass.
     parts: usize,
-    /// Specifics still present in the condensed parts, before the final pass,
-    /// when the meeting was condensed. Shows where specifics are lost (#95).
     found_in_parts: Option<usize>,
-    /// From the start of the summary to the first text of the notes, which
-    /// includes reading the prompt and any condensing.
     first_text_seconds: Option<f64>,
     total_seconds: f64,
     output_tokens: usize,
-    /// Output tokens per second after the first text.
     writing_tokens_per_second: Option<f64>,
     found: usize,
     expected: usize,
     missing: Vec<String>,
     forbidden: Vec<String>,
     landed: Vec<Landing>,
-    /// Ticket numbers in the notes that the meeting never mentions.
     invented_tickets: Vec<String>,
-    /// Groups from `together` that no single heading holds.
     groups_apart: Vec<String>,
-    /// The title the app's title code gave an untitled meeting.
     generated_title: Option<String>,
-    /// Entries of `title_words` the generated title lacks.
     title_missing: Vec<String>,
-    /// "Me" written as a name, as in "Me suggested", instead of "you" (#100).
     me_as_name: usize,
-    /// "You (you)", which an earlier prompt produced (#70).
     doubled_you: usize,
     notes: String,
 }
@@ -152,8 +93,6 @@ struct Outcome {
 fn main() {
     let options = options();
     let loading = Instant::now();
-    // Like the app, a known model runs with its registry limit. Matching by
-    // file name avoids hashing the model on every run.
     let limit = options.context.unwrap_or_else(|| {
         let file_name = options.model.file_name().unwrap().to_string_lossy();
         earshot_lib::models::KNOWN_MODELS
@@ -352,7 +291,6 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
             },
         )
         .expect("summary failed");
-        // Every reply but the last is a condensed part.
         condensed = recorder.outputs[..recorder.outputs.len() - 1].join("\n");
         if std::env::var_os("SHOW_PARTS").is_some() {
             eprintln!("{condensed}");
@@ -460,7 +398,6 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
     }
 }
 
-/// Whether `text` contains any of the `|`-separated spellings, ignoring case.
 fn contains_any(text: &str, alternatives: &str) -> bool {
     let lower = text.to_lowercase();
     alternatives
@@ -468,7 +405,6 @@ fn contains_any(text: &str, alternatives: &str) -> bool {
         .any(|a| lower.contains(&a.to_lowercase()))
 }
 
-/// Ticket numbers such as `SUP-4821` in `text`, in order and without repeats.
 fn tickets(text: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for word in text.split(|c: char| !c.is_ascii_alphanumeric() && c != '-') {
@@ -489,7 +425,6 @@ fn tickets(text: &str) -> Vec<String> {
     found
 }
 
-/// A Markdown heading's level and text, such as `(2, "Budget")` for `## Budget`.
 fn heading(line: &str) -> Option<(usize, &str)> {
     let line = line.trim_start();
     let level = line.chars().take_while(|c| *c == '#').count();
@@ -497,8 +432,6 @@ fn heading(line: &str) -> Option<(usize, &str)> {
     (level > 0).then(|| (level, text.trim()))
 }
 
-/// The nearest heading above each line of `notes` that contains the specific,
-/// in order and without repeats.
 fn landings(notes: &str, specific: &str) -> Vec<String> {
     let mut current = "";
     let mut found: Vec<String> = Vec::new();
@@ -513,7 +446,6 @@ fn landings(notes: &str, specific: &str) -> Vec<String> {
     found
 }
 
-/// One heading and everything under it, including its subheadings.
 struct Section {
     heading: String,
     text: String,
@@ -529,8 +461,6 @@ impl Section {
     }
 }
 
-/// Each heading in `notes` with its text: the heading line and every line up
-/// to the next heading at the same or a higher level.
 fn sections(notes: &str) -> Vec<Section> {
     let lines: Vec<&str> = notes.lines().collect();
     lines
@@ -550,8 +480,6 @@ fn sections(notes: &str) -> Vec<Section> {
         .collect()
 }
 
-/// Passes every call to the model through and keeps each reply, so the
-/// condensed parts can be checked as well as the final notes.
 struct Recorder<'a> {
     inner: &'a mut LlamaGenerator,
     outputs: Vec<String>,
@@ -583,8 +511,6 @@ impl Generator for Recorder<'_> {
     }
 }
 
-/// Counts "Me" written as a word with a capital M. Notes have no reason to
-/// use it: the note-taker should be "you".
 fn me_as_name(notes: &str) -> usize {
     notes
         .split(|c: char| !c.is_alphanumeric())
@@ -602,8 +528,6 @@ Rules:
 - Only list what the transcript supports.
 - Reply with a bulleted list only.";
 
-/// Extracts facts from the transcript, then writes the notes from the facts
-/// and the full transcript in one final pass. An experiment for #70.
 fn extract_then_write(
     generator: &mut LlamaGenerator,
     meeting: &Meeting,
@@ -693,7 +617,6 @@ fn options() -> Options {
     }
 }
 
-// Invented projects and people for padding.
 const PROJECTS: &[&str] = &[
     "the onboarding redesign",
     "the mobile release",
@@ -720,11 +643,8 @@ const NEXT: &[&str] = &[
     "we still need to write the docs",
 ];
 
-/// Spreads the meeting across `minutes` of status updates about unrelated
-/// projects, in four blocks between its own lines, and shifts its times.
 fn padded(meeting: &[(Source, i64, String)], minutes: u64) -> Vec<(Source, i64, String)> {
     let mut rng = Lcg(8);
-    // About ten lines a minute, as in a real call.
     let lines = minutes * 10;
     let block = lines / 4;
     let mut out = Vec::new();
@@ -776,7 +696,6 @@ fn padded(meeting: &[(Source, i64, String)], minutes: u64) -> Vec<(Source, i64, 
     out
 }
 
-/// A small fixed-seed generator, so noisy transcripts are the same every run.
 struct Lcg(u64);
 
 impl Lcg {
@@ -791,7 +710,6 @@ impl Lcg {
 
 const FILLERS: &[&str] = &["um", "uh", "so", "like", "you know", "I mean", "yeah"];
 
-/// Small talk and asides that real calls are full of.
 const ASIDES: &[(Source, &str)] = &[
     (
         Source::Them,
@@ -811,11 +729,6 @@ const ASIDES: &[(Source, &str)] = &[
     (Source::Me, "okay, I think we're good, where were we"),
 ];
 
-/// Makes a clean transcript look like speech recognition output from a real
-/// call: lowercase starts, dropped punctuation, fillers, sentences split
-/// across segments, small talk, and echo (the other side's words picked up
-/// again by the microphone, as happens without headphones). Planted specifics
-/// stay intact, so the checks still apply.
 fn noisy(clean: &[(Source, i64, String)]) -> Vec<(Source, i64, String)> {
     let mut rng = Lcg(70);
     let mut out = Vec::new();
@@ -837,7 +750,6 @@ fn noisy(clean: &[(Source, i64, String)]) -> Vec<(Source, i64, String)> {
                 *word = word.trim_end_matches([',', '.']).to_owned();
             }
         }
-        // Split long sentences into two segments, as the chunker does on pauses.
         let pieces: Vec<Vec<String>> = if words.len() > 12 && rng.below(2) == 0 {
             let at = words.len() / 2;
             vec![words[..at].to_vec(), words[at..].to_vec()]
@@ -849,7 +761,6 @@ fn noisy(clean: &[(Source, i64, String)]) -> Vec<(Source, i64, String)> {
             let line = piece.join(" ");
             out.push((*source, start_ms + offset, line.clone()));
             if *source == Source::Them && rng.below(3) == 0 {
-                // Echo arrives a moment later, often clipped.
                 let echo: String = piece[..piece.len().min(6)].join(" ");
                 out.push((Source::Me, start_ms + offset + 400, echo));
             }

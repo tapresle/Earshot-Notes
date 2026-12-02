@@ -1,10 +1,3 @@
-//! Safe wrapper over the Cactus engine's Whistle speech model.
-//!
-//! The engine holds one process-global, non-thread-safe speech model. [`Whistle`]
-//! enforces that: only one instance can exist at a time, it is `Send` but not
-//! `Sync`, and transcription takes `&mut self`, so a single owner (the
-//! transcription worker) serializes every call.
-
 use std::cell::Cell;
 use std::ffi::{CStr, c_char, c_int};
 use std::marker::PhantomData;
@@ -13,15 +6,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Deserialize;
 
-/// Whistle expects 16 kHz mono float PCM in [-1, 1].
 pub const SAMPLE_RATE: u32 = 16_000;
-/// The engine rejects clips longer than 30 seconds.
 pub const MAX_SAMPLES: usize = 30 * SAMPLE_RATE as usize;
 
 const INITIAL_OUTPUT_CAPACITY: usize = 64 * 1024;
 const MAX_OUTPUT_CAPACITY: usize = 1024 * 1024;
-/// Detecting the language per clip misreads short or quiet call audio as other
-/// languages, so every clip is transcribed as English.
 const LANGUAGE: &CStr = c"en";
 
 static LOADED: AtomicBool = AtomicBool::new(false);
@@ -47,30 +36,25 @@ pub enum WhistleError {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Transcription {
     pub text: String,
-    /// `None` when the clip held no speech.
     pub language: Option<String>,
     pub ttft_ms: f32,
     pub decode_tps: f32,
 }
 
 pub struct Whistle {
-    // Send but not Sync: the owning thread may move it, but never share it.
     _not_sync: PhantomData<Cell<()>>,
 }
 
 impl Whistle {
-    /// Loads a `.cact` Whistle model. Fails if another instance is alive.
     pub fn load(path: &Path) -> Result<Self, WhistleError> {
         if LOADED.swap(true, Ordering::AcqRel) {
             return Err(WhistleError::AlreadyLoaded);
         }
-        // Release the slot on every failure path below.
         let guard = Self {
             _not_sync: PhantomData,
         };
 
         let cact = std::fs::read(path)?;
-        // The engine copies the model during the call; `cact` can drop afterward.
         let code = unsafe { needle_sys::cactus_load(cact.as_ptr(), cact.len() as u64) };
         if code < 0 {
             return Err(WhistleError::Load(last_error()));
@@ -83,13 +67,10 @@ impl Whistle {
         Ok(guard)
     }
 
-    /// Transcribes up to 30 seconds of 16 kHz mono PCM as English.
     pub fn transcribe(&mut self, pcm: &[f32]) -> Result<Transcription, WhistleError> {
         self.transcribe_with_capacity(pcm, None, INITIAL_OUTPUT_CAPACITY)
     }
 
-    /// Like [`Whistle::transcribe`], biased toward `keywords`: words and
-    /// phrases, one per line, that the speech is likely to contain.
     pub fn transcribe_with_keywords(
         &mut self,
         pcm: &[f32],
@@ -123,7 +104,6 @@ impl Whistle {
                 )
             };
             if code < 0 {
-                // A buffer that is too small fails with the size it needs.
                 capacity = retry_capacity(&last_error(), capacity)?;
                 continue;
             }
@@ -137,8 +117,6 @@ impl Whistle {
 const TOO_SMALL_PREFIX: &str = "output buffer is too small: ";
 const TOO_SMALL_SUFFIX: &str = " bytes needed";
 
-/// The capacity to retry with after a failed transcription, or the error to
-/// return when the failure isn't a buffer that was too small.
 fn retry_capacity(error: &str, capacity: usize) -> Result<usize, WhistleError> {
     let needed = error
         .strip_prefix(TOO_SMALL_PREFIX)
@@ -146,7 +124,6 @@ fn retry_capacity(error: &str, capacity: usize) -> Result<usize, WhistleError> {
         .and_then(|bytes| bytes.parse::<usize>().ok());
     match needed {
         Some(needed) if needed > MAX_OUTPUT_CAPACITY => Err(WhistleError::OutputTooLarge),
-        // A size that wouldn't grow the buffer would retry forever.
         Some(needed) if needed > capacity => Ok(needed),
         _ => Err(WhistleError::Engine(error.to_owned())),
     }

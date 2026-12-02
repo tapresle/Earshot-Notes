@@ -1,55 +1,32 @@
-//! Splits a 16 kHz mono stream into speech segments that fit Whistle's 30 s limit.
-//!
-//! An energy-based voice activity detector marks 20 ms frames as speech or
-//! silence. A segment starts at the first speech frame (with a short pre-roll so
-//! the first syllable isn't clipped) and ends after a pause, earlier on a
-//! shorter pause once the segment is long, or at the hard length cap.
-//!
-//! The pause that ends a segment is long (2 s), because people pause mid-sentence
-//! and Whistle transcribes a whole sentence far better than its pieces: a word
-//! like "async" needs the words around it. A closed segment keeps only
-//! `TRAILING_SILENCE_FRAMES` of the pause, so clips don't end in long silence.
-
 use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
 use crate::transcribe::whistle::SAMPLE_RATE;
 
-const FRAME: usize = SAMPLE_RATE as usize / 50; // 20 ms
-const PREROLL_FRAMES: usize = 10; // 200 ms
-const END_SILENCE_FRAMES: usize = 100; // 2 s
-const TRAILING_SILENCE_FRAMES: usize = 25; // 500 ms kept after the last speech
-const LONG_SEGMENT_FRAMES: usize = 20 * 50; // 20 s
-const LONG_SEGMENT_SILENCE_FRAMES: usize = 8; // 160 ms
-const MAX_SEGMENT_FRAMES: usize = 28 * 50; // 28 s, under Whistle's 30 s limit
-const MIN_SPEECH_FRAMES: usize = 5; // 100 ms; shorter bursts are clicks or bumps
+const FRAME: usize = SAMPLE_RATE as usize / 50;
+const PREROLL_FRAMES: usize = 10;
+const END_SILENCE_FRAMES: usize = 100;
+const TRAILING_SILENCE_FRAMES: usize = 25;
+const LONG_SEGMENT_FRAMES: usize = 20 * 50;
+const LONG_SEGMENT_SILENCE_FRAMES: usize = 8;
+const MAX_SEGMENT_FRAMES: usize = 28 * 50;
+const MIN_SPEECH_FRAMES: usize = 5;
 
-/// Absolute floor for the microphone, so a near-silent room or the
-/// microphone's own hiss isn't treated as speech.
 pub const MIC_MIN_SPEECH_RMS: f32 = 0.01;
-/// Absolute floor for system audio (about -50 dBFS). Call audio is quieter than
-/// a close microphone and arrives noise-suppressed, so the microphone floor drops
-/// quiet speakers. Silence there is digital silence, so a lower floor is safe.
 pub const SYSTEM_MIN_SPEECH_RMS: f32 = 0.003;
-/// Speech must be this many times louder than the tracked background noise.
 const NOISE_MULTIPLIER: f32 = 3.0;
 
-/// How readily quiet audio counts as speech. Each level sets the absolute
-/// floor; `Normal` uses `MIC_MIN_SPEECH_RMS` and `SYSTEM_MIN_SPEECH_RMS`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Sensitivity {
-    /// Ignores quieter audio, for a noisy room.
     Low,
     #[default]
     Normal,
-    /// Hears quieter speech, at the risk of transcribing background noise.
     High,
 }
 
 impl Sensitivity {
-    /// Reads a stored level. A missing or unknown value is `Normal`.
     pub fn from_setting(value: Option<&str>) -> Self {
         match value {
             Some("low") => Sensitivity::Low,
@@ -58,7 +35,6 @@ impl Sensitivity {
         }
     }
 
-    /// The value stored for this level.
     pub fn as_setting(self) -> &'static str {
         match self {
             Sensitivity::Low => "low",
@@ -67,7 +43,6 @@ impl Sensitivity {
         }
     }
 
-    /// The microphone's absolute speech floor at this level.
     pub fn mic_floor(self) -> f32 {
         match self {
             Sensitivity::Low => 0.014,
@@ -76,7 +51,6 @@ impl Sensitivity {
         }
     }
 
-    /// System audio's absolute speech floor at this level.
     pub fn system_floor(self) -> f32 {
         match self {
             Sensitivity::Low => 0.0045,
@@ -88,20 +62,14 @@ impl Sensitivity {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Segment {
-    /// Offset of the first sample from the start of the stream.
     pub start_sample: u64,
     pub samples: Vec<f32>,
     pub speech: Speech,
 }
 
-/// How much speech a segment holds. A segment can be mostly pre-roll and
-/// trailing silence, which Whistle may still turn into words.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Speech {
-    /// Time spent in speech frames.
     pub ms: u64,
-    /// How many times louder than the speech threshold the speech frames were,
-    /// on average. Always above 1.
     pub margin: f32,
 }
 
@@ -120,9 +88,7 @@ pub struct Chunker {
     preroll: VecDeque<Vec<f32>>,
     current: Option<Current>,
     frames_seen: u64,
-    /// Tracked background level; seeded from the first frame.
     noise_floor: Option<f32>,
-    /// Frames at or below this level are never speech.
     min_speech_rms: f32,
 }
 
@@ -131,7 +97,6 @@ struct Current {
     samples: Vec<f32>,
     frames: usize,
     speech_frames: usize,
-    /// Sum of each speech frame's margin over its threshold.
     margin_sum: f32,
     silence_run: usize,
 }
@@ -148,7 +113,6 @@ impl Chunker {
         }
     }
 
-    /// Feeds samples of any length and returns the segments they complete.
     pub fn push(&mut self, samples: &[f32]) -> Vec<Segment> {
         let mut done = Vec::new();
         let mut rest = samples;
@@ -166,9 +130,6 @@ impl Chunker {
         done
     }
 
-    /// The segment in progress, once it holds enough speech to be kept, for a
-    /// live preview. Like a closed segment, it keeps at most
-    /// `TRAILING_SILENCE_FRAMES` of a pause.
     pub fn open(&self) -> Option<OpenSegment<'_>> {
         let current = self.current.as_ref()?;
         let speech = current.speech()?;
@@ -179,7 +140,6 @@ impl Chunker {
         })
     }
 
-    /// Ends the stream and returns the segment in progress, if it holds speech.
     pub fn finish(mut self) -> Option<Segment> {
         if let Some(current) = self.current.as_mut() {
             current.samples.append(&mut self.partial);
@@ -236,17 +196,11 @@ impl Chunker {
         None
     }
 
-    /// Returns how many times louder than the speech threshold the frame is, or
-    /// `None` when it isn't speech.
     fn speech_margin(&mut self, frame: &[f32]) -> Option<f32> {
         let rms = (frame.iter().map(|s| s * s).sum::<f32>() / frame.len() as f32).sqrt();
         let floor = *self.noise_floor.get_or_insert(rms);
         let threshold = self.min_speech_rms.max(floor * NOISE_MULTIPLIER);
         let speech = rms > threshold;
-        // Follow the background down quickly and up slowly. During speech the
-        // floor still creeps up, so noise that starts mid-stream (a fan, an air
-        // conditioner) is absorbed in about 15 s. Pauses between words pull it
-        // back down, so real speech isn't affected.
         let rate = match (speech, rms < floor) {
             (_, true) => 0.5,
             (false, false) => 0.02,
@@ -257,10 +211,8 @@ impl Chunker {
     }
 }
 
-/// The segment in progress, borrowed from the chunker.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OpenSegment<'a> {
-    /// Offset of the first sample from the start of the stream.
     pub start_sample: u64,
     pub samples: &'a [f32],
     pub speech: Speech,
@@ -277,8 +229,6 @@ impl OpenSegment<'_> {
 }
 
 impl Current {
-    /// Samples to keep: at most TRAILING_SILENCE_FRAMES of the pause after the
-    /// last speech.
     fn kept_len(&self) -> usize {
         if self.silence_run > TRAILING_SILENCE_FRAMES {
             (self.frames - self.silence_run + TRAILING_SILENCE_FRAMES) * FRAME
@@ -287,7 +237,6 @@ impl Current {
         }
     }
 
-    /// The speech so far, or `None` while it's too little to keep.
     fn speech(&self) -> Option<Speech> {
         (self.speech_frames >= MIN_SPEECH_FRAMES).then(|| Speech {
             ms: (self.speech_frames * FRAME) as u64 * 1000 / SAMPLE_RATE as u64,
@@ -316,7 +265,6 @@ mod tests {
         vec![0.0; RATE * ms / 1000]
     }
 
-    /// A speech-like signal: 210 ms "syllables" of a 440 Hz tone with 40 ms gaps.
     fn tone(ms: usize) -> Vec<f32> {
         let period = RATE / 4;
         let gap = RATE * 40 / 1000;
@@ -335,8 +283,6 @@ mod tests {
         parts.concat()
     }
 
-    /// Scales audio down to a quiet call participant: about 0.005 RMS while
-    /// speaking, between the system and microphone floors.
     fn quiet(audio: &[f32]) -> Vec<f32> {
         audio.iter().map(|s| s * 0.025).collect()
     }
@@ -367,7 +313,7 @@ mod tests {
         let segments = run(&audio, 512);
 
         assert_eq!(segments.len(), 1);
-        assert_eq!(segments[0].start_ms(), 800); // 200 ms of pre-roll
+        assert_eq!(segments[0].start_ms(), 800);
         assert!(segments[0].end_ms() >= 2500);
     }
 
@@ -377,9 +323,7 @@ mod tests {
 
         let speech = run(&audio, 512)[0].speech;
 
-        // 40 ms of every 250 ms of tone is a gap, so about 840 ms is speech.
         assert!((780..=1000).contains(&speech.ms), "{speech:?}");
-        // The tone is about 0.21 RMS against the 0.01 microphone floor.
         assert!(speech.margin > 15.0, "{speech:?}");
     }
 
@@ -420,7 +364,6 @@ mod tests {
 
     #[test]
     fn keeps_a_mid_sentence_pause_inside_one_segment() {
-        // People pause this long mid-sentence; splitting there costs Whistle the context.
         let audio = concat(&[
             silence(500),
             tone(1000),
@@ -434,7 +377,6 @@ mod tests {
 
     #[test]
     fn trims_the_ending_pause_to_half_a_second() {
-        // The last syllable's gap starts at 1960 ms, so speech ends there.
         let audio = concat(&[silence(1000), tone(1000), silence(3000), tone(1000)]);
 
         let segments = run(&audio, 512);
@@ -463,7 +405,6 @@ mod tests {
         for segment in &segments {
             assert!(segment.samples.len() <= MAX_SEGMENT_FRAMES * FRAME);
         }
-        // Everything from the pre-roll before the first syllable onward is covered, without gaps.
         assert_eq!(segments[0].start_ms(), 300);
         for pair in segments.windows(2) {
             assert_eq!(pair[0].end_ms(), pair[1].start_ms());
@@ -473,9 +414,6 @@ mod tests {
 
     #[test]
     fn picks_up_speech_that_starts_in_the_first_frame_within_two_syllables() {
-        // The noise floor is seeded from the first frame, so speech that starts
-        // at the very first frame is detected only once pauses pull the floor
-        // down. Here detection begins at the third syllable (500 ms).
         let audio = concat(&[tone(1000), silence(1000)]);
 
         let segments = run(&audio, 512);
@@ -543,7 +481,6 @@ mod tests {
 
     #[test]
     fn treats_steady_background_noise_as_silence() {
-        // Deterministic pseudo-random noise around RMS 0.02, above the absolute floor.
         let mut state = 1u32;
         let noise: Vec<f32> = (0..RATE * 3)
             .map(|_| {
@@ -567,7 +504,6 @@ mod tests {
 
         chunker.push(&silence(1000));
         assert_eq!(chunker.open(), None);
-        // 60 ms of tone is under the 100 ms a segment needs to be kept.
         chunker.push(&tone(60));
         assert_eq!(chunker.open(), None);
     }
@@ -578,7 +514,7 @@ mod tests {
         chunker.push(&concat(&[silence(1000), tone(1500)]));
 
         let open = chunker.open().expect("an open segment");
-        assert_eq!(open.start_ms(), 800); // 200 ms of pre-roll, as when closed
+        assert_eq!(open.start_ms(), 800);
         assert_eq!(open.end_ms(), 2500);
         chunker.push(&silence(2500));
         assert_eq!(chunker.open(), None, "the pause closes it");
@@ -590,7 +526,6 @@ mod tests {
         chunker.push(&concat(&[tone(1000), silence(1500)]));
 
         let open = chunker.open().expect("still open within the 2 s pause");
-        // The last syllable's gap starts at 960 ms, so speech ends there.
         assert_eq!(open.end_ms(), 1460);
     }
 

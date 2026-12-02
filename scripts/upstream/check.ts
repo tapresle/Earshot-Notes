@@ -1,64 +1,38 @@
-// Reports newer versions of what Earshot pins: the needle engine and Whistle
-// (scripts/fetch-native.sh), the summary models (src-tauri/src/models/mod.rs),
-// whisper.cpp (scripts/build-whisper.sh), and llama-cpp-2 (src-tauri/Cargo.lock).
-// Prints a Markdown report, or nothing when everything is current. Run weekly
-// by .github/workflows/upstream.yml:
-//
-//   node scripts/upstream/check.ts
-//
-// Pins are read from the files that define them, so this script never needs
-// editing when a pin moves. A Hugging Face pin counts as outdated only when
-// its pinned file changed on `main`; commits that touch only a README don't.
-// The needle engine is the exception: upstream publishes it in one folder per
-// version, so the check compares the pin with the newest version's file.
-// Upstream versions already reviewed and declined are listed in
-// scripts/upstream/reviewed.json and aren't reported again.
-
 import { readFile } from "node:fs/promises";
 
-/** A file pinned to a Hugging Face revision and checksum. */
 export interface FilePin {
   name: string;
   repo: string;
   revision: string;
   path: string;
   sha256: string;
-  /** Where upstream publishes newer versions, when that isn't the pinned path on `main`. */
   releases?: ReleaseFolders;
 }
 
-/** A Hugging Face repository that publishes each version in its own `releases/<version>/` folder. */
 export interface ReleaseFolders {
   repo: string;
-  /** The file inside each version's folder. */
   file: string;
 }
 
-/** A crate pinned in Cargo.lock. */
 export interface CratePin {
   name: string;
   version: string;
 }
 
-/** A GitHub repository pinned to a release tag and its commit. */
 export interface ReleasePin {
   name: string;
-  /** `owner/name` on GitHub. */
   repo: string;
   tag: string;
   commit: string;
 }
 
-/** One row of the report. */
 export interface Update {
   name: string;
   pinned: string;
   upstream: string;
 }
 
-/** Upstream versions reviewed and declined, from reviewed.json. */
 export interface Reviewed {
-  /** Each with the upstream file's SHA-256. */
   files: { repo: string; path: string; sha256: string; reason: string; date: string }[];
   crates: { name: string; version: string; reason: string; date: string }[];
   releases: { repo: string; tag: string; reason: string; date: string }[];
@@ -66,20 +40,13 @@ export interface Reviewed {
 
 export const NOTHING_REVIEWED: Reviewed = { files: [], crates: [], releases: [] };
 
-/** Fetches JSON from a URL, as a POST when there's a body. Throws on any failure. */
 export type FetchJson = (url: string, body?: unknown) => Promise<unknown>;
 
-/** Native pins by their variable prefix in fetch-native.sh. `TEST_` pins aren't shipped. */
 const NATIVE_NAMES: Record<string, string> = {
   NEEDLE: "needle engine",
   WHISTLE: "Whistle",
 };
 
-/**
- * Native pins whose newer versions are published as release folders. On 2026-11-05 Cactus Compute
- * removed the engine from needle3 and now publishes it as the Cactus engine, one folder per version,
- * deleting superseded folders. Looking there works whichever repository the pin names.
- */
 const NATIVE_RELEASES: Record<string, ReleaseFolders> = {
   NEEDLE: { repo: "Cactus-Compute/cactus", file: "macos-arm64/libcactus.a" },
 };
@@ -156,7 +123,6 @@ interface PathInfo {
   lastCommit?: { id: string; title: string; date: string };
 }
 
-/** Reports a pinned file whose content on `main` differs from the pinned checksum. */
 export async function checkFile(
   pin: FilePin,
   fetchJson: FetchJson,
@@ -187,7 +153,6 @@ export async function checkFile(
   };
 }
 
-/** Reports a pinned file that differs from the same file in the newest version folder that has it. */
 export async function checkReleaseFolders(
   pin: FilePin,
   folders: ReleaseFolders,
@@ -212,7 +177,6 @@ export async function checkReleaseFolders(
     (r) => r.repo === folders.repo && r.path === pathOf(version) && r.sha256 === info.lfs?.oid,
   );
   if (declined) return null;
-  // Link the folder at its commit: upstream deletes superseded folders from `main`.
   const commit = info.lastCommit;
   const folder = `https://huggingface.co/${folders.repo}/tree/${commit?.id ?? "main"}/releases/${version}`;
   const published = commit ? `, published on ${commit.date.slice(0, 10)}` : "";
@@ -227,7 +191,6 @@ interface CrateInfo {
   crate: { max_stable_version: string; repository?: string };
 }
 
-/** Reports a crate whose newest stable release is newer than the locked version. */
 export async function checkCrate(
   pin: CratePin,
   fetchJson: FetchJson,
@@ -250,7 +213,6 @@ interface Release {
   published_at: string;
 }
 
-/** Reports a repository whose latest release is newer than the pinned tag. GitHub never picks a prerelease as latest. */
 export async function checkRelease(
   pin: ReleasePin,
   fetchJson: FetchJson,
@@ -277,7 +239,6 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** The tracking issue's body, or an empty string when there's nothing to report. */
 export function renderReport(updates: Update[]): string {
   if (updates.length === 0) return "";
   const cell = (text: string) => text.replaceAll("|", "\\|").replaceAll("\n", " ");
@@ -291,7 +252,6 @@ export function renderReport(updates: Update[]): string {
   ].join("\n");
 }
 
-/** Checks every pin, one request at a time; there are only a handful. */
 export async function checkAll(
   files: FilePin[],
   releases: ReleasePin[],
@@ -334,7 +294,6 @@ function short(revision: string): string {
 const fetchJson: FetchJson = async (url, body) => {
   const response = await fetch(url, {
     method: body === undefined ? "GET" : "POST",
-    // crates.io and GitHub refuse requests without a user agent.
     headers: { "User-Agent": "Earshot upstream check (github.com/tapresle/Earshot-Notes)", "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

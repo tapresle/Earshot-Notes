@@ -1,5 +1,3 @@
-//! Runs one model download at a time in the background and tracks its progress.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -7,8 +5,6 @@ use std::thread;
 use super::KnownModel;
 use super::download::{DownloadError, Phase};
 
-/// What a download reports. `T` is what a finished download produces, such as
-/// the recorded summary model.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DownloadEvent<T> {
     Progress {
@@ -33,8 +29,6 @@ pub enum StartError {
 
 pub type EventSink<T> = Arc<dyn Fn(DownloadEvent<T>) + Send + Sync>;
 
-/// The work of one download: fetches the model, checking the cancel flag and
-/// reporting progress, and returns what it produced.
 pub type Job<T> =
     Box<dyn FnOnce(&AtomicBool, &mut dyn FnMut(Phase)) -> Result<T, DownloadError> + Send>;
 
@@ -50,8 +44,6 @@ pub struct Downloads {
 }
 
 impl Downloads {
-    /// Runs `job` for `model` in the background, unless another download is
-    /// running. Only one runs at a time, of any kind of model.
     pub fn start<T: Send + 'static>(
         &self,
         model: &'static KnownModel,
@@ -99,7 +91,6 @@ impl Downloads {
         Ok(())
     }
 
-    /// Asks the running download to stop. Returns whether one was running.
     pub fn cancel(&self) -> bool {
         match lock(&self.active).as_ref() {
             Some(active) => {
@@ -110,7 +101,6 @@ impl Downloads {
         }
     }
 
-    /// The model downloading now and how far along it is.
     pub fn status(&self) -> Option<(String, Phase)> {
         lock(&self.active)
             .as_ref()
@@ -133,7 +123,6 @@ mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    /// Serves bytes, blocking before the first read until released.
     struct GatedServer {
         data: Vec<u8>,
         gate: Mutex<Option<mpsc::Receiver<()>>>,
@@ -185,7 +174,6 @@ mod tests {
         }))
     }
 
-    /// A job that downloads `model` as a summary model.
     fn summary_job(
         model: &'static KnownModel,
         dir: PathBuf,

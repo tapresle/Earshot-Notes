@@ -1,5 +1,3 @@
-// Renders the real app with a fake backend, for the committed screenshots.
-// Open /preview.html?scene=<name> while `vite` runs. Never part of the app build.
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { mockIPC } from "@tauri-apps/api/mocks";

@@ -1,21 +1,4 @@
 #!/usr/bin/env bash
-# Builds the signed macOS app and disk image, and notarizes both when it can.
-#
-# Signing identity, in order of preference:
-#   1. APPLE_SIGNING_IDENTITY, if set.
-#   2. The first "Developer ID Application" certificate in your keychain.
-#   3. The first "Apple Development" certificate in your keychain.
-#   4. Ad-hoc signing ("-"), which runs on this Mac but makes macOS ask for
-#      microphone and audio permissions again after each rebuild.
-#
-# Notarization needs a Developer ID identity and one set of credentials:
-#   - An App Store Connect API key (recommended): APPLE_API_KEY (the key ID),
-#     APPLE_API_ISSUER (the issuer ID), and APPLE_API_KEY_PATH (the .p8 file).
-#   - An Apple ID: APPLE_ID, APPLE_PASSWORD (an app-specific password), and
-#     APPLE_TEAM_ID.
-# Tauri notarizes and staples the app; this script then signs, notarizes, and
-# staples the disk image, and checks both with Gatekeeper. Without credentials,
-# the build is signed but not notarized, and the script says so.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -34,7 +17,6 @@ fi
 export APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
 echo "Signing with: $APPLE_SIGNING_IDENTITY"
 
-# Arguments for notarytool, from the same variables Tauri reads.
 NOTARY_AUTH=()
 if [[ -n "${APPLE_API_KEY:-}${APPLE_API_ISSUER:-}${APPLE_API_KEY_PATH:-}" ]]; then
   : "${APPLE_API_KEY:?set APPLE_API_KEY, APPLE_API_ISSUER, and APPLE_API_KEY_PATH together}"
@@ -63,7 +45,6 @@ if [[ ${#NOTARY_AUTH[@]} -gt 0 ]]; then
 fi
 
 ./scripts/fetch-native.sh
-# The bundled third-party notices must match the current dependencies.
 ./scripts/generate-notices.sh --check
 npm run tauri build
 
@@ -90,7 +71,6 @@ if [[ "$NOTARIZE" == true ]]; then
   spctl --assess --type exec -vv "$APP"
   xcrun stapler validate "$DMG"
   spctl --assess --type open --context context:primary-signature -vv "$DMG"
-  # The app inside the disk image is the copy people install.
   mount="$(mktemp -d)"
   hdiutil attach -nobrowse -readonly -quiet -mountpoint "$mount" "$DMG"
   trap 'hdiutil detach -quiet "$mount"' EXIT

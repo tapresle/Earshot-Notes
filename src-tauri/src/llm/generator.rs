@@ -1,5 +1,3 @@
-//! What summaries and chat need from a loaded model.
-
 use std::sync::atomic::AtomicBool;
 
 use super::template::{Message, TemplateError};
@@ -16,15 +14,10 @@ pub enum GenerateError {
     Model(String),
 }
 
-/// A loaded model that can format prompts and generate text.
 pub trait Generator {
-    /// Total tokens the model can attend to, prompt plus output.
     fn context_size(&self) -> usize;
-    /// Tokens the rendered prompt for these messages takes.
     fn prompt_tokens(&mut self, messages: &[Message]) -> Result<usize, GenerateError>;
     fn count_tokens(&mut self, text: &str) -> Result<usize, GenerateError>;
-    /// Generates a reply, passing each piece of text to `on_text` as it arrives.
-    /// Returns `GenerateError::Cancelled` soon after `cancel` is set.
     fn generate(
         &mut self,
         messages: &[Message],

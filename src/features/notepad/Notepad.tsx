@@ -2,9 +2,7 @@ import { type Ref, useImperativeHandle, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { type SaveStatus, useAutosave } from "./useAutosave";
 
-/** Lets a chat citation open the notes at the passage it cites. */
 export interface NotepadHandle {
-  /** Focuses the notes and selects `passage`, or puts the cursor at the start when it's no longer there. */
   select: (passage: string) => void;
 }
 

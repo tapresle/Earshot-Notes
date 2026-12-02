@@ -1,9 +1,5 @@
 import { api, errorMessage, type HuggingFaceSource } from "../../lib/api";
 
-/**
- * Exactly which file a model is on Hugging Face: the repository, which links to its page, then the quantization (or
- * the variant, in a repository that holds several models) and the pinned revision.
- */
 export function ModelOrigin({
   modelId,
   displayName,

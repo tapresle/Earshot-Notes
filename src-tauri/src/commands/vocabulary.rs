@@ -1,5 +1,3 @@
-//! The vocabulary: names to spell correctly, and what Whistle hears instead.
-
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -9,7 +7,6 @@ use super::{CommandError, CommandResult, ErrorKind, blocking};
 use crate::store::Store;
 use crate::vocabulary::{Term, Vocabulary};
 
-/// The saved vocabulary, and how many transcript lines saving it corrected.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedVocabulary {
@@ -23,8 +20,6 @@ pub async fn vocabulary(store: State<'_, Arc<Store>>) -> CommandResult<Vec<Term>
     blocking(move || Ok(store.vocabulary()?.terms().to_vec())).await
 }
 
-/// Saves the vocabulary and corrects every stored transcript with it. Returns
-/// the terms as saved, trimmed, so the UI shows exactly what's stored.
 #[tauri::command]
 pub async fn set_vocabulary(
     store: State<'_, Arc<Store>>,
@@ -54,7 +49,6 @@ fn save(store: &Store, terms: Vec<Term>) -> CommandResult<SavedVocabulary> {
 mod tests {
     use super::*;
 
-    // Invented names only.
     fn term(name: &str, heard_as: &[&str]) -> Term {
         Term {
             term: name.into(),

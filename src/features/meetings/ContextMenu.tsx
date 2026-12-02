@@ -7,29 +7,19 @@ export interface MenuItem {
 }
 
 interface ContextMenuProps {
-  /** Names the menu for screen readers, such as the meeting it acts on. */
   label: string;
   items: MenuItem[];
-  /** Where it opens, in window coordinates. */
   x: number;
   y: number;
-  /** Called when it closes, after an item or by dismissing it. `restoreFocus`
-      is true when focus should go back to what opened it. */
   onClose: (restoreFocus: boolean) => void;
 }
 
-/** Keeps the menu this far from the window's edges. */
 const EDGE = 8;
 
-/**
- * A menu that opens in place of the webview's own. It takes focus, moves with
- * the arrow keys, and closes on Escape, Tab, a click elsewhere, or a scroll.
- */
 export function ContextMenu({ label, items, x, y, onClose }: ContextMenuProps) {
   const menu = useRef<HTMLUListElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
 
-  // Keep the whole menu in the window, then focus its first item.
   useLayoutEffect(() => {
     const element = menu.current;
     if (!element) return;
@@ -96,7 +86,6 @@ export function ContextMenu({ label, items, x, y, onClose }: ContextMenuProps) {
             tabIndex={-1}
             className={`context-menu-item${item.danger ? " is-danger" : ""}`}
             onClick={() => {
-              // Back to the meeting first; a dialog the item opens takes it from there.
               onClose(true);
               item.onSelect();
             }}

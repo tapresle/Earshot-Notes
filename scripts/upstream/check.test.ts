@@ -23,8 +23,6 @@ import {
 
 const repoFile = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
-// Responses recorded from the Hugging Face and crates.io APIs on 2026-10-06,
-// trimmed to the fields the check reads.
 const NEEDLE_CHANGED = [
   {
     type: "file",
@@ -37,7 +35,6 @@ const NEEDLE_CHANGED = [
     },
   },
 ];
-// The repository's `main` (a6adef1) is newer than the commit that last changed this file.
 const QWEN_UNCHANGED = [
   {
     type: "file",
@@ -50,8 +47,6 @@ const QWEN_UNCHANGED = [
     },
   },
 ];
-// Recorded from the Cactus repository on 2026-11-30, trimmed to the fields the check reads, plus a
-// newer folder without a macOS build and a folder that isn't a version.
 const CACTUS_RELEASES = [
   { type: "directory", path: "releases/4.1.4" },
   { type: "directory", path: "releases/4.2.2" },
@@ -82,8 +77,6 @@ const CACTUS_FILES = [
     },
   },
 ];
-// Shaped like GitHub's latest release response for whisper.cpp on 2026-10-20,
-// trimmed to the fields the check reads.
 const release = (tag: string) => ({
   tag_name: tag,
   html_url: `https://github.com/ggml-org/whisper.cpp/releases/tag/${tag}`,
@@ -107,7 +100,6 @@ const QWEN: FilePin = {
   path: "Qwen3-8B-Q4_K_M.gguf",
   sha256: "120307ba529eb2439d6c430d94104dabd578497bc7bfe7e322b5d9933b449bd4",
 };
-// A model the shipped registry pins, so reading the real file finds it.
 const QWEN_3_5_9B: FilePin = {
   name: "Qwen3.5 9B",
   repo: "unsloth/Qwen3.5-9B-GGUF",
@@ -123,7 +115,6 @@ const WHISPER: ReleasePin = {
   commit: "d1be6fde11ac6e0407606b4e42fe72d34add8037",
 };
 
-/** Answers each URL with a recorded response, and records the requests. */
 function recorded(responses: Record<string, unknown>) {
   const requests: { url: string; body?: unknown }[] = [];
   const fetchJson: FetchJson = async (url, body) => {

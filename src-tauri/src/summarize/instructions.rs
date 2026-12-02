@@ -1,12 +1,7 @@
-//! Your own summary instructions, which replace `prompt::DEFAULT_INSTRUCTIONS`.
-//! Only your text is stored, so without it summaries follow the default of
-//! whichever version of the app runs them. Never log the text.
-
 use super::prompt::DEFAULT_INSTRUCTIONS;
 use crate::store::settings::SUMMARY_INSTRUCTIONS;
 use crate::store::{Store, StoreError};
 
-/// The most characters your instructions can have.
 pub const MAX_CHARS: usize = 6_000;
 
 #[derive(Debug, thiserror::Error)]
@@ -17,18 +12,14 @@ pub enum SaveError {
     Store(#[from] StoreError),
 }
 
-/// Your instructions, or `None` when summaries follow the default.
 pub fn custom(store: &Store) -> Result<Option<String>, StoreError> {
     store.setting(SUMMARY_INSTRUCTIONS)
 }
 
-/// The instructions the next summary follows.
 pub fn in_use(store: &Store) -> Result<String, StoreError> {
     Ok(custom(store)?.unwrap_or_else(|| DEFAULT_INSTRUCTIONS.to_owned()))
 }
 
-/// Saves your instructions, trimmed, and returns what's stored. `None`, empty
-/// text, or the default removes them, so summaries follow the default again.
 pub fn save(store: &Store, text: Option<&str>) -> Result<Option<String>, SaveError> {
     let text = text
         .map(str::trim)
@@ -66,8 +57,6 @@ mod tests {
 
     #[test]
     fn keeps_your_instructions_whatever_the_default_becomes() {
-        // A stored value is never compared with or rewritten to the current
-        // default when read, so an update that changes the default keeps it.
         let store = Store::open_in_memory().unwrap();
         store
             .set_setting(
@@ -110,7 +99,6 @@ mod tests {
     fn refuses_text_over_the_limit_and_keeps_what_was_saved() {
         let store = Store::open_in_memory().unwrap();
         save(&store, Some("List decisions only.")).unwrap();
-        // Characters, not bytes: 6,000 two-byte letters fit.
         let at_limit = "é".repeat(MAX_CHARS);
         let over = "x".repeat(MAX_CHARS + 1);
 

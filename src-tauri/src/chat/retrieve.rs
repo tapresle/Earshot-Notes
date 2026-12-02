@@ -1,9 +1,5 @@
-//! Picks the parts of a meeting that match a question, for a meeting too long
-//! to send whole. One meeting is small enough to score in memory each time.
-
 use std::collections::{HashMap, HashSet};
 
-/// Words too common to tell sources apart.
 const STOP_WORDS: &[&str] = &[
     "a", "about", "after", "all", "also", "am", "an", "and", "any", "are", "as", "at", "be",
     "been", "before", "but", "by", "can", "could", "did", "do", "does", "for", "from", "get",
@@ -14,8 +10,6 @@ const STOP_WORDS: &[&str] = &[
     "what", "when", "where", "which", "who", "whom", "why", "will", "with", "would", "you", "your",
 ];
 
-/// The words of `text` that carry meaning: two or more characters, lowercase, with common suffixes
-/// removed so "decided" matches "decide" and "tickets" matches "ticket".
 pub fn terms(text: &str) -> HashSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| w.chars().count() > 1)
@@ -42,8 +36,6 @@ fn stem(word: &str) -> String {
     word.to_owned()
 }
 
-/// What to send: indices into the passages and the segments, each in their
-/// original order.
 #[derive(Debug, Default, PartialEq)]
 pub struct Selection {
     pub passages: Vec<usize>,
@@ -56,16 +48,12 @@ impl Selection {
     }
 }
 
-/// A passage or a segment, by its index.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Doc {
     Passage(usize),
     Segment(usize),
 }
 
-/// Chooses the passages and segments that best match `question`, within
-/// `budget` tokens as `cost` counts them. A matching segment brings the
-/// segments on either side for context. Empty when nothing matches.
 pub fn select(
     question: &str,
     passages: &[&str],
@@ -85,7 +73,6 @@ pub fn select(
                 .map(|(i, text)| (Doc::Segment(i), terms(text))),
         )
         .collect();
-    // Rarer words count for more.
     let mut frequency: HashMap<&str, usize> = HashMap::new();
     for (_, words) in &docs {
         for word in words.iter().filter(|w| wanted.contains(*w)) {
@@ -105,7 +92,6 @@ pub fn select(
             (score > 0.0).then_some((score, i))
         })
         .collect();
-    // Highest score first; earlier in the meeting breaks ties.
     scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
 
     let mut chosen_passages = HashSet::new();
@@ -214,7 +200,6 @@ mod tests {
             "Filler at the end.",
         ];
 
-        // Room for one segment and its neighbors only.
         let chosen = pick("deploy error 4012", &[], &segments, 12);
 
         assert_eq!(chosen.segments, [5, 6, 7]);

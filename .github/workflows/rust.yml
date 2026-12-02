@@ -1,6 +1,3 @@
-# Rust format, lint, and tests. These need macOS 26 on Apple Silicon: the
-# prebuilt Cactus engine supports nothing else, and the build targets macOS 26.
-# It takes several minutes, so it runs only when Rust or its inputs change.
 name: Rust
 
 on:
@@ -47,15 +44,9 @@ jobs:
           rustup default stable
           rustup component add clippy rustfmt
           echo "rustc=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      # The cargo cache key includes the image version. Stop here if the
-      # runner doesn't set it, because an empty value would leave the key the
-      # same on every image.
       - name: Read the runner image version
         id: image
         run: echo "version=${ImageVersion:?The runner does not set ImageVersion}" >> "$GITHUB_OUTPUT"
-      # Keyed on the pins in the scripts and the whisper.cpp interface, so a
-      # change refetches or rebuilds. fetch-native.sh verifies every file's
-      # checksum either way.
       - name: Cache native engines and models
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -75,18 +66,11 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             src-tauri/target
-          # The build records absolute paths, so the key includes everything
-          # those paths depend on. The repository's name is in the checkout
-          # folder, so a cache from before a rename can't be reused. The runner
-          # image sets the Homebrew paths, such as OpenSSL's versioned folder
-          # that llama.cpp's CMake cache stores, so a cache from another image
-          # can't be reused either.
           key: cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name }}-${{ steps.toolchain.outputs.rustc }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: |
             cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name }}-${{ steps.toolchain.outputs.rustc }}-
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      # The hosted runner's virtual GPU runs the tiny test model in minutes; the CPU takes seconds.
       - run: cargo test --workspace
         env:
           EARSHOT_TEST_CPU: "1"

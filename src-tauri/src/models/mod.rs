@@ -1,5 +1,3 @@
-//! Local LLM files: the recommended models, downloading them, and importing a GGUF from disk.
-
 pub mod download;
 pub mod manager;
 pub mod transcription;
@@ -13,17 +11,13 @@ use sha2::{Digest, Sha256};
 use crate::llm::llama::MAX_CONTEXT;
 use crate::store::{ModelRecord, ModelSource, Store, StoreError};
 
-/// The llama-cpp-2 version this build runs, recorded as the minimum runtime of
-/// models known to work with it. Must match the exact version Cargo.toml pins.
 pub const RUNTIME_VERSION: &str = "0.1.161";
 
-/// A model the app knows how to fetch and verify.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KnownModel {
     pub id: &'static str,
     pub display_name: &'static str,
     pub file_name: &'static str,
-    /// The quantization of the weights, such as `Q4_K_M`.
     pub quantization: &'static str,
     pub repo: &'static str,
     pub revision: &'static str,
@@ -31,11 +25,7 @@ pub struct KnownModel {
     pub size_bytes: u64,
     pub version: &'static str,
     pub min_runtime: &'static str,
-    /// One line that helps someone choose between models.
     pub description: &'static str,
-    /// Largest context, in tokens, to run the model with. Keeps the key-value
-    /// cache of larger models inside the memory Metal can use on a 16 GB Mac;
-    /// longer meetings are condensed in parts instead.
     pub context_limit: usize,
 }
 
@@ -47,20 +37,17 @@ impl KnownModel {
         )
     }
 
-    /// The repository's page on Hugging Face, with the model card.
     pub fn page_url(&self) -> String {
         format!("https://huggingface.co/{}", self.repo)
     }
 }
 
-/// The recommended local AI model (#96).
 pub const QWEN_3_5_4B: KnownModel = KnownModel {
     id: "qwen3.5-4b-q4_k_m",
     display_name: "Qwen3.5 4B",
     file_name: "Qwen3.5-4B-Q4_K_M.gguf",
     quantization: "Q4_K_M",
     repo: "unsloth/Qwen3.5-4B-GGUF",
-    // The commit that last changed this file, which its Hugging Face page shows.
     revision: "720bb031aae5488eae5d6a78768e6d826662b2ae",
     sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
     size_bytes: 2_740_937_888,
@@ -115,17 +102,12 @@ pub const QWEN_3_5_9B: KnownModel = KnownModel {
     context_limit: MAX_CONTEXT,
 };
 
-/// Whisper large-v3-turbo, the optional transcription model (#25). It isn't a
-/// summary model, so it's not in `KNOWN_MODELS`; `models::transcription`
-/// manages it. `min_runtime` is the whisper.cpp release it was measured with,
-/// and `context_limit` doesn't apply.
 pub const WHISPER_TURBO: KnownModel = KnownModel {
     id: "whisper-large-v3-turbo-q5_0",
     display_name: "Whisper",
     file_name: "ggml-large-v3-turbo-q5_0.bin",
     quantization: "Q5_0",
     repo: "ggerganov/whisper.cpp",
-    // The commit that added this file, which its Hugging Face page shows.
     revision: "98aa99a0a9db05ae2342309f5096248665f7cba3",
     sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
     size_bytes: 574_041_195,
@@ -135,22 +117,17 @@ pub const WHISPER_TURBO: KnownModel = KnownModel {
     context_limit: 0,
 };
 
-/// Every downloadable model, in the order the app lists them (see `display_order`).
 pub const KNOWN_MODELS: &[KnownModel] =
     &[QWEN_3_5_4B, GEMMA_4_E4B_QAT, MINISTRAL_3_8B, QWEN_3_5_9B];
 
-/// The order the app lists models in: the recommended model first, then
-/// smallest first.
 pub fn display_order(id: &str, size_bytes: u64) -> (bool, u64) {
     (id != QWEN_3_5_4B.id, size_bytes)
 }
 
-/// Sorts installed models into `display_order`.
 pub fn sort_for_display(models: &mut [ModelRecord]) {
     models.sort_by_key(|m| display_order(&m.id, m.size_bytes.max(0) as u64));
 }
 
-/// A known summary or transcription model.
 pub fn known_by_id(id: &str) -> Option<&'static KnownModel> {
     KNOWN_MODELS
         .iter()
@@ -158,8 +135,6 @@ pub fn known_by_id(id: &str) -> Option<&'static KnownModel> {
         .find(|k| k.id == id)
 }
 
-/// The context limit for an installed model: its registry limit when it's a
-/// known model, or the app-wide cap for anything imported.
 pub fn context_limit(sha256: &str) -> usize {
     KNOWN_MODELS
         .iter()
@@ -177,9 +152,6 @@ pub enum ImportError {
     Store(#[from] StoreError),
 }
 
-/// Copies a GGUF file into `models_dir` and records it. It becomes the summary
-/// model only when no other model is installed. Importing a file that's
-/// already installed returns the existing record.
 pub fn import(
     source: &Path,
     models_dir: &Path,
@@ -241,8 +213,6 @@ pub enum RemoveError {
     Store(#[from] StoreError),
 }
 
-/// Deletes an installed model's file and forgets the model. Only a file inside
-/// `models_dir` is deleted; a record that points anywhere else is just forgotten.
 pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord, RemoveError> {
     let model = store
         .model_by_id(id)?
@@ -258,7 +228,6 @@ pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord,
     Ok(model)
 }
 
-/// Whether `path` resolves to a file under `dir`, following symlinks and `..`.
 fn is_inside(path: &Path, dir: &Path) -> bool {
     match (path.canonicalize(), dir.canonicalize()) {
         (Ok(path), Ok(dir)) => path.starts_with(dir),
@@ -293,7 +262,6 @@ pub fn sha256_file(path: &Path) -> io::Result<String> {
         .collect())
 }
 
-/// `name.gguf`, or `name-2.gguf` and so on if that's taken.
 fn unique_path(path: &Path) -> PathBuf {
     if !path.exists() {
         return path.to_path_buf();

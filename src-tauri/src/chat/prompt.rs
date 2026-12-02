@@ -1,10 +1,7 @@
-//! The instructions and inputs for answering a question about a meeting.
-
 use crate::llm::template::Message;
 use crate::store::TranscriptSegment;
 use crate::summarize::prompt::transcript_line;
 
-/// The answer when the meeting has nothing that matches the question.
 pub const NOT_COVERED: &str = "The meeting doesn't seem to cover that.";
 
 const SYSTEM: &str = "You answer questions about one meeting, using only the sources you're given: lines of the meeting's transcript, labeled S1, S2, and so on, and passages of the note-taker's notes, labeled N1, N2, and so on.
@@ -18,25 +15,19 @@ Rules:
 - Keep specifics exactly: ticket and issue numbers, error messages, amounts, dates, and names.
 - Be brief: a sentence or two, or a short bulleted list. Write plain Markdown without headings.";
 
-/// A source as the model sees it, such as `[S4] [12:05] Me: Ship it.`
 pub fn segment_source(label: &str, segment: &TranscriptSegment) -> String {
     format!("[{label}] {}", transcript_line(segment))
 }
 
-/// A notes passage as the model sees it, such as `[N2] (My notes) - Ship Friday`.
 pub fn passage_source(label: &str, passage: &str) -> String {
     format!("[{label}] (My notes) {passage}")
 }
 
-/// A question and answer from earlier in the conversation.
 pub struct Turn<'a> {
     pub question: &'a str,
-    /// Without citations: their labels referred to that question's sources.
     pub answer: String,
 }
 
-/// The messages for one question: the instructions, the earlier turns, then
-/// the sources and the question.
 pub fn messages(
     title: &str,
     terms: &[String],

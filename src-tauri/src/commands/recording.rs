@@ -14,7 +14,6 @@ use crate::store::{Source, Store, TranscriptSegment};
 use crate::transcribe::worker::TranscriptionWorker;
 use crate::tray;
 
-/// The transcription worker, or why it couldn't start.
 pub struct Transcription(pub Result<TranscriptionWorker, String>);
 
 #[derive(Clone, serde::Serialize)]
@@ -25,19 +24,12 @@ struct RecordingIssue {
     problem: SourceProblem,
 }
 
-/// Starts recording the microphone ("me") and system audio ("them"). Runs off
-/// the main thread because the microphone permission prompt blocks until answered.
-/// Sent as `recording:changed` whenever a recording starts or stops, from the
-/// window or the menu bar, so every view shows the same state.
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RecordingChanged {
     meeting_id: Option<i64>,
 }
 
-/// Starts recording the microphone ("me") and system audio ("them") for a
-/// meeting, then tells the UI and the menu bar. Blocks until any permission
-/// prompt is answered, so never call it on the main thread.
 pub(crate) fn start(app: &AppHandle, meeting_id: i64) -> CommandResult<StartReport> {
     let store = app.state::<Arc<Store>>();
     let transcription = app.state::<Arc<Transcription>>();
@@ -88,8 +80,6 @@ pub(crate) fn start(app: &AppHandle, meeting_id: i64) -> CommandResult<StartRepo
     Ok(report)
 }
 
-/// Stops the active recording and tells the UI and the menu bar. Waits for
-/// the audio pipelines to finish, so never call it on the main thread.
 pub(crate) fn stop(app: &AppHandle) -> CommandResult<Option<i64>> {
     let store = app.state::<Arc<Store>>();
     let stopped = recording::stop_recording(&store, &app.state::<Arc<Recorder>>())?;
@@ -97,8 +87,6 @@ pub(crate) fn stop(app: &AppHandle) -> CommandResult<Option<i64>> {
     Ok(stopped)
 }
 
-/// Stops the recording only if it belongs to `meeting_id`, so a call that
-/// ends never stops a recording you started since. See [`stop`].
 pub(crate) fn stop_meeting(app: &AppHandle, meeting_id: i64) -> CommandResult<Option<i64>> {
     let store = app.state::<Arc<Store>>();
     let stopped = recording::stop_recording_of(&store, &app.state::<Arc<Recorder>>(), meeting_id)?;
@@ -106,9 +94,6 @@ pub(crate) fn stop_meeting(app: &AppHandle, meeting_id: i64) -> CommandResult<Op
     Ok(stopped)
 }
 
-/// Creates a meeting with this title and records it. A meeting that couldn't
-/// start recording is deleted again, so a failed attempt leaves nothing behind.
-/// Blocks like [`start`].
 pub(crate) fn record_new_meeting(app: &AppHandle, title: &str) -> Result<i64, String> {
     let store = app.state::<Arc<Store>>();
     let meeting = store.create_meeting(title).map_err(|e| e.to_string())?;
@@ -121,8 +106,6 @@ pub(crate) fn record_new_meeting(app: &AppHandle, title: &str) -> Result<i64, St
     Ok(meeting.id)
 }
 
-/// Tells the UI and the menu bar a recording stopped, and summarizes it if
-/// that setting is on.
 fn stopped_recording(app: &AppHandle, store: &Store, stopped: Option<i64>) {
     if let Some(meeting_id) = stopped {
         announce(app, None, tray::Status::Idle);
@@ -130,10 +113,6 @@ fn stopped_recording(app: &AppHandle, store: &Store, stopped: Option<i64>) {
     }
 }
 
-/// With **Summarize a meeting when I stop recording** on, summarizes the
-/// meeting once the segments the stop flushed are transcribed and saved, so
-/// the summary covers the whole transcript (#142). Quitting stops the
-/// recording without coming through here.
 fn summarize_when_transcribed(app: &AppHandle, store: &Store, meeting_id: i64) {
     match store.switch(SUMMARIZE_ON_STOP) {
         Ok(true) => {}
@@ -148,7 +127,6 @@ fn summarize_when_transcribed(app: &AppHandle, store: &Store, meeting_id: i64) {
         let worker = Arc::clone(&worker);
         move || worker.summarize_stopped(meeting_id)
     };
-    // Without a transcription worker, nothing is left to transcribe.
     let queued = match &app.state::<Arc<Transcription>>().0 {
         Ok(transcription) => transcription.after_queued(summarize).is_ok(),
         Err(_) => false,
@@ -165,13 +143,11 @@ fn announce(app: &AppHandle, meeting_id: Option<i64>, status: tray::Status) {
     tray::show_status(app, status);
 }
 
-/// Starts recording a meeting. See [`start`].
 #[tauri::command]
 pub async fn start_recording(app: AppHandle, meeting_id: i64) -> CommandResult<StartReport> {
     blocking(move || start(&app, meeting_id)).await
 }
 
-/// Stops the recording. See [`stop`].
 #[tauri::command]
 pub async fn stop_recording(app: AppHandle) -> CommandResult<Option<i64>> {
     blocking(move || stop(&app)).await

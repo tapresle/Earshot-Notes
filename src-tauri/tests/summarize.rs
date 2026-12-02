@@ -1,9 +1,3 @@
-//! Runs the summary engine against a tiny real model (SmolLM2 135M). It checks
-//! plumbing, not summary quality. Requires scripts/fetch-native.sh.
-//!
-//! Set `EARSHOT_TEST_CPU=1` to run the model on the CPU. CI does, because the
-//! virtual GPU on hosted Mac runners makes these tests take minutes instead of seconds.
-
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -17,9 +11,6 @@ use earshot_lib::summarize::run::{Progress, Request, summarize};
 
 const MODEL: &str = "tests/models/smollm2-135m-instruct-q4_k_m.gguf";
 
-// llama.cpp's CPU threads wait for each other by spinning. Several models
-// running at once on a runner with few cores stall each other, so tests that
-// run the model take turns. Take the turn first, so it's released last.
 static MODEL_TURN: Mutex<()> = Mutex::new(());
 
 fn turn() -> MutexGuard<'static, ()> {

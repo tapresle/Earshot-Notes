@@ -1,6 +1,3 @@
-// The app states captured in docs/screenshots. Every name and line here is
-// made up. Times are relative to the page's clock, which the screenshot run
-// fixes, so day labels and durations never change between runs.
 import type { MeetingDetail, TranscriptSegment } from "../lib/api";
 import {
   chatExchange,
@@ -67,7 +64,6 @@ const CALL_TRANSCRIPT: [number, "me" | "them", string][] = [
   [24_000, "them", "Transcripts, mostly in Markdown."],
 ];
 
-/** A longer call, so the transcript pane overflows and can be scrolled. */
 const LONG_CALL_TRANSCRIPT: [number, "me" | "them", string][] = [
   ...CALL_TRANSCRIPT,
   [29_500, "me", "Then we can skip the audio step and start from your notes."],
@@ -87,7 +83,6 @@ function transcript(meetingId: number, lines: [number, "me" | "them", string][],
   return lines.map(([startMs, source, text], i) => segment(firstId + i, meetingId, source, startMs, text));
 }
 
-/** The meetings shown in the sidebar, across several weeks: more than fit, so screenshots show the list scrolling. */
 function history(): MeetingDetail[] {
   return [
     meeting(1, "Design sync", 90, 42, DESIGN_NOTES),
@@ -95,7 +90,6 @@ function history(): MeetingDetail[] {
     meeting(3, "Weekly 1:1", DAY / MINUTE + 120, 25),
     meeting(4, "Hiring debrief", (3 * DAY) / MINUTE, 45),
     meeting(5, "Quarterly roadmap review", (8 * DAY) / MINUTE, 60),
-    // Older meetings, so the list overflows and scrolls under New meeting and Settings.
     meeting(10, "Support handoff", (9 * DAY) / MINUTE, 20),
     meeting(11, "Pricing page review", (10 * DAY) / MINUTE + 90, 35),
     meeting(12, "Accessibility audit kickoff", (12 * DAY) / MINUTE, 50),
@@ -107,7 +101,6 @@ function history(): MeetingDetail[] {
   ];
 }
 
-/** A backend with the sample history, a local AI model, Whisper chosen for transcripts, and the design sync's summary. */
 function withHistory(extra: MeetingDetail[] = [], segments: TranscriptSegment[] = []): FakeBackend {
   const backend = createFakeBackend([...extra, ...history()], [...transcript(1, DESIGN_TRANSCRIPT, 1), ...segments]);
   const model = testModel("/Users/you/Library/Application Support/com.tedpresley.earshot/models/Qwen3.5-4B-Q4_K_M.gguf");
@@ -120,10 +113,8 @@ function withHistory(extra: MeetingDetail[] = [], segments: TranscriptSegment[] 
 }
 
 export const scenes: Record<string, () => FakeBackend> = {
-  /** The first launch after setup: no meetings yet. */
   empty: () => createFakeBackend(),
 
-  /** The setup checklist, before any permission is granted or model downloaded. */
   setup: () => {
     const backend = createFakeBackend();
     Object.assign(backend.state, {
@@ -134,13 +125,10 @@ export const scenes: Record<string, () => FakeBackend> = {
     return backend;
   },
 
-  /** A finished meeting with notes and a transcript. */
   meeting: () => withHistory(),
 
-  /** The design sync's summary. */
   summary: () => withHistory(),
 
-  /** Questions about the design sync, answered with links to the transcript and notes. */
   chat: () => {
     const backend = withHistory();
     backend.state.chats.set(1, [
@@ -162,7 +150,6 @@ export const scenes: Record<string, () => FakeBackend> = {
     return backend;
   },
 
-  /** A call in progress, transcribing both sides. */
   recording: () => {
     const call = meeting(6, "Customer call", 4, null, "- Import from Markdown transcripts\n- ");
     const backend = withHistory([call], transcript(6, CALL_TRANSCRIPT, 100));
@@ -170,7 +157,6 @@ export const scenes: Record<string, () => FakeBackend> = {
     return backend;
   },
 
-  /** A longer call in progress, so the transcript overflows its pane and the user can have scrolled up (#183). */
   "recording-scrolled": () => {
     const call = meeting(6, "Customer call", 4, null, "- Import from Markdown transcripts\n- ");
     const backend = withHistory([call], transcript(6, LONG_CALL_TRANSCRIPT, 100));
@@ -178,7 +164,6 @@ export const scenes: Record<string, () => FakeBackend> = {
     return backend;
   },
 
-  /** Settings, with Whisper and a local AI model installed, and a vocabulary term. */
   settings: () => {
     const backend = withHistory();
     backend.state.vocabulary = [{ term: "Bluefin Ledger", heardAs: ["blue fin ledger", "bluefinn ledger"] }];

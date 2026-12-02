@@ -1,5 +1,3 @@
-//! Renders meetings as Markdown files: summary first, then notes, chat, and transcript.
-
 use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -13,7 +11,6 @@ use crate::store::{ChatMessage, ChatRole, Citation, ExportMeeting};
 
 const MAX_SLUG_CHARS: usize = 60;
 
-/// Renders one meeting. Times use `tz`, normally the system time zone.
 pub fn render_meeting(meeting: &ExportMeeting, tz: &TimeZone) -> String {
     let m = &meeting.meeting;
     let mut out = String::new();
@@ -78,8 +75,6 @@ pub fn render_meeting(meeting: &ExportMeeting, tz: &TimeZone) -> String {
     out
 }
 
-/// A question on one line after **You:**, or an answer with its citations
-/// written as transcript times and "My notes".
 fn chat_message(message: &ChatMessage) -> String {
     match message.role {
         ChatRole::User => format!(
@@ -106,7 +101,6 @@ fn chat_message(message: &ChatMessage) -> String {
     }
 }
 
-/// `YYYY-MM-DD-title-slug.md`, dated in local time.
 pub fn file_name(meeting: &ExportMeeting, tz: &TimeZone) -> String {
     let m = &meeting.meeting;
     format!(
@@ -130,9 +124,6 @@ pub struct ExportReport {
     pub failed: Vec<ExportFailure>,
 }
 
-/// Writes one file per meeting into `dir`. Existing files are never
-/// overwritten: a name that's taken gets a numeric suffix. A failure on one
-/// meeting is reported and the rest are still written.
 pub fn write_meetings(meetings: &[ExportMeeting], dir: &Path, tz: &TimeZone) -> ExportReport {
     let mut report = ExportReport::default();
     for meeting in meetings {
@@ -151,12 +142,10 @@ pub fn write_meetings(meetings: &[ExportMeeting], dir: &Path, tz: &TimeZone) -> 
     report
 }
 
-/// Writes one meeting to the exact path the user chose, replacing any file there.
 pub fn write_meeting(meeting: &ExportMeeting, path: &Path, tz: &TimeZone) -> io::Result<()> {
     std::fs::write(path, render_meeting(meeting, tz))
 }
 
-/// Creates `path`, or the first free `name-2.md`, `name-3.md`, and so on.
 fn write_new(path: &Path, contents: &str) -> io::Result<PathBuf> {
     let stem = path
         .file_stem()
@@ -188,13 +177,11 @@ fn local(ms: i64, tz: &TimeZone) -> jiff::ZonedDateTime {
         .to_zoned_datetime(tz.clone())
 }
 
-/// `hh:mm:ss` from a meeting offset.
 fn clock(ms: i64) -> String {
     let s = ms.max(0) / 1000;
     format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
-/// `42m` or `1h 05m`, rounded to the minute.
 fn duration(ms: i64) -> String {
     let minutes = (ms.max(0) + 30_000) / 60_000;
     if minutes < 60 {
@@ -212,7 +199,6 @@ fn yaml_escape(text: &str) -> String {
         .replace('"', "\\\"")
 }
 
-/// Lowercase ASCII words joined by hyphens, at most 60 characters.
 fn slug(title: &str) -> String {
     let mut slug = String::new();
     for c in title.chars() {
@@ -233,8 +219,6 @@ fn slug(title: &str) -> String {
     }
 }
 
-/// Moves headings down one level so they nest under the file's `##` sections.
-/// Lines inside fenced code blocks are left alone.
 fn demote_headings(markdown: &str) -> String {
     let mut in_fence = false;
     markdown
@@ -261,7 +245,6 @@ mod tests {
     use super::*;
     use crate::store::{Meeting, Source, Summary, TranscriptSegment};
 
-    // 2026-10-03 14:00:00 in New York (UTC-4 in October).
     const START: i64 = 1_791_050_400_000;
 
     fn new_york() -> TimeZone {
@@ -409,15 +392,14 @@ The participant sends them tonight [00:23:02, My notes].
 
         assert!(out.contains("## Summary\n\n_No summary yet._\n\n## My notes\n\n_No notes._\n\n## Chat\n\n_No chat._\n\n## Transcript\n\n_No transcript._\n"));
         assert!(!out.contains("duration:"));
-        // Unrecorded meetings are dated by when they were created.
         assert!(out.contains("date: 2026-10-03T13:59:00-04:00"));
     }
 
     #[test]
     fn uses_the_offset_in_effect_on_the_meeting_date() {
         let mut m = meeting();
-        m.meeting.started_at = Some(START - 120 * 24 * 3_600_000); // early June, still daylight time
-        let january = START + 100 * 24 * 3_600_000; // mid January, standard time
+        m.meeting.started_at = Some(START - 120 * 24 * 3_600_000);
+        let january = START + 100 * 24 * 3_600_000;
 
         assert!(render_meeting(&m, &new_york()).contains("-04:00"));
         m.meeting.started_at = Some(january);

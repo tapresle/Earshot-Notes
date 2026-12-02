@@ -1,5 +1,3 @@
-//! The `Generator` backed by llama.cpp, with Metal acceleration on macOS.
-
 use std::num::NonZeroU32;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -17,8 +15,6 @@ use llama_cpp_2::token::LlamaToken;
 use super::generator::{GenerateError, Generator};
 use super::template::{self, Message, SpecialTokens};
 
-/// Cap on the context window: enough for a couple of hours of meeting in one
-/// pass. Models with a large key-value cache set a lower limit in the registry.
 pub const MAX_CONTEXT: usize = 32_768;
 const BATCH: usize = 2048;
 
@@ -27,7 +23,6 @@ static BACKEND: OnceLock<Result<LlamaBackend, String>> = OnceLock::new();
 fn backend() -> Result<&'static LlamaBackend, GenerateError> {
     BACKEND
         .get_or_init(|| {
-            // Silence llama.cpp's and ggml's (Metal's) diagnostic output.
             llama_cpp_2::send_logs_to_tracing(LogOptions::default().with_logs_enabled(false));
             LlamaBackend::init().map_err(|e| e.to_string())
         })
@@ -35,42 +30,29 @@ fn backend() -> Result<&'static LlamaBackend, GenerateError> {
         .map_err(|e| GenerateError::Model(e.clone()))
 }
 
-/// llama.cpp's default CPU thread count.
 const DEFAULT_THREADS: usize = 4;
 
-/// llama.cpp's default, but never more threads than cores. Its threads wait for
-/// each other by spinning, so one more thread than cores makes the model run
-/// about 80 times slower, as on 3-core CI runners.
 fn threads() -> i32 {
     std::thread::available_parallelism().map_or(DEFAULT_THREADS, |n| n.get().min(DEFAULT_THREADS))
         as i32
 }
 
-/// Where a model runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placement {
-    /// Every layer, the key-value cache, and large operations on the GPU (Metal).
     Gpu,
-    /// Everything on the CPU. For tests on machines whose GPU is slow, such as
-    /// virtual CI runners; the app always uses the GPU.
     Cpu,
 }
 
-/// How each next token is chosen.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sampling {
     pub temperature: f32,
     pub top_k: i32,
     pub top_p: f32,
-    /// 0 turns min-p off.
     pub min_p: f32,
-    /// 1 turns the repeat penalty off.
     pub repeat_penalty: f32,
 }
 
 impl Sampling {
-    /// Earshot's settings: a low temperature keeps notes faithful to the
-    /// transcript, and a mild repeat penalty stops small models from looping.
     pub const FAITHFUL: Sampling = Sampling {
         temperature: 0.3,
         top_k: 40,
@@ -79,7 +61,6 @@ impl Sampling {
         repeat_penalty: 1.1,
     };
 
-    /// Google's published settings for Gemma 4, from its `generation_config.json`.
     pub const GEMMA_4: Sampling = Sampling {
         temperature: 1.0,
         top_k: 64,
@@ -120,13 +101,10 @@ pub struct LlamaGenerator {
 }
 
 impl LlamaGenerator {
-    /// Loads a GGUF model with every layer on the GPU.
     pub fn load(path: &Path) -> Result<Self, GenerateError> {
         Self::load_with_context_limit(path, MAX_CONTEXT)
     }
 
-    /// Loads with the context capped below `MAX_CONTEXT`, for tests and for models
-    /// whose key-value cache would otherwise outgrow the GPU's memory.
     pub fn load_with_context_limit(
         path: &Path,
         context_limit: usize,
@@ -134,7 +112,6 @@ impl LlamaGenerator {
         Self::load_on(path, context_limit, Placement::Gpu)
     }
 
-    /// Loads with the context capped at `context_limit`, running on `placement`.
     pub fn load_on(
         path: &Path,
         context_limit: usize,
@@ -181,7 +158,6 @@ impl LlamaGenerator {
         })
     }
 
-    /// Changes how tokens are chosen. The app uses `Sampling::FAITHFUL`.
     pub fn set_sampling(&mut self, sampling: Sampling) {
         self.sampling = sampling;
     }
@@ -192,7 +168,6 @@ impl LlamaGenerator {
 
     fn tokenize_prompt(&self, prompt: &str) -> Vec<LlamaToken> {
         let vocab = self.model.vocab();
-        // Templates usually write the BOS token themselves; add it only if missing.
         let add_bos = vocab.should_add_bos() && !prompt.starts_with(&self.tokens.bos);
         vocab.tokenize(prompt.as_bytes(), add_bos, true)
     }
@@ -232,7 +207,6 @@ impl Generator for LlamaGenerator {
         let params = LlamaContextParams::default()
             .with_n_ctx(Some(n_ctx))
             .with_n_batch(BATCH as u32)
-            // Without these, llama.cpp still moves the cache and large operations to the GPU.
             .with_offload_kqv(on_gpu)
             .with_op_offload(on_gpu)
             .with_n_threads(threads())
@@ -291,7 +265,6 @@ impl Generator for LlamaGenerator {
     }
 }
 
-/// Reassembles UTF-8 text from token pieces, which can split a character.
 #[derive(Default)]
 struct Utf8Stream {
     pending: Vec<u8>,
@@ -302,9 +275,7 @@ impl Utf8Stream {
         self.pending.extend_from_slice(bytes);
         let valid = match std::str::from_utf8(&self.pending) {
             Ok(_) => self.pending.len(),
-            // An incomplete character at the end waits for the next piece.
             Err(e) if e.error_len().is_none() => e.valid_up_to(),
-            // Invalid bytes can't become valid later; replace them.
             Err(_) => {
                 let text = String::from_utf8_lossy(&self.pending).into_owned();
                 self.pending.clear();
@@ -333,7 +304,7 @@ mod tests {
     #[test]
     fn holds_back_a_split_character_until_it_completes() {
         let mut stream = Utf8Stream::default();
-        let euro = "€".as_bytes(); // three bytes
+        let euro = "€".as_bytes();
 
         assert_eq!(stream.push(b"a "), "a ");
         assert_eq!(stream.push(&euro[..2]), "");

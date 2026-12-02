@@ -3,8 +3,6 @@ use serde::Serialize;
 
 use super::{Store, StoreError, now_ms};
 
-/// The setting that holds the selected model's id. Without it, the newest
-/// installed model is used.
 const SELECTED_MODEL: &str = "selected_model_id";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -61,7 +59,6 @@ fn from_row(row: &Row) -> rusqlite::Result<ModelRecord> {
 }
 
 impl Store {
-    /// Records a model. `added_at` is set to now.
     pub fn add_model(&self, model: &ModelRecord) -> Result<ModelRecord, StoreError> {
         let added_at = now_ms();
         self.conn().execute(
@@ -87,10 +84,6 @@ impl Store {
         })
     }
 
-    /// Records a newly installed model without changing which model summaries
-    /// use: the model in use stays selected, and a first model becomes the
-    /// selection. The model in use is pinned because, with no explicit choice,
-    /// summaries fall back to the newest model.
     pub fn add_model_keeping_selection(
         &self,
         model: &ModelRecord,
@@ -123,8 +116,6 @@ impl Store {
             .optional()?)
     }
 
-    /// Forgets a model, and the selection if it pointed at that model, so
-    /// summaries fall back to the newest remaining one.
     pub fn delete_model(&self, id: &str) -> Result<(), StoreError> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
@@ -139,7 +130,6 @@ impl Store {
         Ok(())
     }
 
-    /// Installed models, newest first.
     pub fn list_models(&self) -> Result<Vec<ModelRecord>, StoreError> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
@@ -167,8 +157,6 @@ impl Store {
         Ok(())
     }
 
-    /// The selected model, or the newest one if none is selected or the
-    /// selection no longer exists.
     pub fn selected_model(&self) -> Result<Option<ModelRecord>, StoreError> {
         Ok(self
             .conn()

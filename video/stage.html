@@ -17,7 +17,6 @@
   #stage { position: absolute; inset: 0; overflow: hidden; }
   .layer { position: absolute; inset: 0; }
 
-  /* Background */
   #bg { background: radial-gradient(120% 90% at 50% 110%, #1a0b33 0%, #0b0616 55%, #06030b 100%); }
   .glow { position: absolute; border-radius: 50%; filter: blur(140px); }
   #glow1 { width: 900px; height: 900px; background: #5b12d6; opacity: .45; }
@@ -29,24 +28,20 @@
   #vignette { position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(130% 100% at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%); }
 
-  /* Type */
   .center { position: absolute; left: 0; right: 0; text-align: center; }
   .word { display: inline-block; white-space: pre; }
   .grad { background: linear-gradient(92deg, #c69bff 0%, #8f4dff 45%, #6aa8ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .kicker { font-size: 21px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
   .headline { font-size: 56px; font-weight: 700; letter-spacing: -.02em; }
 
-  /* Intro */
   #icon { position: absolute; left: 50%; top: 395px; width: 300px; height: 300px; margin: -150px 0 0 -150px; }
   #icon img { width: 100%; height: 100%; filter: drop-shadow(0 30px 60px rgba(111,0,255,.55)); }
   #wordmark { top: 560px; font-size: 104px; font-weight: 800; letter-spacing: -.035em; }
   #tagline { top: 700px; font-size: 38px; font-weight: 500; color: var(--muted); }
 
-  /* Problem */
   #problem-a, #problem-b { top: 610px; font-size: 64px; font-weight: 700; letter-spacing: -.025em; line-height: 1.12; }
   #diagram { position: absolute; left: 50%; top: 170px; width: 900px; height: 360px; margin-left: -450px; }
 
-  /* App window */
   #persp { position: absolute; inset: 0; perspective: 2200px; perspective-origin: 50% 30%; }
   #cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   #window { width: 1200px; height: 808px; border-radius: 12px; overflow: hidden; position: relative; background: #262626;
@@ -61,26 +56,22 @@
   .ripple { position: absolute; border-radius: 50%; border: 2px solid rgba(190,150,255,.9); background: rgba(160,100,255,.18); }
   #focus { position: absolute; border-radius: 10px; box-shadow: 0 0 0 2px rgba(170,110,255,.95), 0 0 30px rgba(140,70,255,.6); pointer-events: none; }
 
-  /* Headline block for the demo */
   #heads { position: absolute; left: 0; right: 0; top: 0; height: 200px; }
   .head { position: absolute; left: 0; right: 0; top: 52px; text-align: center; }
   .head .kicker { margin-bottom: 14px; }
 
-  /* Chip */
   #chip { position: absolute; right: 64px; bottom: 54px; display: flex; align-items: center; gap: 12px; padding: 14px 22px 14px 18px;
     border-radius: 999px; background: rgba(20,12,36,.72); border: 1px solid rgba(190,150,255,.35); backdrop-filter: blur(16px);
     font-size: 21px; font-weight: 600; color: #e9e2ff; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
   #chip .dot { width: 10px; height: 10px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 12px #3ddc84; }
   #chip small { font-weight: 500; color: #b7acd6; font-size: 19px; }
 
-  /* Meters */
   #meters { position: absolute; left: 64px; bottom: 54px; display: flex; flex-direction: column; gap: 12px; }
   .meter { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-radius: 16px; background: rgba(20,12,36,.72);
     border: 1px solid rgba(190,150,255,.3); font-size: 19px; font-weight: 600; color: #e9e2ff; backdrop-filter: blur(16px); }
   .bars { display: flex; align-items: center; gap: 4px; height: 28px; }
   .bars b { width: 5px; border-radius: 3px; background: linear-gradient(#c69bff, #7a1cff); display: block; }
 
-  /* Compare */
   #compare-title { top: 70px; }
   #table { position: absolute; left: 50%; top: 250px; width: 1560px; margin-left: -780px; }
   #table .colhead { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-bottom: 18px; font-size: 26px; font-weight: 700; }
@@ -94,7 +85,6 @@
     box-shadow: 0 10px 40px rgba(90,20,200,.25); }
   .cell svg { flex: none; }
 
-  /* Outro */
   #o-icon { position: absolute; left: 50%; top: 300px; width: 240px; height: 240px; margin: -120px 0 0 -120px; }
   #o-icon img { width: 100%; filter: drop-shadow(0 30px 70px rgba(111,0,255,.6)); }
   #o-name { top: 432px; font-size: 92px; font-weight: 800; letter-spacing: -.035em; }
@@ -115,14 +105,12 @@
     <svg id="rings" width="1920" height="1080"></svg>
   </div>
 
-  <!-- Intro -->
   <div id="intro" class="layer">
     <div id="icon"><img src="/src-tauri/icons/source/icon.png" alt="" /></div>
     <div id="wordmark" class="center" data-split>Earshot Notes</div>
     <div id="tagline" class="center" data-split>Meeting notes that never leave your Mac.</div>
   </div>
 
-  <!-- Problem -->
   <div id="problem" class="layer">
     <svg id="diagram" viewBox="0 0 900 360">
       <defs>
@@ -131,7 +119,6 @@
         <linearGradient id="xg2" gradientUnits="userSpaceOnUse" x1="238" y1="-22" x2="-18" y2="162"><stop offset="0" stop-color="#ff9ab0"/><stop offset="1" stop-color="#ff3d6e"/></linearGradient>
         <filter id="xglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 .25 0 0 0  0 0 .4 0 0  0 0 0 .75 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
-      <!-- laptop -->
       <g id="laptop" transform="translate(120 120)">
         <rect x="0" y="0" width="200" height="130" rx="12" fill="none" stroke="#e9e2ff" stroke-width="7"/>
         <path d="M-30 150 H230 L215 168 H-15 Z" fill="#e9e2ff"/>
@@ -140,7 +127,6 @@
           <path d="M-15 -6 V-18 a15 15 0 0 1 30 0 V-6" fill="none" stroke="url(#g1)" stroke-width="7"/>
         </g>
       </g>
-      <!-- cloud -->
       <g id="cloud" transform="translate(600 110)">
         <path id="cloud-outline" d="M40 150 a55 55 0 0 1 6 -109 a75 75 0 0 1 140 -10 a58 58 0 0 1 24 119 Z" fill="none" stroke="#8d86a0" stroke-width="7" stroke-linejoin="round"/>
         <g id="cross" filter="url(#xglow)" stroke-width="18" stroke-linecap="round" fill="none">
@@ -153,7 +139,6 @@
     <div id="problem-b" class="center" data-split>Earshot Notes keeps it<br><span class="grad">on your Mac.</span></div>
   </div>
 
-  <!-- App -->
   <div id="persp">
     <div id="cam">
       <div id="window">
@@ -176,7 +161,6 @@
   </div>
   <div id="chip"><span class="dot"></span><span id="chip-text"></span></div>
 
-  <!-- Compare -->
   <div id="compare" class="layer">
     <div id="compare-title" class="center">
       <div class="kicker grad" style="margin-bottom:14px">How it's different</div>
@@ -188,7 +172,6 @@
     </div>
   </div>
 
-  <!-- Outro -->
   <div id="outro" class="layer">
     <div id="o-icon"><img src="/src-tauri/icons/source/icon.png" alt="" /></div>
     <div id="o-name" class="center" data-split>Earshot Notes</div>
@@ -214,11 +197,9 @@
   const back = (p) => { const c = 1.70158; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
   const prog = (t, a, d) => clamp((t - a) / d);
 
-  // Music grid: 128 BPM, first beat at 0.438 s.
   const BEAT = 60 / 128, T0 = 0.438;
   const bar = (k) => T0 + k * 4 * BEAT;
 
-  // Split text into words for staggered reveals.
   function split(el) {
     const walk = (node) => {
       for (const child of [...node.childNodes]) {
@@ -241,7 +222,6 @@
   const splits = new Map();
   document.querySelectorAll("[data-split]").forEach((el) => { const ws = split(el); if (el.classList.contains("grad")) ws.forEach((w) => w.classList.add("grad")); splits.set(el, ws); });
 
-  /** Reveals an element's words one after another, then hides them together. */
   function words(el, t, tin, tout, { stagger = .055, dur = .55, rise = 34 } = {}) {
     const ws = splits.get(el) || [el];
     let any = false;
@@ -267,12 +247,10 @@
     return o;
   }
 
-  // Background rings: sound waves from a moving center.
   const ringsSvg = $("#rings");
   const NS = "http://www.w3.org/2000/svg";
   const rings = Array.from({ length: 9 }, () => { const c = document.createElementNS(NS, "circle"); c.setAttribute("fill", "none"); ringsSvg.append(c); return c; });
 
-  // Demo headlines.
   const HEADS = [
     { tin: bar(6), tout: bar(8) - .3, k: "Meet Earshot Notes", h: "Everything runs on your Mac." },
     { tin: bar(8), tout: 24.65, k: "Live transcript", h: "Both sides of the call, word by word." },
@@ -300,7 +278,6 @@
     { tin: 58.4, tout: bar(32) - .3, html: "Saved <small>· the next summary follows it</small>" },
   ];
 
-  // Compare rows.
   const ROWS = [
     ["Upload your audio to their servers", "Transcribes and summarizes on your Mac"],
     ["Need an account and a subscription", "Needs neither. Free and open source"],
@@ -321,19 +298,15 @@
   const PILLS = ["On-device AI", "Works offline", "No account", "Free and open source"];
   const pillEls = PILLS.map((p) => { const d = document.createElement("div"); d.className = "pill"; d.textContent = p; $("#pills").append(d); return d; });
 
-  // Meter bars.
   const bars = {};
   document.querySelectorAll("[data-bars]").forEach((el) => {
     bars[el.dataset.bars] = Array.from({ length: 9 }, () => { const b = document.createElement("b"); el.append(b); return b; });
   });
 
-  // Problem packets.
   const packets = Array.from({ length: 6 }, () => { const c = document.createElementNS(NS, "circle"); c.setAttribute("r", "8"); c.setAttribute("fill", "#c69bff"); $("#packets").append(c); return c; });
 
-  // Camera keyframes: window scale S and top-left X, Y on the stage.
   const W = 1200, H = 808;
   const full = (s = 1.06) => ({ S: s, X: (1920 - W * s) / 2, Y: 196 });
-  /** Frames the app point (ax, ay), in iframe pixels, at stage point (sx, sy). */
   const focusAt = (S, ax, ay, sx, sy) => ({ S, X: sx - ax * S, Y: sy - (ay + 28) * S });
   const CAM = [];
   const key = (t, c) => CAM.push({ t, ...c });
@@ -356,7 +329,6 @@
       const a = k[i], b = k[i + 1];
       if (t <= b.t) {
         const p = easeInOut(clamp((t - a.t) / Math.max(1e-6, b.t - a.t)));
-        // A slight arc, like a hand moving a mouse.
         const arc = Math.sin(p * Math.PI) * Math.min(40, Math.hypot(b.x - a.x, b.y - a.y) * .08);
         return { x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p) - arc };
       }
@@ -364,7 +336,6 @@
     return k[k.length - 1];
   }
 
-  // Scene times.
   const T = {
     introOut: bar(2) - .25,
     probIn: bar(2), probSwap: bar(4), probOut: bar(6) - .35,
@@ -374,15 +345,12 @@
   window.stage.T = T; window.stage.bar = bar;
 
   function render(t) {
-    // The app's scrollIntoView calls also scroll this page's containers; undo that.
     for (const el of [document.scrollingElement, $("#stage"), $("#persp"), $("#cam"), $("#window"), $("#cursor")]) { el.scrollTop = 0; el.scrollLeft = 0; }
-    // Background glows drift.
     const g = (el, x, y, s) => { el.style.transform = `translate(${x}px, ${y}px) scale(${s})`; };
     g($("#glow1"), 300 + Math.sin(t * .23) * 260, 120 + Math.cos(t * .17) * 120, 1 + .08 * Math.sin(t * .4));
     g($("#glow2"), 1150 + Math.cos(t * .19) * 220, 380 + Math.sin(t * .21) * 160, 1);
     g($("#glow3"), 700 + Math.sin(t * .13 + 2) * 400, 620 + Math.cos(t * .29) * 80, 1);
 
-    // Rings pulse on the beat; strongest in the intro and outro.
     const demo = t > T.rise + 1 && t < T.demoEnd;
     const ringAlpha = demo ? .05 : .16;
     const cy = t < T.probIn ? 395 : t > T.outro ? 300 : 540;
@@ -395,7 +363,6 @@
       c.setAttribute("opacity", Math.max(0, ringAlpha * (1 - age / 4.5)));
     });
 
-    // Intro.
     const iconP = back(prog(t, T0, .7));
     const iconOut = easeInOut(prog(t, T.introOut, .4));
     const icon = $("#icon");
@@ -405,7 +372,6 @@
     words($("#wordmark"), t, T0 + 2 * BEAT, T.introOut, { stagger: .12 });
     words($("#tagline"), t, T0 + 4 * BEAT, T.introOut, { stagger: .05 });
 
-    // Problem.
     const diag = $("#diagram");
     const dIn = easeOut(prog(t, T.probIn, .6)), dOut = easeInOut(prog(t, T.probOut, .4));
     diag.style.opacity = dIn * (1 - dOut);
@@ -413,7 +379,6 @@
     diag.style.visibility = t > T.probIn - .1 && t < T.probOut + .5 ? "visible" : "hidden";
     words($("#problem-a"), t, T.probIn + .15, T.probSwap - .35, { stagger: .06 });
     words($("#problem-b"), t, T.probSwap + .1, T.probOut, { stagger: .07 });
-    // Packets fly to the cloud until the swap, then the cloud is crossed out and fades.
     const swap = easeInOut(prog(t, T.probSwap - .2, .6));
     packets.forEach((c, i) => {
       const ph = ((t - T.probIn) * .9 + i / packets.length) % 1;
@@ -424,11 +389,9 @@
     const cross = prog(t, T.probSwap - .1, .35);
     $("#x1").setAttribute("stroke-dasharray", "330"); $("#x1").setAttribute("stroke-dashoffset", 330 * (1 - clamp(cross * 2)));
     $("#x2").setAttribute("stroke-dasharray", "330"); $("#x2").setAttribute("stroke-dashoffset", 330 * (1 - clamp(cross * 2 - 1)));
-    // A small pop once both strokes have landed.
     const pop = prog(t, T.probSwap + .25, .35);
     const popScale = 1 + .14 * Math.sin(pop * Math.PI) * (1 - pop);
     $("#cross").setAttribute("transform", `translate(110 70) scale(${popScale}) translate(-110 -70)`);
-    // Only the cloud dims; the X stays at full strength.
     $("#cloud-outline").setAttribute("opacity", 1 - .65 * easeInOut(prog(t, T.probSwap + .5, .6)));
     $("#cloud").setAttribute("transform", `translate(${600 + 30 * easeInOut(prog(t, T.probSwap + .5, .6))} 110)`);
     const lp = easeInOut(prog(t, T.probSwap + .4, .7));
@@ -436,7 +399,6 @@
     $("#lock").setAttribute("opacity", back(prog(t, T.probSwap + .6, .5)));
     $("#lock").setAttribute("transform", `translate(100 62) scale(${Math.max(0, back(prog(t, T.probSwap + .6, .5)))})`);
 
-    // App window.
     const rise = easeOut(prog(t, T.rise, 1.3));
     const drop = easeInOut(prog(t, T.demoEnd - .35, .55));
     const c = camAt(t);
@@ -445,7 +407,6 @@
     persp.style.opacity = clamp(prog(t, T.rise, .5)) * (1 - drop);
     $("#cam").style.transform = `translate(${c.X}px, ${c.Y + (1 - rise) * 360 + drop * 120}px) scale(${c.S * (1 - drop * .08)}) rotateX(${(1 - rise) * 28}deg)`;
 
-    // Cursor, clicks, and focus box (iframe pixels).
     const cur = cursorAt(t);
     const ptr = $("#pointer");
     const cursorOn = window.stage.cursor.length && t >= window.stage.cursor[0].t - .3 && t < T.demoEnd - .4;
@@ -472,13 +433,11 @@
       Object.assign(fb.style, { left: box.x - 6 + "px", top: box.y - 6 + "px", width: box.w + 12 + "px", height: box.h + 12 + "px", opacity: o, display: "block" });
     } else fb.style.display = "none";
 
-    // Headlines.
     for (const h of HEADS) {
       words(h.el.children[0], t, h.tin, h.tout, { stagger: .03, dur: .45, rise: 18 });
       words(h.el.children[1], t, h.tin + .12, h.tout, { stagger: .045 });
     }
 
-    // Chip.
     const chip = $("#chip");
     const active = CHIPS.find((ch) => t >= ch.tin - .01 && t < ch.tout + .5);
     if (active) {
@@ -486,7 +445,6 @@
       fade(chip, t, active.tin, active.tout, { rise: 24, scale: .06 });
     } else { chip.style.visibility = "hidden"; }
 
-    // Audio meters while the call is being transcribed.
     const m = $("#meters");
     const mo = fade(m, t, 17.7, 30.2, { rise: 24 });
     if (mo > 0) {
@@ -498,7 +456,6 @@
       for (const src of ["me", "them"]) bars[src].forEach((b, i) => { b.style.height = 4 + level(src, i) * 24 + "px"; });
     }
 
-    // Compare.
     const cmp = $("#compare");
     const cmpOn = t > T.cmpIn - .1 && t < T.cmpOut + .5;
     cmp.style.display = cmpOn ? "block" : "none";
@@ -515,7 +472,6 @@
       });
     }
 
-    // Outro.
     const out = $("#outro");
     out.style.display = t > T.outro - .1 ? "block" : "none";
     if (t > T.outro - .1) {
@@ -531,7 +487,6 @@
       fade($("#credits"), t, bar(39), null, { rise: 0 });
     }
 
-    // Fade from black at the start and to black at the end.
     $("#black").style.opacity = Math.max(1 - prog(t, 0, .45), easeInOut(prog(t, T.end - 1.1, 1.0)));
   }
   window.stage.render = render;

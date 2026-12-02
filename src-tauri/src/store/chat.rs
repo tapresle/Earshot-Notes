@@ -6,9 +6,7 @@ use super::{Store, StoreError, now_ms};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ChatRole {
-    /// Your question.
     User,
-    /// The model's answer.
     Assistant,
 }
 
@@ -21,7 +19,6 @@ impl ChatRole {
     }
 }
 
-/// A source an answer cites, under the label the answer uses, such as `S3`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum Citation {
@@ -31,9 +28,10 @@ pub enum Citation {
         segment_id: i64,
         start_ms: i64,
     },
-    /// A passage of **My notes**, kept as text so it can be found again after
-    /// the notes change.
-    Notes { label: String, text: String },
+    Notes {
+        label: String,
+        text: String,
+    },
 }
 
 impl Citation {
@@ -50,14 +48,12 @@ pub struct ChatMessage {
     pub id: i64,
     pub meeting_id: i64,
     pub role: ChatRole,
-    /// The answer keeps its citation labels, such as `[S3]`; `sources` says what each is.
     pub body_markdown: String,
     pub sources: Vec<Citation>,
     pub model_id: Option<String>,
     pub created_at: i64,
 }
 
-/// A question and its finished answer, saved together.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewExchange {
     pub meeting_id: i64,
@@ -91,7 +87,6 @@ pub(super) fn chat_from_row(row: &Row) -> rusqlite::Result<ChatMessage> {
 }
 
 impl Store {
-    /// The meeting's conversation, oldest first.
     pub fn chat_messages(&self, meeting_id: i64) -> Result<Vec<ChatMessage>, StoreError> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
@@ -103,7 +98,6 @@ impl Store {
         Ok(messages)
     }
 
-    /// Saves a question and its answer in one transaction, and returns both.
     pub fn insert_chat_exchange(
         &self,
         exchange: NewExchange,

@@ -2,11 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type SaveStatus = "saved" | "unsaved" | "saving" | "error";
 
-/**
- * Debounces saves of the latest value. Saves run one at a time in order, so an
- * older value never lands after a newer one. A pending value is saved
- * immediately on unmount, for example when you switch meetings.
- */
 export function useAutosave(save: (value: string) => Promise<unknown>, delayMs = 500) {
   const [status, setStatus] = useState<SaveStatus>("saved");
   const saveRef = useRef(save);
@@ -29,7 +24,6 @@ export function useAutosave(save: (value: string) => Promise<unknown>, delayMs =
         await saveRef.current(value);
         setStatus(pending.current === null ? "saved" : "unsaved");
       } catch {
-        // Keep the failed value unless a newer edit replaced it, so the next flush retries it.
         pending.current ??= value;
         setStatus("error");
       }

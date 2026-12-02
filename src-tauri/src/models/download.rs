@@ -1,6 +1,3 @@
-//! Downloads a known model with resume, progress, and checksum verification.
-//! This is the app's only network code, and it runs only when the user asks.
-
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -11,16 +8,11 @@ use std::time::{Duration, Instant};
 use super::{KnownModel, sha256_file};
 use crate::store::{ModelRecord, ModelSource, Store, StoreError};
 
-/// An open HTTP response body.
 pub struct Fetched {
     pub body: Box<dyn Read + Send>,
-    /// True when the server honored the range request and the body continues
-    /// from the requested offset.
     pub resumed: bool,
 }
 
-/// Fetches a URL starting at a byte offset. Abstracted so tests can serve
-/// bytes from memory.
 pub trait Fetch: Send + Sync {
     fn fetch(&self, url: &str, offset: u64) -> io::Result<Fetched>;
 }
@@ -60,17 +52,10 @@ impl From<io::Error> for DownloadError {
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
-/// How often the download checks for cancellation while it waits for data.
 const CANCEL_POLL: Duration = Duration::from_millis(200);
 
-/// How long the server may send nothing before the download fails as a
-/// network error. The partial file is kept, so retrying resumes. ureq has no
-/// per-read timeout (`timeout_recv_body` bounds the whole body, which would
-/// cut off large models on slow connections), so stalls are detected here.
 const STALL_LIMIT: Duration = Duration::from_secs(60);
 
-/// Downloads a summary model into `models_dir` with [`fetch_verified`] and
-/// records it. It becomes the summary model only when no other model is installed.
 pub fn download(
     model: &KnownModel,
     models_dir: &Path,
@@ -98,11 +83,6 @@ pub fn download(
     })?)
 }
 
-/// Downloads `model` to `models_dir/<file name>` and verifies its size and
-/// checksum, returning the file's path. A partial download from an earlier
-/// attempt is resumed. The partial file is kept on cancellation or network
-/// failure so the next attempt resumes, and deleted if the finished file fails
-/// verification.
 pub fn fetch_verified(
     model: &KnownModel,
     models_dir: &Path,
@@ -137,20 +117,12 @@ pub fn fetch_verified(
     Ok(dest)
 }
 
-/// Where an in-progress download is written.
 pub fn partial_path(dest: &Path) -> PathBuf {
     let mut name = dest.file_name().unwrap_or_default().to_os_string();
     name.push(".part");
     dest.with_file_name(name)
 }
 
-/// Writes the response body into `part`. The body is read on its own thread so
-/// that a read blocked on a stalled connection can't delay cancellation: this
-/// loop wakes every `CANCEL_POLL` to check `cancel`, and fails once nothing has
-/// arrived for `stall_limit`. Either way the reader thread is left to finish
-/// its blocked read, and it exits when the read returns because nothing
-/// receives its data any more. Only this thread writes to `part`, so a resumed
-/// download can start right away.
 fn fetch_into(
     model: &KnownModel,
     part: &Path,
@@ -163,7 +135,6 @@ fn fetch_into(
     let fetched = fetch
         .fetch(&model.url(), offset)
         .map_err(|e| DownloadError::Network(e.to_string()))?;
-    // A server that ignores the range sends the whole file again.
     let (mut file, mut received) = if fetched.resumed && offset > 0 {
         (OpenOptions::new().append(true).open(part)?, offset)
     } else {
@@ -217,9 +188,6 @@ fn fetch_into(
     Ok(())
 }
 
-/// Reads `body` on a new thread and sends each chunk, ending with an empty
-/// chunk at the end of the body or with the first error. The thread stops
-/// after its current read once the receiver is dropped.
 fn read_in_background(mut body: Box<dyn Read + Send>) -> io::Result<Receiver<io::Result<Vec<u8>>>> {
     let (sender, receiver) = mpsc::sync_channel(4);
     std::thread::Builder::new()
@@ -241,7 +209,6 @@ fn read_in_background(mut body: Box<dyn Read + Send>) -> io::Result<Receiver<io:
     Ok(receiver)
 }
 
-/// Fetches over HTTPS with ureq, following Hugging Face's redirect to its CDN.
 pub struct HttpFetch {
     agent: ureq::Agent,
 }
@@ -284,8 +251,6 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
 
-    /// Serves `data` from memory. Optionally ignores ranges, or fails after
-    /// sending `fail_after` bytes.
     struct FakeServer {
         data: Vec<u8>,
         honor_range: bool,
@@ -547,7 +512,6 @@ mod tests {
         assert!(store.list_models().unwrap().is_empty());
     }
 
-    /// Sends every request to a local test server instead of the model's URL.
     struct LocalHttp(String);
 
     impl Fetch for LocalHttp {
@@ -570,8 +534,6 @@ mod tests {
             listener.local_addr().unwrap()
         ));
         let (release, released) = mpsc::channel::<()>();
-        // Sends the headers and the first `sent` bytes, then stalls with the
-        // connection open until the test is done, or 10 s as a backstop.
         let server = std::thread::spawn({
             let bytes = bytes.clone();
             move || {
@@ -602,7 +564,6 @@ mod tests {
                     assert!(Instant::now() < deadline, "the first bytes never arrived");
                     std::thread::sleep(Duration::from_millis(10));
                 }
-                // Let the download block on the stalled connection.
                 std::thread::sleep(Duration::from_millis(500));
                 cancel.store(true, Ordering::Relaxed);
                 Instant::now()
@@ -626,8 +587,6 @@ mod tests {
         assert!(store.list_models().unwrap().is_empty());
     }
 
-    /// Sends `data`, then blocks until `release` is dropped, like a connection
-    /// that stops sending.
     struct StallingReader {
         data: io::Cursor<Vec<u8>>,
         release: Receiver<()>,
@@ -715,9 +674,6 @@ mod tests {
         );
     }
 
-    /// Talks to the real Hugging Face CDN, so it's ignored by default. Run it
-    /// with `cargo test --lib -- --ignored resumes_from_hugging_face`. It fetches
-    /// only the last kilobyte of the test model fetched by scripts/fetch-native.sh.
     #[test]
     #[ignore = "needs the network"]
     fn resumes_from_hugging_face() {

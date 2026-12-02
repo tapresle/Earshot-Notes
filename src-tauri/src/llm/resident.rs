@@ -1,5 +1,3 @@
-//! Keeps the summary model loaded between requests, and decides when to free it.
-
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -7,23 +5,17 @@ use serde::{Deserialize, Serialize};
 use super::generator::{GenerateError, Generator};
 use crate::store::ModelRecord;
 
-/// How long the model stays loaded after a request. Loading takes seconds,
-/// so keeping it saves that wait on the next request, at the cost of the
-/// model's memory while it's idle.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum KeepLoaded {
-    /// Freed as soon as each request ends.
     Never,
     #[default]
     FiveMinutes,
     FifteenMinutes,
-    /// Freed only when you switch or remove the model, or quit.
     Always,
 }
 
 impl KeepLoaded {
-    /// Reads a stored value. A missing or unknown value is `FiveMinutes`.
     pub fn from_setting(value: Option<&str>) -> Self {
         match value {
             Some("never") => KeepLoaded::Never,
@@ -33,7 +25,6 @@ impl KeepLoaded {
         }
     }
 
-    /// The value stored for this choice.
     pub fn as_setting(self) -> &'static str {
         match self {
             KeepLoaded::Never => "never",
@@ -43,7 +34,6 @@ impl KeepLoaded {
         }
     }
 
-    /// How long an idle model stays loaded; `None` keeps it indefinitely.
     pub fn idle_limit(self) -> Option<Duration> {
         match self {
             KeepLoaded::Never => Some(Duration::ZERO),
@@ -54,17 +44,14 @@ impl KeepLoaded {
     }
 }
 
-/// Loads a model. Each call loads it again; `Resident` decides when to call it.
 pub type ModelLoader =
     Box<dyn FnMut(&ModelRecord) -> Result<Box<dyn Generator>, GenerateError> + Send>;
 
-/// The loaded model, if any, and which file it came from.
 pub struct Resident {
     load: ModelLoader,
     loaded: Option<(Key, Box<dyn Generator>)>,
 }
 
-/// Identifies a model file, so a different file under the same id still reloads.
 #[derive(PartialEq)]
 struct Key {
     id: String,
@@ -85,9 +72,6 @@ impl Resident {
         Self { load, loaded: None }
     }
 
-    /// Returns `model`, loading it first if it isn't the loaded one, and calls
-    /// `on_loading` before a load. Another loaded model is freed before the
-    /// load starts, so two models never take memory at once.
     pub fn get(
         &mut self,
         model: &ModelRecord,
@@ -110,7 +94,6 @@ impl Resident {
         self.loaded.is_some()
     }
 
-    /// Frees the model's memory.
     pub fn unload(&mut self) {
         if let Some((key, _)) = self.loaded.take() {
             log::info!("unloaded the local AI model {}", key.id);
@@ -126,7 +109,6 @@ mod tests {
     use std::sync::atomic::AtomicBool;
     use std::sync::{Arc, Mutex};
 
-    /// Records loads and drops in `log`, as "load <id>" and "drop <id>".
     struct Logged {
         id: String,
         log: Arc<Mutex<Vec<String>>>,

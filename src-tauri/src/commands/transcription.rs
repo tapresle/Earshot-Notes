@@ -1,5 +1,3 @@
-//! Choosing the transcription model, and downloading Whisper (#25).
-
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -17,21 +15,16 @@ use crate::models::transcription::{self, RemoveError, SelectError, WHISTLE_ID};
 use crate::store::Store;
 use crate::transcribe::worker::Engine;
 
-/// One transcription model, and where it stands on this Mac.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TranscriptionOption {
     id: &'static str,
     display_name: &'static str,
     description: &'static str,
-    /// Whether it ships with the app, rather than downloading.
     bundled: bool,
-    /// The download's size; 0 for a bundled model.
     size_bytes: u64,
     installed: bool,
-    /// Bytes saved by an earlier, unfinished download.
     partial_bytes: u64,
-    /// Progress, while this model is downloading.
     download: Option<Phase>,
     hugging_face: Option<HuggingFaceSource>,
 }
@@ -41,7 +34,6 @@ pub struct TranscriptionOption {
 pub struct TranscriptionModels {
     models: Vec<TranscriptionOption>,
     selected_id: &'static str,
-    /// Why transcription can't run at all, when it can't.
     unavailable: Option<String>,
 }
 
@@ -106,7 +98,6 @@ pub async fn transcription_models(
                 .as_ref()
                 .filter(|(id, _)| id == WHISPER_TURBO.id)
                 .map(|(_, phase)| *phase),
-            // ggerganov/whisper.cpp holds every Whisper model, so name the variant.
             hugging_face: Some(HuggingFaceSource::naming_variant(&WHISPER_TURBO)),
         };
         Ok(TranscriptionModels {
@@ -118,8 +109,6 @@ pub async fn transcription_models(
     .await
 }
 
-/// Chooses the model for recordings started from now on, and loads it now:
-/// choosing Whisper loads it, and choosing Whistle frees Whisper's memory.
 #[tauri::command]
 pub async fn select_transcription_model(
     app: AppHandle,
@@ -140,9 +129,6 @@ pub async fn select_transcription_model(
     .await
 }
 
-/// Downloads Whisper from the pinned registry entry. Progress and the result
-/// reach the UI as `transcription:download-progress`, `transcription:download-done`,
-/// and `transcription:download-failed`. Choosing it is a separate step.
 #[tauri::command]
 pub fn download_transcription_model(
     app: AppHandle,
@@ -171,7 +157,6 @@ pub fn download_transcription_model(
     Ok(())
 }
 
-/// Deletes the downloaded Whisper model and goes back to Whistle.
 #[tauri::command]
 pub async fn remove_transcription_model(
     app: AppHandle,

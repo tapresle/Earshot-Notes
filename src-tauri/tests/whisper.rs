@@ -1,9 +1,3 @@
-//! Runs whisper.cpp, through libearshot_whisper.dylib, against synthetic audio
-//! with the tiny English model. It checks plumbing, not accuracy. Requires
-//! scripts/fetch-native.sh.
-//!
-//! Set `EARSHOT_TEST_CPU=1` to run the model on the CPU, as CI does.
-
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
@@ -53,7 +47,6 @@ fn transcribes_english_speech() {
 
 #[test]
 fn the_phantom_filter_drops_what_it_invents_from_silence() {
-    // Whisper answers silence with a phrase such as "you"; the worker drops it.
     let text = model()
         .transcribe(&vec![0.0; SAMPLE_RATE as usize * 2])
         .unwrap();
@@ -76,8 +69,6 @@ fn reports_a_model_that_wont_load() {
     assert!(matches!(result, Err(WhisperError::Load(_))));
 }
 
-/// whisper.cpp and llama.cpp each carry a copy of ggml. Whisper's lives in its
-/// own library with hidden symbols, so both engines work in one process.
 #[test]
 fn runs_alongside_the_summary_engine() {
     let placement = if use_gpu() {

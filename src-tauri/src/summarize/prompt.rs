@@ -1,10 +1,6 @@
-//! The instructions and inputs sent to the model.
-
 use crate::llm::template::Message;
 use crate::store::TranscriptSegment;
 
-/// The built-in instructions for writing a summary. You can replace them in
-/// **Settings** (see `summarize::instructions`); `READING_RULES` always follows.
 pub const DEFAULT_INSTRUCTIONS: &str = "You write meeting notes after a meeting ends, from its transcript and the note-taker's rough notes. Read the whole transcript before you write anything: the notes should reflect the meeting as a whole, so that someone who missed it could act on them.
 
 Structure:
@@ -28,11 +24,6 @@ Content:
 - Include reasons, results, rejected options, open questions, and risks when the meeting covered them.
 - When a speaker corrects themselves, keep the corrected statement and drop the first one. A corrected number or code still belongs in the notes. Coming back to a topic later is not a correction: what was said each time stays, unless someone says the earlier point was wrong.";
 
-/// How to read the meeting data, added after the instructions in use, custom
-/// or default, so custom instructions can't change how the input is read.
-/// They continue the default's last list without a heading of their own:
-/// a separate "Reading the meeting" section made Qwen3.5 4B write only next
-/// steps for long, noisy meetings (#161).
 pub const READING_RULES: &str = "- The transcript comes from speech recognition and misspells names. When the note-taker's notes or the meeting title spell a name differently from the transcript, such as \"Lindgren\" in the notes and \"Lindgrin\" in the transcript, always use the notes' spelling.
 - Only state what the transcript or notes support. Never invent names, numbers, dates, or decisions.
 - \"Me\" is the note-taker. \"Meeting Participants\" is everyone else on the call; use their names when the transcript gives them.
@@ -75,7 +66,6 @@ Rules:
 - Use only what the notes say.
 - No quotes, no Markdown, and no punctuation at the end.";
 
-/// Formats one transcript line, such as `[12:05] Meeting Participants: Let's ship it.`
 pub fn transcript_line(segment: &TranscriptSegment) -> String {
     let speaker = segment.source.label();
     let seconds = segment.start_ms.max(0) / 1000;
@@ -92,7 +82,6 @@ pub fn transcript_line(segment: &TranscriptSegment) -> String {
     format!("[{stamp}] {speaker}: {}", segment.text)
 }
 
-/// Asks the model to spell the vocabulary's terms exactly. Empty without terms.
 fn terms_section(terms: &[String]) -> String {
     if terms.is_empty() {
         return String::new();
@@ -112,13 +101,10 @@ fn notes_section(notes_markdown: &str) -> String {
     }
 }
 
-/// The system message that writes the notes: the instructions in use, then
-/// the reading rules.
 fn notes_system(instructions: &str) -> Message {
     Message::system(format!("{}\n{READING_RULES}", instructions.trim()))
 }
 
-/// One pass over the whole transcript.
 pub fn summary_messages(
     instructions: &str,
     title: &str,
@@ -136,7 +122,6 @@ pub fn summary_messages(
     ]
 }
 
-/// Condenses one window of a transcript too long for a single pass.
 pub fn part_messages(
     part: usize,
     parts: usize,
@@ -159,7 +144,6 @@ pub fn part_messages(
     ]
 }
 
-/// The final pass when the transcript was condensed in parts.
 pub fn combine_messages(
     instructions: &str,
     title: &str,
@@ -178,7 +162,6 @@ pub fn combine_messages(
     ]
 }
 
-/// Condensed parts in order, as the final pass reads them.
 pub fn condensed(parts: &[String]) -> String {
     parts
         .iter()
@@ -188,9 +171,6 @@ pub fn condensed(parts: &[String]) -> String {
         .join("\n\n")
 }
 
-/// Asks for the tasks in finished notes that left out their Next steps,
-/// with the transcript the notes came from, or its condensed parts, so the
-/// owners can be checked.
 pub fn next_steps_messages(
     summary_markdown: &str,
     transcript: &str,
@@ -211,7 +191,6 @@ pub fn next_steps_messages(
     ]
 }
 
-/// Asks for a short title for a finished summary.
 pub fn title_messages(summary_markdown: &str) -> Vec<Message> {
     vec![
         Message::system(TITLE_SYSTEM),
@@ -222,8 +201,6 @@ pub fn title_messages(summary_markdown: &str) -> Vec<Message> {
     ]
 }
 
-/// Groups lines into windows whose token count stays within `budget`, given each
-/// line's token count. A single line over budget gets a window of its own.
 pub fn windows(lines: &[String], costs: &[usize], budget: usize) -> Vec<String> {
     let mut windows = Vec::new();
     let mut current = String::new();
@@ -294,7 +271,6 @@ mod tests {
 
     #[test]
     fn asks_for_the_vocabulary_spellings_only_when_there_are_terms() {
-        // Invented names only.
         let terms = ["Bluefin Ledger".to_owned(), "Corvina".to_owned()];
 
         let with_terms =
@@ -414,7 +390,6 @@ mod tests {
     fn splits_lines_into_windows_within_budget() {
         let lines: Vec<String> = (0..10).map(|i| format!("line {i}")).collect();
 
-        // Each line costs 2 + 1 for the newline, so 3 lines fit in 9.
         let windows = windows(&lines, &[2; 10], 9);
 
         assert_eq!(windows.len(), 4);

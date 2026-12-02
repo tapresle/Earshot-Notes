@@ -1,5 +1,3 @@
-//! Runs one question on the model worker's thread, which owns the shared model.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -9,12 +7,10 @@ use crate::llm::resident::Resident;
 use crate::llm::worker::Stage;
 use crate::store::{ChatMessage, ModelRecord, NewExchange, Store, StoreError, TranscriptSegment};
 
-/// Longest question accepted, in characters.
 pub const MAX_QUESTION_CHARS: usize = 2000;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChatEvent {
-    /// `Stage::Loading` while the model loads, then `Stage::Writing`.
     Progress {
         meeting_id: i64,
         stage: Stage,
@@ -23,7 +19,6 @@ pub enum ChatEvent {
         meeting_id: i64,
         text: String,
     },
-    /// The question and answer, as saved.
     Done {
         meeting_id: i64,
         question: ChatMessage,
@@ -36,7 +31,6 @@ pub enum ChatEvent {
     },
 }
 
-/// Everything one question needs, read when it was asked.
 pub struct ChatJob {
     pub meeting_id: i64,
     pub model: ModelRecord,
@@ -57,8 +51,6 @@ enum JobError {
     Store(#[from] StoreError),
 }
 
-/// Answers the question and saves it with its answer. Returns the event that
-/// reports the result.
 pub fn run(
     store: &Store,
     resident: &mut Resident,

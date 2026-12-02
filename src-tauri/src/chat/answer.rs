@@ -1,5 +1,3 @@
-//! Answers one question from the meeting's transcript and notes.
-
 use std::sync::atomic::AtomicBool;
 
 use super::citations::{cited_labels, rewrite};
@@ -11,15 +9,12 @@ use crate::llm::template::Message;
 use crate::store::{ChatMessage, ChatRole, Citation, TranscriptSegment};
 use crate::summarize::note_taker::{NoteTaker, you_for_me};
 
-/// Slack for tokenizer differences between counting and generating.
 const MARGIN_TOKENS: usize = 64;
 
-/// Room for the answer: a quarter of the context, at most 1,024 tokens.
 pub fn answer_tokens(context: usize) -> usize {
     (context / 4).min(1024)
 }
 
-/// Room for earlier questions and answers: an eighth of the context.
 fn history_tokens(context: usize) -> usize {
     context / 8
 }
@@ -28,31 +23,22 @@ pub struct Ask<'a> {
     pub title: &'a str,
     pub notes_markdown: &'a str,
     pub segments: &'a [TranscriptSegment],
-    /// The vocabulary's terms, spelled as answers should spell them.
     pub terms: &'a [String],
-    /// The conversation so far, oldest first.
     pub history: &'a [ChatMessage],
     pub question: &'a str,
 }
 
 #[derive(Debug, PartialEq)]
 pub struct Answer {
-    /// Keeps the labels it cites, such as `[S3]`, and only those in `sources`.
     pub markdown: String,
-    /// The sources the answer cites, in order of first citation.
     pub sources: Vec<Citation>,
 }
 
-/// A source sent to the model: its line in the prompt and what it cites.
 struct Sent {
     line: String,
     citation: Citation,
 }
 
-/// Answers the question. The meeting goes to the model whole when it fits,
-/// and otherwise only the parts that match the question. When nothing
-/// matches, the answer says so without asking the model. Text streams
-/// through `on_text`, and the answer calls the note-taker "you".
 pub fn answer(
     generator: &mut dyn Generator,
     ask: &Ask,
@@ -85,7 +71,6 @@ pub fn answer(
                 Doc::Passage(i) => passage_source("N000", passages[i]),
                 Doc::Segment(i) => segment_source("S0000", &ask.segments[i]),
             };
-            // One more token for the line break.
             generator
                 .count_tokens(&line)
                 .map(|n| n + 1)
@@ -122,7 +107,6 @@ pub fn answer(
     Ok(cite(&you_for_me(&reply), &sent))
 }
 
-/// Keeps the citations of sources that were sent, and drops the rest.
 fn cite(reply: &str, sent: &[Sent]) -> Answer {
     let find = |label: &str| sent.iter().find(|s| s.citation.label() == label);
     Answer {
@@ -139,8 +123,6 @@ fn build(ask: &Ask, turns: &[Turn], sent: &[Sent]) -> Vec<Message> {
     prompt::messages(ask.title, ask.terms, turns, &lines, ask.question)
 }
 
-/// Labels the chosen notes passages N1, N2, and so on, then the chosen
-/// segments S1, S2, and so on.
 fn label(passages: &[&str], segments: &[TranscriptSegment], chosen: &Selection) -> Vec<Sent> {
     let notes = chosen.passages.iter().enumerate().map(|(n, &i)| {
         let label = format!("N{}", n + 1);
@@ -167,8 +149,6 @@ fn label(passages: &[&str], segments: &[TranscriptSegment], chosen: &Selection) 
     notes.chain(transcript).collect()
 }
 
-/// The newest question and answer pairs that fit in `budget` tokens, oldest
-/// first, with their citations removed.
 fn recent_turns<'a>(
     generator: &mut dyn Generator,
     history: &'a [ChatMessage],
@@ -204,7 +184,6 @@ mod tests {
     use crate::store::Source;
     use std::sync::atomic::Ordering;
 
-    /// Counts one token per word, replies with `reply`, and records each prompt.
     struct FakeModel {
         context: usize,
         reply: &'static str,
@@ -220,7 +199,6 @@ mod tests {
             }
         }
 
-        /// The last message of the only prompt: the sources and the question.
         fn sent(&self) -> &str {
             assert_eq!(self.prompts.len(), 1, "one prompt");
             &self.prompts[0].last().unwrap().content
@@ -282,7 +260,6 @@ mod tests {
         }
     }
 
-    /// A long meeting: filler, with the launch date in the middle.
     fn long_meeting() -> Vec<TranscriptSegment> {
         (0..200)
             .map(|i| {
@@ -360,7 +337,6 @@ mod tests {
 
         let answer = result.unwrap();
         let sent = model.sent();
-        // The match and one segment on either side.
         assert_eq!(
             sent.lines().filter(|l| l.starts_with("[S")).count(),
             3,
@@ -483,7 +459,6 @@ mod tests {
             message(ChatRole::User, "Newest question?"),
             message(ChatRole::Assistant, "Short."),
         ];
-        // An eighth of 1,024 is 128 tokens: room for the newest turn only.
         let mut model = FakeModel::new(1024, "Ok.");
 
         run(&mut model, &ask("- x", &[], &history, "x?")).0.unwrap();

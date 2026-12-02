@@ -1,10 +1,3 @@
-//! Safe wrapper over Whisper through whisper.cpp (`whisper-sys`), the optional
-//! transcription model (#25).
-//!
-//! Unlike needle, whisper.cpp keeps no process-global model, but one loaded
-//! model takes most of a gigabyte, so the transcription worker owns at most one.
-//! [`Whisper`] is `Send` but not `Sync`, and transcription takes `&mut self`.
-
 use std::ffi::{CStr, CString, c_char, c_int};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -37,12 +30,9 @@ pub struct Whisper {
     model: NonNull<EarshotWhisper>,
 }
 
-// The model is used from one thread at a time (`&mut self`), and whisper.cpp
-// doesn't tie a context to the thread that created it.
 unsafe impl Send for Whisper {}
 
 impl Whisper {
-    /// Loads a ggml Whisper model, on the GPU unless `use_gpu` is false.
     pub fn load(model: &Path, use_gpu: bool) -> Result<Self, WhisperError> {
         let library = library()?;
         let path = CString::new(model.as_os_str().as_bytes())
@@ -52,8 +42,6 @@ impl Whisper {
         Ok(Self { library, model })
     }
 
-    /// Transcribes up to 30 seconds of 16 kHz mono PCM as English, without
-    /// sound labels such as `[BLANK_AUDIO]`.
     pub fn transcribe(&mut self, pcm: &[f32]) -> Result<String, WhisperError> {
         if pcm.len() > MAX_SAMPLES {
             return Err(WhisperError::ClipTooLong { samples: pcm.len() });
@@ -91,8 +79,6 @@ impl Drop for Whisper {
     }
 }
 
-/// Opens the library once per process, from the app bundle's `Frameworks`
-/// folder, or in debug builds from the vendor folder.
 fn library() -> Result<Library, WhisperError> {
     static LIBRARY: OnceLock<Result<Library, String>> = OnceLock::new();
     LIBRARY
@@ -124,7 +110,6 @@ fn library() -> Result<Library, WhisperError> {
 
 fn library_candidates(exe: Option<&Path>) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
-    // Contents/MacOS/<binary> -> Contents/Frameworks/<library>
     if let Some(contents) = exe.and_then(Path::parent).and_then(Path::parent) {
         candidates.push(contents.join("Frameworks").join(whisper_sys::LIBRARY_FILE));
     }
@@ -143,8 +128,6 @@ fn last_error(library: &Library) -> String {
         .into_owned()
 }
 
-/// Whisper describes sounds it can't transcribe in brackets or parentheses,
-/// such as `[BLANK_AUDIO]` or `(clicking)`. They aren't speech, so they go.
 fn strip_sound_labels(text: &str) -> String {
     let mut kept = String::with_capacity(text.len());
     let mut closing: Option<char> = None;

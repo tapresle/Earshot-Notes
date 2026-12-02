@@ -1,14 +1,3 @@
-// System audio capture through a Core Audio process tap, and microphone permission.
-//
-// A global tap mixes the output of every process except this one. Taps can only
-// be read through an aggregate device, so the tap is attached to a private
-// aggregate device built on the default output device, and an IO proc reads it.
-//
-// Samples arrive at the aggregate device's rate, not the rate in the tap's
-// format. The device's rate can change while capturing (a Bluetooth headset
-// drops from 48 kHz to 16 or 24 kHz when its microphone opens), so a listener
-// tracks it and every buffer is reported with the rate it was captured at.
-
 #import "audio_tap.h"
 
 #import <AVFoundation/AVFoundation.h>
@@ -35,11 +24,9 @@ typedef struct {
     gc_audio_callback callback;
     void *context;
     uint32_t channels;
-    // Written by rate_listener and read by the IO block. Both run on `queue`,
-    // which is serial, so they never race.
     double sample_rate;
     AudioObjectPropertyListenerBlock rate_listener;
-    float *scratch;  // interleaving buffer for non-interleaved input
+    float *scratch;
     uint32_t scratch_frames;
 } gc_tap;
 
@@ -58,7 +45,6 @@ static void destroy(gc_tap *t) {
                                                t->rate_listener);
     }
     if (t->proc) AudioDeviceStop(t->aggregate, t->proc);
-    // Wait for any IO or rate block already queued so the callback never runs after stop.
     if (t->queue) dispatch_sync(t->queue, ^{});
     if (t->proc) AudioDeviceDestroyIOProcID(t->aggregate, t->proc);
     if (t->aggregate != kAudioObjectUnknown) AudioHardwareDestroyAggregateDevice(t->aggregate);
@@ -85,7 +71,6 @@ static NSArray<NSNumber *> *own_process(void) {
     UInt32 size = sizeof(process);
     OSStatus status = AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, sizeof(pid),
                                                  &pid, &size, &process);
-    // A process that has never produced audio has no object yet; nothing to exclude.
     if (status != noErr || process == kAudioObjectUnknown) return @[];
     return @[ @(process) ];
 }
@@ -128,8 +113,6 @@ void *gc_system_audio_start(gc_audio_callback callback, void *context, gc_audio_
         }
         t->channels = asbd.mChannelsPerFrame;
 
-        // The default output device is where calls play. The default system output
-        // device is only where alert sounds play, and can be a different device.
         AudioObjectID output = kAudioObjectUnknown;
         status = get_property(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultOutputDevice,
                               sizeof(output), &output);
@@ -170,7 +153,6 @@ void *gc_system_audio_start(gc_audio_callback callback, void *context, gc_audio_
             return NULL;
         }
 
-        // Fall back to the tap's rate only if the device won't report its own.
         Float64 device_rate = 0;
         if (get_property(t->aggregate, kAudioDevicePropertyNominalSampleRate, sizeof(device_rate),
                          &device_rate) != noErr ||
@@ -195,7 +177,6 @@ void *gc_system_audio_start(gc_audio_callback callback, void *context, gc_audio_
                                        captured->sample_rate);
                     return;
                 }
-                // Non-interleaved: one buffer per channel.
                 uint32_t frames = input->mBuffers[0].mDataByteSize / sizeof(float);
                 if (frames > captured->scratch_frames) {
                     free(captured->scratch);
@@ -288,16 +269,11 @@ void gc_output_device_unwatch(void *handle) {
     gc_watch *w = (gc_watch *)handle;
     AudioObjectRemovePropertyListenerBlock(kAudioObjectSystemObject, &kDefaultOutputAddress, w->queue,
                                            w->listener);
-    // Wait for a notification already queued so the callback never runs after this returns.
     dispatch_sync(w->queue, ^{});
     w->listener = nil;
     w->queue = nil;
     free(w);
 }
-
-// Which processes use microphone input. Core Audio keeps an object for every
-// process that uses audio; kAudioProcessPropertyIsRunningInput says whether it
-// is capturing now.
 
 static const AudioObjectPropertyAddress kProcessListAddress = {
     kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal,
@@ -322,7 +298,6 @@ static NSArray<NSNumber *> *process_objects(OSStatus *status) {
     return objects;
 }
 
-// The process's executable path, from the kernel, or nil once it has exited.
 static NSString *process_path(pid_t pid) {
     char path[PROC_PIDPATHINFO_MAXSIZE];
     int length = proc_pidpath(pid, path, sizeof(path));
@@ -330,11 +305,6 @@ static NSString *process_path(pid_t pid) {
     return [[NSString alloc] initWithBytes:path length:(NSUInteger)length encoding:NSUTF8StringEncoding];
 }
 
-// The app a process belongs to. Browsers and Electron apps capture audio in a
-// helper bundled inside the app and started directly, which Launch Services
-// doesn't know as an app. So the name comes from the executable's path: the
-// outermost .app in it, else the app Launch Services knows, else the
-// executable's own name.
 static NSString *app_name(pid_t pid) {
     NSString *path = process_path(pid);
     NSMutableArray<NSString *> *outer = [NSMutableArray array];
@@ -371,7 +341,6 @@ int32_t gc_mic_users(gc_mic_user *users, size_t max, char *error, size_t error_l
             AudioObjectID id = object.unsignedIntValue;
             UInt32 running = 0;
             UInt32 size = sizeof(running);
-            // A process can exit between listing and reading; skip it.
             if (AudioObjectGetPropertyData(id, &kRunningInputAddress, 0, NULL, &size, &running) !=
                     noErr ||
                 !running) {
@@ -407,15 +376,12 @@ int32_t gc_mic_users(gc_mic_user *users, size_t max, char *error, size_t error_l
 @property(nonatomic, strong) dispatch_queue_t queue;
 @property(nonatomic, copy) AudioObjectPropertyListenerBlock listListener;
 @property(nonatomic, copy) AudioObjectPropertyListenerBlock inputListener;
-// The process objects that have `inputListener` attached. Touched only on `queue`.
 @property(nonatomic, strong) NSMutableSet<NSNumber *> *watched;
 @end
 
 @implementation GCMicUsersWatch
 @end
 
-// Attaches the input listener to processes that appeared and detaches it from
-// ones that left. Runs on the watch's queue.
 static void follow_processes(GCMicUsersWatch *w) {
     OSStatus status = noErr;
     NSArray<NSNumber *> *objects = process_objects(&status);
@@ -423,7 +389,6 @@ static void follow_processes(GCMicUsersWatch *w) {
     NSSet<NSNumber *> *current = [NSSet setWithArray:objects];
     for (NSNumber *gone in [w.watched copy]) {
         if ([current containsObject:gone]) continue;
-        // The object may already be gone, which removes its listeners anyway.
         AudioObjectRemovePropertyListenerBlock(gone.unsignedIntValue, &kRunningInputAddress,
                                                w.queue, w.inputListener);
         [w.watched removeObject:gone];
@@ -475,13 +440,8 @@ void gc_mic_users_unwatch(void *handle) {
         }
         [w.watched removeAllObjects];
     });
-    // Wait for a notification already queued so the callback never runs after this returns.
     dispatch_sync(w.queue, ^{});
 }
-
-// Notifications. UNUserNotificationCenter aborts the process when it isn't an
-// app bundle, as in tests and unbundled development builds, so every call
-// checks first.
 
 static NSString *const kAskCategory = @"earshot.ask";
 static NSString *const kRecordAction = @"earshot.record";
@@ -497,7 +457,6 @@ void gc_notifications_on_answer(gc_notification_answer_callback callback) {
 @end
 
 @implementation GCNotificationPresenter
-// Shows notifications while Earshot Notes is the frontmost app too.
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
@@ -505,8 +464,6 @@ void gc_notifications_on_answer(gc_notification_answer_callback callback) {
     completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList);
 }
 
-// Passes Record and Not now on. Clicking the notification itself, or closing
-// it, answers nothing.
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
     didReceiveNotificationResponse:(UNNotificationResponse *)response
              withCompletionHandler:(void (^)(void))completionHandler {
@@ -554,9 +511,6 @@ void gc_notifications_request(void) {
                                           }];
 }
 
-// Hands a notification to macOS and waits up to 2 seconds for it to accept.
-// Returns 1 once accepted, 0 outside an app bundle, or -1 with macOS's reason
-// in `error`.
 static int32_t post(NSString *identifier, const char *title, const char *body,
                     NSString *category, char *error, size_t error_len) {
     UNUserNotificationCenter *center = notification_center();
@@ -698,9 +652,6 @@ int32_t gc_mic_request_access(void) {
     return granted ? 1 : 0;
 }
 
-// The private TCC framework has the only API that checks and requests system
-// audio recording permission. It's resolved at runtime so a future macOS that
-// changes it degrades to "unknown" instead of failing to launch.
 static CFStringRef const kAudioCaptureService = CFSTR("kTCCServiceAudioCapture");
 typedef long (*tcc_preflight_fn)(CFStringRef service, CFDictionaryRef options);
 typedef void (*tcc_request_fn)(CFStringRef service, CFDictionaryRef options, void (^callback)(BOOL granted));
@@ -718,9 +669,9 @@ int32_t gc_system_audio_authorization_status(void) {
     tcc_preflight_fn preflight = (tcc_preflight_fn)tcc_symbol("TCCAccessPreflight");
     if (!preflight) return -1;
     switch (preflight(kAudioCaptureService, NULL)) {
-        case 0: return 3;  // authorized
-        case 1: return 2;  // denied
-        default: return 0; // not determined
+        case 0: return 3;
+        case 1: return 2;
+        default: return 0;
     }
 }
 
@@ -763,7 +714,6 @@ int32_t gc_launched_as_login_item(void) {
 int32_t gc_set_app_icon(const uint8_t *image, size_t len) {
     NSImage *icon = [[NSImage alloc] initWithData:[NSData dataWithBytes:image length:len]];
     if (!icon) return 0;
-    // AppKit must be used on the main thread.
     dispatch_block_t apply = ^{ NSApplication.sharedApplication.applicationIconImage = icon; };
     if (NSThread.isMainThread) {
         apply();
@@ -773,14 +723,9 @@ int32_t gc_set_app_icon(const uint8_t *image, size_t len) {
     return 1;
 }
 
-// Showing the Dock icon finishes asynchronously, and hiding it again before
-// that settles makes macOS redraw the whole menu bar. A hide this soon after a
-// show waits until the interval has passed.
 static const NSTimeInterval kSettleAfterShow = 1.0;
 
-// The observer waiting for the app to become inactive, if a hide is pending.
 static id pending_hide;
-// Bumped by every show and hide, so a delayed hide that's been superseded does nothing.
 static NSUInteger dock_generation;
 static NSDate *last_show;
 

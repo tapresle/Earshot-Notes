@@ -71,7 +71,6 @@ describe("fitMemory", () => {
 
 describe("renderReport", () => {
   it("estimates the peak at the context limit and compares it with the budget", () => {
-    // 3 GB fixed, plus 200,000 bytes a token: 3 GB + 32,768 * 200,000 is about 9.1 GB.
     const runs = [
       run({ prompt_tokens: 2000, peak_resident_bytes: 3 * GB + 6096 * 200_000 }),
       run({ pad_minutes: 120, prompt_tokens: 20_000, peak_resident_bytes: 3 * GB + 24_096 * 200_000 }),

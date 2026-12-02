@@ -1,6 +1,3 @@
-//! Capture of everything the system plays (the other side of a call), through
-//! a Core Audio process tap on macOS.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
@@ -11,22 +8,13 @@ use macos_audio::{Format, OutputDeviceWatcher, Permission, SystemAudioTap};
 
 use super::{Buffer, Capture, CaptureError, CaptureFormat, ErrorSink};
 
-/// How long to let a device switch settle before rebuilding, so a burst of
-/// notifications (AirPods often send several) rebuilds once.
 const SETTLE: Duration = Duration::from_millis(300);
-/// The longest gap filled with silence after a rebuild. Longer outages, such as
-/// a rebuild that failed and succeeded on a later change, shift later times.
 const MAX_GAP: Duration = Duration::from_secs(10);
 
-/// Receives interleaved samples and the rate they were captured at, on a real-time thread.
 type OnSamples = Box<dyn FnMut(&[f32], u32) + Send>;
-/// Called on a background thread when the default output device changes. Must not block.
 type OnChange = Box<dyn Fn() + Send + Sync>;
 
-/// Starts a tap on the current default output device. A trait so tests can
-/// stand in for Core Audio.
 trait TapStarter: Send + 'static {
-    /// Starts a tap; dropping the returned value stops it.
     fn start(&mut self, on_samples: OnSamples) -> Result<(Box<dyn Send>, Format), String>;
 }
 
@@ -39,8 +27,6 @@ impl TapStarter for CoreAudioTaps {
     }
 }
 
-/// Starts watching for output device changes, calling the given function on
-/// each one. Dropping the returned value stops watching.
 type WatchStarter = Box<dyn FnOnce(OnChange) -> Result<Box<dyn Send>, String>>;
 
 fn watch_core_audio() -> WatchStarter {
@@ -50,7 +36,6 @@ fn watch_core_audio() -> WatchStarter {
 }
 
 pub struct SystemCapture {
-    // Dropped first, so no change arrives while the rest shuts down.
     watcher: Option<Box<dyn Send>>,
     changes: Option<SyncSender<()>>,
     follower: Option<JoinHandle<()>>,
@@ -62,8 +47,6 @@ impl Capture for SystemCapture {}
 impl Drop for SystemCapture {
     fn drop(&mut self) {
         drop(self.watcher.take());
-        // Ends the follower thread, which stops the tap and drops the callback,
-        // closing the sender.
         drop(self.changes.take());
         if let Some(follower) = self.follower.take()
             && follower.join().is_err()
@@ -79,10 +62,6 @@ impl Drop for SystemCapture {
     }
 }
 
-/// Starts capturing system audio, asking for permission first if needed (this
-/// blocks until the prompt is answered). When macOS won't report the
-/// permission, capture starts anyway; a denied permission then records silence.
-/// When the default output device changes, capture moves to the new device.
 pub fn start(
     frames: SyncSender<Buffer>,
     on_error: ErrorSink,
@@ -94,8 +73,6 @@ pub fn start(
     start_following(CoreAudioTaps, watch_core_audio(), frames, on_error)
 }
 
-/// Starts a tap through `taps`, and rebuilds it through `taps` whenever `watch`
-/// reports that the output device changed.
 fn start_following(
     taps: impl TapStarter,
     watch: WatchStarter,
@@ -115,10 +92,8 @@ fn start_following(
         format.tap_sample_rate
     );
 
-    // One pending signal is enough: a rebuild always uses the device current then.
     let (changes, changed) = sync_channel(1);
     let notify = changes.clone();
-    // Without the watcher, capture still works but stays on this device.
     let watcher = watch(Box::new(move || {
         let _ = notify.try_send(());
     }))
@@ -143,16 +118,13 @@ fn start_following(
     ))
 }
 
-/// Owns the running tap and replaces it when the output device changes.
 struct Follower {
     taps: Box<dyn TapStarter>,
     tap: Option<Box<dyn Send>>,
     frames: SyncSender<Buffer>,
     dropped: Arc<AtomicU64>,
     on_error: ErrorSink,
-    /// The interleaved layout the pipeline downmixes with, fixed by the first tap.
     channels: u16,
-    /// When the last buffer arrived, in nanoseconds after `epoch`.
     last_buffer: Arc<AtomicU64>,
     epoch: Instant,
 }
@@ -171,7 +143,6 @@ impl Follower {
         }
     }
 
-    /// Rebuilds the tap after each change until `changed` closes, then stops it.
     fn follow(mut self, changed: Receiver<()>) {
         while changed.recv().is_ok() {
             thread::sleep(SETTLE);
@@ -181,7 +152,6 @@ impl Follower {
     }
 
     fn device_changed(&mut self) {
-        // Stop the old tap first, so its last buffers can't interleave with the new one's.
         drop(self.tap.take());
         let last = self.epoch + Duration::from_nanos(self.last_buffer.load(Ordering::Relaxed));
         let result = self.start_tap(Some(last)).and_then(|format| {
@@ -203,7 +173,6 @@ impl Follower {
             ),
             Err(error) => {
                 log::error!("couldn't move system audio to the new output device: {error}");
-                // The UI capitalizes the message and adds the final period.
                 (self.on_error)(format!(
                     "system audio couldn't move to the new output device ({error}), so Meeting Participants stopped transcribing. Stop and start the recording to try again"
                 ));
@@ -211,9 +180,6 @@ impl Follower {
         }
     }
 
-    /// Starts a tap that sends to `frames`. After a rebuild, `gap_from` is when
-    /// the old tap's last buffer arrived: the new tap first sends silence for
-    /// the time since, up to `MAX_GAP`, so transcript times stay in step.
     fn start_tap(&mut self, gap_from: Option<Instant>) -> Result<Format, String> {
         let frames = self.frames.clone();
         let counter = self.dropped.clone();
@@ -250,14 +216,11 @@ impl Follower {
     }
 }
 
-/// Interleaved silence lasting `duration`.
 fn silence(duration: Duration, sample_rate: u32, channels: u16) -> Vec<f32> {
     let frames = (duration.as_secs_f64() * sample_rate as f64).round() as usize;
     vec![0.0; frames * channels as usize]
 }
 
-/// Decides whether to start capture from the permission status, asking first
-/// when it's undecided. An unknown status lets capture proceed.
 fn check_access(
     status: Option<Permission>,
     request: impl FnOnce() -> Option<bool>,
@@ -281,16 +244,12 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
 
     type Slot = Arc<Mutex<Option<OnSamples>>>;
-    /// What a fake start returns: the device's rate and channel count, or an error.
     type Start = Result<(u32, u16), String>;
 
-    /// Fake Core Audio: each start makes a tap whose callback the test drives.
     #[derive(Clone, Default)]
     struct FakeTaps {
-        /// One slot per tap started, holding its callback while the tap runs.
         taps: Arc<Mutex<Vec<Slot>>>,
         running: Arc<AtomicUsize>,
-        /// Results for upcoming starts, in order: a rate and channel count, or an error.
         script: Arc<Mutex<Vec<Start>>>,
     }
 
@@ -337,7 +296,6 @@ mod tests {
             self.taps.lock().unwrap().len()
         }
 
-        /// Delivers samples from the `index`th tap, as Core Audio would.
         fn deliver(&self, index: usize, samples: &[f32], rate: u32) {
             let slot = self.taps.lock().unwrap()[index].clone();
             let mut callback = slot.lock().unwrap();
@@ -357,15 +315,12 @@ mod tests {
         }
     }
 
-    /// A fake device watcher: `change` reports a device change, and `watching`
-    /// is 1 until the capture drops it.
     #[derive(Clone, Default)]
     struct FakeWatch {
         on_change: Arc<Mutex<Option<OnChange>>>,
         watching: Arc<AtomicUsize>,
     }
 
-    /// Like the real watcher, frees the change callback when dropped.
     struct WatchHandle(FakeWatch);
 
     impl Drop for WatchHandle {
@@ -424,7 +379,6 @@ mod tests {
         let (capture, received, issues) = follow(&taps, &watch);
         taps.deliver(0, &[0.5; 960], 48_000);
 
-        // AirPods connect: the system reports the change, often more than once.
         watch.change();
         watch.change();
         taps.wait_for_starts(2);
@@ -440,7 +394,6 @@ mod tests {
         let gap = received.recv().unwrap();
         assert_eq!(gap.sample_rate, 24_000);
         assert!(gap.samples.iter().all(|&s| s == 0.0));
-        // At least the settling time passed between the two taps' buffers.
         let gap_ms = gap.samples.len() as u64 / 2 * 1000 / 24_000;
         assert!(
             (SETTLE.as_millis() as u64..2_000).contains(&gap_ms),
@@ -547,7 +500,6 @@ mod tests {
             check_access(Some(Permission::NotDetermined), || Some(false)),
             Err(CaptureError::SystemAudioPermissionDenied)
         ));
-        // If macOS won't let the app ask, starting the tap shows the prompt instead.
         assert!(check_access(Some(Permission::NotDetermined), || None).is_ok());
     }
 

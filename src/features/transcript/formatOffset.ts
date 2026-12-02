@@ -1,4 +1,3 @@
-/** Formats a meeting offset as m:ss, or h:mm:ss from one hour on. */
 export function formatOffset(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
   const hours = Math.floor(totalSeconds / 3600);

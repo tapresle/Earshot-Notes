@@ -1,15 +1,12 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage, type SummaryInstructions } from "../../lib/api";
 
-/** Counts characters the way the Rust core does, so the count and the limit agree. */
 function characters(text: string): number {
   return [...text.trim()].length;
 }
 
-/** The instructions summaries follow: the built-in default, or your own text in its place. */
 export function SummariesSection() {
   const [instructions, setInstructions] = useState<SummaryInstructions | null>(null);
-  // The text in the editor; null shows the default read-only instead.
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
