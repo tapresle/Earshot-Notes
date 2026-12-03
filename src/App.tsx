@@ -13,6 +13,7 @@ import { DeleteMeetingDialog, type DeleteMeetingDialogHandle } from "./features/
 import { startRecording, type StartOutcome } from "./features/recording/startRecording";
 import { SettingsView } from "./features/settings/SettingsView";
 import { SetupChecklist } from "./features/setup/SetupChecklist";
+import { ModelDownloadsProvider } from "./features/models/modelDownloads";
 import { select, type Selection } from "./features/meetings/selection";
 import "./styles.css";
 
@@ -21,6 +22,14 @@ type View = "meetings" | "settings" | "setup";
 const SEARCH_DELAY_MS = 200;
 
 export default function App() {
+  return (
+    <ModelDownloadsProvider>
+      <AppShell />
+    </ModelDownloadsProvider>
+  );
+}
+
+function AppShell() {
   const [search, setSearch] = useState("");
   const query = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const { list, reload, loadMore, update: updateMeetings } = useMeetingList(query);
