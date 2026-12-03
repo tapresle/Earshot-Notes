@@ -2,6 +2,7 @@ use rusqlite::types::Value;
 use rusqlite::{OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
+use super::search::matches;
 use super::{Store, StoreError, now_ms};
 
 pub const DEFAULT_TITLE: &str = "Untitled meeting";
@@ -42,12 +43,39 @@ impl MeetingCursor {
     };
 }
 
-fn page_query(filter: &str) -> String {
-    format!(
+pub(super) enum MeetingFilter {
+    All,
+    MatchingEveryTerm(Vec<String>),
+}
+
+#[derive(Default)]
+struct Parameters(Vec<Value>);
+
+impl Parameters {
+    fn bind(&mut self, value: Value) -> String {
+        self.0.push(value);
+        format!("?{}", self.0.len())
+    }
+}
+
+fn page_query(filter: &MeetingFilter, after: MeetingCursor, fetch: i64) -> (String, Vec<Value>) {
+    let mut params = Parameters::default();
+    let created_at = params.bind(Value::Integer(after.created_at));
+    let id = params.bind(Value::Integer(after.id));
+    let filter: String = match filter {
+        MeetingFilter::All => String::new(),
+        MeetingFilter::MatchingEveryTerm(terms) => terms
+            .iter()
+            .map(|term| matches(&params.bind(Value::Text(term.clone()))))
+            .collect(),
+    };
+    let limit = params.bind(Value::Integer(fetch));
+    let sql = format!(
         "SELECT {MEETING_COLUMNS} FROM meetings m
-         WHERE (m.created_at, m.id) < (?1, ?2) {filter}
-         ORDER BY m.created_at DESC, m.id DESC LIMIT ?3"
-    )
+         WHERE (m.created_at, m.id) < ({created_at}, {id}) {filter}
+         ORDER BY m.created_at DESC, m.id DESC LIMIT {limit}"
+    );
+    (sql, params.0)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -122,29 +150,22 @@ impl Store {
         after: Option<MeetingCursor>,
         limit: u32,
     ) -> Result<MeetingPage, StoreError> {
-        self.page_of_meetings("", Vec::new(), after, limit)
+        self.page_of_meetings(&MeetingFilter::All, after, limit)
     }
 
     pub(super) fn page_of_meetings(
         &self,
-        filter: &str,
-        filter_params: Vec<Value>,
+        filter: &MeetingFilter,
         after: Option<MeetingCursor>,
         limit: u32,
     ) -> Result<MeetingPage, StoreError> {
         let limit = limit.clamp(1, MAX_PAGE_SIZE);
         let after = after.unwrap_or(MeetingCursor::START);
         let fetch = i64::from(limit) + 1;
-        let params = [
-            Value::Integer(after.created_at),
-            Value::Integer(after.id),
-            Value::Integer(fetch),
-        ]
-        .into_iter()
-        .chain(filter_params);
+        let (sql, params) = page_query(filter, after, fetch);
         let conn = self.conn();
         let meetings = conn
-            .prepare_cached(&page_query(filter))?
+            .prepare_cached(&sql)?
             .query_map(params_from_iter(params), meeting_from_row)?
             .collect::<Result<_, _>>()?;
         Ok(MeetingPage::from_rows(meetings, limit))
@@ -361,10 +382,15 @@ mod tests {
     fn seeks_pages_through_the_creation_index() {
         let store = store();
         let conn = store.conn();
+        let cursor = MeetingCursor {
+            created_at: 1,
+            id: 1,
+        };
+        let (sql, params) = page_query(&MeetingFilter::All, cursor, 1);
         let plan: Vec<String> = conn
-            .prepare(&format!("EXPLAIN QUERY PLAN {}", page_query("")))
+            .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
             .unwrap()
-            .query_map(params![1, 1, 1], |row| row.get(3))
+            .query_map(params_from_iter(params), |row| row.get(3))
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap();
