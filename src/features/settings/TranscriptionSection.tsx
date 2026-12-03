@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, type TranscriptionModels, type TranscriptionOption } from "../../lib/api";
+import { sentence } from "../../lib/sentence";
 import { ModelOrigin } from "../models/ModelOrigin";
 
 function megabytes(bytes: number): string {
   return `${Math.round(bytes / 1e6)} MB`;
-}
-
-function capitalized(message: string): string {
-  return `${message.charAt(0).toUpperCase()}${message.slice(1)}`;
 }
 
 export function TranscriptionSection({ recording }: { recording: boolean }) {
@@ -30,7 +27,7 @@ export function TranscriptionSection({ recording }: { recording: boolean }) {
       api.onTranscriptionDownloadProgress(({ modelId, ...download }) => update(modelId, (m) => ({ ...m, download }))),
       api.onTranscriptionDownloadDone(load),
       api.onTranscriptionDownloadFailed(({ message, cancelled }) => {
-        if (!cancelled) setError(`${capitalized(message)}.`);
+        if (!cancelled) setError(sentence(message));
         load();
       }),
     ];

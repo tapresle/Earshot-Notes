@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage, type AvailableModel, type ModelRecord } from "../../lib/api";
+import { sentence } from "../../lib/sentence";
 
 type ReadyListener = (model: ModelRecord) => void;
 
@@ -43,7 +44,7 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
         for (const listener of readyListeners.current) listener(model);
       }),
       api.onDownloadFailed(({ modelId, message, cancelled }) => {
-        if (!cancelled) setError(`${message.charAt(0).toUpperCase()}${message.slice(1)}.`);
+        if (!cancelled) setError(sentence(message));
         refresh();
         update(modelId, (m) => ({ ...m, download: null }));
       }),

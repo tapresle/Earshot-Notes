@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { api, errorMessage, type Source, type SourceProblem } from "../../lib/api";
+import { sentence } from "../../lib/sentence";
 import { CONSENT_NOTICE } from "./consent";
 import { startRecording, type StartOutcome } from "./startRecording";
 
@@ -15,10 +16,6 @@ const sourceName: Record<Source, string> = {
   me: "your microphone",
   them: "system audio",
 };
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 export function RecordingControls({
   meetingId,
@@ -118,7 +115,7 @@ export function RecordingControls({
       {isRecording &&
         problems.map((problem) => (
           <p key={problem.source} className="field-warning" role="alert">
-            {capitalize(problem.message)}.
+            {sentence(problem.message)}
           </p>
         ))}
       {error && (
