@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage, type SummaryInstructions } from "../../lib/api";
-
-function characters(text: string): number {
-  return [...text.trim()].length;
-}
+import { instructionLength } from "./instructionLength";
 
 export function SummariesSection() {
   const [instructions, setInstructions] = useState<SummaryInstructions | null>(null);
@@ -54,7 +51,7 @@ export function SummariesSection() {
     setDraft(null);
   }
 
-  const count = draft === null ? 0 : characters(draft);
+  const count = draft === null ? 0 : instructionLength(draft);
   const tooLong = instructions !== null && count > instructions.maxChars;
 
   return (

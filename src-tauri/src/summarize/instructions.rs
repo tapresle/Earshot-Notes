@@ -20,11 +20,15 @@ pub fn in_use(store: &Store) -> Result<String, StoreError> {
     Ok(custom(store)?.unwrap_or_else(|| DEFAULT_INSTRUCTIONS.to_owned()))
 }
 
+fn length(text: &str) -> usize {
+    text.trim().chars().count()
+}
+
 pub fn save(store: &Store, text: Option<&str>) -> Result<Option<String>, SaveError> {
     let text = text
         .map(str::trim)
         .filter(|text| !text.is_empty() && *text != DEFAULT_INSTRUCTIONS);
-    if text.is_some_and(|text| text.chars().count() > MAX_CHARS) {
+    if text.is_some_and(|text| length(text) > MAX_CHARS) {
         return Err(SaveError::TooLong);
     }
     store.set_setting(SUMMARY_INSTRUCTIONS, text)?;
@@ -109,5 +113,73 @@ mod tests {
         assert_eq!(MAX_CHARS, 6_000);
         assert_eq!(in_use(&store).unwrap(), "List decisions only.");
         assert_eq!(save(&store, Some(&at_limit)).unwrap(), Some(at_limit));
+    }
+
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Shared {
+        max_chars: usize,
+        lengths: Vec<Length>,
+        saves: Vec<Save>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Length {
+        text: String,
+        length: usize,
+    }
+
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Save {
+        text: Option<String>,
+        #[serde(default)]
+        repeat: Option<usize>,
+        #[serde(default)]
+        saved: Option<String>,
+        #[serde(default)]
+        too_long: bool,
+    }
+
+    fn shared() -> Shared {
+        serde_json::from_str(include_str!(
+            "../../tests/fixtures/shared/summary-instructions.json"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn allows_the_length_the_window_and_the_test_backend_allow() {
+        assert_eq!(shared().max_chars, MAX_CHARS);
+    }
+
+    #[test]
+    fn counts_length_the_way_the_window_does() {
+        for case in shared().lengths {
+            assert_eq!(length(&case.text), case.length, "{:?}", case.text);
+        }
+    }
+
+    #[test]
+    fn saves_the_way_the_test_backend_does() {
+        for case in shared().saves {
+            let store = Store::open_in_memory().unwrap();
+            let times = case.repeat.unwrap_or(1);
+            let text = case
+                .text
+                .map(|text| text.replace("{default}", DEFAULT_INSTRUCTIONS).repeat(times));
+
+            let result = save(&store, text.as_deref());
+
+            if case.too_long {
+                assert!(matches!(result, Err(SaveError::TooLong)), "{text:?}");
+            } else {
+                assert_eq!(
+                    result.unwrap(),
+                    case.saved.map(|saved| saved.repeat(times)),
+                    "{text:?}"
+                );
+            }
+        }
     }
 }
