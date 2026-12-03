@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { sentence } from "./sentence";
 
 export interface Meeting {
   id: number;
@@ -295,10 +296,6 @@ export function errorMessage(error: unknown): string {
     case "internal":
       return "The app couldn't read or write your meetings.";
   }
-}
-
-function sentence(message: string): string {
-  return `${message.charAt(0).toUpperCase()}${message.slice(1)}.`;
 }
 
 export const api = {
