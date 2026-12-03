@@ -20,7 +20,7 @@ These decisions were code comments until the codebase stopped using comments (se
 
     cargo run --release --example summary_eval -- \
       --model tests/models/Qwen3.5-4B-Q4_K_M.gguf \
-      [--sampling faithful|gemma4] [--context TOKENS] [--approach single|extract] \
+      [--sampling faithful|gemma4] [--context TOKENS] \
       [--noisy] [--pad MINUTES] [--terms "Name One, Name Two"] [--json] \
       tests/fixtures/meetings/*.json
 

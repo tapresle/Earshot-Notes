@@ -7,7 +7,7 @@
 
 The notes come from one model call over the transcript (`summary_messages`), or over its condensed parts when the meeting is too long (`combine_messages`). Twice, a gap in the notes has suggested adding a first pass that prepares material for the writer:
 
-- [#70](https://github.com/tapresle/Earshot-Notes/issues/70) tried **extract, then write.** The first pass lists the facts in the transcript, and the writer gets that list along with the transcript. This is the `--approach extract` option in `summary_eval`.
+- [#70](https://github.com/tapresle/Earshot-Notes/issues/70) tried **extract, then write.** The first pass lists the facts in the transcript, and the writer gets that list along with the transcript. `summary_eval` measured it with an `--approach extract` option, which [#229](https://github.com/tapresle/Earshot-Notes/issues/229) removed after this decision.
 - [#162](https://github.com/tapresle/Earshot-Notes/issues/162) tried **outline, then write.** The first pass plans the notes: the topics in order, the note-taker's points the meeting never discussed, the personal details, and the tasks. The writer gets that plan along with the same input. This was its named fallback after the prompt changes in [#164](https://github.com/tapresle/Earshot-Notes/pull/164).
 
 ## Decision

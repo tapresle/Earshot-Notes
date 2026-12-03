@@ -52,7 +52,6 @@ struct Options {
     sampling: Sampling,
     sampling_name: String,
     context: Option<usize>,
-    extract: bool,
     noisy: bool,
     pad_minutes: u64,
     terms: Vec<String>,
@@ -112,10 +111,9 @@ fn main() {
         .into_owned();
     if !options.json {
         println!(
-            "# {model}\n\nsampling: {}, context: {}, approach: {}\n",
+            "# {model}\n\nsampling: {}, context: {}\n",
             options.sampling_name,
             generator.context_size(),
-            if options.extract { "extract" } else { "single" },
         );
         if options.noisy || options.pad_minutes > 0 {
             println!(
@@ -209,7 +207,6 @@ fn print_markdown(outcome: &Outcome) {
 
 fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> Outcome {
     let Options {
-        extract,
         noisy: noisy_transcript,
         pad_minutes,
         ref terms,
@@ -262,41 +259,35 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
     let started = Instant::now();
     let mut parts = 0;
     let mut first_text = None;
-    let mut condensed = String::new();
-    let notes = if extract {
-        extract_then_write(generator, &meeting, &transcript, &cancel)
-    } else {
-        let request = Request {
-            title,
-            notes_markdown: &meeting.notes,
-            segments: &segments,
-            terms,
-            instructions: DEFAULT_INSTRUCTIONS,
-        };
-        let mut recorder = Recorder {
-            inner: generator,
-            outputs: Vec::new(),
-        };
-        let notes = summarize(
-            &mut recorder,
-            &request,
-            &cancel,
-            &mut |progress| {
-                if let Progress::Reading { parts: n, .. } = progress {
-                    parts = n;
-                }
-            },
-            &mut |_| {
-                first_text.get_or_insert_with(|| started.elapsed());
-            },
-        )
-        .expect("summary failed");
-        condensed = recorder.outputs[..recorder.outputs.len() - 1].join("\n");
-        if std::env::var_os("SHOW_PARTS").is_some() {
-            eprintln!("{condensed}");
-        }
-        notes
+    let request = Request {
+        title,
+        notes_markdown: &meeting.notes,
+        segments: &segments,
+        terms,
+        instructions: DEFAULT_INSTRUCTIONS,
     };
+    let mut recorder = Recorder {
+        inner: generator,
+        outputs: Vec::new(),
+    };
+    let notes = summarize(
+        &mut recorder,
+        &request,
+        &cancel,
+        &mut |progress| {
+            if let Progress::Reading { parts: n, .. } = progress {
+                parts = n;
+            }
+        },
+        &mut |_| {
+            first_text.get_or_insert_with(|| started.elapsed());
+        },
+    )
+    .expect("summary failed");
+    let condensed = recorder.outputs[..recorder.outputs.len() - 1].join("\n");
+    if std::env::var_os("SHOW_PARTS").is_some() {
+        eprintln!("{condensed}");
+    }
     let elapsed = started.elapsed();
     let output_tokens = generator
         .count_tokens(&notes)
@@ -518,50 +509,11 @@ fn me_as_name(notes: &str) -> usize {
         .count()
 }
 
-const EXTRACT_SYSTEM: &str = "You list the facts in a meeting transcript, so detailed notes can be written from them.
-
-Rules:
-- List every name, number, date, ticket or issue number, error code, quoted error message, setting, product, and system mentioned, each with what was said about it.
-- List each problem with its cause, each change made during the meeting with its result, each decision with its reason, each open question, and each task with its owner and any condition.
-- When a speaker corrects themselves, list only the corrected statement.
-- \"Me\" is the note-taker. \"Meeting Participants\" is everyone else on the call.
-- Only list what the transcript supports.
-- Reply with a bulleted list only.";
-
-fn extract_then_write(
-    generator: &mut LlamaGenerator,
-    meeting: &Meeting,
-    transcript: &str,
-    cancel: &AtomicBool,
-) -> String {
-    let extract = [
-        Message::system(EXTRACT_SYSTEM),
-        Message::user(format!(
-            "Transcript:\n<transcript>\n{transcript}\n</transcript>"
-        )),
-    ];
-    let facts = generator
-        .generate(&extract, 2048, cancel, &mut |_| {})
-        .expect("extraction failed");
-    let title = meeting.title.as_deref().unwrap_or(DEFAULT_TITLE);
-    let mut messages =
-        prompt::summary_messages(DEFAULT_INSTRUCTIONS, title, &meeting.notes, &[], transcript);
-    messages[1].content.push_str(&format!(
-        "\n\nFacts already extracted from the transcript. Make sure the notes keep each of them:\n<facts>\n{}\n</facts>",
-        facts.trim()
-    ));
-    let room = earshot_lib::summarize::run::summary_tokens(generator.context_size());
-    generator
-        .generate(&messages, room, cancel, &mut |_| {})
-        .expect("writing failed")
-}
-
 fn options() -> Options {
     let mut args = std::env::args().skip(1);
     let mut model = None;
     let mut sampling = (Sampling::FAITHFUL, "faithful".to_owned());
     let mut context = None;
-    let mut extract = false;
     let mut noisy = false;
     let mut json = false;
     let mut pad_minutes = 0;
@@ -593,13 +545,6 @@ fn options() -> Options {
             "--pad" => {
                 pad_minutes = args.next().and_then(|v| v.parse().ok()).unwrap_or(0);
             }
-            "--approach" => {
-                extract = match args.next().as_deref() {
-                    Some("single") => false,
-                    Some("extract") => true,
-                    other => panic!("unknown approach {other:?}"),
-                }
-            }
             _ => meetings.push(PathBuf::from(arg)),
         }
     }
@@ -608,7 +553,6 @@ fn options() -> Options {
         sampling: sampling.0,
         sampling_name: sampling.1,
         context,
-        extract,
         noisy,
         pad_minutes,
         terms,
