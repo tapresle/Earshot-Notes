@@ -165,9 +165,10 @@ mod tests {
         for case in shared().saves {
             let store = Store::open_in_memory().unwrap();
             let times = case.repeat.unwrap_or(1);
-            let text = case
-                .text
-                .map(|text| text.replace("{default}", DEFAULT_INSTRUCTIONS).repeat(times));
+            let text = case.text.map(|text| {
+                text.replace("{default}", DEFAULT_INSTRUCTIONS)
+                    .repeat(times)
+            });
 
             let result = save(&store, text.as_deref());
 
