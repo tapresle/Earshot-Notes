@@ -1,0 +1,25 @@
+{
+  "maxChars": 6000,
+  "lengths": [
+    { "text": "List decisions only.", "length": 20 },
+    { "text": "  List decisions only.\n", "length": 20 },
+    { "text": "Café ✓", "length": 6 },
+    { "text": "Ship 🚀", "length": 6 },
+    { "text": "é", "length": 2 },
+    { "text": "\u0085Notes\u0085", "length": 5 },
+    { "text": "　Notes ", "length": 5 },
+    { "text": "﻿Notes", "length": 6 },
+    { "text": " \t\n", "length": 0 }
+  ],
+  "saves": [
+    { "text": "  List decisions only.\n", "saved": "List decisions only." },
+    { "text": "\u0085List decisions only.﻿", "saved": "List decisions only.﻿" },
+    { "text": null, "saved": null },
+    { "text": "", "saved": null },
+    { "text": "   \n", "saved": null },
+    { "text": "{default}", "saved": null },
+    { "text": "\n{default}  \n", "saved": null },
+    { "text": "é", "repeat": 6000, "saved": "é" },
+    { "text": "x", "repeat": 6001, "tooLong": true }
+  ]
+}

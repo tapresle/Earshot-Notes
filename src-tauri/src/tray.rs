@@ -229,8 +229,14 @@ mod tests {
 
     #[test]
     fn sends_the_meeting_to_open_in_the_shape_the_window_reads() {
-        let payload = serde_json::to_value(MeetingOpen { meeting_id: 7 }).unwrap();
-        assert_eq!(payload, serde_json::json!({ "meetingId": 7 }));
+        let window: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/shared/meeting-open.json"))
+                .unwrap();
+        let meeting_id = window["meetingId"].as_i64().unwrap();
+
+        let payload = serde_json::to_value(MeetingOpen { meeting_id }).unwrap();
+
+        assert_eq!(payload, window);
     }
 
     #[test]

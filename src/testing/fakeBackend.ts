@@ -8,6 +8,8 @@ import type {
   UpdateCheck,
   VocabularyTerm,
 } from "../lib/api";
+import { trimWhiteSpace } from "../lib/text";
+import { instructionLength } from "../features/settings/instructionLength";
 
 type Args = Record<string, unknown>;
 
@@ -284,8 +286,8 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     },
     summary_instructions: () => instructions(),
     set_summary_instructions: ({ text }) => {
-      const trimmed = ((text as string | null) ?? "").trim();
-      if ([...trimmed].length > MAX_INSTRUCTION_CHARS) {
+      const trimmed = trimWhiteSpace((text as string | null) ?? "");
+      if (instructionLength(trimmed) > MAX_INSTRUCTION_CHARS) {
         throw { kind: "invalid", message: "summary instructions can be at most 6,000 characters" };
       }
       state.customInstructions = trimmed && trimmed !== FAKE_DEFAULT_INSTRUCTIONS ? trimmed : null;

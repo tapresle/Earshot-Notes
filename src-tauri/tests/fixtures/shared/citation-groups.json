@@ -1,0 +1,34 @@
+[
+  {
+    "text": "Launch moves to May 4 [S3]. Dana owns it [S3, N1][S7; S8].",
+    "groups": [["S3"], ["S3", "N1"], ["S7", "S8"]]
+  },
+  {
+    "text": "See [the doc] and [x] and [S] and [S1a] and [1] and [s2] and [[S4]] and [S5",
+    "groups": [["S4"]]
+  },
+  {
+    "text": "Spaced [ S1 , N2 ] and wide [S3,　N4] labels.",
+    "groups": [["S1", "N2"], ["S3", "N4"]]
+  },
+  {
+    "text": "Not spaces [﻿S1] or [S1​] or [S１].",
+    "groups": []
+  },
+  {
+    "text": "Empty [] and trailing [S1,] and doubled [S1,,N2] and run together [S1 N2].",
+    "groups": []
+  },
+  {
+    "text": "Nested [see [S1]] and closed later [S2 [N3].",
+    "groups": [["S1"], ["N3"]]
+  },
+  {
+    "text": "At the limit [S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S16, S17, S100].",
+    "groups": [["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S100"]]
+  },
+  {
+    "text": "Over the limit [S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S16, S17, S1000].",
+    "groups": []
+  }
+]

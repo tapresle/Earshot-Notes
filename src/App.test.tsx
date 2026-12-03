@@ -8,7 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { CONSENT_NOTICE } from "./features/recording/consent";
 import { showSegment } from "./features/transcript/showSegment";
-import type { MeetingDetail, TranscriptSegment } from "./lib/api";
+import type { MeetingDetail, MeetingOpen, TranscriptSegment } from "./lib/api";
+import chatQuestion from "../src-tauri/tests/fixtures/shared/chat-question.json";
+import speakerLabels from "../src-tauri/tests/fixtures/shared/speaker-labels.json";
+import meetingOpen from "../src-tauri/tests/fixtures/shared/meeting-open.json";
 import {
   chatExchange,
   createFakeBackend,
@@ -284,6 +287,20 @@ describe("App", () => {
       expect(await screen.findByLabelText("Meeting title")).toHaveValue("Design sync");
 
       stopFromMenuBar(2);
+
+      await waitFor(() => expect(screen.getByLabelText("Meeting title")).toHaveValue("Retro"));
+    });
+
+    it("reads the meeting to open from the payload the core sends", async () => {
+      const payload: MeetingOpen = meetingOpen;
+      fakeBackend([seedMeeting(1, "Design sync"), seedMeeting(payload.meetingId, "Retro")]);
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: /Design sync/ }));
+      expect(await screen.findByLabelText("Meeting title")).toHaveValue("Design sync");
+
+      emit("recording:changed", { meetingId: null });
+      emit("meeting:open", meetingOpen);
 
       await waitFor(() => expect(screen.getByLabelText("Meeting title")).toHaveValue("Retro"));
     });
@@ -767,7 +784,10 @@ describe("App", () => {
 
     const transcript = screen.getByRole("complementary", { name: "Transcript" });
     const items = await within(transcript).findAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual(["Me 0:03Let's lock the copy.", "Meeting Participants 1:05Agreed, ship it."]);
+    expect(items.map((item) => item.textContent)).toEqual([
+      `${speakerLabels.me} 0:03Let's lock the copy.`,
+      `${speakerLabels.them} 1:05Agreed, ship it.`,
+    ]);
   });
 
   it("adds live segments for the open meeting only", async () => {
@@ -1628,6 +1648,15 @@ describe("App", () => {
       );
       expect(screen.getByLabelText("Ask about this meeting")).toHaveValue("When?");
       expect(screen.getByLabelText("Ask about this meeting")).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("limits a question to the length the core accepts", async () => {
+      await openChat();
+
+      expect(screen.getByLabelText("Ask about this meeting")).toHaveAttribute(
+        "maxlength",
+        String(chatQuestion.maxChars),
+      );
     });
 
     it("adds a line with Shift-Return instead of asking", async () => {

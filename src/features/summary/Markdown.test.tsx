@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import citationGroups from "../../../src-tauri/tests/fixtures/shared/citation-groups.json";
 import { Markdown } from "./Markdown";
 
 function html(source: string): string {
@@ -64,6 +65,22 @@ describe("Markdown", () => {
     expect(out.container.firstElementChild!.innerHTML).toBe(
       "<ul><li>Friday <sup>S2+N1</sup> and <strong>May <sup>S3</sup></strong> [x] [S4]</li></ul>",
     );
+  });
+
+  it.each(citationGroups)("finds the citation groups the core finds in $text", ({ text, groups }) => {
+    const found: string[][] = [];
+
+    render(
+      <Markdown
+        source={text}
+        citation={(labels) => {
+          found.push(labels);
+          return null;
+        }}
+      />,
+    );
+
+    expect(found).toEqual(groups);
   });
 
   it("gives a citation a key of its own after the text before it", () => {

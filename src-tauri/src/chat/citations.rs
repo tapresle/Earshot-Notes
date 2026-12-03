@@ -94,6 +94,25 @@ mod tests {
         assert_eq!(cited_labels(text), ["S4"]);
     }
 
+    #[derive(serde::Deserialize)]
+    struct Shared {
+        text: String,
+        groups: Vec<Vec<String>>,
+    }
+
+    #[test]
+    fn finds_the_groups_the_window_renders() {
+        let cases: Vec<Shared> = serde_json::from_str(include_str!(
+            "../../tests/fixtures/shared/citation-groups.json"
+        ))
+        .unwrap();
+
+        for case in cases {
+            let found: Vec<Vec<&str>> = groups(&case.text).into_iter().map(|g| g.labels).collect();
+            assert_eq!(found, case.groups, "{:?}", case.text);
+        }
+    }
+
     #[test]
     fn ignores_an_unclosed_bracket_far_from_its_end() {
         let text = format!("[{} S1]", "word ".repeat(30));

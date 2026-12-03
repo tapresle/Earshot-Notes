@@ -5,6 +5,8 @@ pub mod call_detection;
 pub mod chat;
 pub mod chunker;
 pub mod commands;
+#[cfg(test)]
+mod deployment_target;
 pub mod export;
 pub mod llm;
 pub mod models;
