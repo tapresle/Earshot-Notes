@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
 import { api, errorMessage, type AvailableModel, type ModelRecord } from "../../lib/api";
 import { ModelOrigin } from "./ModelOrigin";
 import { useModelDownloads } from "./modelDownloads";
@@ -8,10 +8,20 @@ function gigabytes(bytes: number): string {
 }
 
 export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void }) {
-  const { models, loadError, error: downloadError, refresh, download, cancel, onReady: onDownloadReady } =
-    useModelDownloads();
+  const {
+    models,
+    loadError,
+    error: downloadError,
+    refresh,
+    download,
+    cancel,
+    onReady: onDownloadReady,
+    showView,
+  } = useModelDownloads();
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+
+  useLayoutEffect(showView, [showView]);
 
   useEffect(refresh, [refresh]);
 

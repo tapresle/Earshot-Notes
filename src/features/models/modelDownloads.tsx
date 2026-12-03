@@ -11,6 +11,7 @@ export interface ModelDownloads {
   download: (model: AvailableModel) => Promise<void>;
   cancel: () => void;
   onReady: (listener: ReadyListener) => () => void;
+  showView: () => () => void;
 }
 
 const ModelDownloadsContext = createContext<ModelDownloads | null>(null);
@@ -20,6 +21,7 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const readyListeners = useRef(new Set<ReadyListener>());
+  const shownViews = useRef(0);
 
   const refresh = useCallback(() => {
     api
@@ -80,9 +82,17 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const showView = useCallback(() => {
+    shownViews.current += 1;
+    return () => {
+      shownViews.current -= 1;
+      if (shownViews.current === 0) setError(null);
+    };
+  }, []);
+
   const value = useMemo(
-    () => ({ models, loadError, error, refresh, download, cancel, onReady }),
-    [models, loadError, error, refresh, download, cancel, onReady],
+    () => ({ models, loadError, error, refresh, download, cancel, onReady, showView }),
+    [models, loadError, error, refresh, download, cancel, onReady, showView],
   );
 
   return <ModelDownloadsContext.Provider value={value}>{children}</ModelDownloadsContext.Provider>;

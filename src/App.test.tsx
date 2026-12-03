@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -1690,6 +1691,62 @@ describe("App", () => {
       await user.click(screen.getByRole("tab", { name: "Summary" }));
       expect(await screen.findByText(/No summary yet/)).toBeInTheDocument();
       expect(document.querySelectorAll(".model-setup")).toHaveLength(0);
+    });
+
+    describe("a failed download", () => {
+      async function failDownload() {
+        const backend = fakeBackend([seedMeeting(1, "Sync"), seedMeeting(2, "Retro")]);
+        const user = userEvent.setup();
+        render(
+          <StrictMode>
+            <App />
+          </StrictMode>,
+        );
+        await user.click(await within(sidebar()).findByRole("button", { name: /Sync/ }));
+        await user.click(await screen.findByRole("tab", { name: "Summary" }));
+        await user.click(
+          within(await screen.findByRole("group", { name: "Qwen3.5 4B" })).getByRole("button", { name: "Download (2.7 GB)" }),
+        );
+        backend.state.downloading = false;
+        emit("model:download-failed", {
+          modelId: "qwen3.5-4b-q4_k_m",
+          message: "there isn't enough free disk space for this model",
+          cancelled: false,
+        });
+        expect(await screen.findByRole("alert")).toHaveTextContent("There isn't enough free disk space for this model.");
+        return user;
+      }
+
+      it("shows its error in both tabs of the meeting", async () => {
+        const user = await failDownload();
+
+        await user.click(screen.getByRole("tab", { name: "Chat" }));
+
+        expect(screen.getByRole("alert")).toHaveTextContent("There isn't enough free disk space for this model.");
+      });
+
+      it("clears its error after you open another meeting and come back", async () => {
+        const user = await failDownload();
+
+        await user.click(within(sidebar()).getByRole("button", { name: /Retro/ }));
+        await user.click(await screen.findByRole("tab", { name: "Summary" }));
+        expect(await screen.findByRole("group", { name: "Qwen3.5 4B" })).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+        await user.click(within(sidebar()).getByRole("button", { name: /Sync/ }));
+        await user.click(await screen.findByRole("tab", { name: "Summary" }));
+        expect(await screen.findByRole("group", { name: "Qwen3.5 4B" })).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      });
+
+      it("clears its error after you open Settings", async () => {
+        const user = await failDownload();
+
+        await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
+
+        expect(await screen.findByRole("group", { name: "Qwen3.5 4B" })).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      });
     });
   });
 
