@@ -149,14 +149,15 @@ fn fetch_into(
             return Err(DownloadError::Cancelled);
         }
         let chunk = match chunks.recv_timeout(CANCEL_POLL) {
-            Ok(chunk) => chunk.map_err(|e| DownloadError::Network(e.to_string()))?,
+            Ok(Ok(chunk)) => chunk,
+            Ok(Err(error)) if error.kind() == io::ErrorKind::TimedOut => {
+                return Err(stalled(stall_limit));
+            }
+            Ok(Err(error)) => return Err(DownloadError::Network(error.to_string())),
             Err(RecvTimeoutError::Timeout) => {
                 if last_data.elapsed() >= stall_limit {
                     file.flush()?;
-                    return Err(DownloadError::Network(format!(
-                        "the server sent nothing for {} seconds",
-                        stall_limit.as_secs()
-                    )));
+                    return Err(stalled(stall_limit));
                 }
                 continue;
             }
@@ -188,6 +189,13 @@ fn fetch_into(
     Ok(())
 }
 
+fn stalled(stall_limit: Duration) -> DownloadError {
+    DownloadError::Network(format!(
+        "the server sent nothing for {} seconds",
+        stall_limit.as_secs()
+    ))
+}
+
 fn read_in_background(mut body: Box<dyn Read + Send>) -> io::Result<Receiver<io::Result<Vec<u8>>>> {
     let (sender, receiver) = mpsc::sync_channel(4);
     std::thread::Builder::new()
@@ -213,16 +221,23 @@ pub struct HttpFetch {
     agent: ureq::Agent,
 }
 
-impl Default for HttpFetch {
-    fn default() -> Self {
+impl HttpFetch {
+    fn with_stall_limit(stall_limit: Duration) -> Self {
         let config = ureq::Agent::config_builder()
             .timeout_connect(Some(Duration::from_secs(20)))
             .timeout_recv_response(Some(Duration::from_secs(60)))
+            .timeout_per_read(Some(stall_limit))
             .http_status_as_error(false)
             .build();
         Self {
             agent: config.into(),
         }
+    }
+}
+
+impl Default for HttpFetch {
+    fn default() -> Self {
+        Self::with_stall_limit(STALL_LIMIT)
     }
 }
 
@@ -241,7 +256,23 @@ impl Fetch for HttpFetch {
         }
         Ok(Fetched {
             resumed: status == 206,
-            body: Box::new(response.into_body().into_reader()),
+            body: Box::new(HttpBody(response.into_body().into_reader())),
+        })
+    }
+}
+
+struct HttpBody(ureq::BodyReader<'static>);
+
+impl Read for HttpBody {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buf).map_err(|error| {
+            match error
+                .get_ref()
+                .and_then(|inner| inner.downcast_ref::<ureq::Error>())
+            {
+                Some(ureq::Error::Timeout(_)) => io::Error::new(io::ErrorKind::TimedOut, error),
+                _ => error,
+            }
         })
     }
 }
@@ -512,12 +543,47 @@ mod tests {
         assert!(store.list_models().unwrap().is_empty());
     }
 
-    struct LocalHttp(String);
+    struct LocalHttp {
+        url: String,
+        http: HttpFetch,
+    }
+
+    impl LocalHttp {
+        fn new(listener: &std::net::TcpListener, http: HttpFetch) -> Self {
+            Self {
+                url: format!("http://{}/test.gguf", listener.local_addr().unwrap()),
+                http,
+            }
+        }
+    }
 
     impl Fetch for LocalHttp {
         fn fetch(&self, _url: &str, offset: u64) -> io::Result<Fetched> {
-            HttpFetch::default().fetch(&self.0, offset)
+            self.http.fetch(&self.url, offset)
         }
+    }
+
+    fn send_part_of(
+        listener: std::net::TcpListener,
+        bytes: &[u8],
+        sent: usize,
+    ) -> std::net::TcpStream {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = Vec::new();
+        let mut byte = [0u8; 1];
+        while !request.ends_with(b"\r\n\r\n") {
+            stream.read_exact(&mut byte).unwrap();
+            request.push(byte[0]);
+        }
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n",
+            bytes.len()
+        )
+        .unwrap();
+        stream.write_all(&bytes[..sent]).unwrap();
+        stream.flush().unwrap();
+        stream
     }
 
     #[test]
@@ -529,29 +595,12 @@ mod tests {
         let part = partial_path(&dir.path().join("test.gguf"));
         let sent = 200_000;
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let fetch = LocalHttp(format!(
-            "http://{}/test.gguf",
-            listener.local_addr().unwrap()
-        ));
+        let fetch = LocalHttp::new(&listener, HttpFetch::default());
         let (release, released) = mpsc::channel::<()>();
         let server = std::thread::spawn({
             let bytes = bytes.clone();
             move || {
-                let (mut stream, _) = listener.accept().unwrap();
-                let mut request = Vec::new();
-                let mut byte = [0u8; 1];
-                while !request.ends_with(b"\r\n\r\n") {
-                    stream.read_exact(&mut byte).unwrap();
-                    request.push(byte[0]);
-                }
-                write!(
-                    stream,
-                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n",
-                    bytes.len()
-                )
-                .unwrap();
-                stream.write_all(&bytes[..sent]).unwrap();
-                stream.flush().unwrap();
+                let _stream = send_part_of(listener, &bytes, sent);
                 let _ = released.recv_timeout(Duration::from_secs(10));
             }
         });
@@ -645,6 +694,51 @@ mod tests {
         );
         assert!(took < Duration::from_secs(2), "giving up took {took:?}");
         assert_eq!(std::fs::metadata(&part).unwrap().len(), 300_000);
+    }
+
+    #[test]
+    fn a_stalled_http_download_fails_and_closes_its_connection() {
+        let bytes = data(1_000_000);
+        let model = model_for(&bytes);
+        let dir = tempfile::tempdir().unwrap();
+        let part = partial_path(&dir.path().join("test.gguf"));
+        let sent = 300_000;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let fetch = LocalHttp::new(
+            &listener,
+            HttpFetch::with_stall_limit(Duration::from_millis(500)),
+        );
+        let server = std::thread::spawn({
+            let bytes = bytes.clone();
+            move || {
+                let mut stream = send_part_of(listener, &bytes, sent);
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                stream.read(&mut [0u8; 1])
+            }
+        });
+
+        let result = fetch_into(
+            &model,
+            &part,
+            0,
+            &fetch,
+            &AtomicBool::new(false),
+            Duration::from_secs(10),
+            &mut |_| {},
+        );
+        let client_closed = server.join().unwrap();
+
+        assert!(
+            matches!(&result, Err(DownloadError::Network(message)) if message.contains("sent nothing")),
+            "{result:?}"
+        );
+        assert!(
+            matches!(client_closed, Ok(0)),
+            "the connection stayed open after the download gave up: {client_closed:?}"
+        );
+        assert_eq!(std::fs::metadata(&part).unwrap().len(), sent as u64);
     }
 
     #[test]
