@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api, errorMessage, type MeetingDetail } from "../../lib/api";
 import { ChatPanel } from "../chat/ChatPanel";
 import { useChat } from "../chat/useChat";
 import { Notepad, type NotepadHandle } from "../notepad/Notepad";
 import { ExportMeetingButton } from "../export/ExportBar";
 import { RecordingControls } from "../recording/RecordingControls";
+import type { StartOutcome } from "../recording/startRecording";
 import { SummarizeButton, SummaryPanel } from "../summary/SummaryPanel";
 import { useSummary } from "../summary/useSummary";
 
@@ -12,8 +14,8 @@ interface MeetingViewProps {
   meetingId: number;
   recordingMeetingId: number | null;
   onRecordingChange: (meetingId: number | null) => void;
-  autoStartRecording?: boolean;
-  onAutoStartRecording?: () => void;
+  recordingStart?: Promise<StartOutcome>;
+  onRecordingStartShown?: () => void;
   onRenamed: (id: number, title: string) => void;
   onDelete: (id: number, title: string) => void;
 }
@@ -24,8 +26,8 @@ export function MeetingView({
   meetingId,
   recordingMeetingId,
   onRecordingChange,
-  autoStartRecording,
-  onAutoStartRecording,
+  recordingStart,
+  onRecordingStartShown,
   onRenamed,
   onDelete,
 }: MeetingViewProps) {
@@ -69,8 +71,8 @@ export function MeetingView({
       meeting={state.meeting}
       recordingMeetingId={recordingMeetingId}
       onRecordingChange={onRecordingChange}
-      autoStartRecording={autoStartRecording}
-      onAutoStartRecording={onAutoStartRecording}
+      recordingStart={recordingStart}
+      onRecordingStartShown={onRecordingStartShown}
       onRenamed={onRenamed}
       onDelete={onDelete}
     />
@@ -83,8 +85,8 @@ function LoadedMeeting({
   meeting,
   recordingMeetingId,
   onRecordingChange,
-  autoStartRecording,
-  onAutoStartRecording,
+  recordingStart,
+  onRecordingStartShown,
   onRenamed,
   onDelete,
 }: Omit<MeetingViewProps, "meetingId"> & { meeting: MeetingDetail }) {
@@ -94,8 +96,8 @@ function LoadedMeeting({
   const notepad = useRef<NotepadHandle>(null);
 
   function showNotes(passage: string) {
-    setTab("notes");
-    requestAnimationFrame(() => notepad.current?.select(passage));
+    flushSync(() => setTab("notes"));
+    notepad.current?.select(passage);
   }
 
   const tabButton = (id: Tab, label: string) => (
@@ -152,8 +154,8 @@ function LoadedMeeting({
           meetingId={meeting.id}
           recordingMeetingId={recordingMeetingId}
           onRecordingChange={onRecordingChange}
-          autoStart={autoStartRecording}
-          onAutoStart={onAutoStartRecording}
+          start={recordingStart}
+          onStartShown={onRecordingStartShown}
         />
         <SummarizeButton
           state={summary}

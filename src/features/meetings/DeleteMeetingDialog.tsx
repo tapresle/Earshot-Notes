@@ -1,24 +1,34 @@
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useImperativeHandle, useRef, useState } from "react";
 import { api, errorMessage } from "../../lib/api";
+
+export interface DeleteMeetingDialogHandle {
+  open: () => void;
+}
 
 interface DeleteMeetingDialogProps {
   meetingId: number;
   title: string;
   onDeleted: (id: number) => void;
   onClose: () => void;
+  ref?: Ref<DeleteMeetingDialogHandle>;
 }
 
-export function DeleteMeetingDialog({ meetingId, title, onDeleted, onClose }: DeleteMeetingDialogProps) {
+export function DeleteMeetingDialog({ meetingId, title, onDeleted, onClose, ref }: DeleteMeetingDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    cancel.current?.focus();
-  }, []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      open() {
+        dialog.current?.showModal();
+        cancel.current?.focus();
+      },
+    }),
+    [],
+  );
 
   async function confirm() {
     setDeleting(true);
