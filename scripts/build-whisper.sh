@@ -52,8 +52,12 @@ mkdir -p "$(dirname "$OUT")"
 clang -c -std=c11 -O2 -Wall -Wextra -Werror -arch arm64 -mmacosx-version-min="$DEPLOYMENT_TARGET" \
   -I "$SRC/include" -I "$SRC/ggml/include" \
   -o "$BUILD/earshot_whisper.o" "$SHIM/earshot_whisper.c"
-printf '_earshot_whisper_load\n_earshot_whisper_transcribe\n_earshot_whisper_free\n_earshot_whisper_last_error\n' \
-  >"$BUILD/exports.txt"
+sed -n -e '/^[[:space:]]*\/\//d' -e 's/.*[^a-z_]\(earshot_whisper_[a-z_]*\)(.*/_\1/p' "$SHIM/earshot_whisper.h" \
+  | sort -u >"$BUILD/exports.txt"
+if [[ ! -s "$BUILD/exports.txt" ]]; then
+  echo "no earshot_whisper_* functions in $SHIM/earshot_whisper.h" >&2
+  exit 1
+fi
 clang++ -dynamiclib -arch arm64 -mmacosx-version-min="$DEPLOYMENT_TARGET" \
   -install_name @rpath/libearshot_whisper.dylib \
   -exported_symbols_list "$BUILD/exports.txt" -dead_strip \
