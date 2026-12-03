@@ -11,9 +11,14 @@ SHIM="$ROOT/src-tauri/crates/whisper-sys/native"
 WHISPER_REPO="https://github.com/ggml-org/whisper.cpp.git"
 WHISPER_TAG="v1.9.5"
 WHISPER_COMMIT="d1be6fde11ac6e0407606b4e42fe72d34add8037"
-DEPLOYMENT_TARGET="26.0"
+CARGO_CONFIG="$ROOT/src-tauri/.cargo/config.toml"
+DEPLOYMENT_TARGET="$(sed -n 's/^MACOSX_DEPLOYMENT_TARGET = "\([0-9.]*\)"$/\1/p' "$CARGO_CONFIG")"
+if [[ -z "$DEPLOYMENT_TARGET" ]]; then
+  echo "no MACOSX_DEPLOYMENT_TARGET in $CARGO_CONFIG" >&2
+  exit 1
+fi
 
-stamp="$(cat "$0" "$SHIM/earshot_whisper.h" "$SHIM/earshot_whisper.c" | shasum -a 256 | cut -d' ' -f1)"
+stamp="$(cat "$0" "$CARGO_CONFIG" "$SHIM/earshot_whisper.h" "$SHIM/earshot_whisper.c" | shasum -a 256 | cut -d' ' -f1)"
 if [[ -f "$OUT" && -f "$OUT.stamp" && "$(cat "$OUT.stamp")" == "$stamp" ]]; then
   echo "ok       $OUT"
   exit 0

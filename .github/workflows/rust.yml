@@ -55,7 +55,7 @@ jobs:
             src-tauri/vendor/whisper/macos-arm64
             src-tauri/resources/models/whistle.cact
             src-tauri/tests/models
-          key: native-${{ hashFiles('scripts/fetch-native.sh', 'scripts/build-whisper.sh', 'src-tauri/crates/whisper-sys/native/**') }}
+          key: native-${{ hashFiles('scripts/fetch-native.sh', 'scripts/build-whisper.sh', 'src-tauri/.cargo/config.toml', 'src-tauri/crates/whisper-sys/native/**') }}
       - name: Fetch native engines and models, and build whisper.cpp
         run: ../scripts/fetch-native.sh
       - name: Cache cargo registry and build
