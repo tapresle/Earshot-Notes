@@ -36,6 +36,10 @@ function fakeBackend(seed: MeetingDetail[] = [], segments: TranscriptSegment[] =
   return backend;
 }
 
+async function settleBackendCalls() {
+  await act(() => Promise.allSettled(vi.mocked(invoke).mock.results.map((result) => result.value)));
+}
+
 function sidebar() {
   return screen.getByRole("navigation", { name: "Meetings" });
 }
@@ -309,7 +313,7 @@ describe("App", () => {
       expect(within(sidebar()).getByText("2 meetings selected")).toBeInTheDocument();
 
       stopFromMenuBar(1);
-      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      await settleBackendCalls();
 
       expect(within(sidebar()).getByText("2 meetings selected")).toBeInTheDocument();
       expect(screen.getByLabelText("Meeting title")).toHaveValue("One");
