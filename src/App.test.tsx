@@ -10,6 +10,7 @@ import { CONSENT_NOTICE } from "./features/recording/consent";
 import { showSegment } from "./features/transcript/showSegment";
 import type { MeetingDetail, TranscriptSegment } from "./lib/api";
 import chatQuestion from "../src-tauri/tests/fixtures/shared/chat-question.json";
+import speakerLabels from "../src-tauri/tests/fixtures/shared/speaker-labels.json";
 import {
   chatExchange,
   createFakeBackend,
@@ -768,7 +769,10 @@ describe("App", () => {
 
     const transcript = screen.getByRole("complementary", { name: "Transcript" });
     const items = await within(transcript).findAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual(["Me 0:03Let's lock the copy.", "Meeting Participants 1:05Agreed, ship it."]);
+    expect(items.map((item) => item.textContent)).toEqual([
+      `${speakerLabels.me} 0:03Let's lock the copy.`,
+      `${speakerLabels.them} 1:05Agreed, ship it.`,
+    ]);
   });
 
   it("adds live segments for the open meeting only", async () => {

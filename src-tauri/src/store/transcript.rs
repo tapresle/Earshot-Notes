@@ -168,6 +168,24 @@ pub(super) fn insert_segment(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn labels_speakers_the_way_the_window_does() {
+        let window: BTreeMap<String, String> = serde_json::from_str(include_str!(
+            "../../tests/fixtures/shared/speaker-labels.json"
+        ))
+        .unwrap();
+        let core: BTreeMap<String, String> = [Source::Me, Source::Them]
+            .into_iter()
+            .map(|source| {
+                let name = serde_json::to_value(source).unwrap();
+                (name.as_str().unwrap().to_owned(), source.label().to_owned())
+            })
+            .collect();
+
+        assert_eq!(core, window);
+    }
 
     fn segment(meeting_id: i64, source: Source, start_ms: i64, text: &str) -> NewSegment {
         NewSegment {
