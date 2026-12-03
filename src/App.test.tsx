@@ -9,6 +9,7 @@ import App from "./App";
 import { CONSENT_NOTICE } from "./features/recording/consent";
 import { showSegment } from "./features/transcript/showSegment";
 import type { MeetingDetail, TranscriptSegment } from "./lib/api";
+import chatQuestion from "../src-tauri/tests/fixtures/shared/chat-question.json";
 import {
   chatExchange,
   createFakeBackend,
@@ -1628,6 +1629,15 @@ describe("App", () => {
       );
       expect(screen.getByLabelText("Ask about this meeting")).toHaveValue("When?");
       expect(screen.getByLabelText("Ask about this meeting")).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("limits a question to the length the core accepts", async () => {
+      await openChat();
+
+      expect(screen.getByLabelText("Ask about this meeting")).toHaveAttribute(
+        "maxlength",
+        String(chatQuestion.maxChars),
+      );
     });
 
     it("adds a line with Shift-Return instead of asking", async () => {
