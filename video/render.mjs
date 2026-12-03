@@ -3,15 +3,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { DURATION, FPS } from "./timing.mjs";
+import { DURATION, FPS, bar } from "./timing.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "..");
 const PORT = 1431;
 
-const BEAT = 60 / 128, T0 = 0.438;
-const bar = (k) => T0 + k * 4 * BEAT;
-const MEETING = 18;
 const REC_START = 16.1;
 
 async function startVite() {
@@ -54,6 +51,15 @@ export async function render(out, stillTimes = null) {
     const emit = (event, payload) =>
       app.evaluate(([e, p]) => window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: e, payload: p }), [event, payload]);
     const invoke = (cmd, args) => app.evaluate(([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a), [cmd, args]);
+    const recordingMeeting = async () => {
+      for (let i = 0; i < 50; i++) {
+        const id = await invoke("active_recording");
+        if (id !== null) return id;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error("The new meeting didn't start recording, so the renderer can't send it events.");
+    };
+    let meetingId = null;
     const rectOf = (loc) => loc.evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
     const stage = (fn, arg) => page.evaluate(fn, arg);
     let cursor = { x: 640, y: 520 };
@@ -94,7 +100,7 @@ export async function render(out, stillTimes = null) {
       let sent = 0;
       during(t0, t1, async (p) => {
         const n = Math.round(tokens.length * p);
-        if (n > sent) { await emit(event, { meetingId: MEETING, text: tokens.slice(sent, n).join("") }); sent = n; }
+        if (n > sent) { await emit(event, { meetingId, text: tokens.slice(sent, n).join("") }); sent = n; }
       });
     }
     const focusEl = (l) => l.evaluate((el) => { window.focus(); el.focus(); });
@@ -121,7 +127,10 @@ export async function render(out, stillTimes = null) {
 
     at(bar(6) + 1.2, () => stage((k) => window.stage.cursor.push(k), { t: bar(6) + 1.2, x: 640, y: 520 }));
     move(15.45, 0.55, btn("New meeting"));
-    click(16.05, btn("New meeting"));
+    click(16.05, btn("New meeting"), async (l) => {
+      await l.evaluate((el) => el.click());
+      meetingId = await recordingMeeting();
+    });
     move(16.45, 0.45, title, 0.25, 0.5);
     click(16.95, title, (l) => l.evaluate((el) => { window.focus(); el.focus(); el.select(); }));
     type(17.05, 17.55, title, "Customer call");
@@ -148,11 +157,11 @@ export async function render(out, stillTimes = null) {
       let shown = 0;
       during(t0, t1, async (p) => {
         const n = Math.max(1, Math.min(words.length - 1, Math.floor(words.length * p)));
-        if (n !== shown) { shown = n; await emit("transcript:preview", { meetingId: MEETING, source, startMs, text: words.slice(0, n).join(" ") }); }
+        if (n !== shown) { shown = n; await emit("transcript:preview", { meetingId, source, startMs, text: words.slice(0, n).join(" ") }); }
       });
       at(t1 + 0.1, async () => {
-        await emit("transcript:preview", { meetingId: MEETING, source, startMs, text: "" });
-        await emit("transcript:segment", { id, meetingId: MEETING, source, startMs, endMs: startMs + 1500, text, language: "en" });
+        await emit("transcript:preview", { meetingId, source, startMs, text: "" });
+        await emit("transcript:segment", { id, meetingId, source, startMs, endMs: startMs + 1500, text, language: "en" });
       });
     });
     at(17.5, () => stage((t) => { window.stage.talk = t; }, talk));
@@ -163,10 +172,10 @@ export async function render(out, stillTimes = null) {
 
     move(30.0, 0.5, btn("Stop recording"));
     click(30.6, btn("Stop recording"));
-    at(31.0, () => emit("summary:progress", { meetingId: MEETING, stage: "loading" }));
+    at(31.0, () => emit("summary:progress", { meetingId, stage: "loading" }));
     move(31.1, 0.6, tab("Summary"), 0.5, 4);
-    at(31.9, () => emit("summary:progress", { meetingId: MEETING, stage: "reading", part: 1, parts: 1 }));
-    at(32.6, () => emit("summary:progress", { meetingId: MEETING, stage: "writing" }));
+    at(31.9, () => emit("summary:progress", { meetingId, stage: "reading", part: 1, parts: 1 }));
+    at(32.6, () => emit("summary:progress", { meetingId, stage: "writing" }));
     const SUMMARY = `## Import flow
 
   - The customer has three years of call transcripts, mostly in Markdown.
@@ -184,9 +193,9 @@ export async function render(out, stillTimes = null) {
     at(36.45, async () => {
       sfx.push({ t: 36.45, name: "chime" });
       await emit("summary:done", {
-        meetingId: MEETING,
+        meetingId,
         title: "Transcript import kickoff",
-        summary: { id: 90, meetingId: MEETING, uptoMs: 12_000, isFinal: true, bodyMarkdown: SUMMARY, modelId: "qwen3.5-4b-q4_k_m", createdAt: Date.now() },
+        summary: { id: 90, meetingId, uptoMs: 12_000, isFinal: true, bodyMarkdown: SUMMARY, modelId: "qwen3.5-4b-q4_k_m", createdAt: Date.now() },
       });
       const item = app.getByRole("navigation", { name: "Meetings" }).getByRole("button", { name: /Transcript import kickoff/ });
       await item.waitFor({ timeout: 2000 }).catch(() => {});
@@ -204,15 +213,15 @@ export async function render(out, stillTimes = null) {
       sfx.push({ t: 40.45, name: "click" });
       await chatBox().evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     });
-    at(40.5, () => emit("chat:progress", { meetingId: MEETING, stage: "loading" }));
-    at(40.95, () => emit("chat:progress", { meetingId: MEETING, stage: "writing" }));
+    at(40.5, () => emit("chat:progress", { meetingId, stage: "loading" }));
+    at(40.95, () => emit("chat:progress", { meetingId, stage: "writing" }));
     const ANSWER = "Friday. You offered to have a prototype ready by Friday [S1], and Ted will test it the week after [S2].";
     stream(41.0, 42.5, "chat:text", ANSWER);
     at(42.65, async () => {
       sfx.push({ t: 42.65, name: "chime" });
-      const base = { meetingId: MEETING, createdAt: Date.now() };
+      const base = { meetingId, createdAt: Date.now() };
       await emit("chat:done", {
-        meetingId: MEETING,
+        meetingId,
         question: { ...base, id: 900, role: "user", bodyMarkdown: QUESTION, sources: [], modelId: null },
         answer: {
           ...base, id: 901, role: "assistant", bodyMarkdown: ANSWER, modelId: "qwen3.5-4b-q4_k_m",
