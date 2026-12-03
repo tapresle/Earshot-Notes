@@ -457,12 +457,31 @@ impl CallWatch {
     }
 }
 
-pub fn watch(app: &AppHandle) -> Result<Box<dyn Send>, String> {
-    struct Watching {
-        _watcher: MicUsersWatcher,
-        _answers: NotificationAnswers,
-        _runner: Runner,
+struct Watching<R, W, A> {
+    runner: Option<R>,
+    watcher: Option<W>,
+    answers: Option<A>,
+}
+
+impl<R, W, A> Watching<R, W, A> {
+    fn new(runner: R, watcher: W, answers: A) -> Self {
+        Self {
+            runner: Some(runner),
+            watcher: Some(watcher),
+            answers: Some(answers),
+        }
     }
+}
+
+impl<R, W, A> Drop for Watching<R, W, A> {
+    fn drop(&mut self) {
+        drop(self.watcher.take());
+        drop(self.answers.take());
+        drop(self.runner.take());
+    }
+}
+
+pub fn watch(app: &AppHandle) -> Result<Box<dyn Send>, String> {
     let detector = Detector::new(std::process::id() as i32, app.config().identifier.clone());
     let started = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -477,11 +496,7 @@ pub fn watch(app: &AppHandle) -> Result<Box<dyn Send>, String> {
     let watcher = MicUsersWatcher::start(runner.on_change())?;
     let answers = NotificationAnswers::start(runner.on_answer());
     macos_audio::request_notifications();
-    Ok(Box::new(Watching {
-        _watcher: watcher,
-        _answers: answers,
-        _runner: runner,
-    }))
+    Ok(Box::new(Watching::new(runner, watcher, answers)))
 }
 
 struct AppCalls(AppHandle);
@@ -781,6 +796,28 @@ mod tests {
             })
             .unwrap();
         assert!(started.load(Ordering::SeqCst));
+    }
+
+    struct Part(&'static str, Arc<Mutex<Vec<&'static str>>>);
+
+    impl Drop for Part {
+        fn drop(&mut self) {
+            self.1.lock().unwrap().push(self.0);
+        }
+    }
+
+    #[test]
+    fn watching_stops_the_watcher_and_answers_before_the_runner_they_signal() {
+        let stopped = Arc::new(Mutex::new(Vec::new()));
+        let part = |name| Part(name, Arc::clone(&stopped));
+
+        drop(Watching::new(
+            part("runner"),
+            part("watcher"),
+            part("answers"),
+        ));
+
+        assert_eq!(*stopped.lock().unwrap(), ["watcher", "answers", "runner"]);
     }
 
     #[derive(Clone, Default)]
