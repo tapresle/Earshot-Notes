@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { trimWhiteSpace } from "../../lib/text";
 
 export type RenderCitation = (labels: string[]) => ReactNode;
 
@@ -104,7 +105,21 @@ function renderBlock(block: Block, key: number, citation?: RenderCitation): Reac
 
 const ESCAPABLE = /[!-/:-@[-`{-~]/;
 
-const CITATION = /^\[([SN]\d+(?:\s*[,;]\s*[SN]\d+)*)\]/;
+const MAX_CITATION_BYTES = 80;
+
+const CITATION_LABEL = /^[SN][0-9]+$/;
+
+const utf8 = new TextEncoder();
+
+function citationAt(rest: string): { labels: string[]; length: number } | null {
+  if (rest[0] !== "[") return null;
+  const end = rest.indexOf("]");
+  if (end < 0) return null;
+  const inside = rest.slice(1, end);
+  if (inside.includes("[") || utf8.encode(inside).length > MAX_CITATION_BYTES) return null;
+  const labels = inside.split(/[,;]/).map(trimWhiteSpace);
+  return labels.every((label) => CITATION_LABEL.test(label)) ? { labels, length: end + 1 } : null;
+}
 
 function inline(text: string, citation?: RenderCitation): ReactNode {
   const nodes: ReactNode[] = [];
@@ -128,16 +143,16 @@ function inline(text: string, citation?: RenderCitation): ReactNode {
       i += code[0].length;
       continue;
     }
-    const cited = citation && CITATION.exec(rest);
+    const cited = citation && citationAt(rest);
     if (cited) {
-      const rendered = citation(cited[1].split(/[,;]/).map((label) => label.trim()));
+      const rendered = citation(cited.labels);
       if (rendered == null) {
         plain = plain.trimEnd();
       } else {
         flush();
         nodes.push(<Fragment key={nodes.length}>{rendered}</Fragment>);
       }
-      i += cited[0].length;
+      i += cited.length;
       continue;
     }
     const bold = /^\*\*((?:\\.|[^*\\])+)\*\*/.exec(rest);
