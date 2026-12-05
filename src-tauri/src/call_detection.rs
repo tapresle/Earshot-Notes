@@ -512,7 +512,13 @@ pub trait Watch: Send {
 }
 
 #[derive(Default)]
-pub struct CallWatch(Mutex<Option<Box<dyn Watch>>>);
+pub struct CallWatch(Mutex<Watched>);
+
+#[derive(Default)]
+struct Watched {
+    running: Option<Box<dyn Watch>>,
+    stopped: bool,
+}
 
 impl CallWatch {
     pub fn set(
@@ -520,21 +526,23 @@ impl CallWatch {
         on: impl FnOnce() -> bool,
         start: impl FnOnce() -> Result<Box<dyn Watch>, String>,
     ) -> Result<(), String> {
-        let mut running = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        let on = on();
-        if let (true, Some(watch)) = (on, running.as_ref()) {
+        let mut watched = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let on = !watched.stopped && on();
+        if let (true, Some(watch)) = (on, watched.running.as_ref()) {
             watch.recheck();
         }
-        match (on, running.is_some()) {
-            (true, false) => *running = Some(start()?),
-            (false, true) => drop(running.take()),
+        match (on, watched.running.is_some()) {
+            (true, false) => watched.running = Some(start()?),
+            (false, true) => drop(watched.running.take()),
             _ => {}
         }
         Ok(())
     }
 
     pub fn stop(&self) {
-        let _ = self.set(|| false, || Err(String::new()));
+        let mut watched = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        watched.stopped = true;
+        drop(watched.running.take());
     }
 }
 
@@ -939,6 +947,34 @@ mod tests {
 
         watch.set(|| false, start).unwrap();
         assert!(stopped.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn the_call_watch_never_starts_again_once_stopped_for_quitting() {
+        let watch = CallWatch::default();
+        let stopped = Arc::new(AtomicBool::new(false));
+        let start = || {
+            Ok(Box::new(FakeWatch {
+                stopped: Arc::clone(&stopped),
+                rechecks: Arc::new(AtomicUsize::new(0)),
+            }) as Box<dyn Watch>)
+        };
+        watch.set(|| true, start).unwrap();
+
+        watch.stop();
+        assert!(stopped.load(Ordering::SeqCst));
+
+        let started = AtomicBool::new(false);
+        watch
+            .set(
+                || true,
+                || {
+                    started.store(true, Ordering::SeqCst);
+                    Ok(Box::new(()) as Box<dyn Watch>)
+                },
+            )
+            .unwrap();
+        assert!(!started.load(Ordering::SeqCst));
     }
 
     #[test]

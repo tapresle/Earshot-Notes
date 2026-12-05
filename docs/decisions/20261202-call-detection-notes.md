@@ -24,7 +24,8 @@ These decisions were code comments until the codebase stopped using comments (se
 - `pub fn new(detector: Detector, ids: impl Into<String>) -> Self`: Questions are identified as `{ids}-1`, `{ids}-2`, and so on. Pass an `ids` prefix that no earlier watch used, so a question never reuses the identifier of one macOS still shows or remembers.
 - `loop`: Answers need no fresh list, so wait on until a change or a deadline.
 - `for signal in signals.try_iter()`: One fresh list covers every change already waiting.
-- `(false, true) => drop(running.take()),`: Stopping joins the runner, which may be stopping a recording.
+- `(false, true) => drop(watched.running.take()),`: Stopping joins the runner, which may be stopping a recording.
+- `let on = !watched.stopped && on();`: Once quitting stops the watch, a `sync` that a recording's start or stop queued earlier can't start it again.
 - `let started = std::time::SystemTime::now()`: Unique across launches and watches, so macOS never sees an identifier twice.
 - `if let Some(meeting_id) = self.0.state::<Arc<Recorder>>().active_meeting()`: Checked first so a call during a recording doesn't create and delete a meeting.
 - `recording::record_new_meeting(&self.0, "")`: Untitled, like a meeting started from the menu bar, so summarizing names it.
