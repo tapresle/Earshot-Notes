@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import shared from "../../src-tauri/tests/fixtures/shared/sentence.json";
 import { sentence } from "./sentence";
 
 describe("sentence", () => {
@@ -10,11 +11,15 @@ describe("sentence", () => {
     expect(sentence("couldn't reach GitHub: dns lookup failed")).toBe("Couldn't reach GitHub: dns lookup failed.");
   });
 
-  it("adds a period even when the fragment already ends in punctuation", () => {
-    expect(sentence("is the microphone connected?")).toBe("Is the microphone connected?.");
+  it("adds no second period when the fragment already ends in one", () => {
+    expect(sentence("the model file is missing.")).toBe("The model file is missing.");
   });
 
   it("turns an empty fragment into a period", () => {
     expect(sentence("")).toBe(".");
+  });
+
+  it.each(shared)("writes '$fragment' the same as the menu bar", ({ fragment, sentence: expected }) => {
+    expect(sentence(fragment)).toBe(expected);
   });
 });
