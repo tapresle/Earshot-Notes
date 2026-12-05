@@ -2290,6 +2290,23 @@ describe("App", () => {
       await waitFor(() => expect(backend.state.recordCalls).toBe(false));
     });
 
+    it("stops a recording when its call ends by default, with recording calls off", async () => {
+      const backend = fakeBackend();
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      const stop = await screen.findByRole("checkbox", { name: "Stop recording when a call ends" });
+
+      expect(stop).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "Record calls automatically" })).not.toBeChecked();
+      await user.click(stop);
+      await waitFor(() => expect(backend.state.stopWhenCallEnds).toBe(false));
+      expect(stop).not.toBeChecked();
+      await user.click(stop);
+      await waitFor(() => expect(backend.state.stopWhenCallEnds).toBe(true));
+      expect(backend.state.recordCalls).toBe(false);
+    });
+
     it("explains why calls can't be watched and leaves the switch off", async () => {
       const backend = fakeBackend();
       const user = userEvent.setup();
