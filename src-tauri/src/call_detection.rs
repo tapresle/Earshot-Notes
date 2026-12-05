@@ -1483,6 +1483,34 @@ mod tests {
     }
 
     #[test]
+    fn while_recording_calls_a_call_during_your_recording_follows_it_instead_of_asking() {
+        let mut script = Script::asking();
+        script.calls.record_yours(Some(9));
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        assert!(script.calls.events().is_empty());
+        script.at(30.0, &[]);
+        script.at(35.0, &[]);
+        assert_eq!(script.calls.events(), ["stop 9", "ended Zoom"]);
+    }
+
+    #[test]
+    fn with_the_setting_off_a_call_during_your_recording_asks_as_before() {
+        let mut script = Script::asking();
+        script.calls.record_yours(Some(9));
+        script.calls.set_stop_when_call_ends(false);
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(30.0, &[]);
+        script.at(35.0, &[]);
+        assert_eq!(
+            script.calls.events(),
+            ["ask earshot-call-1 Zoom", "withdraw earshot-call-1"]
+        );
+        assert_eq!(script.calls.recording(), Some(9));
+    }
+
+    #[test]
     fn turning_the_setting_off_during_the_call_keeps_your_recording() {
         let mut script = Script::recording_yours();
         script.at(0.0, &[zoom()]);
