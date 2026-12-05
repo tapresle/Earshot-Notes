@@ -11,6 +11,7 @@ use crate::store::{ModelRecord, ModelSource, Store, StoreError};
 pub struct Fetched {
     pub body: Box<dyn Read + Send>,
     pub resumed: bool,
+    pub close: Option<Box<dyn FnOnce() + Send>>,
 }
 
 pub trait Fetch: Send + Sync {
@@ -141,10 +142,14 @@ fn fetch_into(
         (File::create(part)?, 0)
     };
     let chunks = read_in_background(fetched.body)?;
+    let close = fetched.close;
     let mut last_report = Instant::now() - PROGRESS_INTERVAL;
     let mut last_data = Instant::now();
     loop {
         if cancel.load(Ordering::Relaxed) {
+            if let Some(close) = close {
+                close();
+            }
             file.flush()?;
             return Err(DownloadError::Cancelled);
         }
@@ -218,7 +223,7 @@ fn read_in_background(mut body: Box<dyn Read + Send>) -> io::Result<Receiver<io:
 }
 
 pub struct HttpFetch {
-    agent: ureq::Agent,
+    config: ureq::config::Config,
 }
 
 impl HttpFetch {
@@ -229,9 +234,7 @@ impl HttpFetch {
             .timeout_per_read(Some(stall_limit))
             .http_status_as_error(false)
             .build();
-        Self {
-            agent: config.into(),
-        }
+        Self { config }
     }
 }
 
@@ -243,7 +246,8 @@ impl Default for HttpFetch {
 
 impl Fetch for HttpFetch {
     fn fetch(&self, url: &str, offset: u64) -> io::Result<Fetched> {
-        let mut request = self.agent.get(url);
+        let agent = ureq::Agent::new_with_config(self.config.clone());
+        let mut request = agent.get(url);
         if offset > 0 {
             request = request.header("Range", format!("bytes={offset}-"));
         }
@@ -257,6 +261,7 @@ impl Fetch for HttpFetch {
         Ok(Fetched {
             resumed: status == 206,
             body: Box::new(HttpBody(response.into_body().into_reader())),
+            close: Some(Box::new(move || agent.shutdown())),
         })
     }
 }
@@ -335,6 +340,7 @@ mod tests {
             Ok(Fetched {
                 body,
                 resumed: self.honor_range && offset > 0,
+                close: None,
             })
         }
     }
@@ -587,7 +593,7 @@ mod tests {
     }
 
     #[test]
-    fn cancel_stops_a_stalled_http_download_and_keeps_the_partial_file() {
+    fn cancel_closes_a_stalled_http_download_and_keeps_the_partial_file() {
         let bytes = data(3_000_000);
         let model = model_for(&bytes);
         let dir = tempfile::tempdir().unwrap();
@@ -596,17 +602,20 @@ mod tests {
         let sent = 200_000;
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let fetch = LocalHttp::new(&listener, HttpFetch::default());
-        let (release, released) = mpsc::channel::<()>();
         let server = std::thread::spawn({
             let bytes = bytes.clone();
             move || {
-                let _stream = send_part_of(listener, &bytes, sent);
-                let _ = released.recv_timeout(Duration::from_secs(10));
+                let mut stream = send_part_of(listener, &bytes, sent);
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let read = stream.read(&mut [0u8; 1]);
+                (read, Instant::now())
             }
         });
         let cancel = AtomicBool::new(false);
 
-        let (result, cancel_took) = std::thread::scope(|scope| {
+        let (result, cancelled_at, cancel_took) = std::thread::scope(|scope| {
             let canceller = scope.spawn(|| {
                 let deadline = Instant::now() + Duration::from_secs(10);
                 while std::fs::metadata(&part).map_or(0, |m| m.len()) < sent as u64 {
@@ -619,10 +628,10 @@ mod tests {
             });
             let result = download(&model, dir.path(), &store, &fetch, &cancel, &mut |_| {});
             let finished = Instant::now();
-            (result, finished - canceller.join().unwrap())
+            let cancelled_at = canceller.join().unwrap();
+            (result, cancelled_at, finished - cancelled_at)
         });
-        drop(release);
-        server.join().unwrap();
+        let (client_closed, closed_at) = server.join().unwrap();
 
         assert!(
             matches!(result, Err(DownloadError::Cancelled)),
@@ -631,6 +640,15 @@ mod tests {
         assert!(
             cancel_took < Duration::from_secs(2),
             "cancelling took {cancel_took:?}"
+        );
+        assert!(
+            matches!(client_closed, Ok(0)),
+            "the connection stayed open after the cancel: {client_closed:?}"
+        );
+        assert!(
+            closed_at.saturating_duration_since(cancelled_at) < Duration::from_secs(2),
+            "the connection closed {:?} after the cancel",
+            closed_at.saturating_duration_since(cancelled_at)
         );
         assert_eq!(std::fs::metadata(&part).unwrap().len(), sent as u64);
         assert!(store.list_models().unwrap().is_empty());
@@ -659,6 +677,7 @@ mod tests {
             Ok(Fetched {
                 body: Box::new(self.0.lock().unwrap().take().unwrap()),
                 resumed: false,
+                close: None,
             })
         }
     }

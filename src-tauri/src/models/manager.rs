@@ -150,6 +150,7 @@ mod tests {
                     gate: self.gate.lock().unwrap().take(),
                 }),
                 resumed: false,
+                close: None,
             })
         }
     }
