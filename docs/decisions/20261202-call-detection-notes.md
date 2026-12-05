@@ -11,7 +11,11 @@ These decisions were code comments until the codebase stopped using comments (se
 
 ### `src-tauri/src/call_detection.rs`
 
-- `File overview`: Notices calls by watching which apps use the microphone (#28). Any app other than Earshot Notes that holds the microphone for [`HOLD`] counts as a call; the recording it started stops [`RELEASE`] after that app quits or lets go of the microphone. A call either starts recording right away, or asks first and records only if you choose **Record** within [`ASK_FOR`] (#207).
+- `File overview`: Notices calls by watching which apps use the microphone (#28). Any app other than Earshot Notes that holds the microphone for [`HOLD`] counts as a call; the recording it started stops [`RELEASE`] after that app quits or lets go of the microphone. A call either starts recording right away, or asks first and records only if you choose **Record** within [`ASK_FOR`] (#207). With **Stop recording when a call ends** on, a call that holds the microphone during a recording you started stops that recording the same way (#248).
+- `fn follow_your_recording(&mut self, calls: &impl Calls) -> bool`: Only while the call app holds the microphone. A recording you start in the 5 seconds after the call let go never becomes that call's recording, so the end of the old call can't stop it.
+- `let yours = self.yours.take() == Some(meeting_id);`: The setting is read again when the call ends, so turning it off during a call keeps the recording you started.
+- `pub fn watch_wanted(calls: &impl Calls) -> bool`: The watch runs during a recording only for **Stop recording when a call ends**, so with **Record calls automatically** off, Earshot Notes watches the microphone only while it records.
+- `if let (true, Some(watch)) = (on, running.as_ref())`: The watch can hear Earshot Notes open the microphone before the recorder names the new meeting. The runner lists the apps again once the recording has started, so it finds the call for that recording.
 - `pub const HOLD: Duration = Duration::from_secs(3);`: How long an app must hold the microphone before it counts as a call, so Siri, dictation, and voice search, which open it briefly, never do.
 - `pub const RELEASE: Duration = Duration::from_secs(5);`: How long after the calling app lets go of the microphone the recording stops, so a brief release, such as a switch to another microphone, doesn't end it.
 - `pub const ASK_FOR: Duration = Duration::from_secs(15);`: How long the question whether to record a call waits for an answer. With no answer by then, the call isn't recorded.
