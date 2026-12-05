@@ -240,6 +240,21 @@ mod tests {
     }
 
     #[test]
+    fn writes_each_fragment_as_the_window_does() {
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../tests/fixtures/shared/sentence.json")).unwrap();
+
+        for case in cases {
+            let fragment = case["fragment"].as_str().unwrap();
+            assert_eq!(
+                sentence(fragment),
+                case["sentence"].as_str().unwrap(),
+                "{fragment:?}"
+            );
+        }
+    }
+
+    #[test]
     fn offers_to_start_when_idle() {
         assert_eq!(
             view(&Status::Idle),
