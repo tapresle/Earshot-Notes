@@ -5,6 +5,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use super::models::models_dir;
 use super::{CommandResult, blocking};
 use crate::audio::{Capture, mic, system};
+use crate::call_detection;
 use crate::llm::worker::ModelWorker;
 use crate::models::transcription;
 use crate::recording::{self, CaptureStarter, IssueSink, Recorder, SourceProblem, StartReport};
@@ -77,6 +78,7 @@ pub(crate) fn start(app: &AppHandle, meeting_id: i64) -> CommandResult<StartRepo
     )?;
     let missing = report.unavailable.clone();
     announce(app, Some(meeting_id), tray::Status::Recording { missing });
+    watch_calls_for_recording(app);
     Ok(report)
 }
 
@@ -109,8 +111,18 @@ pub(crate) fn record_new_meeting(app: &AppHandle, title: &str) -> Result<i64, St
 fn stopped_recording(app: &AppHandle, store: &Store, stopped: Option<i64>) {
     if let Some(meeting_id) = stopped {
         announce(app, None, tray::Status::Idle);
+        watch_calls_for_recording(app);
         summarize_when_transcribed(app, store, meeting_id);
     }
+}
+
+fn watch_calls_for_recording(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(error) = call_detection::sync(&app) {
+            log::error!("couldn't watch for the end of a call: {error}");
+        }
+    });
 }
 
 fn summarize_when_transcribed(app: &AppHandle, store: &Store, meeting_id: i64) {

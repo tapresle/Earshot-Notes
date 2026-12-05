@@ -5,10 +5,12 @@ use super::{Source, Store, StoreError};
 pub const INPUT_DEVICE: &str = "input_device_id";
 pub const KEEP_AUDIO: &str = "keep_audio_recordings";
 pub const ON: &str = "on";
+pub const OFF: &str = "off";
 pub const RECORD_NEW_MEETINGS: &str = "record_new_meetings";
 pub const RECORD_CALLS: &str = "record_calls";
 pub const CALL_START: &str = "call_start";
 pub const SUMMARIZE_ON_STOP: &str = "summarize_on_stop";
+pub const STOP_WHEN_CALL_ENDS: &str = "stop_when_call_ends";
 pub const MIC_SENSITIVITY: &str = "mic_speech_sensitivity";
 pub const SYSTEM_SENSITIVITY: &str = "system_speech_sensitivity";
 pub const VOCABULARY: &str = "vocabulary";
@@ -39,6 +41,14 @@ impl Store {
 
     pub fn set_switch(&self, key: &str, on: bool) -> Result<(), StoreError> {
         self.set_setting(key, on.then_some(ON))
+    }
+
+    pub fn switch_on_by_default(&self, key: &str) -> Result<bool, StoreError> {
+        Ok(self.setting(key)?.as_deref() != Some(OFF))
+    }
+
+    pub fn set_switch_on_by_default(&self, key: &str, on: bool) -> Result<(), StoreError> {
+        self.set_setting(key, (!on).then_some(OFF))
     }
 
     pub fn set_setting(&self, key: &str, value: Option<&str>) -> Result<(), StoreError> {
@@ -88,6 +98,28 @@ mod tests {
             assert!(!store.switch(key).unwrap());
             assert_eq!(store.setting(key).unwrap(), None);
         }
+    }
+
+    #[test]
+    fn stopping_when_a_call_ends_is_on_until_turned_off() {
+        let store = Store::open_in_memory().unwrap();
+        assert!(store.switch_on_by_default(STOP_WHEN_CALL_ENDS).unwrap());
+        assert_eq!(store.setting(STOP_WHEN_CALL_ENDS).unwrap(), None);
+
+        store
+            .set_switch_on_by_default(STOP_WHEN_CALL_ENDS, false)
+            .unwrap();
+        assert!(!store.switch_on_by_default(STOP_WHEN_CALL_ENDS).unwrap());
+        assert_eq!(
+            store.setting(STOP_WHEN_CALL_ENDS).unwrap().as_deref(),
+            Some(OFF)
+        );
+
+        store
+            .set_switch_on_by_default(STOP_WHEN_CALL_ENDS, true)
+            .unwrap();
+        assert!(store.switch_on_by_default(STOP_WHEN_CALL_ENDS).unwrap());
+        assert_eq!(store.setting(STOP_WHEN_CALL_ENDS).unwrap(), None);
     }
 
     #[test]

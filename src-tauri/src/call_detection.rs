@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager};
 use crate::commands::recording;
 use crate::recording::Recorder;
 use crate::store::Store;
-use crate::store::settings::CALL_START;
+use crate::store::settings::{CALL_START, RECORD_CALLS, STOP_WHEN_CALL_ENDS};
 
 pub const HOLD: Duration = Duration::from_secs(3);
 pub const RELEASE: Duration = Duration::from_secs(5);
@@ -131,6 +131,16 @@ impl Detector {
         self.call.is_some()
     }
 
+    pub fn holding_call(&self) -> bool {
+        self.call
+            .as_ref()
+            .is_some_and(|call| call.released_at.is_none())
+    }
+
+    pub fn call_meeting(&self) -> Option<i64> {
+        self.call.as_ref().and_then(|call| call.meeting)
+    }
+
     pub fn next_deadline(&self) -> Option<Instant> {
         match &self.call {
             Some(call) => call.released_at.map(|at| at + self.release),
@@ -154,8 +164,12 @@ impl Detector {
 
 pub trait Calls: Send + 'static {
     fn start(&self) -> Result<i64, String>;
-    fn stop(&self, meeting_id: i64);
+    fn stop(&self, meeting_id: i64) -> bool;
+    fn recording(&self) -> Option<i64>;
     fn notify_started(&self, app_name: &str);
+    fn notify_ended(&self, app_name: &str);
+    fn record_calls(&self) -> bool;
+    fn stop_when_call_ends(&self) -> bool;
     fn call_start(&self) -> CallStart;
     fn ask(&self, id: &str, app_name: &str) -> bool;
     fn withdraw(&self, id: &str);
@@ -174,6 +188,8 @@ pub struct Follow {
     ids: String,
     asked: u64,
     seen: Vec<MicUser>,
+    call_app: String,
+    yours: Option<i64>,
 }
 
 impl Follow {
@@ -185,6 +201,8 @@ impl Follow {
             asking: None,
             asked: 0,
             seen: Vec::new(),
+            call_app: String::new(),
+            yours: None,
         }
     }
 
@@ -193,18 +211,55 @@ impl Follow {
             log::info!("apps using the microphone: {change}");
         }
         match self.detector.update(users, now) {
-            Some(Action::Start(user)) => match calls.call_start() {
-                CallStart::Record => self.record(&user.name, calls, true),
-                CallStart::Ask => self.ask(&user.name, now, calls),
-            },
-            Some(Action::Stop(meeting_id)) => {
-                log::info!("the call recorded in meeting {meeting_id} ended");
-                calls.stop(meeting_id);
+            Some(Action::Start(user)) => {
+                self.call_app = user.name.clone();
+                if !self.follow_your_recording(calls) && calls.record_calls() {
+                    match calls.call_start() {
+                        CallStart::Record => self.record(&user.name, calls, true),
+                        CallStart::Ask => self.ask(&user.name, now, calls),
+                    }
+                }
             }
-            None => {}
+            Some(Action::Stop(meeting_id)) => self.ended(meeting_id, calls),
+            None => {
+                self.follow_your_recording(calls);
+            }
         }
         if !self.detector.in_call() {
             self.withdraw(calls, "the call ended");
+        }
+    }
+
+    fn follow_your_recording(&mut self, calls: &impl Calls) -> bool {
+        if !self.detector.holding_call() {
+            return false;
+        }
+        let Some(meeting_id) = calls.recording() else {
+            return false;
+        };
+        if self.detector.call_meeting() == Some(meeting_id) || !calls.stop_when_call_ends() {
+            return false;
+        }
+        log::info!(
+            "the recording of meeting {meeting_id} stops when the call in {} ends",
+            self.call_app
+        );
+        self.detector.started(meeting_id);
+        self.yours = Some(meeting_id);
+        true
+    }
+
+    fn ended(&mut self, meeting_id: i64, calls: &impl Calls) {
+        let yours = self.yours.take() == Some(meeting_id);
+        if yours && !calls.stop_when_call_ends() {
+            log::info!(
+                "the call in meeting {meeting_id} ended, but recordings you start no longer stop when a call ends"
+            );
+            return;
+        }
+        log::info!("the call recorded in meeting {meeting_id} ended");
+        if calls.stop(meeting_id) {
+            calls.notify_ended(&self.call_app);
         }
     }
 
@@ -350,6 +405,10 @@ impl Runner {
         }
     }
 
+    pub fn recheck(&self) {
+        let _ = self.signals.send(Signal::Changed);
+    }
+
     pub fn on_answer(&self) -> impl Fn(&str, bool) + Send + Sync + 'static {
         let signals = self.signals.clone();
         move |id, record| {
@@ -421,6 +480,20 @@ pub fn ask_notification(app_name: &str) -> (String, String) {
     )
 }
 
+pub fn ended_notification(app_name: &str) -> (String, String) {
+    let (heading, user) = match app_name.trim() {
+        "" => ("Stopped recording: call ended".to_owned(), "the app"),
+        name => (format!("Stopped recording: {name} call ended"), name),
+    };
+    (
+        heading,
+        format!(
+            "Earshot Notes stopped recording {} seconds after {user} let go of the microphone.",
+            RELEASE.as_secs()
+        ),
+    )
+}
+
 pub fn started_notification(app_name: &str) -> (String, String) {
     let (heading, user) = match app_name.trim() {
         "" => ("Recording a call".to_owned(), "An app"),
@@ -434,16 +507,24 @@ pub fn started_notification(app_name: &str) -> (String, String) {
     )
 }
 
+pub trait Watch: Send {
+    fn recheck(&self);
+}
+
 #[derive(Default)]
-pub struct CallWatch(Mutex<Option<Box<dyn Send>>>);
+pub struct CallWatch(Mutex<Option<Box<dyn Watch>>>);
 
 impl CallWatch {
     pub fn set(
         &self,
-        on: bool,
-        start: impl FnOnce() -> Result<Box<dyn Send>, String>,
+        on: impl FnOnce() -> bool,
+        start: impl FnOnce() -> Result<Box<dyn Watch>, String>,
     ) -> Result<(), String> {
         let mut running = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let on = on();
+        if let (true, Some(watch)) = (on, running.as_ref()) {
+            watch.recheck();
+        }
         match (on, running.is_some()) {
             (true, false) => *running = Some(start()?),
             (false, true) => drop(running.take()),
@@ -453,8 +534,17 @@ impl CallWatch {
     }
 
     pub fn stop(&self) {
-        let _ = self.set(false, || Err(String::new()));
+        let _ = self.set(|| false, || Err(String::new()));
     }
+}
+
+pub fn watch_wanted(calls: &impl Calls) -> bool {
+    calls.record_calls() || (calls.recording().is_some() && calls.stop_when_call_ends())
+}
+
+pub fn sync(app: &AppHandle) -> Result<(), String> {
+    app.state::<CallWatch>()
+        .set(|| watch_wanted(&AppCalls(app.clone())), || watch(app))
 }
 
 struct Watching<R, W, A> {
@@ -473,6 +563,14 @@ impl<R, W, A> Watching<R, W, A> {
     }
 }
 
+impl<W: Send, A: Send> Watch for Watching<Runner, W, A> {
+    fn recheck(&self) {
+        if let Some(runner) = &self.runner {
+            runner.recheck();
+        }
+    }
+}
+
 impl<R, W, A> Drop for Watching<R, W, A> {
     fn drop(&mut self) {
         drop(self.watcher.take());
@@ -481,7 +579,7 @@ impl<R, W, A> Drop for Watching<R, W, A> {
     }
 }
 
-pub fn watch(app: &AppHandle) -> Result<Box<dyn Send>, String> {
+pub fn watch(app: &AppHandle) -> Result<Box<dyn Watch>, String> {
     let detector = Detector::new(std::process::id() as i32, app.config().identifier.clone());
     let started = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -509,19 +607,62 @@ impl Calls for AppCalls {
         recording::record_new_meeting(&self.0, "")
     }
 
-    fn stop(&self, meeting_id: i64) {
-        if let Err(error) = recording::stop_meeting(&self.0, meeting_id) {
-            log::error!(
-                "couldn't stop recording meeting {meeting_id} after its call ended: {}",
-                error.message
-            );
+    fn stop(&self, meeting_id: i64) -> bool {
+        match recording::stop_meeting(&self.0, meeting_id) {
+            Ok(stopped) => stopped.is_some(),
+            Err(error) => {
+                log::error!(
+                    "couldn't stop recording meeting {meeting_id} after its call ended: {}",
+                    error.message
+                );
+                false
+            }
         }
+    }
+
+    fn recording(&self) -> Option<i64> {
+        self.0.state::<Arc<Recorder>>().active_meeting()
     }
 
     fn notify_started(&self, app_name: &str) {
         let (title, body) = started_notification(app_name);
         if let Err(error) = macos_audio::notify(&title, &body) {
             log::warn!("the call's recording started without a notification: {error}");
+        }
+    }
+
+    fn notify_ended(&self, app_name: &str) {
+        let (title, body) = ended_notification(app_name);
+        if let Err(error) = macos_audio::notify(&title, &body) {
+            log::warn!("the call's recording stopped without a notification: {error}");
+        }
+    }
+
+    fn record_calls(&self) -> bool {
+        match self.0.state::<Arc<Store>>().switch(RECORD_CALLS) {
+            Ok(on) => on,
+            Err(error) => {
+                log::warn!(
+                    "couldn't read whether to record calls, so calls aren't recorded: {error}"
+                );
+                false
+            }
+        }
+    }
+
+    fn stop_when_call_ends(&self) -> bool {
+        match self
+            .0
+            .state::<Arc<Store>>()
+            .switch_on_by_default(STOP_WHEN_CALL_ENDS)
+        {
+            Ok(on) => on,
+            Err(error) => {
+                log::warn!(
+                    "couldn't read whether to stop recording when a call ends, so it doesn't: {error}"
+                );
+                false
+            }
         }
     }
 
@@ -751,12 +892,25 @@ mod tests {
 
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-    struct FakeWatch(Arc<AtomicBool>);
+    struct FakeWatch {
+        stopped: Arc<AtomicBool>,
+        rechecks: Arc<AtomicUsize>,
+    }
+
+    impl Watch for FakeWatch {
+        fn recheck(&self) {
+            self.rechecks.fetch_add(1, Ordering::SeqCst);
+        }
+    }
 
     impl Drop for FakeWatch {
         fn drop(&mut self) {
-            self.0.store(true, Ordering::SeqCst);
+            self.stopped.store(true, Ordering::SeqCst);
         }
+    }
+
+    impl Watch for () {
+        fn recheck(&self) {}
     }
 
     #[test]
@@ -764,20 +918,26 @@ mod tests {
         let watch = CallWatch::default();
         let starts = AtomicUsize::new(0);
         let stopped = Arc::new(AtomicBool::new(false));
+        let rechecks = Arc::new(AtomicUsize::new(0));
         let start = || {
             starts.fetch_add(1, Ordering::SeqCst);
-            Ok(Box::new(FakeWatch(Arc::clone(&stopped))) as Box<dyn Send>)
+            Ok(Box::new(FakeWatch {
+                stopped: Arc::clone(&stopped),
+                rechecks: Arc::clone(&rechecks),
+            }) as Box<dyn Watch>)
         };
 
-        watch.set(false, start).unwrap();
+        watch.set(|| false, start).unwrap();
         assert_eq!(starts.load(Ordering::SeqCst), 0);
 
-        watch.set(true, start).unwrap();
-        watch.set(true, start).unwrap();
+        watch.set(|| true, start).unwrap();
+        assert_eq!(rechecks.load(Ordering::SeqCst), 0);
+        watch.set(|| true, start).unwrap();
         assert_eq!(starts.load(Ordering::SeqCst), 1);
+        assert_eq!(rechecks.load(Ordering::SeqCst), 1);
         assert!(!stopped.load(Ordering::SeqCst));
 
-        watch.set(false, start).unwrap();
+        watch.set(|| false, start).unwrap();
         assert!(stopped.load(Ordering::SeqCst));
     }
 
@@ -785,17 +945,41 @@ mod tests {
     fn the_call_watch_stays_off_when_it_cannot_start() {
         let watch = CallWatch::default();
         assert_eq!(
-            watch.set(true, || Err("no Core Audio".into())),
+            watch.set(|| true, || Err("no Core Audio".into())),
             Err("no Core Audio".into())
         );
         let started = AtomicBool::new(false);
         watch
-            .set(true, || {
-                started.store(true, Ordering::SeqCst);
-                Ok(Box::new(()) as Box<dyn Send>)
-            })
+            .set(
+                || true,
+                || {
+                    started.store(true, Ordering::SeqCst);
+                    Ok(Box::new(()) as Box<dyn Watch>)
+                },
+            )
             .unwrap();
         assert!(started.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn watches_while_recording_calls_or_while_you_record_with_stopping_on() {
+        for (record_calls, stop_when_call_ends, recording, wanted) in [
+            (true, false, None, true),
+            (false, true, None, false),
+            (false, true, Some(9), true),
+            (false, false, Some(9), false),
+        ] {
+            let calls = FakeCalls {
+                record_calls,
+                ..FakeCalls::recording_yours(recording)
+            };
+            calls.set_stop_when_call_ends(stop_when_call_ends);
+            assert_eq!(
+                watch_wanted(&calls),
+                wanted,
+                "record calls {record_calls}, stop when a call ends {stop_when_call_ends}, recording {recording:?}"
+            );
+        }
     }
 
     struct Part(&'static str, Arc<Mutex<Vec<&'static str>>>);
@@ -826,14 +1010,35 @@ mod tests {
         refuse: bool,
         cannot_ask: bool,
         start_as: Arc<Mutex<CallStart>>,
+        record_calls: bool,
+        stop_when_call_ends: Arc<Mutex<bool>>,
+        recording: Arc<Mutex<Option<i64>>>,
     }
 
     impl FakeCalls {
         fn starting_as(start_as: CallStart) -> Self {
             Self {
                 start_as: Arc::new(Mutex::new(start_as)),
+                record_calls: true,
+                stop_when_call_ends: Arc::new(Mutex::new(true)),
                 ..Self::default()
             }
+        }
+
+        fn recording_yours(meeting_id: Option<i64>) -> Self {
+            Self {
+                stop_when_call_ends: Arc::new(Mutex::new(true)),
+                recording: Arc::new(Mutex::new(meeting_id)),
+                ..Self::default()
+            }
+        }
+
+        fn record_yours(&self, meeting_id: Option<i64>) {
+            *self.recording.lock().unwrap() = meeting_id;
+        }
+
+        fn set_stop_when_call_ends(&self, on: bool) {
+            *self.stop_when_call_ends.lock().unwrap() = on;
         }
 
         fn push(&self, event: String) {
@@ -859,16 +1064,35 @@ mod tests {
             if self.refuse {
                 Err("already recording".into())
             } else {
+                self.record_yours(Some(7));
                 Ok(7)
             }
         }
 
-        fn stop(&self, meeting_id: i64) {
+        fn stop(&self, meeting_id: i64) -> bool {
             self.push(format!("stop {meeting_id}"));
+            let mut recording = self.recording.lock().unwrap();
+            recording.take_if(|active| *active == meeting_id).is_some()
+        }
+
+        fn recording(&self) -> Option<i64> {
+            *self.recording.lock().unwrap()
         }
 
         fn notify_started(&self, app_name: &str) {
             self.push(format!("notify {app_name}"));
+        }
+
+        fn notify_ended(&self, app_name: &str) {
+            self.push(format!("ended {app_name}"));
+        }
+
+        fn record_calls(&self) -> bool {
+            self.record_calls
+        }
+
+        fn stop_when_call_ends(&self) -> bool {
+            *self.stop_when_call_ends.lock().unwrap()
         }
 
         fn call_start(&self) -> CallStart {
@@ -898,6 +1122,10 @@ mod tests {
                 follow: Follow::new(Detector::new(OWN_PID, OWN_BUNDLE), "earshot-call"),
                 calls,
             }
+        }
+
+        fn recording_yours() -> Self {
+            Self::new(FakeCalls::recording_yours(Some(9)))
         }
 
         fn asking() -> Self {
@@ -964,7 +1192,7 @@ mod tests {
         script.at(35.0, &[]);
         assert_eq!(
             script.calls.events(),
-            ["ask earshot-call-1 Zoom", "start", "stop 7"]
+            ["ask earshot-call-1 Zoom", "start", "stop 7", "ended Zoom"]
         );
     }
 
@@ -1071,7 +1299,13 @@ mod tests {
         script.at(23.0, &[zoom()]);
         assert_eq!(
             calls.events(),
-            ["start", "notify Zoom", "stop 7", "ask earshot-call-1 Zoom"]
+            [
+                "start",
+                "notify Zoom",
+                "stop 7",
+                "ended Zoom",
+                "ask earshot-call-1 Zoom"
+            ]
         );
     }
 
@@ -1128,6 +1362,215 @@ mod tests {
         assert!(body.starts_with("An app is using the microphone."));
     }
 
+    fn earshot() -> MicUser {
+        app(OWN_PID, OWN_BUNDLE, "Earshot Notes")
+    }
+
+    #[test]
+    fn stops_your_recording_five_seconds_after_its_call_releases_the_microphone() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(30.0, &[]);
+        assert_eq!(script.deadline(), Some(35.0));
+        script.at(34.9, &[]);
+        assert!(script.calls.events().is_empty());
+
+        script.at(35.0, &[]);
+        assert_eq!(script.calls.events(), ["stop 9", "ended Zoom"]);
+        assert_eq!(script.calls.recording(), None);
+    }
+
+    #[test]
+    fn stops_your_recording_five_seconds_after_its_call_app_quits() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(30.0, &[browser()]);
+        script.at(34.9, &[browser()]);
+        assert!(script.calls.events().is_empty());
+
+        script.at(35.0, &[browser()]);
+        assert_eq!(script.calls.events(), ["stop 9", "ended Zoom"]);
+    }
+
+    #[test]
+    fn an_app_that_holds_the_microphone_under_three_seconds_does_not_become_the_call() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[zoom()]);
+        script.at(2.9, &[]);
+        script.at(60.0, &[]);
+        assert!(script.calls.events().is_empty());
+        assert_eq!(script.calls.recording(), Some(9));
+        assert_eq!(script.deadline(), None);
+    }
+
+    #[test]
+    fn earshot_and_the_excluded_system_services_never_become_the_call() {
+        let mut script = Script::recording_yours();
+        let mut users = vec![earshot(), app(40, OWN_BUNDLE, "Earshot Notes")];
+        users.extend(
+            EXCLUDED_BUNDLES
+                .iter()
+                .enumerate()
+                .map(|(i, bundle)| app(100 + i as i32, bundle, "Speech")),
+        );
+        script.at(0.0, &users);
+        script.at(60.0, &users);
+        script.at(70.0, &[]);
+        script.at(80.0, &[]);
+        assert!(script.calls.events().is_empty());
+        assert_eq!(script.calls.recording(), Some(9));
+    }
+
+    #[test]
+    fn a_recording_with_no_call_never_stops() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[earshot()]);
+        assert_eq!(script.deadline(), None);
+        script.at(3600.0, &[]);
+        assert!(script.calls.events().is_empty());
+        assert_eq!(script.calls.recording(), Some(9));
+    }
+
+    #[test]
+    fn with_the_setting_off_your_recording_never_stops() {
+        let mut script = Script::recording_yours();
+        script.calls.set_stop_when_call_ends(false);
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(30.0, &[]);
+        script.at(35.0, &[]);
+        script.at(60.0, &[]);
+        assert!(script.calls.events().is_empty());
+        assert_eq!(script.calls.recording(), Some(9));
+    }
+
+    #[test]
+    fn turning_the_setting_off_during_the_call_keeps_your_recording() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.calls.set_stop_when_call_ends(false);
+        script.at(30.0, &[]);
+        script.at(35.0, &[]);
+        assert!(script.calls.events().is_empty());
+        assert_eq!(script.calls.recording(), Some(9));
+    }
+
+    #[test]
+    fn with_the_setting_off_a_recording_that_a_call_started_still_stops() {
+        let mut script = Script::new(FakeCalls::starting_as(CallStart::Record));
+        script.calls.set_stop_when_call_ends(false);
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(30.0, &[]);
+        script.at(35.0, &[]);
+        assert_eq!(
+            script.calls.events(),
+            ["start", "notify Zoom", "stop 7", "ended Zoom"]
+        );
+    }
+
+    #[test]
+    fn switching_microphones_during_the_call_keeps_your_recording() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[zoom(), earshot()]);
+        script.at(3.0, &[zoom(), earshot()]);
+        script.at(30.0, &[]);
+        script.at(30.5, &[earshot()]);
+        script.at(31.0, &[zoom(), earshot()]);
+        assert_eq!(script.deadline(), None);
+        script.at(40.0, &[zoom(), earshot()]);
+        assert!(script.calls.events().is_empty());
+
+        script.at(50.0, &[earshot()]);
+        script.at(55.0, &[earshot()]);
+        assert_eq!(script.calls.events(), ["stop 9", "ended Zoom"]);
+    }
+
+    #[test]
+    fn a_recording_you_start_during_a_call_stops_when_that_call_ends() {
+        let mut script = Script::new(FakeCalls::recording_yours(None));
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.calls.record_yours(Some(9));
+        script.at(10.0, &[zoom()]);
+        script.at(30.0, &[]);
+        script.at(35.0, &[]);
+        assert_eq!(script.calls.events(), ["stop 9", "ended Zoom"]);
+    }
+
+    #[test]
+    fn a_recording_you_start_after_the_call_lets_go_is_not_stopped_by_it() {
+        let mut script = Script::new(FakeCalls::recording_yours(None));
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(30.0, &[]);
+        script.calls.record_yours(Some(9));
+        script.at(31.0, &[]);
+        script.at(35.0, &[]);
+        script.at(60.0, &[]);
+        assert!(script.calls.events().is_empty());
+        assert_eq!(script.calls.recording(), Some(9));
+    }
+
+    #[test]
+    fn stopping_your_recording_before_the_call_ends_shows_no_notification() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(30.0, &[]);
+        script.calls.record_yours(None);
+        script.at(35.0, &[]);
+        assert_eq!(script.calls.events(), ["stop 9"]);
+    }
+
+    #[test]
+    fn a_new_recording_you_start_as_the_call_ends_keeps_recording() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.at(30.0, &[]);
+        script.calls.record_yours(Some(10));
+        script.at(32.0, &[]);
+        script.at(35.0, &[]);
+        assert_eq!(script.calls.events(), ["stop 9"]);
+        assert_eq!(script.calls.recording(), Some(10));
+    }
+
+    #[test]
+    fn a_new_recording_you_start_while_the_call_continues_stops_when_it_ends() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[zoom()]);
+        script.at(3.0, &[zoom()]);
+        script.calls.record_yours(Some(10));
+        script.at(10.0, &[zoom()]);
+        script.at(30.0, &[]);
+        script.at(35.0, &[]);
+        assert_eq!(script.calls.events(), ["stop 10", "ended Zoom"]);
+    }
+
+    #[test]
+    fn the_notification_names_the_call_that_ended_the_recording() {
+        assert_eq!(
+            ended_notification("Zoom"),
+            (
+                "Stopped recording: Zoom call ended".into(),
+                "Earshot Notes stopped recording 5 seconds after Zoom let go of the microphone."
+                    .into()
+            )
+        );
+        assert_eq!(
+            ended_notification(" "),
+            (
+                "Stopped recording: call ended".into(),
+                "Earshot Notes stopped recording 5 seconds after the app let go of the microphone."
+                    .into()
+            )
+        );
+    }
+
     fn spawn_runner(calls: &FakeCalls, ask_for: f64) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
         let users = Arc::new(Mutex::new(Vec::new()));
         let listed = Arc::clone(&users);
@@ -1154,7 +1597,7 @@ mod tests {
 
         users.lock().unwrap().clear();
         runner.on_change()();
-        calls.wait_for(&["ask earshot-call-1 Zoom", "start", "stop 7"]);
+        calls.wait_for(&["ask earshot-call-1 Zoom", "start", "stop 7", "ended Zoom"]);
     }
 
     #[test]
@@ -1192,7 +1635,23 @@ mod tests {
 
         users.lock().unwrap().clear();
         changed();
-        calls.wait_for(&["start", "notify Zoom", "stop 7"]);
+        calls.wait_for(&["start", "notify Zoom", "stop 7", "ended Zoom"]);
+    }
+
+    #[test]
+    fn the_runner_stops_your_recording_when_its_call_ends_without_recording_calls() {
+        let calls = FakeCalls::recording_yours(Some(9));
+        let (users, runner) = spawn_runner(&calls, 0.1);
+        let changed = runner.on_change();
+
+        *users.lock().unwrap() = vec![zoom()];
+        changed();
+        thread::sleep(Duration::from_millis(100));
+        assert!(calls.events().is_empty());
+
+        users.lock().unwrap().clear();
+        changed();
+        calls.wait_for(&["stop 9", "ended Zoom"]);
     }
 
     #[test]

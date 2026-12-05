@@ -7,16 +7,16 @@ use super::models::HuggingFaceSource;
 use super::models::models_dir;
 use super::{CommandError, CommandResult, ErrorKind, blocking};
 use crate::audio::mic::{self, InputDevice};
-use crate::call_detection::{self, CallStart, CallWatch};
+use crate::call_detection::{self, CallStart};
 use crate::chunker::Sensitivity;
 use crate::llm::resident::KeepLoaded;
 use crate::llm::worker::ModelWorker;
 use crate::models::{self, RemoveError};
 use crate::store::settings::{
     CALL_START, INPUT_DEVICE, KEEP_MODEL_LOADED, RECORD_CALLS, RECORD_NEW_MEETINGS,
-    SUMMARIZE_ON_STOP, sensitivity_key,
+    STOP_WHEN_CALL_ENDS, SUMMARIZE_ON_STOP, sensitivity_key,
 };
-use crate::store::{ModelRecord, Source, Store};
+use crate::store::{ModelRecord, Source, Store, StoreError};
 use crate::summarize::instructions;
 use crate::summarize::prompt::{DEFAULT_INSTRUCTIONS, READING_RULES};
 use macos_audio::{LoginItem, NotificationPermission as MacNotificationPermission};
@@ -208,17 +208,48 @@ pub async fn record_calls(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
 #[tauri::command]
 pub async fn set_record_calls(app: AppHandle, enabled: bool) -> CommandResult<()> {
     blocking(move || {
-        app.state::<CallWatch>()
-            .set(enabled, || call_detection::watch(&app))
-            .map_err(|error| CommandError {
-                kind: ErrorKind::Unavailable,
-                message: format!("couldn't watch for calls: {error}"),
-            })?;
-        Ok(app
-            .state::<Arc<Store>>()
-            .set_switch(RECORD_CALLS, enabled)?)
+        save_and_watch_calls(&app, enabled, |store, on| {
+            store.set_switch(RECORD_CALLS, on)
+        })
     })
     .await
+}
+
+#[tauri::command]
+pub async fn stop_when_call_ends(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
+    let store = Arc::clone(&store);
+    blocking(move || Ok(store.switch_on_by_default(STOP_WHEN_CALL_ENDS)?)).await
+}
+
+#[tauri::command]
+pub async fn set_stop_when_call_ends(app: AppHandle, enabled: bool) -> CommandResult<()> {
+    blocking(move || {
+        save_and_watch_calls(&app, enabled, |store, on| {
+            store.set_switch_on_by_default(STOP_WHEN_CALL_ENDS, on)
+        })
+    })
+    .await
+}
+
+fn save_and_watch_calls(
+    app: &AppHandle,
+    enabled: bool,
+    save: impl Fn(&Store, bool) -> Result<(), StoreError>,
+) -> CommandResult<()> {
+    let store = app.state::<Arc<Store>>();
+    save(&store, enabled)?;
+    let Err(error) = call_detection::sync(app) else {
+        return Ok(());
+    };
+    if !enabled {
+        log::error!("couldn't watch for calls: {error}");
+        return Ok(());
+    }
+    save(&store, false)?;
+    Err(CommandError {
+        kind: ErrorKind::Unavailable,
+        message: format!("couldn't watch for calls: {error}"),
+    })
 }
 
 fn call_start_in(store: &Store) -> CommandResult<CallStart> {
