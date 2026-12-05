@@ -1521,6 +1521,8 @@ mod tests {
         assert!(script.calls.events().is_empty());
 
         script.at(50.0, &[earshot()]);
+        script.at(54.9, &[earshot()]);
+        assert!(script.calls.events().is_empty());
         script.at(55.0, &[earshot()]);
         assert_eq!(script.calls.events(), ["stop 9", "ended Zoom"]);
     }
