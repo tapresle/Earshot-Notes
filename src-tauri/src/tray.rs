@@ -39,7 +39,7 @@ fn sentence(message: &str) -> String {
         .map(|c| c.to_uppercase().to_string())
         .unwrap_or_default();
     let mut text = first + chars.as_str();
-    if !text.ends_with('.') {
+    if !text.ends_with(['.', '?', '!']) {
         text.push('.');
     }
     text

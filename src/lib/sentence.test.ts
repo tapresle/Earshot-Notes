@@ -15,6 +15,11 @@ describe("sentence", () => {
     expect(sentence("the model file is missing.")).toBe("The model file is missing.");
   });
 
+  it("adds no period when the fragment already ends in a question mark or an exclamation mark", () => {
+    expect(sentence("is the microphone connected?")).toBe("Is the microphone connected?");
+    expect(sentence("the download stopped!")).toBe("The download stopped!");
+  });
+
   it("turns an empty fragment into a period", () => {
     expect(sentence("")).toBe(".");
   });
