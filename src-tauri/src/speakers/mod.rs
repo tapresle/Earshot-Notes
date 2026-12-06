@@ -591,7 +591,7 @@ mod tests {
         let setting = Arc::clone(&on);
         let mut poller = Poller::new(
             windows.clone(),
-            Box::new(move |app| app == CallApp::Slack && *setting.lock().unwrap()),
+            Box::new(move |app| app == CallApp::Zoom || *setting.lock().unwrap()),
             Box::new(|| Some((7, 10_200))),
         );
         poller.tick(&names);
