@@ -188,7 +188,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `src-tauri/Cargo.toml`
 
-- Debug information for crates from other people fills most of `target/debug`, and you rarely need it. So those crates get less of it. Crates in this workspace keep full debug information, for backtraces and the debugger.
+- Debug information for crates from other people fills most of `target/debug`, and you rarely need it. So those crates get none. Crates in this workspace keep full debug information, for backtraces and the debugger.
   Code: `[profile.dev.package."*"]`
 
 ### `src-tauri/icons/source/draw-icon.swift`
