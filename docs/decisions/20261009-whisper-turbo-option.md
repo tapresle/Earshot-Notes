@@ -47,3 +47,7 @@ From [`docs/benchmarks/20261009-transcription-models.md`](../benchmarks/20261009
 - When you choose Whisper, it loads when the app starts, and it stays loaded, the same as Whistle. So no recording waits for it (it takes about 3 seconds to load). This keeps about 1 GB of memory in use while the app is open. **Settings** tells you this.
 - On quiet clips, Whisper writes sound labels such as `[BLANK_AUDIO]`. Earshot removes them. Like Whistle, Whisper also invents "Thank you.". The phantom filter that the app already had catches it.
 - The README, the website, and the app describe both models, with the main results from the benchmark.
+
+## Update: the Cactus engine (#191)
+
+Since #191, the app uses the Cactus engine 4.2.2. This is the new name of needle, not the main Cactus engine that this record rejects. Its license is Apache 2.0, with no limit on who can use it. On 2026-12-06, Cactus named only Whistle as its speech model. So this change does not give Earshot other transcription models. See [`20261003-needle-prebuilt-static-engine.md`](20261003-needle-prebuilt-static-engine.md).
