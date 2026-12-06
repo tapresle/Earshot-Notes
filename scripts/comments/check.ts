@@ -19,6 +19,7 @@ const HASH_LANGUAGES = new Set(["sh", "toml", "yml", "yaml"]);
 const SCRIPT_LANGUAGES = new Set(["ts", "tsx", "js", "mjs", "cjs"]);
 const IGNORED_PATHS = /^(docs\/|site\/images\/|src-tauri\/resources\/|src-tauri\/vendor\/|node_modules\/|dist\/)/;
 const NATIVE_CONTRACT_HEADERS = new Set([
+  "src-tauri/crates/macos-audio/native/accessibility.h",
   "src-tauri/crates/macos-audio/native/audio_tap.h",
   "src-tauri/crates/whisper-sys/native/earshot_whisper.h",
 ]);

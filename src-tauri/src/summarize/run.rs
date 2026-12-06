@@ -322,6 +322,7 @@ mod tests {
                 end_ms: i as i64 * 5000 + 4000,
                 text: vec!["word"; words_each].join(" "),
                 language: None,
+                speaker: None,
             })
             .collect()
     }

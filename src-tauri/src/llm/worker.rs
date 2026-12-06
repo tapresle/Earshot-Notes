@@ -541,6 +541,7 @@ mod tests {
                 end_ms: 4200,
                 text: "Ship Friday.".into(),
                 language: Some("en".into()),
+                speaker: None,
             })
             .unwrap();
         if with_model {
@@ -1161,6 +1162,7 @@ mod tests {
                 end_ms: 3000,
                 text: "Fix the build first.".into(),
                 language: Some("en".into()),
+                speaker: None,
             })
             .unwrap();
         meeting.id

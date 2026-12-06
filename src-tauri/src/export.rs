@@ -67,7 +67,7 @@ pub fn render_meeting(meeting: &ExportMeeting, tz: &TimeZone) -> String {
     for segment in &meeting.segments {
         out.push_str(&format!(
             "**{}** [{}] {}\n",
-            segment.source.label(),
+            segment.speaker_label(),
             clock(segment.start_ms),
             segment.text.trim()
         ));
@@ -316,6 +316,7 @@ mod tests {
             end_ms: start_ms + 3000,
             text: text.into(),
             language: Some("en".into()),
+            speaker: None,
         }
     }
 
@@ -364,6 +365,18 @@ The participant sends them tonight [00:23:02, My notes].
 **Meeting Participants** [00:23:02] Agreed, I'll send the final strings tonight.
 "
         );
+    }
+
+    #[test]
+    fn names_the_participant_who_spoke_when_known() {
+        let mut m = meeting();
+        m.segments[1].speaker = Some("Ava Stone".into());
+
+        let out = render_meeting(&m, &new_york());
+
+        assert!(out.contains(
+            "**Me** [00:22:58] Let's lock the onboarding copy today.\n**Ava Stone** [00:23:02] Agreed"
+        ));
     }
 
     #[test]

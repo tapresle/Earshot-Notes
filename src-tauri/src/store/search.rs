@@ -72,6 +72,7 @@ mod tests {
                 end_ms: 1000,
                 text: text.into(),
                 language: None,
+                speaker: None,
             })
             .unwrap();
     }
