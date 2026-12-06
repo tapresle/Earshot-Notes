@@ -5,7 +5,7 @@
 
 ## Context
 
-On 2026-12-02 the code held 1,699 comment blocks, about 2,600 lines, in 161 files. Each block went into one of four groups:
+On 2026-12-02 the code held 1,699 comment blocks, about 2,600 lines, in 161 files. Each block went into one of four categories:
 
 | Category | Blocks | What it was |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ The code has no comments. Names, types, and tests tell what a comment would have
 
 - Tautologies and stale comments are deleted.
 - Each excuse is deleted. Its workaround gets a GitHub issue with the label `comment-excuse`.
-- Decision records move to notes in this folder, one file for each area of the app, named `20261202-<area>-notes.md`. Each note first explains, in plain words, what you see and why. A `Code:` line at the end of the note gives the line of code that the note is about. The heading above the note gives the file.
+- Decision records move to notes in this folder, one file for each area of the app, named `20261202-<area>-notes.md`. Each note first explains, in plain words, what you see and why. A `Code:` line at the end of the note gives the line of code that the note is about. The heading above the note gives the file. A note about a whole file says `Code: the whole file`. A note about the end of a file says `Code: end of the file`. A note about a test starts with "In a test:".
 - The comment check (`scripts/comments/check.ts`, which `npm run lint` runs) stops the count of comments from growing.
 
 These comments stay, because the code needs them where they are:
@@ -42,7 +42,7 @@ node scripts/comments/check.ts --update
 
 Never raise a count by hand to make the check pass.
 
-The `/delete-comments` Claude Code skill (`.claude/skills/delete-comments/`) does the sort into groups again, for the whole code or only for the files that a branch changes.
+The `/delete-comments` Claude Code skill (`.claude/skills/delete-comments/`) does the sort into categories again, for the whole code or only for the files that a branch changes.
 
 ## Consequences
 
