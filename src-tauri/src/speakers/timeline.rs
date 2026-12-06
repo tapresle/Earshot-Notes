@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::zoom::Speaking;
+use super::tiles::Speaking;
 
 pub const LAG_MS: i64 = 1200;
 pub const HOLD_MS: i64 = 1500;

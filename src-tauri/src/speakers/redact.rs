@@ -3,6 +3,7 @@ use std::fmt::Write;
 
 use macos_audio::AxNode;
 
+use super::slack::PROFILE_TEMPLATES;
 use super::zoom::{TILE_STATES, split_tags};
 
 pub const INTERFACE_PHRASES: &[&str] = &[
@@ -35,7 +36,26 @@ pub const INTERFACE_PHRASES: &[&str] = &[
     "minimize button",
     "full screen button",
     "zoom button",
+    "Slack",
+    "Huddle",
+    "Huddles actions",
+    "Leave Huddle",
+    "Mute microphone",
+    "Unmute microphone",
+    "Turn on camera",
+    "Turn off camera",
+    "Share your screen",
+    "Raise hand",
+    "Choose sticker",
+    "Add reaction",
+    "More actions",
+    "Gallery",
+    "Header",
+    "AI notes & transcription: Off",
+    "AI notes & transcription: On",
 ];
+
+const ID_STARTS: &[char] = &['U', 'W', 'C', 'T', 'D', 'G'];
 
 const SCREEN_SUFFIXES: &[&str] = &["'s screen", "'s shared screen"];
 const SCREEN_PREFIXES: &[&str] = &["Viewing "];
@@ -57,6 +77,12 @@ pub fn redact(nodes: &[AxNode], app: &str, version: &str) -> String {
         }
         if !node.identifier.is_empty() {
             let _ = write!(out, " #{}", node.identifier);
+        }
+        if !node.dom_identifier.is_empty() {
+            let _ = write!(out, " id=\"{}\"", placeholders.ids(&node.dom_identifier));
+        }
+        if !node.dom_classes.is_empty() {
+            let _ = write!(out, " class=\"{}\"", node.dom_classes.join(" "));
         }
         for (field, text) in [
             ("title", &node.title),
@@ -94,9 +120,18 @@ fn known(part: &str) -> bool {
     TILE_STATES.contains(&part) || INTERFACE_PHRASES.contains(&part)
 }
 
+fn is_id(token: &str) -> bool {
+    token.len() >= 8
+        && token.starts_with(ID_STARTS)
+        && token
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+}
+
 #[derive(Default)]
 struct Placeholders {
     seen: HashMap<String, usize>,
+    ids: HashMap<String, usize>,
 }
 
 impl Placeholders {
@@ -116,6 +151,14 @@ impl Placeholders {
         if !tags.is_empty() {
             return format!("{} ({})", self.placeholder(&name), tags.join(", "));
         }
+        for (prefix, suffix) in PROFILE_TEMPLATES {
+            if let Some(owner) = part
+                .strip_prefix(prefix)
+                .and_then(|rest| rest.strip_suffix(suffix))
+            {
+                return format!("{prefix}{}{suffix}", self.placeholder(owner));
+            }
+        }
         for suffix in SCREEN_SUFFIXES {
             if let Some(owner) = part.strip_suffix(suffix) {
                 let (prefix, owner) = SCREEN_PREFIXES
@@ -126,6 +169,28 @@ impl Placeholders {
             }
         }
         self.placeholder(part)
+    }
+
+    fn ids(&mut self, identifier: &str) -> String {
+        let mut out = String::new();
+        let mut token = String::new();
+        for c in identifier.chars().chain(std::iter::once('\0')) {
+            if c == '_' || c == '-' || c == '\0' {
+                if is_id(&token) {
+                    let next = self.ids.len() + 1;
+                    let number = *self.ids.entry(std::mem::take(&mut token)).or_insert(next);
+                    let _ = write!(out, "ID{number}");
+                } else {
+                    out.push_str(&std::mem::take(&mut token));
+                }
+                if c != '\0' {
+                    out.push(c);
+                }
+            } else {
+                token.push(c);
+            }
+        }
+        out
     }
 
     fn placeholder(&mut self, text: &str) -> String {
@@ -206,6 +271,60 @@ mod tests {
             vec!["Dee Lam (Host, me)", "Video on"]
         );
         assert_eq!(parts(""), vec![""]);
+    }
+
+    fn slack_tree() -> Vec<AxNode> {
+        use crate::speakers::slack::tests::el;
+        vec![
+            el(0, "AXWindow", "", "", ""),
+            el(
+                1,
+                "AXGroup",
+                "",
+                "p-view_contents p-view_contents--huddle",
+                "",
+            ),
+            el(
+                2,
+                "AXCell",
+                "huddle-grid-gridcell-self_U01AAAAAAA",
+                "p-huddle_peer_tile",
+                "View Dee Lam's profile",
+            ),
+            el(
+                2,
+                "AXCell",
+                "huddle-grid-gridcell-U02BBBBBBB",
+                "p-huddle_peer_tile",
+                "View Ava Stone’s profile",
+            ),
+            el(
+                3,
+                "AXGroup",
+                "",
+                "p-huddle_peer_tile__overlay--active_speaker",
+                "",
+            ),
+            el(2, "AXGroup", "channel-C0123ABCDE", "", ""),
+            el(2, "AXButton", "", "", "Mute microphone"),
+        ]
+    }
+
+    #[test]
+    fn keeps_the_html_classes_and_hides_slack_ids() {
+        let text = redact(&slack_tree(), "Slack", "4.53.292");
+
+        assert_eq!(
+            text,
+            "Slack 4.53.292\n\
+             AXWindow\n  \
+             AXGroup class=\"p-view_contents p-view_contents--huddle\"\n    \
+             AXCell id=\"huddle-grid-gridcell-self_ID1\" class=\"p-huddle_peer_tile\" description=\"View Text 1's profile\"\n    \
+             AXCell id=\"huddle-grid-gridcell-ID2\" class=\"p-huddle_peer_tile\" description=\"View Text 2’s profile\"\n      \
+             AXGroup class=\"p-huddle_peer_tile__overlay--active_speaker\"\n    \
+             AXGroup id=\"channel-ID3\"\n    \
+             AXButton description=\"Mute microphone\"\n"
+        );
     }
 
     #[test]

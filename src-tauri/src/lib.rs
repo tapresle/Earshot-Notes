@@ -36,8 +36,7 @@ use llm::worker::ModelWorker;
 use recording::Recorder;
 use recordings::Recordings;
 use serde_json::json;
-use speakers::{Poller, SpeakerNames, ZoomWindow};
-use store::settings::NAME_ZOOM_SPEAKERS;
+use speakers::{MacCallWindows, Poller, SpeakerNames};
 use store::{NewSegment, Source, Store};
 use summarize::job::SummaryEvent;
 use transcribe::worker::TranscriptionWorker;
@@ -180,9 +179,9 @@ pub fn run() {
             commands::settings::call_start,
             commands::settings::set_call_start,
             commands::settings::notification_permission,
-            commands::speakers::zoom_speakers,
-            commands::speakers::set_zoom_speakers,
-            commands::speakers::zoom_window_details,
+            commands::speakers::speaker_naming,
+            commands::speakers::set_speaker_naming,
+            commands::speakers::call_window_details,
             commands::settings::summarize_on_stop,
             commands::settings::set_summarize_on_stop,
             commands::settings::summary_instructions,
@@ -231,12 +230,14 @@ fn watch_speakers(app: &tauri::AppHandle, names: Arc<SpeakerNames>) {
     let settings = app.clone();
     let recorder = app.clone();
     let poller = Poller::new(
-        ZoomWindow,
-        Box::new(move || {
+        MacCallWindows,
+        Box::new(move |call| {
             settings
                 .state::<Arc<Store>>()
-                .switch(NAME_ZOOM_SPEAKERS)
-                .inspect_err(|error| log::debug!("couldn't read the Zoom speaker setting: {error}"))
+                .switch(call.setting())
+                .inspect_err(|error| {
+                    log::debug!("couldn't read the {} speaker setting: {error}", call.name())
+                })
                 .unwrap_or(false)
         }),
         Box::new(move || {
@@ -249,7 +250,7 @@ fn watch_speakers(app: &tauri::AppHandle, names: Arc<SpeakerNames>) {
         }),
     );
     if let Err(error) = poller.spawn(names) {
-        log::error!("couldn't start reading Zoom speaker names: {error}");
+        log::error!("couldn't start reading speaker names: {error}");
     }
 }
 

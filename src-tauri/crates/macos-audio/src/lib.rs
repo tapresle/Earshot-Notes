@@ -3,8 +3,8 @@ use std::ffi::{c_char, c_void};
 mod accessibility;
 
 pub use accessibility::{
-    AxNode, TreeLimits, accessibility_trusted, app_version, parse_tree, request_accessibility,
-    running_app_pid, window_tree,
+    AxNode, TreeLimits, accessibility_trusted, app_version, manual_accessibility, parse_tree,
+    request_accessibility, running_app_pid, set_manual_accessibility, window_tree,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -12,6 +12,7 @@ pub const CALL_START: &str = "call_start";
 pub const SUMMARIZE_ON_STOP: &str = "summarize_on_stop";
 pub const STOP_WHEN_CALL_ENDS: &str = "stop_when_call_ends";
 pub const NAME_ZOOM_SPEAKERS: &str = "name_zoom_speakers";
+pub const NAME_SLACK_SPEAKERS: &str = "name_slack_speakers";
 pub const MIC_SENSITIVITY: &str = "mic_speech_sensitivity";
 pub const SYSTEM_SENSITIVITY: &str = "system_speech_sensitivity";
 pub const VOCABULARY: &str = "vocabulary";
