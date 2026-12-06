@@ -6,10 +6,25 @@ pub const MAX_CHARS: usize = 6_000;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
-    #[error("summary instructions can be at most 6,000 characters")]
+    #[error(
+        "summary instructions can be at most {} characters",
+        grouped(MAX_CHARS)
+    )]
     TooLong,
     #[error(transparent)]
     Store(#[from] StoreError),
+}
+
+fn grouped(number: usize) -> String {
+    let digits = number.to_string();
+    let mut text = String::with_capacity(digits.len() + digits.len() / 3);
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
 }
 
 pub fn custom(store: &Store) -> Result<Option<String>, StoreError> {
@@ -113,6 +128,14 @@ mod tests {
         assert_eq!(MAX_CHARS, 6_000);
         assert_eq!(in_use(&store).unwrap(), "List decisions only.");
         assert_eq!(save(&store, Some(&at_limit)).unwrap(), Some(at_limit));
+    }
+
+    #[test]
+    fn groups_the_digits_of_a_number_in_threes() {
+        assert_eq!(grouped(0), "0");
+        assert_eq!(grouped(999), "999");
+        assert_eq!(grouped(6_000), "6,000");
+        assert_eq!(grouped(1_234_567), "1,234,567");
     }
 
     #[derive(serde::Deserialize)]

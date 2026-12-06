@@ -289,7 +289,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     set_summary_instructions: ({ text }) => {
       const trimmed = trimWhiteSpace((text as string | null) ?? "");
       if (instructionLength(trimmed) > MAX_INSTRUCTION_CHARS) {
-        throw { kind: "invalid", message: "summary instructions can be at most 6,000 characters" };
+        throw {
+          kind: "invalid",
+          message: `summary instructions can be at most ${MAX_INSTRUCTION_CHARS.toLocaleString("en-US")} characters`,
+        };
       }
       state.customInstructions = trimmed && trimmed !== FAKE_DEFAULT_INSTRUCTIONS ? trimmed : null;
       return instructions();
