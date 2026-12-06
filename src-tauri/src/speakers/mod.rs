@@ -8,6 +8,10 @@ use std::thread;
 use std::time::Duration;
 
 use macos_audio::{AxNode, TreeLimits};
+use serde::Serialize;
+
+use crate::store::settings::NAME_ZOOM_SPEAKERS;
+use crate::store::{Store, StoreError};
 
 use timeline::Timeline;
 use zoom::{Speaking, Unreadable};
@@ -42,6 +46,7 @@ impl SpeakerNames {
 
 pub trait CallWindow: Send + 'static {
     fn trusted(&self) -> bool;
+    fn request(&self) -> bool;
     fn read(&self) -> Option<Result<Vec<AxNode>, String>>;
     fn version(&self) -> String;
 }
@@ -59,6 +64,10 @@ impl CallWindow for ZoomWindow {
         macos_audio::accessibility_trusted()
     }
 
+    fn request(&self) -> bool {
+        macos_audio::request_accessibility()
+    }
+
     fn read(&self) -> Option<Result<Vec<AxNode>, String>> {
         Self::pid().map(|pid| macos_audio::window_tree(pid, TreeLimits::default()))
     }
@@ -70,17 +79,52 @@ impl CallWindow for ZoomWindow {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum DetailsError {
-    #[error("Allow Earshot Notes in System Settings > Privacy & Security > Accessibility first.")]
-    NotAllowed,
-    #[error("Zoom isn't open. Join a Zoom meeting, then try again.")]
-    NotRunning,
-    #[error("Earshot Notes couldn't read Zoom's windows: {0}")]
-    Unreadable(String),
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ZoomSpeakers {
+    pub enabled: bool,
+    pub allowed: bool,
 }
 
-pub fn window_details(window: &impl CallWindow) -> Result<String, DetailsError> {
+pub fn zoom_speakers(store: &Store, window: &impl CallWindow) -> Result<ZoomSpeakers, StoreError> {
+    Ok(ZoomSpeakers {
+        enabled: store.switch(NAME_ZOOM_SPEAKERS)?,
+        allowed: window.trusted(),
+    })
+}
+
+pub fn set_zoom_speakers(
+    store: &Store,
+    window: &impl CallWindow,
+    enabled: bool,
+) -> Result<ZoomSpeakers, StoreError> {
+    store.set_switch(NAME_ZOOM_SPEAKERS, enabled)?;
+    let allowed = if enabled {
+        window.trusted() || window.request()
+    } else {
+        window.trusted()
+    };
+    Ok(ZoomSpeakers { enabled, allowed })
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum DetailsError {
+    #[error("turn on Name speakers in Zoom calls first")]
+    Off,
+    #[error("allow Earshot Notes in System Settings > Privacy & Security > Accessibility first")]
+    NotAllowed,
+    #[error("Zoom isn't open, so open a Zoom meeting and try again")]
+    NotRunning,
+    #[error("couldn't read Zoom's windows: {0}")]
+    Unreadable(String),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+pub fn window_details(store: &Store, window: &impl CallWindow) -> Result<String, DetailsError> {
+    if !store.switch(NAME_ZOOM_SPEAKERS)? {
+        return Err(DetailsError::Off);
+    }
     if !window.trusted() {
         return Err(DetailsError::NotAllowed);
     }
@@ -162,6 +206,8 @@ mod tests {
     #[derive(Clone, Default)]
     struct FakeWindow {
         trusted: Arc<AtomicBool>,
+        allow_when_asked: Arc<AtomicBool>,
+        asked: Arc<AtomicUsize>,
         running: Arc<AtomicBool>,
         reads: Arc<AtomicUsize>,
         tiles: Arc<Mutex<Vec<&'static str>>>,
@@ -180,6 +226,13 @@ mod tests {
     impl CallWindow for FakeWindow {
         fn trusted(&self) -> bool {
             self.trusted.load(Ordering::SeqCst)
+        }
+
+        fn request(&self) -> bool {
+            self.asked.fetch_add(1, Ordering::SeqCst);
+            let allowed = self.allow_when_asked.load(Ordering::SeqCst);
+            self.trusted.store(allowed, Ordering::SeqCst);
+            allowed
         }
 
         fn read(&self) -> Option<Result<Vec<AxNode>, String>> {
@@ -292,9 +345,84 @@ mod tests {
         assert_eq!(names.name_for(7, 11_000, 12_000), None);
     }
 
+    fn store_with_setting(on: bool) -> Store {
+        let store = Store::open_in_memory().unwrap();
+        store.set_switch(NAME_ZOOM_SPEAKERS, on).unwrap();
+        store
+    }
+
+    #[test]
+    fn asks_for_access_when_the_setting_turns_on() {
+        let store = store_with_setting(false);
+        let window = FakeWindow::default();
+        window.allow_when_asked.store(true, Ordering::SeqCst);
+
+        let state = set_zoom_speakers(&store, &window, true).unwrap();
+
+        assert_eq!(window.asked.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            state,
+            ZoomSpeakers {
+                enabled: true,
+                allowed: true
+            }
+        );
+        assert!(store.switch(NAME_ZOOM_SPEAKERS).unwrap());
+    }
+
+    #[test]
+    fn reports_access_that_was_denied() {
+        let store = store_with_setting(false);
+        let window = FakeWindow::default();
+
+        let state = set_zoom_speakers(&store, &window, true).unwrap();
+
+        assert_eq!(
+            state,
+            ZoomSpeakers {
+                enabled: true,
+                allowed: false
+            }
+        );
+        assert_eq!(zoom_speakers(&store, &window).unwrap(), state);
+    }
+
+    #[test]
+    fn never_asks_for_access_with_the_setting_off() {
+        let store = store_with_setting(true);
+        let window = FakeWindow::default();
+
+        set_zoom_speakers(&store, &window, false).unwrap();
+        zoom_speakers(&store, &window).unwrap();
+
+        assert_eq!(window.asked.load(Ordering::SeqCst), 0);
+        assert!(!store.switch(NAME_ZOOM_SPEAKERS).unwrap());
+    }
+
+    #[test]
+    fn does_not_ask_again_once_allowed() {
+        let store = store_with_setting(false);
+        let window = FakeWindow::in_meeting(&[AVA]);
+
+        set_zoom_speakers(&store, &window, true).unwrap();
+
+        assert_eq!(window.asked.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn never_reads_window_details_with_the_setting_off() {
+        let window = FakeWindow::in_meeting(&[AVA]);
+
+        let details = window_details(&store_with_setting(false), &window);
+
+        assert!(matches!(details, Err(DetailsError::Off)));
+        assert_eq!(window.reads.load(Ordering::SeqCst), 0);
+    }
+
     #[test]
     fn redacts_the_window_details() {
-        let details = window_details(&FakeWindow::in_meeting(&[AVA])).unwrap();
+        let details =
+            window_details(&store_with_setting(true), &FakeWindow::in_meeting(&[AVA])).unwrap();
 
         assert!(details.starts_with("Zoom 7.1.9\n"));
         assert!(details.contains(
@@ -305,11 +433,18 @@ mod tests {
 
     #[test]
     fn explains_why_there_are_no_window_details() {
+        let store = store_with_setting(true);
         let window = FakeWindow::in_meeting(&[AVA]);
         window.running.store(false, Ordering::SeqCst);
-        assert_eq!(window_details(&window), Err(DetailsError::NotRunning));
+        assert!(matches!(
+            window_details(&store, &window),
+            Err(DetailsError::NotRunning)
+        ));
 
         window.trusted.store(false, Ordering::SeqCst);
-        assert_eq!(window_details(&window), Err(DetailsError::NotAllowed));
+        assert!(matches!(
+            window_details(&store, &window),
+            Err(DetailsError::NotAllowed)
+        ));
     }
 }

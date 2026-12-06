@@ -70,6 +70,11 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     stopWhenCallEnds: true,
     callStart: "ask" as string,
     notificationPermission: "allowed" as string,
+    zoomSpeakers: false,
+    accessibilityAllowed: false,
+    accessibilityAnswer: true,
+    accessibilityAsked: 0,
+    zoomWindowDetails: null as string | null,
     summarizeOnStop: false,
     keepModelLoaded: "fiveMinutes" as string,
     launchAtLogin: { enabled: false, needsApproval: false, available: true },
@@ -328,6 +333,28 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.callStart = String(start);
     },
     notification_permission: () => state.notificationPermission,
+    zoom_speakers: () => ({ enabled: state.zoomSpeakers, allowed: state.accessibilityAllowed }),
+    set_zoom_speakers: ({ enabled }) => {
+      state.zoomSpeakers = Boolean(enabled);
+      if (state.zoomSpeakers && !state.accessibilityAllowed) {
+        state.accessibilityAsked++;
+        state.accessibilityAllowed = state.accessibilityAnswer;
+      }
+      return { enabled: state.zoomSpeakers, allowed: state.accessibilityAllowed };
+    },
+    zoom_window_details: () => {
+      if (!state.zoomSpeakers) throw { kind: "unavailable", message: "turn on Name speakers in Zoom calls first" };
+      if (!state.accessibilityAllowed) {
+        throw {
+          kind: "unavailable",
+          message: "allow Earshot Notes in System Settings > Privacy & Security > Accessibility first",
+        };
+      }
+      if (state.zoomWindowDetails === null) {
+        throw { kind: "unavailable", message: "Zoom isn't open, so open a Zoom meeting and try again" };
+      }
+      return state.zoomWindowDetails;
+    },
     summarize_on_stop: () => state.summarizeOnStop,
     set_summarize_on_stop: ({ enabled }) => {
       state.summarizeOnStop = Boolean(enabled);
@@ -459,8 +486,15 @@ export function savedSummary(meetingId: number, bodyMarkdown: string, isFinal = 
   return { id: 1, meetingId, uptoMs: 754_000, isFinal, bodyMarkdown, modelId: "qwen3.5-4b-q4_k_m", createdAt: 0 };
 }
 
-export function segment(id: number, meetingId: number, source: "me" | "them", startMs: number, text: string): TranscriptSegment {
-  return { id, meetingId, source, startMs, endMs: startMs + 2000, text, language: "en" };
+export function segment(
+  id: number,
+  meetingId: number,
+  source: "me" | "them",
+  startMs: number,
+  text: string,
+  speaker: string | null = null,
+): TranscriptSegment {
+  return { id, meetingId, source, startMs, endMs: startMs + 2000, text, language: "en", speaker };
 }
 
 export function seedMeeting(id: number, title: string, notesMarkdown = ""): MeetingDetail {

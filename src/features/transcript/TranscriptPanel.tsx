@@ -9,6 +9,11 @@ const speakerLabel: Record<TranscriptSegment["source"], string> = {
   them: "Meeting Participants",
 };
 
+function segmentLabel(segment: TranscriptSegment): string {
+  const name = segment.source === "them" ? segment.speaker?.trim() : "";
+  return name || speakerLabel[segment.source];
+}
+
 interface TranscriptPanelProps {
   meetingId: number | null;
   recording: boolean;
@@ -162,7 +167,7 @@ function MeetingTranscript({
             className="transcript-segment"
           >
             <span className={`speaker speaker-${segment.source}`}>
-              {speakerLabel[segment.source]}{" "}
+              {segmentLabel(segment)}{" "}
               <time className="segment-time">{formatOffset(segment.startMs)}</time>
             </span>
             <p>{segment.text}</p>

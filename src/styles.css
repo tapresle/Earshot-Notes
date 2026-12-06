@@ -375,6 +375,28 @@ body {
   color: var(--text-secondary);
 }
 
+.details-dialog {
+  width: min(640px, calc(100vw - 48px));
+}
+
+.window-details {
+  max-height: 320px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 12px;
+  white-space: pre;
+}
+
+.window-details:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
@@ -1012,6 +1034,10 @@ body {
   flex: 1;
   padding: 4px 6px;
   font: inherit;
+}
+
+.settings-actions {
+  margin: 8px 0 12px;
 }
 
 .settings-grid {

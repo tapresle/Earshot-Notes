@@ -6,6 +6,7 @@ pub mod recording;
 pub mod recordings;
 pub mod settings;
 pub mod setup;
+pub mod speakers;
 pub mod summaries;
 pub mod transcription;
 pub mod updates;
