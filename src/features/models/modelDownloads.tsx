@@ -23,15 +23,21 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const readyListeners = useRef(new Set<ReadyListener>());
   const shownViews = useRef(0);
+  const latestRefresh = useRef(0);
 
   const refresh = useCallback(() => {
-    api
-      .availableModels()
-      .then((list) => {
+    const current = ++latestRefresh.current;
+    api.availableModels().then(
+      (list) => {
+        if (current !== latestRefresh.current) return;
         setModels(list);
         setLoadError(null);
-      })
-      .catch((e) => setLoadError(errorMessage(e)));
+      },
+      (e) => {
+        if (current !== latestRefresh.current) return;
+        setLoadError(errorMessage(e));
+      },
+    );
   }, []);
 
   useEffect(() => {
