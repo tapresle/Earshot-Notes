@@ -579,7 +579,50 @@ mod tests {
         ticks_every_second(&mut poller, &names, 7);
 
         assert_eq!(windows.tree_changes(), [(CallApp::Slack, true)]);
+        assert_eq!(windows.reads(CallApp::Slack), 6);
         assert_eq!(names.name_for(7, 10_000, 15_000), Some("Ava Stone".into()));
+    }
+
+    #[test]
+    fn turns_the_slack_tree_off_when_the_setting_turns_off() {
+        let names = SpeakerNames::default();
+        let windows = FakeWindows::in_huddle(ava_speaking_in_a_huddle());
+        let on = Arc::new(Mutex::new(true));
+        let setting = Arc::clone(&on);
+        let mut poller = Poller::new(
+            windows.clone(),
+            Box::new(move |app| app == CallApp::Slack && *setting.lock().unwrap()),
+            Box::new(|| Some((7, 10_200))),
+        );
+        poller.tick(&names);
+
+        *on.lock().unwrap() = false;
+        poller.tick(&names);
+
+        assert_eq!(
+            windows.tree_changes(),
+            [(CallApp::Slack, true), (CallApp::Slack, false)]
+        );
+    }
+
+    #[test]
+    fn logs_a_slack_window_without_a_huddle_area() {
+        let names = SpeakerNames::default();
+        let windows = FakeWindows::in_huddle(vec![AxNode {
+            role: "AXWindow".into(),
+            ..AxNode::default()
+        }]);
+        let mut poller = poller(windows, &[CallApp::Slack], Some((7, 10_200)));
+
+        poller.tick(&names);
+        let logged = poller.tick(&names);
+
+        assert_eq!(
+            logged.as_deref(),
+            Some(
+                "couldn't read who is speaking from the Slack window for meeting 7: no call window (Slack 4.53.292)"
+            )
+        );
     }
 
     #[test]

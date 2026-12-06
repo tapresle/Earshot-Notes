@@ -276,6 +276,24 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn takes_the_speaker_mark_from_either_copy_of_a_tile() {
+        let mut nodes = huddle(&[
+            person("self_U01AAAAAAA", "Dee Lam", false),
+            person("U02BBBBBBB", "Ava Stone", true),
+            person("U03CCCCCCC", "Ben Ito", false),
+        ]);
+        let first_mark = nodes
+            .iter()
+            .position(|node| node.has_class(ACTIVE_CLASS))
+            .unwrap();
+        nodes[first_mark]
+            .dom_classes
+            .retain(|class| class != ACTIVE_CLASS);
+
+        assert_eq!(read(&nodes), Ok(Speaking::Other("Ava Stone".into())));
+    }
+
+    #[test]
     fn names_nobody_while_a_shared_screen_hides_the_tiles() {
         let nodes = vec![
             el(0, "AXWindow", "", "", ""),
