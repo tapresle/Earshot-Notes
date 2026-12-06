@@ -32,6 +32,7 @@ function pendingLists() {
   vi.mocked(invoke).mockImplementation(
     (command) =>
       new Promise((resolve, reject) => {
+        if (command === "download_model") return resolve(undefined);
         if (command !== "available_models") throw new Error(`unexpected command ${command}`);
         calls.push({
           answer: (answer) => act(async () => ("list" in answer ? resolve(answer.list) : reject(answer.error))),
@@ -89,5 +90,19 @@ describe("ModelDownloadsProvider", () => {
     await calls[1].answer({ error: unreadable });
 
     expect(result.current.loadError).toBe("The models folder can't be read.");
+  });
+  it("keeps a started download when a refresh from before it answers later", async () => {
+    const calls = pendingLists();
+    const { result } = renderDownloads();
+    act(() => result.current.refresh());
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await calls[0].answer({ list: [model(false)] });
+
+    act(() => result.current.refresh());
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(() => result.current.download(model(false)));
+    await calls[1].answer({ list: [model(false)] });
+
+    expect(result.current.models?.[0].download).toEqual({ phase: "downloading", received: 0, total: 1000 });
   });
 });

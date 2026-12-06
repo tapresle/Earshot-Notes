@@ -60,22 +60,26 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
-  const download = useCallback(async (model: AvailableModel) => {
-    setError(null);
-    try {
-      await api.downloadModel(model.id);
-      setModels(
-        (list) =>
-          list?.map((m) =>
-            m.id === model.id
-              ? { ...m, download: { phase: "downloading", received: m.partialBytes, total: m.sizeBytes } }
-              : m,
-          ) ?? list,
-      );
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }, []);
+  const download = useCallback(
+    async (model: AvailableModel) => {
+      setError(null);
+      try {
+        await api.downloadModel(model.id);
+        refresh();
+        setModels(
+          (list) =>
+            list?.map((m) =>
+              m.id === model.id
+                ? { ...m, download: { phase: "downloading", received: m.partialBytes, total: m.sizeBytes } }
+                : m,
+            ) ?? list,
+        );
+      } catch (e) {
+        setError(errorMessage(e));
+      }
+    },
+    [refresh],
+  );
 
   const cancel = useCallback(() => {
     api.cancelDownload().catch((e) => setError(errorMessage(e)));
