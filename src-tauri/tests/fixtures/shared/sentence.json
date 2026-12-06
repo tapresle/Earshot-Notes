@@ -1,0 +1,8 @@
+[
+  { "fragment": "microphone isn't connected", "sentence": "Microphone isn't connected." },
+  { "fragment": "couldn't reach GitHub: dns lookup failed", "sentence": "Couldn't reach GitHub: dns lookup failed." },
+  { "fragment": "the model file is missing.", "sentence": "The model file is missing." },
+  { "fragment": "is the microphone connected?", "sentence": "Is the microphone connected?" },
+  { "fragment": "the download stopped!", "sentence": "The download stopped!" },
+  { "fragment": "", "sentence": "." }
+]

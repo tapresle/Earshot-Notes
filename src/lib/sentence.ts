@@ -1,3 +1,4 @@
 export function sentence(fragment: string): string {
-  return `${fragment.charAt(0).toUpperCase()}${fragment.slice(1)}.`;
+  const text = `${fragment.charAt(0).toUpperCase()}${fragment.slice(1)}`;
+  return /[.?!]$/.test(text) ? text : `${text}.`;
 }

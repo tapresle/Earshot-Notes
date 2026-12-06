@@ -39,7 +39,7 @@ fn sentence(message: &str) -> String {
         .map(|c| c.to_uppercase().to_string())
         .unwrap_or_default();
     let mut text = first + chars.as_str();
-    if !text.ends_with('.') {
+    if !text.ends_with(['.', '?', '!']) {
         text.push('.');
     }
     text
@@ -237,6 +237,21 @@ mod tests {
         let payload = serde_json::to_value(MeetingOpen { meeting_id }).unwrap();
 
         assert_eq!(payload, window);
+    }
+
+    #[test]
+    fn writes_each_fragment_as_the_window_does() {
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../tests/fixtures/shared/sentence.json")).unwrap();
+
+        for case in cases {
+            let fragment = case["fragment"].as_str().unwrap();
+            assert_eq!(
+                sentence(fragment),
+                case["sentence"].as_str().unwrap(),
+                "{fragment:?}"
+            );
+        }
     }
 
     #[test]
