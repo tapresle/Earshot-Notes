@@ -27,7 +27,7 @@ sequenceDiagram
     Tauri->>Tauri: manage Store, Recorder, Recordings,<br/>Transcription, ModelWorker, Downloads, CallWatch
     Tauri->>Tray: create the menu bar icon and menu
     opt record_calls is on
-        Tauri->>Tauri: start watching for calls
+        Tauri->>Tauri: start watching for calls (call_detection::sync)
     end
     alt opened at login
         Tauri->>Win: hide the Dock icon, stay in the menu bar
@@ -66,9 +66,18 @@ With **Record calls automatically** on (`record_calls` in `settings`), a call in
 - **Runner:** `call_detection::Runner` is a thread that wakes on a change, an answer, or the next deadline, so it never polls. It drives `call_detection::Follow`, which is pure like the detector and reads `call_start` as each call starts. Recording creates an untitled meeting through the same `commands::recording::record_new_meeting` as the menu bar, so summarizing names it like any other meeting. A call during a recording you started records nothing.
 - **Asking first:** the call shows a notification with **Record** and **Not now**, identified as `earshot-call-<watch start>-N` so an identifier is never reused, and records only on **Record**. The question is taken back, and nothing records, when no one answers within 15 seconds (`ASK_FOR`), when the call ends first, or when watching stops. An answer to a question that's no longer open does nothing, so a late **Record** never records a later call. **Not now** and an unanswered question don't ask again during that call. When notifications are off, macOS drops the question, so the call goes unrecorded, and Settings says why.
 - **Recording right away:** the recording starts at once, then a notification says so.
-- **Stopping:** `commands::recording::stop_meeting` stops the recording only if it still belongs to the call's meeting, checked under the recorder's lock, so a call never stops a recording you started.
+- **Stopping:** `commands::recording::stop_meeting` stops the recording only if it still belongs to the call's meeting, checked under the recorder's lock. If you stop the recording, or start another one, in the 5 seconds after the call let go, the call stops nothing. It goes through the same `stopped_recording` as **Stop recording**, so **Summarize a meeting when I stop recording** applies. When the stop ends a recording, a notification names the app, such as "Stopped recording: Zoom call ended". It has no buttons.
 - **Notifications:** `macos_audio::notify` and `macos_audio::ask` use `UNUserNotificationCenter`. Answers reach the runner through `macos_audio::NotificationAnswers`, a process-wide receiver that the watch holds and that stops before the runner. Both wait up to 2 seconds for macOS to accept the notification and log its reason when it refuses, and each question logs the app's notification settings. Accepted isn't the same as shown: Focus or the alert style can still hide it. Turning the setting on asks for permission once, and `notification_permission` lets Settings warn while it's denied or not given yet. Outside an app bundle, as in tests and `npm run tauri dev`, no notification shows, because the notification center aborts an unbundled process. There, asking first never records.
-- **The setting:** `set_record_calls` starts the watch before it saves the setting, so a watch that can't start leaves the setting off. Turning the setting off stops watching but leaves a running recording alone.
+- **The setting:** `set_record_calls` saves the setting, then starts or stops the watch with `call_detection::sync`. A watch that can't start saves the setting as off again. Turning the setting off leaves a running recording alone. The watch keeps running during that recording if **Stop recording when a call ends** is on, so its call still stops it.
+
+## Stopping a recording you started when its call ends
+
+With **Stop recording when a call ends** on (`stop_when_call_ends` in `settings`, on by default, stored as `off` only when you turn it off), a call also stops a recording you started (#248). This works whether **Record calls automatically** is on or off.
+
+- **The watch:** `call_detection::sync` runs the watch while `call_detection::watch_wanted` says so: while **Record calls automatically** is on, or while a recording runs with this setting on. `commands::recording::start` and `stopped_recording` call it on the blocking pool, because the watch's own thread starts and stops recordings, and stopping the watch joins that thread. When the watch already runs, `sync` makes the runner list the apps again, so a recording that starts during a call finds it.
+- **Which call:** the first app that holds the microphone for 3 seconds during the recording, under the same rules as above, is that recording's call (`Follow::follow_your_recording`). Earshot Notes and the excluded system services never are. With no such app, as in a meeting in a room, the recording never stops on its own. A recording you start while a call holds the microphone becomes that call's recording. A recording you start in the 5 seconds after a call let go doesn't.
+- **When it stops:** 5 seconds after the call app quits or lets go of the microphone, through `stop_meeting`, as for a call that started the recording. A brief release, such as a switch to another microphone, keeps it going.
+- **The setting off:** a recording you started never stops on its own. `Follow` reads the setting again when the call ends, so turning it off during a call keeps the recording. A recording that a call started still stops when its call ends.
 
 ## Quitting
 

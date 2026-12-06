@@ -136,6 +136,12 @@ function RecordingSection() {
       />
       <RecordCallsRows />
       <SwitchRow
+        label="Stop recording when a call ends"
+        help="When an app such as Zoom or a browser holds the microphone for a few seconds while you record, the recording stops 5 seconds after that app lets go. This works whether or not Record calls automatically is on."
+        read={api.stopWhenCallEnds}
+        write={api.setStopWhenCallEnds}
+      />
+      <SwitchRow
         label="Summarize a meeting when I stop recording"
         help="Writes the summary with the local AI model once the last words are transcribed. A meeting that already has a summary keeps it."
         read={api.summarizeOnStop}

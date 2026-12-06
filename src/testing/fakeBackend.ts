@@ -67,6 +67,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     keepAudio: false,
     recordNewMeetings: false,
     recordCalls: false,
+    stopWhenCallEnds: true,
     callStart: "ask" as string,
     notificationPermission: "allowed" as string,
     summarizeOnStop: false,
@@ -314,6 +315,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     record_calls: () => state.recordCalls,
     set_record_calls: ({ enabled }) => {
       state.recordCalls = Boolean(enabled);
+    },
+    stop_when_call_ends: () => state.stopWhenCallEnds,
+    set_stop_when_call_ends: ({ enabled }) => {
+      state.stopWhenCallEnds = Boolean(enabled);
     },
     call_start: () => state.callStart,
     set_call_start: ({ start }) => {

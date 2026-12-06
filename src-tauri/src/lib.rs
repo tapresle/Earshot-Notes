@@ -170,6 +170,8 @@ pub fn run() {
             commands::settings::set_record_new_meetings,
             commands::settings::record_calls,
             commands::settings::set_record_calls,
+            commands::settings::stop_when_call_ends,
+            commands::settings::set_stop_when_call_ends,
             commands::settings::call_start,
             commands::settings::set_call_start,
             commands::settings::notification_permission,
@@ -212,20 +214,8 @@ pub fn run() {
 }
 
 fn watch_calls_if_on(app: &tauri::AppHandle) {
-    match app
-        .state::<Arc<Store>>()
-        .switch(store::settings::RECORD_CALLS)
-    {
-        Ok(true) => {
-            if let Err(error) = app
-                .state::<CallWatch>()
-                .set(true, || call_detection::watch(app))
-            {
-                log::error!("couldn't watch for calls: {error}");
-            }
-        }
-        Ok(false) => {}
-        Err(error) => log::error!("couldn't read whether to record calls: {error}"),
+    if let Err(error) = call_detection::sync(app) {
+        log::error!("couldn't watch for calls: {error}");
     }
 }
 

@@ -26,14 +26,16 @@ These decisions were code comments until the codebase stopped using comments (se
 - `struct RecordingChanged`: Starts recording the microphone ("me") and system audio ("them"). Runs off the main thread because the microphone permission prompt blocks until answered. Sent as `recording:changed` whenever a recording starts or stops, from the window or the menu bar, so every view shows the same state.
 - `pub(crate) fn start(app: &AppHandle, meeting_id: i64) -> CommandResult<StartReport>`: Starts recording the microphone ("me") and system audio ("them") for a meeting, then tells the UI and the menu bar. Blocks until any permission prompt is answered, so never call it on the main thread.
 - `pub(crate) fn stop(app: &AppHandle) -> CommandResult<Option<i64>>`: Stops the active recording and tells the UI and the menu bar. Waits for the audio pipelines to finish, so never call it on the main thread.
-- `pub(crate) fn stop_meeting(app: &AppHandle, meeting_id: i64) -> CommandResult<Option<i64>>`: Stops the recording only if it belongs to `meeting_id`, so a call that ends never stops a recording you started since. See [`stop`].
+- `pub(crate) fn stop_meeting(app: &AppHandle, meeting_id: i64) -> CommandResult<Option<i64>>`: Stops the recording only if it belongs to `meeting_id`, so a call that ends never stops a recording you started since it let go of the microphone. See [`stop`].
 - `pub(crate) fn record_new_meeting(app: &AppHandle, title: &str) -> Result<i64, String>`: Creates a meeting with this title and records it. A meeting that couldn't start recording is deleted again, so a failed attempt leaves nothing behind. Blocks like [`start`].
+- `fn watch_calls_for_recording(app: &AppHandle)`: Starts or stops the call watch on the blocking pool, never on the caller's thread. The call watch's own thread starts and stops recordings through here, and stopping the watch joins that thread, so a direct call would wait on itself.
 - `fn summarize_when_transcribed(app: &AppHandle, store: &Store, meeting_id: i64)`: With **Summarize a meeting when I stop recording** on, summarizes the meeting once the segments the stop flushed are transcribed and saved, so the summary covers the whole transcript (#142). Quitting stops the recording without coming through here.
 
 ### `src-tauri/src/commands/settings.rs`
 
 - `pub struct LaunchAtLogin`: Whether Earshot Notes opens at login. macOS keeps this, not the settings table, so it stays right when you change it in System Settings.
-- `pub async fn set_record_calls(app: AppHandle, enabled: bool) -> CommandResult<()>`: Turns recording calls on or off, starting or stopping the watch for them. The setting is saved only once the watch started, so a failure leaves it off.
+- `pub async fn set_record_calls(app: AppHandle, enabled: bool) -> CommandResult<()>`: Turns recording calls on or off, starting or stopping the watch for them. See [`save_and_watch_calls`].
+- `fn save_and_watch_calls(`: Saves the setting first, so `call_detection::sync` reads the new value, then starts or stops the watch. When the watch can't start, the setting is saved as off again, so a failure leaves it off.
 - `pub async fn notification_permission() -> CommandResult<NotificationPermission>`: Whether Earshot Notes may show notifications. Waits on macOS, so it runs off the main thread.
 - `pub async fn remove_model(`: Deletes an installed summary model to free disk space. Refused while a summary is running. If it was the selected model, summaries switch to the newest remaining one.
 
@@ -65,7 +67,7 @@ These decisions were code comments until the codebase stopped using comments (se
 - `let bundled_whistle = app.path().resource_dir()?.join(WHISTLE_FILE);`: A model in the user's data folder (from a future update) wins over the bundled one.
 - `if macos_audio::launched_as_login_item()`: The window starts hidden (see tauri.conf.json), so a launch at login can stay in the menu bar without the window flashing open.
 - `app.state::<CallWatch>().stop();`: First, so no call starts a recording while the app exits.
-- `fn watch_calls_if_on(app: &tauri::AppHandle)`: Starts the transcription worker. Saved segments are pushed to the UI as `transcript:segment` events, and previews of open segments as `transcript:preview` events, which are never saved. On failure, recording is disabled but the rest of the app keeps working. Starts watching for calls if **Record calls automatically** is on. A failure is logged; the setting stays on, so the next launch tries again.
+- `fn watch_calls_if_on(app: &tauri::AppHandle)`: Starts the transcription worker. Saved segments are pushed to the UI as `transcript:segment` events, and previews of open segments as `transcript:preview` events, which are never saved. On failure, recording is disabled but the rest of the app keeps working. Starts watching for calls if **Record calls automatically** is on. No recording runs at launch, so **Stop recording when a call ends** starts nothing here. A failure is logged; the setting stays on, so the next launch tries again.
 
 ### `src-tauri/src/tray.rs`
 
