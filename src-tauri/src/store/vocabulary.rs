@@ -105,6 +105,7 @@ mod tests {
                 end_ms: start_ms + 1000,
                 text: text.into(),
                 language: Some("en".into()),
+                speaker: None,
             })
             .unwrap()
             .segment

@@ -70,11 +70,20 @@ mod tests {
             end_ms: 728_000,
             text: "Ship it Friday.".into(),
             language: None,
+            speaker: None,
         };
 
         assert_eq!(
             segment_source("S4", &segment),
             "[S4] [12:05] Meeting Participants: Ship it Friday."
+        );
+        let named = TranscriptSegment {
+            speaker: Some("Ava Stone".into()),
+            ..segment
+        };
+        assert_eq!(
+            segment_source("S4", &named),
+            "[S4] [12:05] Ava Stone: Ship it Friday."
         );
         assert_eq!(
             passage_source("N2", "- Launch: May 4"),

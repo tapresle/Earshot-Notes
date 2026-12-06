@@ -36,6 +36,7 @@ export interface TranscriptSegment {
   endMs: number;
   text: string;
   language: string | null;
+  speaker: string | null;
 }
 
 export type Source = TranscriptSegment["source"];
@@ -265,7 +266,12 @@ export interface InstalledModels {
 
 export type Permission = "notDetermined" | "restricted" | "denied" | "authorized";
 
-export type PrivacyPane = "microphone" | "systemAudio";
+export type PrivacyPane = "microphone" | "systemAudio" | "accessibility";
+
+export interface ZoomSpeakers {
+  enabled: boolean;
+  allowed: boolean;
+}
 
 export interface CommandError {
   kind: "notFound" | "conflict" | "unavailable" | "invalid" | "internal";
@@ -382,6 +388,9 @@ export const api = {
   callStart: () => invoke<CallStart>("call_start"),
   setCallStart: (start: CallStart) => invoke<void>("set_call_start", { start }),
   notificationPermission: () => invoke<NotificationPermission>("notification_permission"),
+  zoomSpeakers: () => invoke<ZoomSpeakers>("zoom_speakers"),
+  setZoomSpeakers: (enabled: boolean) => invoke<ZoomSpeakers>("set_zoom_speakers", { enabled }),
+  zoomWindowDetails: () => invoke<string>("zoom_window_details"),
   summarizeOnStop: () => invoke<boolean>("summarize_on_stop"),
   setSummarizeOnStop: (enabled: boolean) => invoke<void>("set_summarize_on_stop", { enabled }),
   recordingsSize: () => invoke<number>("recordings_size"),

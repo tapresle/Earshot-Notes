@@ -762,6 +762,29 @@ describe("App", () => {
     ]);
   });
 
+  it("names the participant who spoke when the core knows the name", async () => {
+    fakeBackend(
+      [seedMeeting(1, "Design sync")],
+      [
+        segment(1, 1, "them", 3_000, "Ship it Friday.", "Ava Stone"),
+        segment(2, 1, "them", 9_000, "Sounds good.", null),
+        segment(3, 1, "me", 12_000, "Agreed.", "Ava Stone"),
+      ],
+    );
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await within(sidebar()).findByRole("button", { name: /Design sync/ }));
+
+    const transcript = screen.getByRole("complementary", { name: "Transcript" });
+    const items = await within(transcript).findAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Ava Stone 0:03Ship it Friday.",
+      `${speakerLabels.them} 0:09Sounds good.`,
+      `${speakerLabels.me} 0:12Agreed.`,
+    ]);
+  });
+
   it("adds live segments for the open meeting only", async () => {
     fakeBackend([seedMeeting(1, "Open"), seedMeeting(2, "Other")]);
     const user = userEvent.setup();

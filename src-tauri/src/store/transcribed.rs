@@ -91,6 +91,7 @@ fn remove_echoes_of(
                     end_ms: row.get(2)?,
                     text: row.get(3)?,
                     language: row.get(5)?,
+                    speaker: None,
                 };
                 Ok((segment, row.get::<_, Option<String>>(4)?))
             },
@@ -171,6 +172,7 @@ mod tests {
                 end_ms,
                 text: text.into(),
                 language: Some("en".into()),
+                speaker: None,
             })
             .unwrap()
     }

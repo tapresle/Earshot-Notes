@@ -23,6 +23,7 @@ import { Markdown } from "../summary/Markdown";
 import { ModelSetup } from "../models/ModelSetup";
 import { useModelDownloads } from "../models/modelDownloads";
 import { missingTerms, SOFTWARE_TERMS } from "./softwareTerms";
+import { SpeakerNamesSection } from "./SpeakerNamesSection";
 import { SummariesSection } from "./SummariesSection";
 import { TranscriptionSection } from "./TranscriptionSection";
 
@@ -46,6 +47,7 @@ export function SettingsView({ recording, onShowSetup }: { recording: boolean; o
       <MicrophoneSection />
       <SpeechDetectionSection />
       <TranscriptionSection recording={recording} />
+      <SpeakerNamesSection />
       <VocabularySection />
       <AudioRecordingsSection recording={recording} />
       <LocalModelSection />

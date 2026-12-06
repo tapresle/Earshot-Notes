@@ -67,7 +67,7 @@ Rules:
 - No quotes, no Markdown, and no punctuation at the end.";
 
 pub fn transcript_line(segment: &TranscriptSegment) -> String {
-    let speaker = segment.source.label();
+    let speaker = segment.speaker_label();
     let seconds = segment.start_ms.max(0) / 1000;
     let stamp = if seconds >= 3600 {
         format!(
@@ -237,6 +237,7 @@ mod tests {
             end_ms: start_ms + 1000,
             text: text.into(),
             language: None,
+            speaker: None,
         }
     }
 
@@ -250,6 +251,16 @@ mod tests {
             transcript_line(&segment(Source::Me, 3_725_000, "Agreed.")),
             "[1:02:05] Me: Agreed."
         );
+    }
+
+    #[test]
+    fn names_the_participant_who_spoke_when_known() {
+        let named = TranscriptSegment {
+            speaker: Some("Ava Stone".into()),
+            ..segment(Source::Them, 725_000, "Ship it.")
+        };
+
+        assert_eq!(transcript_line(&named), "[12:05] Ava Stone: Ship it.");
     }
 
     #[test]

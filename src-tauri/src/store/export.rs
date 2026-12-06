@@ -44,7 +44,7 @@ impl Store {
             .collect();
 
         let mut stmt = conn.prepare(
-            "SELECT id, meeting_id, source, start_ms, end_ms, text, language
+            "SELECT id, meeting_id, source, start_ms, end_ms, text, language, speaker
              FROM transcript_segments
              WHERE ?1 IS NULL OR meeting_id IN (SELECT value FROM json_each(?1))
              ORDER BY meeting_id, start_ms, id",
@@ -63,6 +63,7 @@ impl Store {
                 end_ms: row.get(4)?,
                 text: row.get(5)?,
                 language: row.get(6)?,
+                speaker: row.get(7)?,
             })
         })?;
         for segment in segments {
@@ -135,6 +136,7 @@ mod tests {
                     end_ms: start_ms + 500,
                     text: text.into(),
                     language: None,
+                    speaker: None,
                 })
                 .unwrap();
         }

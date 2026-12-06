@@ -245,6 +245,7 @@ mod tests {
             end_ms: i * 5000 + 4000,
             text: text.into(),
             language: None,
+            speaker: None,
         }
     }
 

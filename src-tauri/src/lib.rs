@@ -12,6 +12,7 @@ pub mod llm;
 pub mod models;
 pub mod recording;
 pub mod recordings;
+pub mod speakers;
 pub mod store;
 pub mod summarize;
 pub mod transcribe;
@@ -35,7 +36,9 @@ use llm::worker::ModelWorker;
 use recording::Recorder;
 use recordings::Recordings;
 use serde_json::json;
-use store::{NewSegment, Store};
+use speakers::{Poller, SpeakerNames, ZoomWindow};
+use store::settings::NAME_ZOOM_SPEAKERS;
+use store::{NewSegment, Source, Store};
 use summarize::job::SummaryEvent;
 use transcribe::worker::TranscriptionWorker;
 
@@ -91,7 +94,8 @@ pub fn run() {
 
             let bundled_whistle = app.path().resource_dir()?.join(WHISTLE_FILE);
             let candidates = vec![data_dir.join(WHISTLE_FILE), bundled_whistle];
-            let worker = spawn_transcription(app, store.clone(), candidates);
+            let names = Arc::new(SpeakerNames::default());
+            let worker = spawn_transcription(app, store.clone(), names.clone(), candidates);
             if let Ok(worker) = &worker {
                 match models::transcription::selected_engine(&store, &data_dir.join("models")) {
                     Ok(engine) => worker.preload(&engine),
@@ -107,6 +111,7 @@ pub fn run() {
             app.manage(Arc::new(model_worker));
             app.manage(models::manager::Downloads::default());
             app.manage(CallWatch::default());
+            watch_speakers(app.handle(), names);
 
             tray::create(app)?;
             watch_calls_if_on(app.handle());
@@ -175,6 +180,9 @@ pub fn run() {
             commands::settings::call_start,
             commands::settings::set_call_start,
             commands::settings::notification_permission,
+            commands::speakers::zoom_speakers,
+            commands::speakers::set_zoom_speakers,
+            commands::speakers::zoom_window_details,
             commands::settings::summarize_on_stop,
             commands::settings::set_summarize_on_stop,
             commands::settings::summary_instructions,
@@ -219,9 +227,36 @@ fn watch_calls_if_on(app: &tauri::AppHandle) {
     }
 }
 
+fn watch_speakers(app: &tauri::AppHandle, names: Arc<SpeakerNames>) {
+    let settings = app.clone();
+    let recorder = app.clone();
+    let poller = Poller::new(
+        ZoomWindow,
+        Box::new(move || {
+            settings
+                .state::<Arc<Store>>()
+                .switch(NAME_ZOOM_SPEAKERS)
+                .inspect_err(|error| log::debug!("couldn't read the Zoom speaker setting: {error}"))
+                .unwrap_or(false)
+        }),
+        Box::new(move || {
+            let meeting_id = recorder.state::<Arc<Recorder>>().active_meeting()?;
+            let offset_ms = recorder
+                .state::<Arc<Store>>()
+                .recording_offset(meeting_id)
+                .ok()?;
+            Some((meeting_id, offset_ms))
+        }),
+    );
+    if let Err(error) = poller.spawn(names) {
+        log::error!("couldn't start reading Zoom speaker names: {error}");
+    }
+}
+
 fn spawn_transcription(
     app: &App,
     store: Arc<Store>,
+    names: Arc<SpeakerNames>,
     candidates: Vec<PathBuf>,
 ) -> Result<TranscriptionWorker, String> {
     let handle = app.handle().clone();
@@ -231,6 +266,10 @@ fn spawn_transcription(
         candidates,
         move |job, transcription| {
             let meeting_id = job.meeting_id;
+            let speaker = match job.source {
+                Source::Them => names.name_for(meeting_id, job.start_ms, job.end_ms),
+                Source::Me => None,
+            };
             let saved = store.insert_transcribed_segment(NewSegment {
                 meeting_id,
                 source: job.source,
@@ -238,6 +277,7 @@ fn spawn_transcription(
                 end_ms: job.end_ms,
                 text: transcription.text,
                 language: transcription.language,
+                speaker,
             });
             match saved {
                 Ok(saved) => {

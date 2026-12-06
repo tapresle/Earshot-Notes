@@ -238,6 +238,7 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
             end_ms: start_ms + 4000,
             text: text.clone(),
             language: Some("en".into()),
+            speaker: None,
         })
         .collect();
     let transcript = segments

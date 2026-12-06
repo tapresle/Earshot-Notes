@@ -48,6 +48,7 @@ fn transcript(lines: usize) -> Vec<TranscriptSegment> {
                 "We agreed item {i} ships on Friday and Dana owns the budget review for it."
             ),
             language: Some("en".into()),
+            speaker: None,
         })
         .collect()
 }

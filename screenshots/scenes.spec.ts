@@ -144,6 +144,33 @@ test("settings", async ({ page }) => {
   await expect(page).toHaveScreenshot("settings.png");
 });
 
+test("named speakers", async ({ page }) => {
+  await open(page, "speaker-names");
+  await openMeeting(page, "Partner call");
+  const transcript = page.getByRole("complementary", { name: "Transcript" });
+  await expect(transcript.locator(".speaker", { hasText: "Ava Stone" })).toBeVisible();
+  await expect(transcript.locator(".speaker", { hasText: "Ben Ito" })).toBeVisible();
+  await expect(page).toHaveScreenshot("named-speakers.png");
+});
+
+test("speaker names setting", async ({ page }) => {
+  await open(page, "speaker-names");
+  await sidebar(page).getByRole("button", { name: "Settings" }).click();
+  const section = page.getByRole("region", { name: "Speaker names" });
+  await expect(section.getByRole("checkbox", { name: "Name speakers in Zoom calls Beta" })).toBeChecked();
+  await expect(section.getByRole("button", { name: "Allow" })).toBeVisible();
+  await section.getByRole("heading", { name: "Speaker names" }).evaluate((heading) => heading.scrollIntoView());
+  await expect(page).toHaveScreenshot("speaker-names-setting.png");
+});
+
+test("zoom window details", async ({ page }) => {
+  await open(page, "zoom-details");
+  await sidebar(page).getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Copy Zoom window details" }).click();
+  await expect(page.getByRole("dialog", { name: "Zoom window details" })).toBeVisible();
+  await expect(page).toHaveScreenshot("zoom-window-details.png");
+});
+
 test("summary instructions", async ({ page }) => {
   await open(page, "settings");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();

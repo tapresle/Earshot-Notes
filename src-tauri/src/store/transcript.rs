@@ -46,6 +46,7 @@ pub struct NewSegment {
     pub end_ms: i64,
     pub text: String,
     pub language: Option<String>,
+    pub speaker: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -58,6 +59,16 @@ pub struct TranscriptSegment {
     pub end_ms: i64,
     pub text: String,
     pub language: Option<String>,
+    pub speaker: Option<String>,
+}
+
+impl TranscriptSegment {
+    pub fn speaker_label(&self) -> &str {
+        match (self.source, self.speaker.as_deref()) {
+            (Source::Them, Some(name)) if !name.trim().is_empty() => name,
+            (source, _) => source.label(),
+        }
+    }
 }
 
 impl Store {
@@ -110,7 +121,7 @@ impl Store {
     pub fn list_segments(&self, meeting_id: i64) -> Result<Vec<TranscriptSegment>, StoreError> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT id, meeting_id, source, start_ms, end_ms, text, language
+            "SELECT id, meeting_id, source, start_ms, end_ms, text, language, speaker
              FROM transcript_segments WHERE meeting_id = ?1 ORDER BY start_ms, id",
         )?;
         let segments = stmt
@@ -123,6 +134,7 @@ impl Store {
                     end_ms: row.get(4)?,
                     text: row.get(5)?,
                     language: row.get(6)?,
+                    speaker: row.get(7)?,
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -136,8 +148,8 @@ pub(super) fn insert_segment(
     heard_text: Option<&str>,
 ) -> Result<TranscriptSegment, StoreError> {
     conn.execute(
-        "INSERT INTO transcript_segments (meeting_id, source, start_ms, end_ms, text, language, heard_text)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO transcript_segments (meeting_id, source, start_ms, end_ms, text, language, heard_text, speaker)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
             segment.meeting_id,
             segment.source.as_str(),
@@ -146,6 +158,7 @@ pub(super) fn insert_segment(
             segment.text,
             segment.language,
             heard_text,
+            segment.speaker,
         ],
     )
     .map_err(|e| match e {
@@ -162,6 +175,7 @@ pub(super) fn insert_segment(
         end_ms: segment.end_ms,
         text: segment.text,
         language: segment.language,
+        speaker: segment.speaker,
     })
 }
 
@@ -195,6 +209,7 @@ mod tests {
             end_ms: start_ms + 1000,
             text: text.to_owned(),
             language: Some("en".to_owned()),
+            speaker: None,
         }
     }
 
@@ -281,6 +296,54 @@ mod tests {
             .map(|s| (s.text.as_str(), s.source))
             .collect();
         assert_eq!(texts, vec![("first", Source::Me), ("second", Source::Them)]);
+    }
+
+    #[test]
+    fn keeps_the_speaker_name_of_a_segment() {
+        let store = Store::open_in_memory().unwrap();
+        let meeting = store.create_meeting("Sync").unwrap();
+        let named = NewSegment {
+            speaker: Some("Ava Stone".into()),
+            ..segment(meeting.id, Source::Them, 5000, "Ship it.")
+        };
+
+        let saved = store.insert_segment(named).unwrap();
+
+        assert_eq!(saved.speaker.as_deref(), Some("Ava Stone"));
+        assert_eq!(
+            store.list_segments(meeting.id).unwrap()[0]
+                .speaker
+                .as_deref(),
+            Some("Ava Stone")
+        );
+    }
+
+    #[test]
+    fn labels_a_participant_line_with_its_speaker_when_known() {
+        let line = |source, speaker: Option<&str>| TranscriptSegment {
+            id: 1,
+            meeting_id: 1,
+            source,
+            start_ms: 0,
+            end_ms: 1000,
+            text: "Ship it.".into(),
+            language: None,
+            speaker: speaker.map(str::to_owned),
+        };
+
+        assert_eq!(
+            line(Source::Them, Some("Ava Stone")).speaker_label(),
+            "Ava Stone"
+        );
+        assert_eq!(
+            line(Source::Them, None).speaker_label(),
+            "Meeting Participants"
+        );
+        assert_eq!(
+            line(Source::Them, Some(" ")).speaker_label(),
+            "Meeting Participants"
+        );
+        assert_eq!(line(Source::Me, Some("Ava Stone")).speaker_label(), "Me");
     }
 
     #[test]

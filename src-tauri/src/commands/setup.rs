@@ -76,6 +76,7 @@ pub async fn request_system_audio_permission() -> CommandResult<Option<Permissio
 pub enum PrivacyPane {
     Microphone,
     SystemAudio,
+    Accessibility,
 }
 
 impl PrivacyPane {
@@ -86,6 +87,9 @@ impl PrivacyPane {
             }
             PrivacyPane::SystemAudio => {
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+            }
+            PrivacyPane::Accessibility => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
             }
         }
     }
@@ -114,7 +118,11 @@ mod tests {
 
     #[test]
     fn links_only_to_privacy_panes() {
-        for pane in [PrivacyPane::Microphone, PrivacyPane::SystemAudio] {
+        for pane in [
+            PrivacyPane::Microphone,
+            PrivacyPane::SystemAudio,
+            PrivacyPane::Accessibility,
+        ] {
             assert!(
                 pane.url().starts_with(
                     "x-apple.systempreferences:com.apple.preference.security?Privacy_"

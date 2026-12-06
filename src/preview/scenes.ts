@@ -83,6 +83,32 @@ function transcript(meetingId: number, lines: [number, "me" | "them", string][],
   return lines.map(([startMs, source, text], i) => segment(firstId + i, meetingId, source, startMs, text));
 }
 
+const CALL_SPEAKERS = ["Ava Stone", "Ben Ito", null];
+
+function namedCall(): MeetingDetail[] {
+  return [meeting(7, "Partner call", 30, 20)];
+}
+
+function namedTranscript(): TranscriptSegment[] {
+  let them = 0;
+  return transcript(7, CALL_TRANSCRIPT, 200).map((line) =>
+    line.source === "them" ? { ...line, speaker: CALL_SPEAKERS[them++] ?? null } : line,
+  );
+}
+
+const ZOOM_DETAILS = `Zoom 7.1.9
+AXWindow /AXStandardWindow #zm.meeting.window.main title="Text 1"
+  AXGroup
+    AXTabGroup description="Text 2, Computer audio unmuted, Video on, active speaker"
+    AXTabGroup description="Text 3, Computer audio muted, Video off"
+    AXTabGroup description="Text 4 (me), Computer audio unmuted, Video on"
+  AXOutline description="Participants list"
+    AXRow description="Text 2 (Host)"
+    AXRow description="Text 3"
+    AXRow description="Text 4 (me)"
+  AXButton description="Mute my audio"
+`;
+
 function history(): MeetingDetail[] {
   return [
     meeting(1, "Design sync", 90, 42, DESIGN_NOTES),
@@ -161,6 +187,21 @@ export const scenes: Record<string, () => FakeBackend> = {
     const call = meeting(6, "Customer call", 4, null, "- Import from Markdown transcripts\n- ");
     const backend = withHistory([call], transcript(6, LONG_CALL_TRANSCRIPT, 100));
     backend.state.recording = 6;
+    return backend;
+  },
+
+  "speaker-names": () => {
+    const backend = withHistory(namedCall(), namedTranscript());
+    backend.state.zoomSpeakers = true;
+    backend.state.accessibilityAllowed = false;
+    return backend;
+  },
+
+  "zoom-details": () => {
+    const backend = withHistory();
+    backend.state.zoomSpeakers = true;
+    backend.state.accessibilityAllowed = true;
+    backend.state.zoomWindowDetails = ZOOM_DETAILS;
     return backend;
   },
 
