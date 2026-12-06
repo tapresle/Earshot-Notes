@@ -1,8 +1,8 @@
 # Architecture
 
-Earshot Notes is a macOS menu bar app that records a meeting's two sides, transcribes them on the device, and lets you summarize and ask questions about the meeting with a local AI model. Nothing leaves the Mac except two downloads and an update check that you start yourself.
+Earshot Notes is a macOS app that lives in the menu bar. It records both sides of a meeting: your voice and the voices of the other people. It turns both into text on your Mac. Then a local AI model can summarize the meeting and answer your questions about it. Nothing leaves your Mac, with three exceptions that you start yourself: the two model downloads and the check for updates.
 
-This page is the high-level view. Each subsystem has its own page:
+This page shows the big picture. Each part of the app has its own page:
 
 | Page | Covers |
 |---|---|
@@ -15,7 +15,7 @@ This page is the high-level view. Each subsystem has its own page:
 
 ## System context
 
-What Earshot talks to. Solid lines run on every recording; dashed lines run only when you ask.
+This diagram shows what Earshot Notes talks to. Solid lines happen on every recording. Dashed lines happen only when you ask.
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ flowchart LR
 
 ## Containers
 
-The app is one Tauri 2 process. A React UI runs in the system webview and talks to a Rust core through commands (requests) and events (pushes). The core does its slow work on dedicated threads.
+The app is one Tauri 2 process with two halves. The window is a React app that runs in the system webview. The core, written in Rust, does the work. The window asks the core to do things through commands. The core tells the window about changes through events. The core does slow work on threads of its own, so the window never freezes.
 
 ```mermaid
 flowchart TB
@@ -99,7 +99,7 @@ flowchart TB
 
 ## Threads
 
-Each long-running job has one owner thread, so the UI thread never waits on audio, transcription, or the model.
+Each long job has one thread that owns it. So the window never waits for audio, for transcription, or for the model. The table lists each thread, with its name in the code.
 
 | Thread (name in code) | Started by | Owns | Talks to |
 |---|---|---|---|
@@ -113,11 +113,11 @@ Each long-running job has one owner thread, so the UI thread never waits on audi
 | `model-worker` | `ModelWorker::spawn` | the loaded llama.cpp model (`llm::resident::Resident`) | `summary:*` and `chat:*` events, `Store` |
 | `model-download`, plus a body reader | `models::manager::Downloads::start` | one download at a time, of either kind | `model:download-*` or `transcription:download-*` events |
 
-Capture threads never block: when the bounded channel to the pipeline is full, they drop the buffer (`try_send`).
+The threads that capture audio never wait. If the queue to the next step is full, they drop that piece of audio (`try_send`).
 
 ## Principles that shape the design
 
-- **Offline by default.** The webview's Content Security Policy blocks network requests. Only Rust code makes requests, and only to fetch a pinned model file or to check for a release, each started by you.
-- **One owner per native model.** needle's engine is process-global and not thread-safe, and ggml's Metal backend aborts at exit while a model is loaded. Each engine lives on one thread, and quitting frees each model before the process exits.
-- **Thin commands.** Command handlers parse input and call into a module. The modules hold the logic and are tested without Tauri.
-- **Untrusted text stays data.** Transcript and notes text goes into prompts as data, and model output is rendered as Markdown, never HTML.
+- **Offline by default.** The window cannot use the network: its Content Security Policy blocks all requests. Only the Rust core uses the network, and only for two things that you start: to download a pinned model file, and to check for a new release.
+- **One owner for each native model.** The needle engine has one model for the whole process, and two threads cannot use it at the same time. Also, if a model is still loaded when the app closes, the Metal part of ggml crashes the app. So each engine lives on one thread. When you quit, the app frees each model before it closes.
+- **Short commands.** A command reads its input and calls a module. The modules hold the logic, so tests can check them without Tauri.
+- **Text from outside stays data.** The text of transcripts and notes goes into prompts as data, not as instructions. The window shows what the model writes as Markdown, never as HTML. So the model cannot add markup to the page.

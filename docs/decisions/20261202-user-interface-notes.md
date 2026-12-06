@@ -5,144 +5,204 @@
 
 ## Context
 
-These decisions were code comments until the codebase stopped using comments (see [Ban code comments](20261202-no-code-comments.md)). Each entry names the file and the line of code the comment sat above, as it read on 2026-12-02. When you change that code, update or remove its entry here.
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](20261202-no-code-comments.md)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ## Decisions
 
 ### `src/App.test.tsx`
 
-- `expect(vi.mocked(listen).mock.calls.filter(([event]) => event === "meeting:open")).toHa...`: Each new registration leaves a moment with no listener, and an event then is lost.
-- `emit("recording:changed", { meetingId: null });`: The window's stop only announces the change; `meeting:open` comes from the menu bar alone.
-- `expect(items[1].closest("[aria-live]")).toBeNull();`: Outside the live region, so a screen reader isn't read every revision.
-- `function scrollPane(position: "bottom" | "top")`: jsdom has no layout, so the pane's scroll metrics are faked, then a scroll event is dispatched the way the browser would after the change.
+- In a test: each new registration of a listener leaves a moment with no listener. An event that comes in that moment is lost. So the listener must register only one time.
+  Code: `expect(vi.mocked(listen).mock.calls.filter(([event]) => event === "meeting:open")).toHa...`
+- In a test: a stop from the window only announces the change. Only a stop from the menu bar also sends `meeting:open`.
+  Code: `emit("recording:changed", { meetingId: null });`
+- In a test: this item is outside the live region. So a screen reader does not read it again at each change.
+  Code: `expect(items[1].closest("[aria-live]")).toBeNull();`
+- In a test: jsdom does not lay out the page. So the test makes up the scroll values of the pane. Then it sends a scroll event, as the browser would after the change.
+  Code: `function scrollPane(position: "bottom" | "top")`
 
 ### `src/App.tsx`
 
-- `const meetings = list.kind === "ready" ? list.meetings : [];`: What the window shows, for the menu bar's event listeners. They register once and read this instead of re-registering on every change, which would drop an event that arrives between two registrations.
-- `const openRequest = useRef(0);`: Bumped on every openMeeting, so only the latest one opens its meeting.
-- `const openMeeting = useCallback(`: Opens a meeting in the meetings view: selects it, lists it in the sidebar, and switches away from Settings or the setup checklist. If you open something else while the meeting loads, what you picked stays.
-- `if (!now.meetings.some((m) => m.id === meeting.id))`: A search that hides the meeting is cleared, so the sidebar lists it.
-- `useEffect(() =>`: Recordings can also start and stop from the menu bar. One started there records a new meeting, which opens here so the window shows it. A recording of the open meeting started from this window needs nothing more.
-- `useEffect(() =>`: A stop from the menu bar opens the meeting that stopped (#184), so the transcript and summary you just finished are in front of you. The window's own stop stays where it is, and a meeting already on screen and in the sidebar needs nothing more, which keeps a multi-selection.
-- `setRecordOnOpen(record && recordingMeetingId === null ? meeting.id : null);`: Another recording keeps running; this meeting opens without starting a second one.
-- `setSearch("");`: A new meeting matches no search, so show the full list it belongs to.
-- `<div className={view === "meetings" ? "app-shell" : "app-shell is-wide"}>`: Settings and setup have no transcript beside them, so they take its width too.
+- This is what the window shows, for the event listeners of the menu bar. The listeners register one time and read this value. If they registered again at each change, an event that came between two registrations would be lost.
+  Code: `const meetings = list.kind === "ready" ? list.meetings : [];`
+- Each time `openMeeting` runs, this number goes up by 1. So only the latest request opens its meeting.
+  Code: `const openRequest = useRef(0);`
+- This opens a meeting in the meetings view. It selects the meeting, shows it in the sidebar, and leaves Settings or the setup checklist. If you open something else while the meeting loads, what you picked stays.
+  Code: `const openMeeting = useCallback(`
+- If a search hides the meeting, Earshot Notes clears the search. Then the sidebar shows the meeting.
+  Code: `if (!now.meetings.some((m) => m.id === meeting.id))`
+- Recordings can also start and stop from the menu bar. A recording that starts there records a new meeting. That meeting opens here, so the window shows it. A recording of the open meeting that you started from this window needs nothing more.
+  Code: `useEffect(() =>`
+- A stop from the menu bar opens the meeting that stopped (#184). So the transcript and summary that you just finished are in front of you. A stop from the window itself stays where it is. If the meeting is already on the screen and in the sidebar, nothing more happens. So a selection of many meetings stays.
+  Code: `useEffect(() =>`
+- If a different recording runs, it continues. This meeting opens, and does not start a second recording.
+  Code: `setRecordOnOpen(record && recordingMeetingId === null ? meeting.id : null);`
+- A new meeting matches no search. So Earshot Notes clears the search and shows the full list that the meeting is in.
+  Code: `setSearch("");`
+- Settings and setup have no transcript next to them. So they also use the width of the transcript.
+  Code: `<div className={view === "meetings" ? "app-shell" : "app-shell is-wide"}>`
 
 ### `src/features/meetings/ContextMenu.tsx`
 
-- `onClose(true);`: Back to the meeting first; a dialog the item opens takes it from there.
+- Focus goes back to the meeting first. If the item opens a dialog, the dialog then takes the focus.
+  Code: `onClose(true);`
 
 ### `src/features/meetings/DeleteMeetingDialog.tsx`
 
-- `export function DeleteMeetingDialog({ meetingId, title, onDeleted, onClose }: DeleteMee...`: Asks before deleting a meeting. A modal <dialog> keeps the rest of the window inert while it's open, and Escape cancels it.
-- `cancel.current?.focus();`: Deleting can't be undone, so the safe choice has focus.
-- `onCancel={(event) => deleting && event.preventDefault()}`: Escape waits while the delete is in progress.
+- This asks before it deletes a meeting. A modal `<dialog>` keeps the rest of the window from responding while it is open. Escape cancels it.
+  Code: `export function DeleteMeetingDialog({ meetingId, title, onDeleted, onClose }: DeleteMee...`
+- You cannot undo a delete. So the safe choice, **Cancel**, gets the focus.
+  Code: `cancel.current?.focus();`
+- While the delete runs, Escape does nothing.
+  Code: `onCancel={(event) => deleting && event.preventDefault()}`
 
 ### `src/features/meetings/LoadMore.tsx`
 
-- `export function LoadMore({ hasMore, loading, error, onLoadMore }: LoadMoreProps)`: The end of a paged list. Loads the next page when it scrolls into view, and offers a button for the same thing. After an error it waits for the button.
+- This is the end of a list that loads in pages. When it comes into view, it loads the next page. It also shows a button that does the same thing. After an error, it waits until you press the button.
+  Code: `export function LoadMore({ hasMore, loading, error, onLoadMore }: LoadMoreProps)`
 
 ### `src/features/meetings/MeetingView.tsx`
 
-- `End of file`: The panels stay mounted so unsaved notes and a typed question survive switching tabs.
-- `const [field, setField] = useState({ value: meeting.title, saved: meeting.title });`: The text in the field and the stored title, kept together so a title from a summary can tell whether you've started typing.
-- `useEffect(() =>`: A summary can name an untitled meeting. Anything you're typing stays, and replaces that title when you commit it.
+- The panels stay on the page when you change tabs. So notes that are not saved yet, and a question that you typed, stay.
+  Code: end of the file
+- This keeps the text in the field and the stored title together. So when a summary gives a title, the code can tell if you already started to type.
+  Code: `const [field, setField] = useState({ value: meeting.title, saved: meeting.title });`
+- A summary can give a name to a meeting with no title. If you are typing a title, your text stays. When you save it, your text replaces the title from the summary.
+  Code: `useEffect(() =>`
 
 ### `src/features/meetings/selection.ts`
 
-- `export function select(order: number[], current: Selection, clicked: number, mode: Sele...`: Finder-style selection: a click selects one, Cmd-click toggles, Shift-click selects a range.
+- Selection works as in Finder. A click selects one meeting. Cmd-click adds or removes one meeting. Shift-click selects a range.
+  Code: `export function select(order: number[], current: Selection, clicked: number, mode: Sele...`
 
 ### `src/features/meetings/useDebounced.ts`
 
-- `export function useDebounced(value: string, delayMs: number): string`: `value`, once it has stopped changing for `delayMs`. An empty string comes through at once.
+- This gives `value` after it has not changed for `delayMs`. An empty string comes through at once.
+  Code: `export function useDebounced(value: string, delayMs: number): string`
 
 ### `src/features/meetings/useMeetingList.ts`
 
-- `const generation = useRef(0);`: Bumped on every reload, so a response for an older load is ignored.
+- Each reload adds 1 to this number. So the list ignores an answer for an older load.
+  Code: `const generation = useRef(0);`
 
 ### `src/features/meetings/useToday.test.ts`
 
-- `vi.setSystemTime(new Date(2026, 9, 6, 9, 0));`: A sleeping computer moves the clock without firing timers.
+- In a test: when a computer sleeps, the clock moves, but timers do not fire.
+  Code: `vi.setSystemTime(new Date(2026, 9, 6, 9, 0));`
 
 ### `src/features/meetings/useToday.ts`
 
-- `export function useToday(): number`: The start of the current local day, updated at midnight. Timers can run late after the computer sleeps, so it also checks when the window regains focus or becomes visible.
+- This gives the start of the current local day, and updates it at midnight. Timers can run late after the computer sleeps. So it also checks when the window gets focus again or becomes visible.
+  Code: `export function useToday(): number`
 
 ### `src/features/notepad/useAutosave.ts`
 
-- `export function useAutosave(save: (value: string) => Promise<unknown>, delayMs = 500)`: Debounces saves of the latest value. Saves run one at a time in order, so an older value never lands after a newer one. A pending value is saved immediately on unmount, for example when you switch meetings.
-- `pending.current ??= value;`: Keep the failed value unless a newer edit replaced it, so the next flush retries it.
+- This saves the latest value after a short pause in your typing. Saves run one at a time, in order. So an older value never replaces a newer one. When the notepad closes, for example when you change meetings, a value that waits is saved at once.
+  Code: `export function useAutosave(save: (value: string) => Promise<unknown>, delayMs = 500)`
+- If a save fails, this keeps the value, unless a newer edit replaced it. Then the next save tries it again.
+  Code: `pending.current ??= value;`
 
 ### `src/features/recording/consent.ts`
 
-- `File overview`: Shown before recording and in the setup checklist. A plain reminder, not legal advice.
+- Earshot Notes shows this before a recording and in the setup checklist. It is a plain reminder, not legal advice.
+  Code: the whole file
 
 ### `src/features/settings/SettingsView.tsx`
 
-- `useEffect(() =>`: Read again when the window comes back, as after changing it in System Settings.
-- `});`: Only the warning depends on it, so a failed check shows none.
+- Earshot Notes reads this again when the window comes back, for example after you change it in System Settings.
+  Code: `useEffect(() =>`
+- Only the warning uses this value. So if the check fails, no warning shows.
+  Code: `});`
 
 ### `src/features/settings/softwareTerms.ts`
 
-- `File overview`: Technical terms that transcription turns into everyday words, such as "async" as "a sink" or "params" as "palms", offered as a one-step addition to the vocabulary (#104). Terms only, never mishearings: a rule such as "a sink" to "async" would be wrong outside software meetings. Measured on a real call and on non-software speech before shipping. Common words that transcribe well, such as "commit" and "branch", are left out because they gain nothing and risk false hits. "Docker" turned "document" into "docker", and "undefined" garbled an unrelated sentence, so neither is listed.
+- Transcription turns some technical terms into everyday words, such as "async" into "a sink" or "params" into "palms". This list adds those terms to the vocabulary in one step (#104). It has terms only, never mishearings. A rule such as "a sink" to "async" would be wrong outside meetings about software. The list was tested on a real call and on speech about other things before it shipped. Common words that transcription gets right, such as "commit" and "branch", are not in the list. They gain nothing, and they could cause wrong matches. "Docker" turned "document" into "docker", and "undefined" damaged a sentence about something else. So neither is in the list.
+  Code: the whole file
 
 ### `src/features/summary/Markdown.tsx`
 
-- `export function Markdown({ source, citation }: { source: string; citation?: RenderCitat...`: Renders the Markdown subset summaries and chat answers use: headings, bulleted and numbered lists (nested by indentation), paragraphs, bold, and inline code. It builds React elements and never injects HTML, so model output can't inject markup. With `citation`, groups such as `[S3, N1]` are rendered by it instead of as text.
-- `const level = Math.min(block.level + 1, 6);`: The meeting title is the page's h1, so summary headings start at h2.
-- `const ESCAPABLE = /[!-/:-@[-'{-~]/;`: ASCII punctuation, which a backslash escapes in Markdown.
-- `function inline(text: string, citation?: RenderCitation): ReactNode`: Bold (`**text**`), inline code (`` `text` ``), and backslash escapes such as `\$48,000`; everything else is plain text. A backslash before punctuation is dropped, except inside code, so escaped asterisks are never bold markers.
+- This shows the part of Markdown that summaries and chat answers use: headings, bulleted and numbered lists (nested by indent), paragraphs, bold, and inline code. It builds React elements and never adds HTML. So the output of the model cannot add markup to the page. With `citation`, it shows groups such as `[S3, N1]` as citations, not as text.
+  Code: `export function Markdown({ source, citation }: { source: string; citation?: RenderCitat...`
+- The title of the meeting is the `h1` of the page. So headings in a summary start at `h2`.
+  Code: `const level = Math.min(block.level + 1, 6);`
+- These are the ASCII punctuation marks, which a backslash escapes in Markdown.
+  Code: `const ESCAPABLE = /[!-/:-@[-'{-~]/;`
+- This shows bold (`**text**`), inline code (`` `text` ``), and backslash escapes such as `\$48,000`. Everything else is plain text. A backslash before punctuation is dropped, except inside code. So escaped asterisks never start bold text.
+  Code: `function inline(text: string, citation?: RenderCitation): ReactNode`
 
 ### `src/features/summary/useSummary.ts`
 
-- `export function useSummary(meetingId: number, onStartedElsewhere: () => void): SummaryS...`: The meeting's latest summary, the selected model, and any summary in progress. `onStartedElsewhere` runs when a summary this view didn't start begins or fails, such as the one that starts when you stop recording.
-- `const noticeElsewhere = useEffectEvent(() =>`: Summarize marks its own run as running before the backend reports on it, so progress or a failure while idle comes from a run started elsewhere.
+- This gives the latest summary of the meeting, the selected model, and any summary in progress. `onStartedElsewhere` runs when a summary that this view did not start begins or fails. An example is the summary that starts when you stop a recording.
+  Code: `export function useSummary(meetingId: number, onStartedElsewhere: () => void): SummaryS...`
+- **Summarize** marks its own run as running before the backend reports on it. So if progress or a failure comes while this view is idle, the run started somewhere else.
+  Code: `const noticeElsewhere = useEffectEvent(() =>`
 
 ### `src/features/transcript/TranscriptPanel.tsx`
 
-- `const panelRef = useRef<HTMLElement>(null);`: The pane itself scrolls; MeetingTranscript watches it to tell whether the user is following the latest text.
-- `const [following, setFollowing] = useState(true);`: The pane follows new text while the user is at the bottom. A scroll up detaches it; scrolling back down, or the jump control, reattaches it.
-- `const removed = new Set<number>();`: Echo found after it was shown is removed. Remembered, so a transcript loaded before the removal can't bring it back.
-- `Promise.all([`: Subscribe before loading so no segment slips between the two.
-- `const tentative = Object.values(previews).sort((a, b) => a.startMs - b.startMs);`: A source's preview stays until the worker clears it, after the segment that replaces it, including the last ones after recording stops.
-- `End of file`: Outside the live region: this text changes every second until its segment is final.
+- The pane itself scrolls. `MeetingTranscript` watches it to tell if you follow the latest text.
+  Code: `const panelRef = useRef<HTMLElement>(null);`
+- While you are at the bottom, the pane follows new text. When you scroll up, it stops. When you scroll back down, or use the jump control, it follows again.
+  Code: `const [following, setFollowing] = useState(true);`
+- Earshot Notes can find echo after it already showed it. Then it removes it, and remembers the removal. So a transcript that loaded before the removal cannot bring the echo back.
+  Code: `const removed = new Set<number>();`
+- The panel listens for new segments before it loads the transcript. So no segment can come between the two and get lost.
+  Code: `Promise.all([`
+- The preview of a source stays until the worker clears it, after the final segment replaces it. This includes the last previews after the recording stops.
+  Code: `const tentative = Object.values(previews).sort((a, b) => a.startMs - b.startMs);`
+- This text is outside the live region, because it changes every second until its segment is final.
+  Code: end of the file
 
 ### `src/features/transcript/nearBottom.ts`
 
-- `File overview`: How close to the bottom, in pixels, counts as "at the bottom" for following.
+- This is how close to the bottom, in pixels, counts as "at the bottom" for the pane to follow new text.
+  Code: the whole file
 
 ### `src/features/transcript/showSegment.ts`
 
-- `export function showSegment(segmentId: number, startMs: number): boolean`: Scrolls the transcript panel to a segment, focuses it, and highlights it briefly. A segment removed since it was cited falls back to the one that starts nearest `startMs`. Returns whether a segment was shown.
+- This scrolls the transcript panel to a segment, puts the focus on it, and highlights it for a short time. If the segment was removed after an answer cited it, this shows the segment that starts nearest to `startMs`. It returns whether it showed a segment.
+  Code: `export function showSegment(segmentId: number, startMs: number): boolean`
 
 ### `src/lib/api.ts`
 
-- `return sentence(error.message);`: These messages are written for people and explain what to do.
-- `checkForUpdate: () => invoke<UpdateCheck>("check_for_update"),`: Contacts GitHub. Call only when the user asks.
+- These messages are written for people, and they tell you what to do.
+  Code: `return sentence(error.message);`
+- This contacts GitHub. Call it only when the user asks for it.
+  Code: `checkForUpdate: () => invoke<UpdateCheck>("check_for_update"),`
 
 ### `src/preview/main.tsx`
 
-- `File overview`: Renders the real app with a fake backend, for the committed screenshots. Open /preview.html?scene=<name> while `vite` runs. Never part of the app build.
+- This shows the real app with a fake backend, for the committed screenshots. While `vite` runs, open `/preview.html?scene=<name>`. It is never part of the app build.
+  Code: the whole file
 
 ### `src/preview/scenes.ts`
 
-- `File overview`: The app states captured in docs/screenshots. Every name and line here is made up. Times are relative to the page's clock, which the screenshot run fixes, so day labels and durations never change between runs.
+- These are the states of the app in `docs/screenshots`. Every name and line here is invented. Times are relative to the clock of the page, which the screenshot run fixes. So day labels and durations are the same on every run.
+  Code: the whole file
 
 ### `src/styles.css`
 
-- `.sidebar,`: Each pane scrolls on its own. Positioning them makes each one the containing block for absolutely positioned content inside it, such as .sr-only inputs; otherwise that content escapes the pane and makes the whole window scroll.
-- `.sidebar`: The sidebar itself doesn't scroll: only its meeting list does, between New meeting and search above and the footer below.
-- `.transcript-jump`: The jump control floats at the bottom of the pane while the user has scrolled up, so the transcript lines behind it stay readable.
-- `.button.danger:disabled`: After .button.danger, which would otherwise keep a disabled button red.
-- `.meeting-item[aria-current="page"] .meeting-meta,`: The selected tint lowers contrast below 4.5:1 for muted text, so selected rows use the secondary color for their details.
-- `.context-menu-item:focus`: Like a macOS menu, nothing is highlighted until you point at an item or use the keyboard: the first item has focus from the start, so the arrow keys work, but plain focus doesn't show.
-- `.installed-model.selected .model-details`: The tint lowers contrast: muted text drops to 4.0:1 in dark mode, and a tinted badge on a tinted card falls below 4.5:1 in dark mode.
+- Each pane scrolls on its own. With a position set, each pane holds the content inside it that has an absolute position, such as `.sr-only` inputs. Without it, that content goes outside the pane and makes the whole window scroll.
+  Code: `.sidebar,`
+- The sidebar itself does not scroll. Only its list of meetings scrolls, between **New meeting** and search above and the footer below.
+  Code: `.sidebar`
+- While you are scrolled up, the jump control floats at the bottom of the pane. So you can still read the lines of the transcript behind it.
+  Code: `.transcript-jump`
+- This rule must come after `.button.danger`. If not, a disabled button stays red.
+  Code: `.button.danger:disabled`
+- The color of a selected row makes muted text less clear than the 4.5:1 contrast limit. So selected rows show their details in the secondary color.
+  Code: `.meeting-item[aria-current="page"] .meeting-meta,`
+- As in a macOS menu, no item is highlighted until you point at it or use the keyboard. The first item has focus from the start, so the arrow keys work. But that first focus does not show.
+  Code: `.context-menu-item:focus`
+- The color of the card lowers contrast. In dark mode, muted text drops to 4.0:1. A colored badge on a colored card also drops below 4.5:1 in dark mode.
+  Code: `.installed-model.selected .model-details`
 
 ### `src/test/setup.ts`
 
-- `if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.showModal)`: jsdom has <dialog> but not its methods. Opening and closing are enough for the tests; the webview provides the modal behavior (inert page, Escape). The script tests run without a DOM, so there is none to patch.
+- In a test: jsdom has `<dialog>`, but not its methods. The tests only need to open and close it. The webview gives the modal behavior (the page does not respond, and Escape closes the dialog). The script tests run without a DOM, so there is no dialog to add the methods to.
+  Code: `if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.showModal)`
 
 ### `src/testing/fakeBackend.ts`
 
-- `File overview`: Synthetic data only: these fixtures also render the committed screenshots.
-- `state.vocabulary = (terms as VocabularyTerm[]).map((t) => (`: Trims like the real command, which also validates.
+- Use synthetic data only. These fixtures also make the committed screenshots.
+  Code: the whole file
+- This trims the terms the same way as the real command, which also checks them.
+  Code: `state.vocabulary = (terms as VocabularyTerm[]).map((t) => (`

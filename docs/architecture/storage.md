@@ -2,7 +2,7 @@
 
 [Architecture overview](README.md)
 
-Everything Earshot keeps lives in the app data folder (`~/Library/Application Support/com.tedpresley.earshot/`): one SQLite database, the downloaded and imported models, and kept audio when that setting is on. Logs go to `~/Library/Logs/com.tedpresley.earshot/`.
+Everything that Earshot Notes keeps is in the app data folder (`~/Library/Application Support/com.tedpresley.earshot/`). The folder holds one SQLite database, the models that you downloaded or imported, and the kept audio when that setting is on. Logs go to `~/Library/Logs/com.tedpresley.earshot/`.
 
 ## Files on disk
 
@@ -30,7 +30,7 @@ flowchart LR
 
 ## Database schema
 
-Migrations are numbered SQL files in `src-tauri/migrations/`, applied in order by `store::migrations` using `PRAGMA user_version`.
+A migration is a numbered SQL file in `src-tauri/migrations/`. `store::migrations` applies them in order, and uses `PRAGMA user_version` to know which ones already ran.
 
 ```mermaid
 erDiagram
@@ -99,14 +99,14 @@ erDiagram
     }
 ```
 
-- Every table that belongs to a meeting cascades on delete. Deleting a meeting also deletes its kept audio folder, and it's refused while that meeting is recording.
-- `models` has no foreign keys to it. Summaries and answers keep the model's ID after the model is removed.
+- When you delete a meeting, the database also deletes every row that belongs to it. The app also deletes the folder of its kept audio. While the meeting records, the app refuses to delete it.
+- No table points to `models`. So summaries and answers keep the ID of the model after you remove the model.
 - Whisper has no row in `models`. It counts as installed when its file is in `models/`.
-- At startup, `close_interrupted_recordings` sets `ended_at` on any meeting left recording by a crash or forced quit.
+- A crash or a forced quit can leave a meeting marked as recording. At start, `close_interrupted_recordings` sets `ended_at` on each of these meetings.
 
 ## Settings
 
-Key and value rows in `settings`, read and written through `Store::setting` and `Store::set_setting`.
+Settings are rows of a key and a value in `settings`. The app reads and writes them through `Store::setting` and `Store::set_setting`.
 
 | Key | Holds | Read when |
 |---|---|---|
@@ -119,10 +119,20 @@ Key and value rows in `settings`, read and written through `Store::setting` and 
 | `summary_instructions` | your own summary instructions; absent means the default | each summary, when requested |
 | `keep_audio_recordings` | `on` to keep WAV files | recording start |
 | `setup_complete` | whether the setup checklist finished | when the window loads |
+| `record_new_meetings` | `on` to start a recording when you create a meeting | each new meeting |
+| `summarize_on_stop` | `on` to summarize a meeting when you stop its recording | each stop |
+| `record_calls` | `on` to watch for calls | app start, each call, and when changed |
+| `call_start` | `ask` or `record`: what happens when a call starts; absent means `ask` | each call start |
+| `stop_when_call_ends` | `off` to keep the recording after a call ends; absent means on | each call end |
+| `name_zoom_speakers`, `name_slack_speakers` | `on` to read the names of speakers from the call window | each check of the call windows while a recording runs |
 
-Opening at login isn't stored here: it's macOS's own login item setting, read each time.
+Most switches are off until you turn them on. The app stores `on` for them, and removes the row when you turn them off. `stop_when_call_ends` is the opposite. It is on until you turn it off, so the app stores only `off`.
+
+The app does not store **Open at login** here. That is the login item setting of macOS, and the app reads it each time.
 
 ## Search
+
+Search uses three FTS5 indexes: one for titles, one for notes, and one for the transcript.
 
 ```mermaid
 flowchart LR
@@ -139,13 +149,13 @@ flowchart LR
     union --> page["one page, newest first,<br/>keyed on (created_at, id)"]
 ```
 
-- The three FTS5 tables are external-content indexes with the `unicode61 remove_diacritics 2` tokenizer, so search ignores case and accents.
-- Triggers keep them in step with inserts, updates, and deletes. A migration that rebuilds one of those tables must recreate its index and triggers.
-- Paging uses a cursor on `(created_at, id)` with the `meetings_page` index, not an offset.
+- The three FTS5 tables are indexes over the content of other tables (external content). They use the `unicode61 remove_diacritics 2` tokenizer. So search ignores capital letters and accents.
+- Triggers keep the indexes the same as their tables after each insert, update, and delete. A migration that builds one of those tables again must also make its index and triggers again.
+- Each page of the list starts from the last meeting of the page before, found by `(created_at, id)` with the `meetings_page` index. It does not skip a count of rows.
 
 ## Concurrency
 
-`Store` holds one `rusqlite::Connection` behind a `Mutex`. Every caller, whether a command on the blocking pool, the transcription worker, or the model worker, takes the lock for its query or transaction. Writes that must agree with what they read, such as saving a transcribed segment or reapplying the vocabulary, run in a single transaction under that lock.
+`Store` holds one `rusqlite::Connection` behind a `Mutex`. Every caller takes the lock for its query or transaction: a command on the group of threads for slow work, the transcription worker, or the model worker. Some writes must agree with what they read, such as the save of a transcribed segment, or a new pass of the vocabulary. Each of these runs in one transaction under that lock.
 
 ## Where the code is
 

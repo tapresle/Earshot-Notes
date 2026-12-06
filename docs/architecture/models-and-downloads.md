@@ -2,9 +2,16 @@
 
 [Architecture overview](README.md)
 
-Earshot uses two kinds of model files. Summary and chat models are GGUF files run by llama.cpp. Transcription uses Whistle, bundled with the app, or Whisper large-v3-turbo, an optional download. Every downloadable file is pinned in the app's code to a Hugging Face commit, size, and SHA-256.
+Earshot Notes uses two kinds of model files.
+
+- Summary and chat models are GGUF files that llama.cpp runs.
+- Transcription uses Whistle, which comes with the app, or Whisper large-v3-turbo, which you can download.
+
+The code of the app pins every file that you can download: the Hugging Face commit, the size, and the SHA-256 checksum.
 
 ## The pinned registry
+
+The list of known models is part of the app's code. The app builds the download link of each model from this list.
 
 ```mermaid
 flowchart TB
@@ -21,9 +28,11 @@ flowchart TB
     known --> limit
 ```
 
-The UI only ever sends a model ID. The Rust side looks the ID up in the registry and builds the URL, so the window can't make the app download from anywhere else.
+The window only sends the ID of a model. The Rust core finds the ID in the list and makes the link. So the window cannot make the app download from any other place.
 
 ## Downloading
+
+The app downloads to a `.part` file first. It checks the size and the checksum. Only then does it give the file its final name.
 
 ```mermaid
 sequenceDiagram
@@ -61,12 +70,14 @@ sequenceDiagram
     end
 ```
 
-- The events are named `model:download-*` for summary models and `transcription:download-*` for Whisper. `Downloads` runs one download at a time across both kinds.
-- Cancelling or losing the connection keeps the `.part` file, and the next attempt resumes from it.
-- A summary model whose SHA-256 is already installed isn't downloaded again.
-- Only a verified file is renamed into place. That's why a Whisper file in `models/` counts as installed with no database row.
+- Summary models send events named `model:download-*`. Whisper sends events named `transcription:download-*`. `Downloads` runs only one download at a time, for both kinds.
+- If you cancel, or the connection fails, the app keeps the `.part` file. The next try continues from it.
+- If a summary model with the same SHA-256 is already installed, the app does not download it again.
+- The app gives a file its final name only after the check passes. That is why a Whisper file in `models/` counts as installed, with no row in the database.
 
 ## Importing a GGUF file
+
+You can also add a GGUF file that you already have. The app checks that it is a GGUF file, copies it into the models folder, and records it.
 
 ```mermaid
 flowchart TB
@@ -104,7 +115,7 @@ flowchart LR
     end
 ```
 
-The next recording reads `transcription_model` when it starts. A recording already running keeps the engine it started with.
+The next recording reads `transcription_model` when it starts. A recording that already runs keeps the engine that it started with.
 
 ## Where the code is
 

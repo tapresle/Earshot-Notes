@@ -2,7 +2,7 @@
 
 [Architecture overview](README.md)
 
-The local AI model writes summaries and answers questions about a meeting. One thread, `model-worker`, owns the model and runs one job at a time, either a summary or a chat question. Both run llama.cpp on the GPU through `llama-cpp-2`.
+The local AI model writes summaries, and answers your questions about a meeting. One thread, `model-worker`, owns the model. It runs one job at a time: a summary or a chat question. Both run llama.cpp on the GPU through `llama-cpp-2`.
 
 ## Components
 
@@ -53,12 +53,19 @@ flowchart TB
     thread -- "summary:progress, summary:text,<br/>summary:done, summary:failed<br/>chat:progress, chat:text,<br/>chat:done, chat:failed" --> ui
 ```
 
-- **One job at a time.** A summary requested while a question runs, or the reverse, is refused with a message naming what's running.
-- **Summarizing when a recording stops (#142).** With **Summarize a meeting when I stop recording** on (`summarize_on_stop` in `settings`), `commands::recording::stop` asks the transcription worker to call `ModelWorker::summarize_stopped` once the segments the stop flushed are transcribed and saved (`TranscriptionWorker::after_queued`). That queues a `SummarizeStopped` message instead of being refused, so it waits behind a running question. When the thread reaches it, a meeting with any summary, partial or not, or with no model selected, is skipped; anything else that stops it, such as nothing to summarize, is reported as `summary:failed`, which the **Summary** tab shows. A request you made while it waited goes first. Quitting skips it: `ModelWorker::shutdown` sets `closing` before the thread reaches it, and quitting stops the recording without `commands::recording::stop`.
-- **Snapshots, not live reads.** `summarize` and `ask` read the meeting's notes, segments, vocabulary terms, and chat history on the caller's thread and pass them in the job. A job sees the meeting as it was when you asked.
-- **The `Generator` trait** separates the summary and chat logic from llama.cpp, so their tests use fakes.
+- **One job at a time.** If you ask for a summary while a question runs, or the reverse, the app refuses. The message tells you what runs now.
+- **A summary when a recording stops (#142).** Turn on **Summarize a meeting when I stop recording** (`summarize_on_stop` in `settings`). Then the app summarizes the meeting after you stop.
+  - `commands::recording::stop` asks the transcription worker to call `ModelWorker::summarize_stopped`. The worker does this after the last pieces of speech are turned into text and saved (`TranscriptionWorker::after_queued`).
+  - That call puts a `SummarizeStopped` message in the queue. The app does not refuse it. So it waits until a question that runs now is done.
+  - When the thread gets to it, the app skips a meeting that has any summary, full or partial. It also skips a meeting when no model is selected. Any other reason to stop, such as nothing to summarize, shows as `summary:failed` in the **Summary** tab.
+  - If you ask for something while it waits, your request goes first.
+  - A quit skips it. `ModelWorker::shutdown` sets `closing` before the thread gets to it. Also, a quit stops the recording without `commands::recording::stop`.
+- **A copy of the meeting, not live reads.** `summarize` and `ask` read the notes, the transcript, the vocabulary terms, and the chat history of the meeting first. They pass these in the job. So a job sees the meeting as it was when you asked.
+- **The `Generator` trait** keeps the logic of summaries and chat apart from llama.cpp. So their tests can use a fake model.
 
 ## Model lifecycle
+
+The model loads when a job needs it. It stays loaded for the time that you set. Then the app frees its memory, unless you chose **Always**.
 
 ```mermaid
 stateDiagram-v2
@@ -74,13 +81,21 @@ stateDiagram-v2
     Unloaded --> [*]: shutdown
 ```
 
-- **Idle unloading.** The thread waits on its queue with `recv_timeout` set to the idle limit while a model is loaded. A timeout frees the model. **Always** waits without a limit.
-- **Removing a model** runs inside `when_idle`, which waits for the active slot to clear, so a running job never loses its model.
-- **Quitting** sets the running job's cancel flag and sends `Shutdown`, then waits up to 3 seconds for the model to be freed. ggml's Metal backend aborts the process at exit while a model is loaded.
+- **Unload when idle.** While a model is loaded, the thread waits for its queue with `recv_timeout`, set to the idle limit. When the time runs out, the app frees the model. **Always** waits with no limit.
+- **To remove a model,** the app runs the removal inside `when_idle`. That waits until the active slot is clear. So a job that runs never loses its model.
+- **A quit** sets the cancel flag of the job that runs, and sends `Shutdown`. Then it waits up to 3 seconds for the model to be freed. If a model is still loaded when the app closes, the Metal part of ggml crashes the app.
 
 ## Context and memory
 
-`LlamaGenerator` caps the model's context at the smallest of its training length, `llm::llama::MAX_CONTEXT` (32,768 tokens), and its registry `context_limit`, which a model with a fast-growing key-value cache sets lower (a model with no registry entry, such as an import or a model since removed from the list, gets 32K). Each `generate` call creates a fresh llama.cpp context sized to that prompt plus its output room, so short meetings use less memory than long ones.
+The context is how much text the model can read and write in one job. A longer context uses more memory.
+
+`LlamaGenerator` limits the context of the model to the smallest of three values:
+
+- the length that the model was trained on
+- `llm::llama::MAX_CONTEXT` (32,768 tokens)
+- the `context_limit` of the model in the list of known models. Some models need memory that grows fast with the context (the key-value cache), and they set a lower limit. A model that is not in the list, such as an imported model or a model removed from the list, gets 32K.
+
+Each call to `generate` makes a new llama.cpp context. Its size is the prompt plus the room for the output. So short meetings use less memory than long meetings.
 
 | Output room | Size |
 |---|---|
@@ -90,6 +105,8 @@ stateDiagram-v2
 | Earlier questions and answers sent with a question | an eighth of the context |
 
 ## Summaries
+
+When the whole meeting fits in the context, the model writes the notes in one pass. When it does not fit, the app first condenses the transcript in parts. Then the model writes the notes from the parts.
 
 ```mermaid
 flowchart TB
@@ -118,11 +135,19 @@ flowchart TB
     write --> me --> save --> title --> done
 ```
 
-The passes that write the notes, `summary_messages` and `combine_messages`, send the instructions in use followed by `prompt::READING_RULES`. The instructions are `prompt::DEFAULT_INSTRUCTIONS` unless you replace them in **Settings** > **Summaries** (`summarize::instructions`, at most 6,000 characters). The reading rules, such as who "Me" is and never inventing facts, always follow, so custom instructions can't change how the meeting data is read. The condense and title prompts never change. Only your own text is stored, so without it summaries follow the default of the running version. A summary copies the instructions when it's queued.
+The passes that write the notes, `summary_messages` and `combine_messages`, send the instructions in use, followed by `prompt::READING_RULES`.
 
-The notes come from one pass over the transcript or its condensed parts. A first pass that extracts facts or plans the notes was measured twice and made the notes worse; [`20261016-one-pass-summaries.md`](../decisions/20261016-one-pass-summaries.md) has the numbers.
+- The instructions are `prompt::DEFAULT_INSTRUCTIONS`, unless you replace them in **Settings** > **Summaries** (`summarize::instructions`, at most 6,000 characters).
+- The reading rules always come after the instructions. They say, for example, who "Me" is, and that the model must never invent facts. So your own instructions cannot change how the model reads the meeting data.
+- The prompts to condense and to make a title never change.
+- The app stores only your own text. So when you have none, summaries follow the default of the version that runs.
+- A summary copies the instructions when it goes into the queue.
+
+The notes come from one pass over the transcript or its condensed parts. A first pass that pulls out facts, or that plans the notes, was measured two times, and it made the notes worse. [`20261016-one-pass-summaries.md`](../decisions/20261016-one-pass-summaries.md) has the numbers.
 
 ## Chat
+
+When the whole meeting fits in the context, the model reads all of it. When it does not fit, the app picks the parts that best match your question. Each part has a label, and the answer cites the labels.
 
 ```mermaid
 flowchart TB
@@ -149,8 +174,8 @@ flowchart TB
 ```
 
 - Answers come from the transcript and **My notes**, never from the summary.
-- A cancelled or failed question isn't saved. The window puts it back in the question box.
-- The window renders each citation as a button: a transcript time scrolls the transcript to the segment (`showSegment`), and **My notes** opens the notes with the passage selected.
+- If you cancel a question, or it fails, the app does not save it. The window puts it back in the question box.
+- The window shows each citation as a button. A transcript time scrolls the transcript to that segment (`showSegment`). **My notes** opens the notes with the passage selected.
 
 ## Where the code is
 

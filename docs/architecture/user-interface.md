@@ -2,7 +2,7 @@
 
 [Architecture overview](README.md)
 
-The window is a React 19 app in TypeScript, built by Vite and run in the system webview. It has no router and no state library: `App.tsx` holds the shared state, and each feature under `src/features/` keeps its components, hooks, and tests together. Every call to the Rust core goes through `src/lib/api.ts`.
+The window is a React 19 app, written in TypeScript. Vite builds it, and it runs in the system webview. It has no router and no state library. `App.tsx` holds the state that many parts share. Each feature under `src/features/` keeps its components, hooks, and tests together. Every call to the Rust core goes through `src/lib/api.ts`.
 
 ## Layout and components
 
@@ -57,11 +57,13 @@ flowchart LR
     chat -- "NotepadHandle.select:<br/>select a cited passage" --> notepad
 ```
 
-- **State lives in hooks.** `useMeetingList` pages and searches the list, `useSummary` and `useChat` follow their jobs through events, and `useAutosave` saves notes in order without losing the last edit.
-- **Model output is Markdown, never HTML.** `features/summary/Markdown.tsx` renders summaries and answers; its `citation` prop turns `[S3]` and `[N1]` groups into buttons.
-- **`ModelSetup`** (the download panel) renders only in the visible tab, so the Summary and Chat tabs never both listen to download events.
+- **State lives in hooks.** `useMeetingList` loads the list in pages, and searches it. `useSummary` and `useChat` follow their jobs through events. `useAutosave` saves notes in order, and does not lose the last edit.
+- **Model output is Markdown, never HTML.** `features/summary/Markdown.tsx` shows summaries and answers. Its `citation` prop turns groups such as `[S3]` and `[N1]` into buttons.
+- **`ModelSetup`** (the download panel) shows only in the visible tab. So the **Summary** tab and the **Chat** tab never both listen to download events.
 
 ## Talking to the core
+
+The window asks the core to do things through commands. The core tells the window about changes through events.
 
 ```mermaid
 sequenceDiagram
@@ -84,21 +86,24 @@ sequenceDiagram
     A--)C: handler(payload)
 ```
 
-`api.ts` declares about 60 commands and these events:
+`api.ts` declares 75 commands and these events:
 
 | Events | Sent by | Used by |
 |---|---|---|
 | `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `lib.rs` | `TranscriptPanel` |
 | `recording:changed` | `commands::recording` | `App` |
 | `recording:issue` | `commands::recording`, from the capture threads | `RecordingControls` |
+| `meeting:open` | the menu bar (`tray.rs`), when you stop a recording there | `App`, which shows that meeting |
 | `summary:progress`, `summary:text`, `summary:done`, `summary:failed` | the model worker | `useSummary`; on `summary:done`, `App` and `MeetingView` also pick up a new title |
 | `chat:progress`, `chat:text`, `chat:done`, `chat:failed` | the model worker | `useChat` |
 | `model:download-progress`, `model:download-done`, `model:download-failed` | `models::manager` | `ModelSetup` (Summary tab, Chat tab, Settings) |
 | `transcription:download-progress`, `transcription:download-done`, `transcription:download-failed` | `models::manager` | `TranscriptionSection` |
 
-File pickers (`pickModelFile`, `pickSavePath`, `pickFolder`) use the Tauri dialog plugin from `api.ts`. The chosen path then goes to a command, such as `import_model` or `export_meeting`.
+The file pickers (`pickModelFile`, `pickSavePath`, `pickFolder`) use the Tauri dialog plugin from `api.ts`. Then the path that you chose goes to a command, such as `import_model` or `export_meeting`.
 
 ## Tests, previews, and screenshots
+
+Tests, the preview page, and the screenshots all show the real app with a fake backend in place of the Rust core.
 
 ```mermaid
 flowchart LR
@@ -115,7 +120,7 @@ flowchart LR
     preview --> shots --> images
 ```
 
-The real `App` renders in all three. Only `index.html` is bundled into the app, so the fake backend and preview never ship.
+The real `App` shows in all three. The app bundle holds only `index.html`. So the fake backend and the preview never ship.
 
 ## Where the code is
 

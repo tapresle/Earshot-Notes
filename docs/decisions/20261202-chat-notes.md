@@ -5,29 +5,40 @@
 
 ## Context
 
-These decisions were code comments until the codebase stopped using comments (see [Ban code comments](20261202-no-code-comments.md)). Each entry names the file and the line of code the comment sat above, as it read on 2026-12-02. When you change that code, update or remove its entry here.
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](20261202-no-code-comments.md)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ## Decisions
 
 ### `src-tauri/src/chat/answer.rs`
 
-- `const MARGIN_TOKENS: usize = 64;`: Slack for tokenizer differences between counting and generating.
-- `pub fn answer_tokens(context: usize) -> usize`: Room for the answer: a quarter of the context, at most 1,024 tokens.
-- `fn history_tokens(context: usize) -> usize`: Room for earlier questions and answers: an eighth of the context.
-- `pub fn answer(`: Answers the question. The meeting goes to the model whole when it fits, and otherwise only the parts that match the question. When nothing matches, the answer says so without asking the model. Text streams through `on_text`, and the answer calls the note-taker "you".
-- `let mut model = FakeModel::new(1024, "Ok.");`: An eighth of 1,024 is 128 tokens: room for the newest turn only.
+- The tokenizer can count text a little differently when it counts and when it writes. So Earshot Notes keeps 64 extra tokens free.
+  Code: `const MARGIN_TOKENS: usize = 64;`
+- The answer gets a quarter of the context, and at most 1,024 tokens.
+  Code: `pub fn answer_tokens(context: usize) -> usize`
+- Earlier questions and answers get an eighth of the context.
+  Code: `fn history_tokens(context: usize) -> usize`
+- This answers your question. When the whole meeting fits, the model gets all of it. When it does not fit, the model gets only the parts that match the question. When nothing matches, Earshot Notes says so, and does not ask the model. The text of the answer goes out through `on_text` while the model writes it. The answer calls the person who took the notes "you".
+  Code: `pub fn answer(`
+- In a test: an eighth of 1,024 is 128 tokens. That is room for only the newest question and answer.
+  Code: `let mut model = FakeModel::new(1024, "Ok.");`
 
 ### `src-tauri/src/chat/citations.rs`
 
-- `File overview`: Finds the source labels an answer cites, such as `[S3]` or `[S3, N1]`. The prompt labels each transcript segment `S<n>` and each notes passage `N<n>`. Answers cite them in square brackets. Only labels that were sent to the model become citations; anything else is dropped.
-- `const MAX_GROUP_BYTES: usize = 80;`: Longest bracketed group considered a citation, in bytes.
+- This finds the source labels that an answer cites, such as `[S3]` or `[S3, N1]`. The prompt gives each piece of the transcript a label `S<n>`, and each passage of the notes a label `N<n>`. Answers cite them in square brackets. Only labels that Earshot Notes sent to the model become citations. Earshot Notes drops all other labels.
+  Code: the whole file
+- A group in square brackets longer than 80 bytes is not a citation.
+  Code: `const MAX_GROUP_BYTES: usize = 80;`
 
 ### `src-tauri/src/chat/prompt.rs`
 
-- `pub answer: String,`: Without citations: their labels referred to that question's sources.
+- Earlier answers go back to the model without their citations. Their labels pointed to the sources of that earlier question, not this one.
+  Code: `pub answer: String,`
 
 ### `src-tauri/src/chat/retrieve.rs`
 
-- `File overview`: Picks the parts of a meeting that match a question, for a meeting too long to send whole. One meeting is small enough to score in memory each time.
-- `let mut frequency: HashMap<&str, usize> = HashMap::new();`: Rarer words count for more.
-- `scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));`: Highest score first; earlier in the meeting breaks ties.
+- When a meeting is too long to send whole, this picks the parts that match the question. One meeting is small enough to score in memory each time.
+  Code: the whole file
+- A rare word counts for more than a common word.
+  Code: `let mut frequency: HashMap<&str, usize> = HashMap::new();`
+- The highest score comes first. When two scores are the same, the part from earlier in the meeting comes first.
+  Code: `scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));`
