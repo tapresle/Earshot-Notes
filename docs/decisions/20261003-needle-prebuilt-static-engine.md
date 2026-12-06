@@ -34,7 +34,7 @@ The plan was to build needle from its source code, and to make the Rust bindings
 
 ## Update: the Cactus engine (#191)
 
-On 2026-11-05 the company removed the needle files from `Cactus-Compute/needle3`. Now it publishes the engine as the Cactus engine, in one folder for each version of `Cactus-Compute/cactus`. So #191 moved the app to Cactus engine 4.2.2. The decision above stays the same: a prebuilt static library, linked through `needle-sys`, with a pinned checksum. Some details changed:
+On 2026-11-05 the company removed the needle files from `Cactus-Compute/needle3`. Now it publishes the engine as the Cactus engine, in `Cactus-Compute/cactus`, with one folder for each version. So #191 moved the app to Cactus engine 4.2.2. The decision above stays the same: a prebuilt static library, linked through `needle-sys`, with a pinned checksum. Some details changed:
 
 - The library is now `releases/4.2.2/macos-arm64/libcactus.a`. The header (`cactus.h`) and the license are in `src-tauri/vendor/cactus/`.
 - The functions that the app calls have the same signatures, but their names start with `cactus_`.

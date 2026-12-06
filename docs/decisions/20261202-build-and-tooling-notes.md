@@ -13,7 +13,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - Dependabot updates dependencies each week. For each ecosystem, minor and patch updates come together in one pull request. Each major update gets its own pull request. So a release that breaks things cannot hold back the safe updates. The needle engine, Whistle, and the summary models are not packages. The upstream workflow (`.github/workflows/upstream.yml`) tracks those.
   Code: the whole file
-- `minijinja-contrib` is built on `minijinja`. So a major release of one does not compile without the same release of the other. Dependabot uses the first group that matches. So this group must come before the group that catches all other packages.
+- Dependabot updates `minijinja` and `minijinja-contrib` together. `minijinja-contrib` is built on `minijinja`. So a major release of one does not compile unless the other changes too. Dependabot uses the first group that matches. So this group must come before the group that catches all other packages.
   Code: `minijinja:`
 - A new llama.cpp needs more than a version change. `RUNTIME_VERSION` and the `min_runtime` of each model need an update, and the summary benchmark must run again (see the update policy in `AGENTS.md`). So Dependabot ignores it, and the upstream workflow reports new versions instead.
   Code: `- dependency-name: llama-cpp-2`
@@ -35,7 +35,7 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `- name: Read the runner image version`
 - The key of this cache comes from the pins in the scripts and from the whisper.cpp interface. So when one of them changes, the job downloads or builds the files again. Either way, `fetch-native.sh` checks the checksum of every file.
   Code: `- name: Cache native engines and models`
-- The build writes full paths into its files. So the key includes everything that those paths depend on. The checkout folder has the name of the repository in it. So a cache from before a rename is not used. The runner image sets the Homebrew paths, such as the folder of OpenSSL, which has a version in its name and which the CMake cache of llama.cpp stores. So a cache from a different image is not used either.
+- The build writes full paths into its files. So the key includes everything that those paths depend on. The checkout folder has the name of the repository in it. So a cache from before a rename is not used. The runner image sets the Homebrew paths. One example is the folder of OpenSSL, which has a version in its name. The CMake cache of llama.cpp stores that path. So a cache from a different image is not used either.
   Code: `key: cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name...`
 - The virtual GPU of the hosted runner needs minutes to run the tiny test model. The CPU needs seconds. So the tests use the CPU.
   Code: `- run: cargo test --workspace`
@@ -124,12 +124,12 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - This script builds whisper.cpp from source at a pinned commit, together with the C interface in `src-tauri/crates/whisper-sys/native`. The result is one dynamic library: `src-tauri/vendor/whisper/macos-arm64/libearshot_whisper.dylib`. The library has its own copy of ggml, and it makes only the `earshot_whisper_*` functions visible. llama.cpp has a different copy of ggml, which is linked into the app itself. Two copies in one program would clash. In a separate library with hidden names, they cannot. `fetch-native.sh` runs this script. The script skips the build when the library was already built from the same commit and interface.
   Code: the whole file
-- `GGML_NATIVE=OFF` makes a build that works on every Apple Silicon Mac, not only on this one.
+- The build works on every Apple Silicon Mac, not only on the Mac that built it. `GGML_NATIVE=OFF` does this.
   Code: `cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release \`
 
 ### `scripts/notices/about.toml`
 
-- This file sets up cargo-about for `scripts/generate-notices.sh`. Only the crates that are compiled into the app that ships count: the normal dependencies for the macOS Apple Silicon target. Build and dev dependencies do not ship.
+- This file configures cargo-about for `scripts/generate-notices.sh`. Only the crates that are compiled into the app that ships count: the normal dependencies for the macOS Apple Silicon target. Build and dev dependencies do not ship.
   Code: the whole file
 - These are the licenses that a dependency can use. A new dependency with a different license makes the script fail. So someone looks at that license before it ships.
   Code: `accepted = [`

@@ -111,11 +111,11 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `src-tauri/src/transcribe/worker.rs`
 
-- This shows a draft of the text for the segment that is still open in `job` (#169). It runs only when no segment waits. If its segment closes first, the worker drops it. The worker clears `pending` after it shows or drops the draft. So each pipeline sends only one draft at a time.
+- This shows a preview of the text for the segment that is still open in `job` (#169). It runs only when no segment waits. If its segment closes first, the worker drops it. The worker clears `pending` after it shows or drops the preview. So each pipeline sends only one preview at a time.
   Code: `Preview { job: Job, pending: Arc<AtomicBool> },`
 - This tells if Whisper runs on the GPU. Tests on CI turn it off.
   Code: `pub use_gpu: bool,`
-- This loads the first model in the list that works, then starts the worker. `on_result` runs on the worker thread for every segment with speech in it, after the fillers are removed (see `cleanup`). It does not run for segments with only fillers, or for phrases that were probably invented (see `phantom`). `on_preview` runs for every draft that is shown or cleared, cleaned in the same way.
+- This loads the first model in the list that works, then starts the worker. `on_result` runs on the worker thread for every segment with speech in it, after the fillers are removed (see `cleanup`). It does not run for segments with only fillers, or for phrases that were probably invented (see `phantom`). `on_preview` runs for every preview that is shown or cleared, cleaned in the same way.
   Code: `pub fn spawn<F, P>(`
 - After a shutdown is in the queue, the worker skips the jobs before it. That is what would happen if the app closed while they waited.
   Code: `if shutting_down.load(Ordering::Acquire)`
@@ -125,7 +125,7 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub fn preload(&self, engine: &Engine)`
 - This frees the models before the app closes, skips the jobs in the queue, and waits up to `timeout` for the worker to confirm. If a model is still loaded when the app closes, the Metal part of ggml stops the process with a crash.
   Code: `pub fn shutdown(&self, timeout: Duration)`
-- This holds the messages to the worker in order. Drafts are different: they wait until nothing else is in the queue. Each source keeps only its latest draft. If the segment of that source closes first, the worker drops the draft.
+- This holds the messages to the worker in order. Previews are different: they wait until nothing else is in the queue. Each source keeps only its latest preview. If the segment of that source closes first, the worker drops the preview.
   Code: `struct Inbox`
 - This remembers a Whisper model that failed to load. So later jobs do not try it again until the next preload.
   Code: `failed: Option<Arc<PathBuf>>,`

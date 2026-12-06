@@ -50,7 +50,7 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: the whole file
 - This cancels the summary or answer that runs now, frees the model, and waits up to `timeout` for the thread to confirm. If a model is still loaded when the app closes, the Metal part of ggml stops the process with a crash.
   Code: `pub fn shutdown(&self, timeout: Duration)`
-- This summarizes a meeting just after its recording stops, unless it already has a summary (#142). It waits for the request that runs now, if there is one. If the summary cannot start, it reports `SummaryEvent::Failed`. The one exception is when no model is installed.
+- This summarizes a meeting just after its recording stops, unless it already has a summary (#142). It waits for the request that runs now, if there is one. If the summary cannot start, it reports `SummaryEvent::Failed`. The one exception is when no model is selected.
   Code: `pub fn summarize_stopped(&self, meeting_id: i64)`
 - This runs `f` only while no summary or answer is in progress. Until `f` returns, no new one can start. Earshot Notes uses this to change models safely.
   Code: `pub fn when_idle<T>(&self, f: impl FnOnce() -> T) -> Result<T, WorkerError>`
@@ -63,7 +63,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `src-tauri/src/models/download.rs`
 
-- This downloads a known model. It can continue a download that stopped, it reports progress, and it checks the checksum. This is the only code in the app that uses the network, and it runs only when you ask.
+- This downloads a known model. It can continue a download that stopped, it reports progress, and it checks the checksum. This code and the update check (`updates.rs`) are the only code in the app that uses the network. Both run only when you ask.
   Code: the whole file
 - If the server sends nothing for 60 seconds, the download fails as a network error. Earshot Notes keeps the part that it got, so a new try continues from there. ureq has no time limit for each read. Its `timeout_recv_body` limits the whole download, which would stop large models on slow connections. So this code finds the stalls itself.
   Code: `const STALL_LIMIT: Duration = Duration::from_secs(60);`
@@ -105,7 +105,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `src-tauri/tests/summarize.rs`
 
-- These tests run the summary engine with a tiny real model (SmolLM2 135M). They check that the parts connect, not how good the summaries are. Run `scripts/fetch-native.sh` first. Set `EARSHOT_TEST_CPU=1` to run the model on the CPU. CI does this, because the virtual GPU on hosted Mac runners makes these tests take minutes, not seconds.
+- In a test: these tests run the summary engine with a tiny real model (SmolLM2 135M). They check that the parts connect, not how good the summaries are. Run `scripts/fetch-native.sh` first. Set `EARSHOT_TEST_CPU=1` to run the model on the CPU. CI does this, because the virtual GPU on hosted Mac runners makes these tests take minutes, not seconds.
   Code: the whole file
-- The CPU threads of llama.cpp wait for each other in a busy loop. On a runner with few cores, many models at the same time slow each other down until they almost stop. So tests that run the model take turns. A test takes its turn first, so it gives the turn back last.
+- In a test: the CPU threads of llama.cpp wait for each other in a busy loop. On a runner with few cores, many models at the same time make each other so slow that they almost stop. So tests that run the model take turns. A test takes its turn first, so it gives the turn back last.
   Code: `static MODEL_TURN: Mutex<()> = Mutex::new(());`

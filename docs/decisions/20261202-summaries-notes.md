@@ -11,7 +11,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `src-tauri/examples/summary_eval.rs`
 
-- This tool summarizes synthetic meetings with a real model. Then it checks which planted facts are still in the notes (#70). A test cannot judge how good a summary is. So use this tool to compare prompts, sampling settings, and approaches.
+- This tool summarizes synthetic meetings with a real model. Then it checks which planted specifics are still in the notes (#70). A test cannot judge how good a summary is. So use this tool to compare prompts, sampling settings, and approaches.
 
   ```bash
   cargo run --release --example summary_eval -- \
@@ -23,9 +23,9 @@ These notes were once comments in the code. The code has no comments now (see [B
 
   - `--json` prints one JSON object for each meeting, not Markdown. Each object has the load time, the time to the first text, the speed of writing, and counts of tokens. The model benchmark uses it (`npm run benchmark`, #8).
   - A known model runs with the context limit from the list of models, as in the app. `--context` sets a different limit. A small value makes the tool condense the meeting in parts, as for a long meeting. That is how to measure the "chunked" approach.
-  - `--noisy` makes each transcript look like real output of speech recognition (see `noisy`). It does not change the planted facts. Set `SHOW_TRANSCRIPT=1` to print the transcript that each summary came from.
-  - `--pad MINUTES` spreads the meeting across that many minutes of status updates about other things (see `padded`). This tests if the facts survive a long meeting.
-  - For each meeting, the tool also reports the heading that each fact went under. It can require that groups of facts share a heading (`together`, #162).
+  - `--noisy` makes each transcript look like real output of speech recognition (see `noisy`). It does not change the planted specifics. Set `SHOW_TRANSCRIPT=1` to print the transcript that each summary came from.
+  - `--pad MINUTES` spreads the meeting across that many minutes of status updates about other things (see `padded`). This tests if the specifics survive a long meeting.
+  - For each meeting, the tool also reports the heading that each specific went under. It can require that groups of specifics share a heading (`together`, #162).
   - A fixture with no `title` has no title. The tool summarizes it under the default title of the app, and then names it with the title code of the app. It then checks the title against `title_words`.
   - The examples in the prompt are forbidden in every meeting that does not contain them. If one is in the notes, the model copied it.
 

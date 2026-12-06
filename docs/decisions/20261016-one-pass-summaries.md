@@ -51,11 +51,11 @@ What the notes showed:
 
 ## Alternatives considered
 
-- **Read the plan in code, and add its points that the meeting did not discuss to the notes:** In condensed runs, the plan marks discussed topics as not discussed. So the code would add lines that are false.
+- **Read the plan in code, and add its undiscussed points to the notes:** In condensed runs, the plan marks discussed topics as not discussed. So the code would add lines that are false.
 - **More wordings of the plan:** Three wordings moved the counts by one or two, up or down. No wording fixed the hiring point or Porto. Each wording put personal notes into work meetings more often than one pass did.
 
 ## Consequences
 
 - One summary takes one call to the model. A condensed meeting takes one call for each part, plus one.
-- The plan helped in one real way: `## Next steps` (from 13 to as many as 23 of 24 runs, and from 2 to 6 of 6 single passes). This probably comes from a clear list of tasks for the writer, not from the extra call. So try it as a change to the prompt of the one pass.
+- The plan helped in one real way: `## Next steps` (from 13 to as many as 23 of 24 runs, and from 2 to 6 of 6 single passes). This probably comes from a clear list of tasks for the writer, not from the extra call. So it is worth a try as a change to the prompt of the one pass.
 - `summary_eval` uses a fixed seed for sampling (`LlamaSampler::dist(1234)` in `src/llm/llama.rs`). So when you run it again, you get the same notes. To measure a change to a prompt, compare more configurations or fixtures. Do not run the same one again.

@@ -65,7 +65,7 @@ flowchart TB
 
 ## Model lifecycle
 
-The model loads when a job needs it. It stays loaded for the time that you set, and then the app frees its memory.
+The model loads when a job needs it. It stays loaded for the time that you set. Then the app frees its memory, unless you chose **Always**.
 
 ```mermaid
 stateDiagram-v2

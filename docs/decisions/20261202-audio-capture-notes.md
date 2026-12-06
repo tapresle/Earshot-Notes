@@ -27,7 +27,7 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `if (AudioObjectGetPropertyData(id, &kRunningInputAddress, 0, NULL, &size, &running) !=`
 - The object can already be gone. That removes its listeners anyway.
   Code: `AudioObjectRemovePropertyListenerBlock(gone.unsignedIntValue, &kRunningInputAddress,`
-- Notifications: `UNUserNotificationCenter` stops the whole process when the process is not an app bundle. Tests and development builds are not app bundles. So every call checks first.
+- Notifications: `UNUserNotificationCenter` crashes the whole process when the process is not an app bundle. Tests and development builds are not app bundles. So every call checks first.
   Code: `static NSString *const kAskCategory = @"earshot.ask";`
 - Only the private TCC framework can check and ask for permission to record system audio. Earshot Notes finds it when the app runs, not when the app is built. So if a future macOS changes it, the permission shows as "unknown", and the app still opens.
   Code: `static CFStringRef const kAudioCaptureService = CFSTR("kTCCServiceAudioCapture");`
@@ -48,7 +48,7 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `callback: *mut Callback,`
 - Only `drop` uses the handle, and the native code calls the callback one call at a time. So it is safe to send the tap to another thread.
   Code: `unsafe impl Send for SystemAudioTap {}`
-- This starts to capture all sound that the Mac plays, except the sound of this app. `on_samples` gets the samples and the rate they were captured at. It runs on a real-time audio thread, so it must never wait.
+- This starts to capture all sound that the Mac plays, except the sound of this app. `on_samples` gets the interleaved samples (the channels take turns, one sample each) and the rate they were captured at. It runs on a real-time audio thread, so it must never wait.
   Code: `pub fn start(`
 - This watches the default output device, which is the device that calls play through. To drop it stops the watch. After the drop returns, the callback has made its last call.
   Code: `pub struct OutputDeviceWatcher`
@@ -97,14 +97,14 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - The ID of a device stays the same after a restart or a reconnect. Earshot Notes stores it in settings.
   Code: `pub id: String,`
-- This starts to capture from the microphone that you chose in settings (`preferred`), or from the default microphone. It asks for permission first if necessary, and waits for your answer. If the chosen microphone is not there, it uses the default and says so through `on_error`. Buffers of audio go to `frames`. When the next step falls behind, Earshot Notes drops buffers, so the audio thread never waits. Failures of the stream after the start go to `on_error`.
+- This starts to capture from the microphone that you chose in settings (`preferred`), or from the default microphone. It asks for permission first if necessary, and waits for your answer. If the chosen microphone is not there, it uses the default and says so through `on_error`. Buffers of interleaved samples go to `frames`. When the next step is too slow, Earshot Notes drops buffers, so the audio thread never waits. Failures of the stream after the start go to `on_error`.
   Code: `pub fn start(`
 - Some errors do not stop the stream: overruns, a change to a new default device that macOS does itself, and a refusal of real-time priority. Earshot Notes keeps recording after them.
   Code: `use cpal::ErrorKind::{DeviceChanged, RealtimeDenied, Xrun};`
 
 ### `src-tauri/src/audio/mod.rs`
 
-- A buffer holds samples and the rate that the device captured them at. The rate can change during a recording, for example when a Bluetooth headset changes its profile. So the rate goes with every buffer.
+- A buffer holds interleaved samples and the rate that the device captured them at. The rate can change during a recording, for example when a Bluetooth headset changes its profile. So the rate goes with every buffer.
   Code: `pub struct Buffer`
 
 ### `src-tauri/src/audio/resample.rs`

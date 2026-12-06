@@ -31,7 +31,7 @@ From [`docs/benchmarks/20261009-transcription-models.md`](../benchmarks/20261009
 
 ## Alternatives considered
 
-- **The main engine of Cactus (Whisper, Moonshine, and Parakeet, as Cactus publishes them):** Its license lets only these groups use it: people, small organizations, schools, and non-profits. So it cannot ship in Earshot, which is GPL-3.0-only. Only Whistle runs on needle.
+- **The main engine of Cactus (Whisper, Moonshine, and Parakeet, as Cactus publishes them):** Only these groups can use it under its license: people, small organizations, schools, and non-profits. So it cannot ship in Earshot, which is GPL-3.0-only. Only Whistle runs on needle.
 - **FluidAudio (Parakeet on the Neural Engine of Apple):** It is fast and under Apache 2.0. But it runs only on Apple platforms. So Windows and Linux would need a second engine.
 - **sherpa-onnx (Parakeet, Whisper, and more):** It runs on all three systems and is under Apache 2.0. But it ships ONNX Runtime, which is a large dependency. It was the backup if Whisper did not do well.
 - **Whisper small:** It is 190 MB, and about 3.5 times faster on the CPU. But it makes clearly more errors (17.6% and 19.4%). The Mac does not offer it. Look at it again as the fallback for Windows and Linux computers whose CPUs are too slow for turbo.

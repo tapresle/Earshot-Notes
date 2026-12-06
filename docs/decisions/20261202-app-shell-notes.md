@@ -99,7 +99,7 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `if macos_audio::launched_as_login_item()`
 - When you quit, Earshot Notes stops the call watch first. So no call can start a recording while the app closes.
   Code: `app.state::<CallWatch>().stop();`
-- This starts the transcription worker. Each saved piece of text goes to the window as a `transcript:segment` event. Each draft of the words that someone still speaks goes as a `transcript:preview` event, and Earshot Notes never saves drafts. If the worker cannot start, you cannot record, but the rest of the app works.
+- This starts the transcription worker. Each saved piece of text goes to the window as a `transcript:segment` event. Each preview of the words that someone still speaks goes as a `transcript:preview` event, and Earshot Notes never saves previews. If the worker cannot start, you cannot record, but the rest of the app works.
   Code: `fn spawn_transcription(`
 - At launch, Earshot Notes starts the watch for calls if **Record calls automatically** is on. No recording runs at launch, so **Stop recording when a call ends** starts nothing here. If the watch fails, Earshot Notes writes it to the log. The setting stays on, so the app tries again at the next launch.
   Code: `fn watch_calls_if_on(app: &tauri::AppHandle)`

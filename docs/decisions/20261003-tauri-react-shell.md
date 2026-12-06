@@ -5,13 +5,13 @@
 
 ## Context
 
-The app ships on macOS first. Later it must also run on Windows and Linux. Most of the hard work happens outside the window, in native code:
+The app ships on macOS first. It also needs a path to Windows and Linux. Most of the hard work happens outside the window, in native code:
 
 - It records audio.
 - It transcribes the audio with Whistle, through a C API.
 - It runs the AI model with llama.cpp.
 
-The window itself is simple. It is an editor for documents, with lists and panels.
+The window is an editor for documents, with lists and panels.
 
 ## Decision
 

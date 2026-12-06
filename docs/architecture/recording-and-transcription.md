@@ -2,7 +2,7 @@
 
 [Architecture overview](README.md)
 
-A recording listens to two sources at the same time. **Me** is your microphone. **Them** is the sound that your Mac plays, which holds the other people on the call. Each source has two threads. One thread takes in the sound. The other cuts the sound into pieces of speech. Both sources send their pieces to one transcription worker. The worker turns each piece into text, saves it, and shows it in the window. While someone still talks, the worker also shows a draft of their words about once a second. So you see the words as people say them (#169).
+A recording listens to two sources at the same time. **Me** is your microphone. **Them** is the sound that your Mac plays, which holds the other people on the call. Each source has two threads. One thread takes in the sound. The other cuts the sound into pieces of speech. Both sources send their pieces to one transcription worker. The worker turns each piece into text, saves it, and shows it in the window. While someone still talks, the worker also shows a preview of their words about once a second. So you see the words as people say them (#169).
 
 ## Data flow
 
@@ -130,8 +130,8 @@ flowchart TB
     result --> callback["on_segment callback (lib.rs)<br/>saves and emits"]
 ```
 
-- **Drafts wait for final segments.** A draft runs only when no segment waits in the queue. So a final segment waits for at most one draft. Each source keeps only its latest draft. If its segment closes first, the worker drops the draft, also while the draft runs. Each pipeline sends one draft at a time, one second after the last one. It sends none when the open segment did not grow.
-- **Drafts get the same cleanup as segments.** The worker removes fillers and invented phrases from a draft, the same as from a segment. `lib.rs` applies the vocabulary before it sends `transcript:preview` (`{ meetingId, source, startMs, text }`). The app never saves drafts, so they never get into an export, a summary, or chat. `TranscriptPanel` shows them after the final segments, outside the live region. A `transcript:preview` with empty text clears them.
+- **Previews wait for final segments.** A preview runs only when no segment waits in the queue. So a final segment waits for at most one preview. Each source keeps only its latest preview. If its segment closes first, the worker drops the preview, also while the preview runs. Each pipeline sends one preview at a time, one second after the last one. It sends none when the open segment did not grow.
+- **Previews get the same cleanup as segments.** The worker removes fillers and invented phrases from a preview, the same as from a segment. `lib.rs` applies the vocabulary before it sends `transcript:preview` (`{ meetingId, source, startMs, text }`). The app never saves previews, so they never get into an export, a summary, or chat. `TranscriptPanel` shows them after the final segments, outside the live region. A `transcript:preview` with empty text clears them.
 - **Whistle lives on one thread.** needle holds one model for the whole process, and two threads cannot use it at the same time. So Whistle lives only on this thread. The streaming API of the engine keeps one stream for the whole process, with no handle for each stream. So the app does not use it (#91). In engine 4.2.2, `cactus_stream_transcribe_process` accepts keywords, but it still has no handle for each stream.
 - **Both engines get the same clips.** Whistle and Whisper both get clips of 16 kHz audio with one channel, at most 28 seconds long.
 - **Settings** > **Transcription** loads Whisper when you choose it. It frees Whisper when you choose Whistle or remove the file.

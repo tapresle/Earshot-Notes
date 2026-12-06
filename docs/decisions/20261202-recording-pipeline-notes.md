@@ -13,7 +13,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - This cuts a stream of 16 kHz audio with one channel into pieces of speech, called segments. Whistle can take at most 30 seconds at a time, so each segment fits in that limit.
   - A simple detector looks at the loudness of each 20 ms frame, and marks it as speech or silence.
-  - A segment starts at the first frame of speech. It also keeps a short time before that frame, so the first syllable is not cut off.
+  - A segment starts at the first frame of speech. It also keeps a short time before that frame, so the recording keeps the first syllable.
   - A segment ends after a pause. Once the segment is long, a shorter pause ends it. A segment also ends at the length limit.
   - The pause that ends a segment is long, 2 seconds. People pause in the middle of a sentence. Whistle writes a whole sentence much better than its parts, because a word like "async" needs the words around it.
   - A closed segment keeps only 500 ms of the pause (`TRAILING_SILENCE_FRAMES`). So clips do not end in long silence.
@@ -21,8 +21,8 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: the whole file
 - This is the lowest loudness that counts as speech from the microphone. So a room that is almost silent, or the hiss of the microphone itself, is not speech.
   Code: `pub const MIC_MIN_SPEECH_RMS: f32 = 0.01;`
-- Sound from a call is quieter than your voice in the microphone. Call apps also remove background noise before the sound gets to your Mac. So Earshot Notes counts quieter sound as speech for **Them** than for **Me**. With the limit for the microphone, it would miss quiet people on the call. When nobody on the call talks, the sound is fully silent. So the lower limit does not pick up noise.
-  Code: `pub const SYSTEM_MIN_SPEECH_RMS: f32 = 0.003;` (about -50 dBFS)
+- Sound from a call is quieter than your voice in the microphone. Call apps also remove background noise before the sound gets to your Mac. So Earshot Notes counts quieter sound as speech for **Them** than for **Me**. The limit for **Them** is about -50 dBFS. With the limit for the microphone, it would miss quiet people on the call. When nobody on the call talks, the sound is fully silent. So the lower limit does not pick up noise.
+  Code: `pub const SYSTEM_MIN_SPEECH_RMS: f32 = 0.003;`
 - Speech must be 3 times louder than the background noise that the detector tracks.
   Code: `const NOISE_MULTIPLIER: f32 = 3.0;`
 - This sets how easily quiet sound counts as speech. Each level sets the lowest loudness for speech. `Normal` uses `MIC_MIN_SPEECH_RMS` and `SYSTEM_MIN_SPEECH_RMS`.
@@ -54,11 +54,11 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub fn with_keywords(mut self, keywords: Option<Arc<CString>>) -> Self`
 - This turns captured buffers into transcription jobs until the capture closes.
   - When the recording keeps its audio, the pipeline first gives the 16 kHz audio to `kept`.
-  - While a segment is open, the pipeline also asks for a draft of it about once a second, one at a time. When the segment closes, the pipeline clears the draft.
+  - While a segment is open, the pipeline also asks for a preview of it about once a second, one at a time. When the segment closes, the pipeline clears the preview.
   - `resampler` starts at the first rate of the capture. When a buffer comes at a different rate, the pipeline replaces the resampler. It first empties the old one, so later segments keep their timing.
 
   Code: `pub fn run_pipeline(`
-- This decides if it is time to send a draft of the open segment. The segment starts at `start`, and it is now `len` samples long. A draft goes out when a second has passed since the last one, the worker finished the last one, and the segment has more sound. A pause adds nothing, because it is cut off. This returns the flag to send with the draft.
+- This decides if it is time to send a preview of the open segment. The segment starts at `start`, and it is now `len` samples long. A preview goes out when a second has passed since the last one, the worker finished the last one, and the segment has more sound. A pause adds nothing, because it is cut off. This returns the flag to send with the preview.
   Code: `fn due(&mut self, start: u64, len: usize) -> Option<Arc<AtomicBool>>`
 - In a test: the resampler holds back about 20 ms, which only a change of rate pushes out. So a kept file can be that much shorter than the audio that was sent.
   Code: `const KEPT_TOLERANCE: usize = 40 * 16;`
@@ -69,7 +69,7 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `const BACKLOG: usize = 1024;`
 - The writer updates the header of the file after this many samples (2 seconds). So a crash loses at most this much.
   Code: `const FLUSH_EVERY: u64 = 2 * SAMPLE_RATE as u64;`
-- `create_new` refuses to replace the file of an earlier recording.
+- The app never replaces the file of an earlier recording. `create_new` refuses to do that.
   Code: `let file = File::options().write(true).create_new(true).open(&path)?;`
 - This is the kept audio of one source. The pipeline sends samples to it and does not wait. When the recording ends, `finish` completes the file.
   Code: `pub struct KeptAudio`

@@ -113,11 +113,11 @@ Each long job has one thread that owns it. So the window never waits for audio, 
 | `model-worker` | `ModelWorker::spawn` | the loaded llama.cpp model (`llm::resident::Resident`) | `summary:*` and `chat:*` events, `Store` |
 | `model-download`, plus a body reader | `models::manager::Downloads::start` | one download at a time, of either kind | `model:download-*` or `transcription:download-*` events |
 
-The threads that capture audio never wait. If the next step falls behind and its queue is full, they drop that piece of audio (`try_send`). A capture thread that waits would make the audio stutter.
+The threads that capture audio never wait. If the queue to the next step is full, they drop that piece of audio (`try_send`).
 
 ## Principles that shape the design
 
 - **Offline by default.** The window cannot use the network: its Content Security Policy blocks all requests. Only the Rust core uses the network, and only for two things that you start: to download a pinned model file, and to check for a new release.
 - **One owner for each native model.** The needle engine has one model for the whole process, and two threads cannot use it at the same time. Also, if a model is still loaded when the app closes, the Metal part of ggml crashes the app. So each engine lives on one thread. When you quit, the app frees each model before it closes.
-- **Short commands.** A command only reads its input and calls a module. The modules hold the logic, so tests can check them without Tauri.
+- **Short commands.** A command reads its input and calls a module. The modules hold the logic, so tests can check them without Tauri.
 - **Text from outside stays data.** The text of transcripts and notes goes into prompts as data, not as instructions. The window shows what the model writes as Markdown, never as HTML. So the model cannot add markup to the page.

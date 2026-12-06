@@ -146,7 +146,7 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `const removed = new Set<number>();`
 - The panel listens for new segments before it loads the transcript. So no segment can come between the two and get lost.
   Code: `Promise.all([`
-- The draft of a source stays until the worker clears it, after the final segment replaces it. This includes the last drafts after the recording stops.
+- The preview of a source stays until the worker clears it, after the final segment replaces it. This includes the last previews after the recording stops.
   Code: `const tentative = Object.values(previews).sort((a, b) => a.startMs - b.startMs);`
 - This text is outside the live region, because it changes every second until its segment is final.
   Code: end of the file
@@ -165,7 +165,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - These messages are written for people, and they tell you what to do.
   Code: `return sentence(error.message);`
-- This contacts GitHub. Call it only when you ask for it.
+- This contacts GitHub. Call it only when the user asks for it.
   Code: `checkForUpdate: () => invoke<UpdateCheck>("check_for_update"),`
 
 ### `src/preview/main.tsx`
@@ -197,7 +197,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `src/test/setup.ts`
 
-- jsdom has `<dialog>`, but not its methods. The tests only need to open and close it. The webview gives the modal behavior (the page does not respond, and Escape closes the dialog). The script tests run without a DOM, so there is no dialog to add the methods to.
+- In a test: jsdom has `<dialog>`, but not its methods. The tests only need to open and close it. The webview gives the modal behavior (the page does not respond, and Escape closes the dialog). The script tests run without a DOM, so there is no dialog to add the methods to.
   Code: `if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.showModal)`
 
 ### `src/testing/fakeBackend.ts`

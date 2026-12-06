@@ -46,7 +46,7 @@ Each note tells you why a part of the code works the way it does. The heading ab
   Code: `_ => names.record(meeting_id, at_ms, Speaking::Unclear),`
 - When Earshot Notes cannot read a window, it writes this to the log one time for each meeting, app, and reason. It does not write it again each second. The line in the log holds no names.
   Code: `if !self.logged.insert((meeting_id, app, reason.clone())) {`
-- Slack makes its accessibility tree only when an app asks for it through `AXManualAccessibility`. The tree makes Slack slower. So Earshot Notes turns the tree on only while all of these are true: it records, the setting is on, and Slack holds the microphone, which means that a huddle runs. It waits one tick before the first read, so the tree has time to fill. When one of those stops, it turns the tree off. If the tree was already on, for example for a screen reader, Earshot Notes never turns it off.
+- Slack makes its accessibility tree only when an app asks for it through `AXManualAccessibility`. The tree makes Slack slower. So Earshot Notes turns the tree on only while all of these are true: it records, the setting is on, and Slack holds the microphone. When Slack holds the microphone, a huddle runs. It waits one tick before the first read, so the tree has time to fill. When one of those stops, it turns the tree off. If the tree was already on, for example for a screen reader, Earshot Notes never turns it off.
   Code: `fn tree_ready(&mut self, app: CallApp) -> bool {`
 - **Copy Slack window details** turns the tree on for one read, then turns it off again. If the tree was already on, it stays on.
   Code: `let turned_on =`
