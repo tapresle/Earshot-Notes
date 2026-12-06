@@ -326,8 +326,6 @@ pub(crate) mod tests {
     fn reads_only_the_huddle_window_for_a_grid() {
         let nodes = vec![
             el(0, "AXWindow", "", "", ""),
-            el(1, "AXGroup", "", HUDDLE_CLASS, ""),
-            el(0, "AXWindow", "", "", ""),
             el(1, "AXTable", "", GRID_CLASS, ""),
             el(
                 2,
@@ -337,6 +335,8 @@ pub(crate) mod tests {
                 "View Ava Stone's profile",
             ),
             el(3, "AXGroup", "", ACTIVE_CLASS, ""),
+            el(0, "AXWindow", "", "", ""),
+            el(1, "AXGroup", "", HUDDLE_CLASS, ""),
         ];
 
         assert_eq!(read(&nodes), Err(Unreadable::NoTiles));
@@ -349,6 +349,7 @@ pub(crate) mod tests {
             Some("U01ABCDE2FG")
         );
         assert_eq!(user_id("huddle-grid-gridcell").as_deref(), None);
+        assert_eq!(user_id("channel-C0123ABCDE").as_deref(), None);
         assert_eq!(
             profile_name("View Ava Stone's profile").as_deref(),
             Some("Ava Stone")
