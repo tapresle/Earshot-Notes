@@ -14,6 +14,7 @@ const LONG_SEGMENT_FRAMES: usize = frames_in(Duration::from_secs(20));
 const LONG_SEGMENT_SILENCE_FRAMES: usize = frames_in(Duration::from_millis(160));
 const MAX_SEGMENT_FRAMES: usize = frames_in(Duration::from_secs(28));
 const MIN_SPEECH_FRAMES: usize = frames_in(Duration::from_millis(100));
+const INITIAL_SEGMENT_FRAMES: usize = frames_in(Duration::from_millis(1280));
 
 const NANOS_PER_SECOND: u128 = 1_000_000_000;
 
@@ -177,7 +178,7 @@ impl Chunker {
         let Some(current) = self.current.as_mut() else {
             if let Some(margin) = margin {
                 let preroll_frames = self.preroll.len();
-                let mut samples = Vec::with_capacity(FRAME * 64);
+                let mut samples = Vec::with_capacity(INITIAL_SEGMENT_FRAMES * FRAME);
                 for f in self.preroll.drain(..) {
                     samples.extend_from_slice(&f);
                 }
@@ -333,6 +334,7 @@ mod tests {
         assert_eq!(LONG_SEGMENT_SILENCE_FRAMES, 8);
         assert_eq!(MAX_SEGMENT_FRAMES, 1400);
         assert_eq!(MIN_SPEECH_FRAMES, 5);
+        assert_eq!(INITIAL_SEGMENT_FRAMES, 64);
     }
 
     #[test]
