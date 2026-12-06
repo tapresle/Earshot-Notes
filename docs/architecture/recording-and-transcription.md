@@ -2,7 +2,7 @@
 
 [Architecture overview](README.md)
 
-A recording captures two sources at once: **Me** (the microphone) and **Them** (the Mac's system audio output, which carries the call). Each source gets its own capture thread and pipeline thread. Both feed one transcription worker, which saves segments and pushes them to the window. While a segment is still open, the worker also previews it about once a second, so words show as they're spoken (#169).
+A recording listens to two sources at the same time. **Me** is your microphone. **Them** is the sound that your Mac plays, which holds the other people on the call. Each source has two threads. One thread takes in the sound. The other cuts the sound into pieces of speech. Both sources send their pieces to one transcription worker. The worker turns each piece into text, saves it, and shows it in the window. While someone still talks, the worker also shows a draft of their words about once a second. So you see the words as people say them (#169).
 
 ## Data flow
 
@@ -67,7 +67,7 @@ flowchart LR
 
 ## Starting and stopping a recording
 
-Every start and stop goes through `commands::recording::start` and `stop`, never `recording::start_recording` directly. Those commands update the menu bar and emit `recording:changed`, which is how the window learns about a recording started from the menu bar.
+Every start and every stop goes through `commands::recording::start` and `stop`. Never call `recording::start_recording` directly. Those commands update the menu bar and send `recording:changed`. That is how the window finds out about a recording that started from the menu bar.
 
 ```mermaid
 sequenceDiagram
@@ -114,6 +114,8 @@ sequenceDiagram
 
 ## The transcription worker
 
+The worker turns each piece of speech into text with the engine of the job. If Whisper does not load, the job uses Whistle, so the meeting still gets a transcript.
+
 ```mermaid
 flowchart TB
     queue["Queue of Jobs<br/>(both sources)"]
@@ -128,15 +130,15 @@ flowchart TB
     result --> callback["on_segment callback (lib.rs)<br/>saves and emits"]
 ```
 
-- Previews wait until no segment is queued, so a segment is never later than today by more than one preview pass. Each source keeps only its latest preview, and a preview is dropped when its segment closes first, including while it runs. Each pipeline sends one preview at a time, a second after the last, and none when the open segment hasn't grown.
-- A preview gets the same filler cleanup and phantom filter as a segment, and `lib.rs` applies the vocabulary before emitting `transcript:preview` (`{ meetingId, source, startMs, text }`). Previews are never saved, so they reach no export, summary, or chat. `TranscriptPanel` shows them after the final segments, outside the live region, until a `transcript:preview` with empty text clears them.
-- needle holds one process-global, non-thread-safe model, so Whistle lives only on this thread. The engine's own streaming API keeps one global stream, with no handle per stream, so it isn't used (#91). Engine 4.2.2's `cactus_stream_transcribe_process` accepts keywords, but still has no handle per stream.
-- Whistle and Whisper both receive 16 kHz mono clips of at most 28 seconds.
-- **Settings** > **Transcription** loads Whisper when chosen and frees it when you choose Whistle or remove the file.
+- **Drafts wait for final segments.** A draft runs only when no segment waits in the queue. So a final segment waits for at most one draft. Each source keeps only its latest draft. If its segment closes first, the worker drops the draft, also while the draft runs. Each pipeline sends one draft at a time, one second after the last one. It sends none when the open segment did not grow.
+- **Drafts get the same cleanup as segments.** The worker removes fillers and invented phrases from a draft, the same as from a segment. `lib.rs` applies the vocabulary before it sends `transcript:preview` (`{ meetingId, source, startMs, text }`). The app never saves drafts, so they never get into an export, a summary, or chat. `TranscriptPanel` shows them after the final segments, outside the live region. A `transcript:preview` with empty text clears them.
+- **Whistle lives on one thread.** needle holds one model for the whole process, and two threads cannot use it at the same time. So Whistle lives only on this thread. The streaming API of the engine keeps one stream for the whole process, with no handle for each stream. So the app does not use it (#91). In engine 4.2.2, `cactus_stream_transcribe_process` accepts keywords, but it still has no handle for each stream.
+- **Both engines get the same clips.** Whistle and Whisper both get clips of 16 kHz audio with one channel, at most 28 seconds long.
+- **Settings** > **Transcription** loads Whisper when you choose it. It frees Whisper when you choose Whistle or remove the file.
 
 ## Saving a segment
 
-`Store::insert_transcribed_segment` (`store/transcribed.rs`) is the only way segments are saved. It runs in one transaction on the store's connection, so the vocabulary and the nearby segments it reads can't change mid-save.
+`Store::insert_transcribed_segment` (`store/transcribed.rs`) is the only way to save a segment. It runs in one transaction on the connection of the store. So the vocabulary and the nearby segments that it reads cannot change during the save.
 
 ```mermaid
 flowchart TB
@@ -174,7 +176,7 @@ flowchart TB
     earlier --> events
 ```
 
-Without headphones, participants' words come back through the microphone as **Me**. Echo removal compares text, not audio, because the two sources close segments on their own pauses and either can arrive first.
+Without headphones, the microphone hears the words of the other people again, and they come back as **Me**. Echo removal compares text, not audio. The two sources close their segments on their own pauses, and either one can come first.
 
 ## Where the code is
 
