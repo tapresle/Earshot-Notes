@@ -109,6 +109,19 @@ AXWindow /AXStandardWindow #zm.meeting.window.main title="Text 1"
   AXButton description="Mute my audio"
 `;
 
+const SLACK_DETAILS = `Slack 4.53.292
+AXWindow /AXStandardWindow title="Text 1"
+  AXGroup class="p-view_contents p-view_contents--huddle"
+    AXTable class="p-huddle_grid_component"
+      AXRow
+        AXCell id="huddle-grid-gridcell-self_ID1" class="p-huddle_peer_tile" description="View Text 2's profile"
+          AXGroup class="p-huddle_peer_tile__mic_overlay"
+        AXCell id="huddle-grid-gridcell-ID2" class="p-huddle_peer_tile" description="View Text 3's profile"
+          AXGroup class="p-huddle_peer_tile__mic_overlay p-huddle_peer_tile__overlay--active_speaker"
+    AXButton description="Mute microphone"
+    AXButton description="Leave Huddle"
+`;
+
 function history(): MeetingDetail[] {
   return [
     meeting(1, "Design sync", 90, 42, DESIGN_NOTES),
@@ -192,16 +205,24 @@ export const scenes: Record<string, () => FakeBackend> = {
 
   "speaker-names": () => {
     const backend = withHistory(namedCall(), namedTranscript());
-    backend.state.zoomSpeakers = true;
+    backend.state.speakerNaming = { zoom: true, slack: true };
     backend.state.accessibilityAllowed = false;
     return backend;
   },
 
   "zoom-details": () => {
     const backend = withHistory();
-    backend.state.zoomSpeakers = true;
+    backend.state.speakerNaming.zoom = true;
     backend.state.accessibilityAllowed = true;
-    backend.state.zoomWindowDetails = ZOOM_DETAILS;
+    backend.state.windowDetails.zoom = ZOOM_DETAILS;
+    return backend;
+  },
+
+  "slack-details": () => {
+    const backend = withHistory();
+    backend.state.speakerNaming.slack = true;
+    backend.state.accessibilityAllowed = true;
+    backend.state.windowDetails.slack = SLACK_DETAILS;
     return backend;
   },
 

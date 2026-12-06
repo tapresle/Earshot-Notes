@@ -1,4 +1,5 @@
 import type {
+  CallApp,
   ChatMessage,
   MeetingDetail,
   ModelRecord,
@@ -12,6 +13,11 @@ import { trimWhiteSpace } from "../lib/text";
 import { instructionLength } from "../features/settings/instructionLength";
 
 type Args = Record<string, unknown>;
+
+const CALL_APPS: Record<CallApp, { name: string; setting: string; call: string }> = {
+  zoom: { name: "Zoom", setting: "Name speakers in Zoom calls", call: "a Zoom meeting" },
+  slack: { name: "Slack", setting: "Name speakers in Slack huddles", call: "a Slack huddle" },
+};
 
 const WHISPER_ID = "whisper-large-v3-turbo-q5_0";
 const WHISPER_BYTES = 574_041_195;
@@ -70,11 +76,11 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     stopWhenCallEnds: true,
     callStart: "ask" as string,
     notificationPermission: "allowed" as string,
-    zoomSpeakers: false,
+    speakerNaming: { zoom: false, slack: false } as Record<CallApp, boolean>,
     accessibilityAllowed: false,
     accessibilityAnswer: true,
     accessibilityAsked: 0,
-    zoomWindowDetails: null as string | null,
+    windowDetails: { zoom: null, slack: null } as Record<CallApp, string | null>,
     summarizeOnStop: false,
     keepModelLoaded: "fiveMinutes" as string,
     launchAtLogin: { enabled: false, needsApproval: false, available: true },
@@ -333,27 +339,29 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.callStart = String(start);
     },
     notification_permission: () => state.notificationPermission,
-    zoom_speakers: () => ({ enabled: state.zoomSpeakers, allowed: state.accessibilityAllowed }),
-    set_zoom_speakers: ({ enabled }) => {
-      state.zoomSpeakers = Boolean(enabled);
-      if (state.zoomSpeakers && !state.accessibilityAllowed) {
+    speaker_naming: ({ app }) => ({ enabled: state.speakerNaming[app as CallApp], allowed: state.accessibilityAllowed }),
+    set_speaker_naming: ({ app, enabled }) => {
+      state.speakerNaming[app as CallApp] = Boolean(enabled);
+      if (enabled && !state.accessibilityAllowed) {
         state.accessibilityAsked++;
         state.accessibilityAllowed = state.accessibilityAnswer;
       }
-      return { enabled: state.zoomSpeakers, allowed: state.accessibilityAllowed };
+      return { enabled: Boolean(enabled), allowed: state.accessibilityAllowed };
     },
-    zoom_window_details: () => {
-      if (!state.zoomSpeakers) throw { kind: "unavailable", message: "turn on Name speakers in Zoom calls first" };
+    call_window_details: ({ app }) => {
+      const call = CALL_APPS[app as CallApp];
+      if (!state.speakerNaming[app as CallApp]) throw { kind: "unavailable", message: `turn on ${call.setting} first` };
       if (!state.accessibilityAllowed) {
         throw {
           kind: "unavailable",
           message: "allow Earshot Notes in System Settings > Privacy & Security > Accessibility first",
         };
       }
-      if (state.zoomWindowDetails === null) {
-        throw { kind: "unavailable", message: "Zoom isn't open, so open a Zoom meeting and try again" };
+      const details = state.windowDetails[app as CallApp];
+      if (details === null) {
+        throw { kind: "unavailable", message: `${call.name} isn't open, so open ${call.call} and try again` };
       }
-      return state.zoomWindowDetails;
+      return details;
     },
     summarize_on_stop: () => state.summarizeOnStop,
     set_summarize_on_stop: ({ enabled }) => {

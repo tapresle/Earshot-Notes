@@ -7,6 +7,14 @@ pub struct AxNode {
     pub title: String,
     pub description: String,
     pub value: String,
+    pub dom_identifier: String,
+    pub dom_classes: Vec<String>,
+}
+
+impl AxNode {
+    pub fn has_class(&self, class: &str) -> bool {
+        self.dom_classes.iter().any(|c| c == class)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -42,6 +50,8 @@ pub fn parse_tree(text: &str) -> Vec<AxNode> {
                 title: next(),
                 description: next(),
                 value: next(),
+                dom_identifier: next(),
+                dom_classes: next().split_whitespace().map(str::to_owned).collect(),
             })
         })
         .collect()
@@ -61,6 +71,14 @@ pub fn running_app_pid(bundle_id: &str) -> Option<i32> {
 
 pub fn app_version(pid: i32) -> String {
     imp::app_version(pid)
+}
+
+pub fn manual_accessibility(pid: i32) -> Option<bool> {
+    imp::manual_accessibility(pid)
+}
+
+pub fn set_manual_accessibility(pid: i32, enabled: bool) -> bool {
+    imp::set_manual_accessibility(pid, enabled)
 }
 
 pub fn window_tree(pid: i32, limits: TreeLimits) -> Result<Vec<AxNode>, String> {
@@ -88,6 +106,20 @@ mod imp {
             error_len: usize,
         ) -> *mut c_char;
         fn gc_ax_free(text: *mut c_char);
+        fn gc_ax_manual_accessibility(pid: i32) -> i32;
+        fn gc_ax_set_manual_accessibility(pid: i32, enabled: i32) -> i32;
+    }
+
+    pub fn manual_accessibility(pid: i32) -> Option<bool> {
+        match unsafe { gc_ax_manual_accessibility(pid) } {
+            1 => Some(true),
+            0 => Some(false),
+            _ => None,
+        }
+    }
+
+    pub fn set_manual_accessibility(pid: i32, enabled: bool) -> bool {
+        unsafe { gc_ax_set_manual_accessibility(pid, enabled.into()) == 1 }
     }
 
     pub fn trusted() -> bool {
@@ -162,6 +194,14 @@ mod imp {
         String::new()
     }
 
+    pub fn manual_accessibility(_pid: i32) -> Option<bool> {
+        None
+    }
+
+    pub fn set_manual_accessibility(_pid: i32, _enabled: bool) -> bool {
+        false
+    }
+
     pub fn window_tree(_pid: i32, _limits: TreeLimits) -> Result<String, String> {
         Err("reading other apps isn't supported on this platform yet".into())
     }
@@ -197,6 +237,21 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn reads_the_html_id_and_classes_of_web_content() {
+        let nodes = parse_tree(
+            "3\tAXCell\t\t\tView Ava's profile\tView Ava's profile\t\thuddle-grid-gridcell-self_U01ABCDEFG\tp-huddle_peer_tile  extra\n",
+        );
+
+        assert_eq!(
+            nodes[0].dom_identifier,
+            "huddle-grid-gridcell-self_U01ABCDEFG"
+        );
+        assert_eq!(nodes[0].dom_classes, ["p-huddle_peer_tile", "extra"]);
+        assert!(nodes[0].has_class("p-huddle_peer_tile"));
+        assert!(!nodes[0].has_class("p-huddle"));
     }
 
     #[test]

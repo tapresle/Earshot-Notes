@@ -24,9 +24,11 @@ int32_t gc_running_app_pid(const char *bundle_id);
 void gc_app_version(int32_t pid, char *version, size_t version_len);
 
 // Reads the windows of the app running as `pid` and returns them as UTF-8 text
-// that the caller frees with `gc_ax_free`. Each element is one line of seven
+// that the caller frees with `gc_ax_free`. Each element is one line of nine
 // fields separated by tabs: its depth (0 for a window), role, subrole,
-// identifier, title, description, and value. Tabs and line breaks inside a
+// identifier, title, description, value, HTML element ID (AXDOMIdentifier),
+// and HTML classes (AXDOMClassList) separated by spaces. The last two are set
+// only in web content, such as an Electron app. Tabs and line breaks inside a
 // field are replaced by spaces, and a value that isn't text is empty. The read
 // stops after `max_nodes` elements, below `max_depth`, or after
 // `budget_seconds`, and waits at most `timeout_seconds` for each answer from
@@ -34,6 +36,14 @@ void gc_app_version(int32_t pid, char *version, size_t version_len);
 // for example without Accessibility permission.
 char *gc_ax_windows(int32_t pid, size_t max_nodes, size_t max_depth, double timeout_seconds,
                     double budget_seconds, char *error, size_t error_len);
+
+// Whether the Electron app running as `pid` builds its accessibility tree
+// (AXManualAccessibility): 1 on, 0 off, or -1 when the app doesn't say.
+int32_t gc_ax_manual_accessibility(int32_t pid);
+
+// Asks the Electron app running as `pid` to build its accessibility tree, or
+// to stop. Returns 1 when the app accepted it.
+int32_t gc_ax_set_manual_accessibility(int32_t pid, int32_t enabled);
 
 // Frees text returned by `gc_ax_windows`.
 void gc_ax_free(char *text);

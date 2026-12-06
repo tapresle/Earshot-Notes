@@ -268,7 +268,9 @@ export type Permission = "notDetermined" | "restricted" | "denied" | "authorized
 
 export type PrivacyPane = "microphone" | "systemAudio" | "accessibility";
 
-export interface ZoomSpeakers {
+export type CallApp = "zoom" | "slack";
+
+export interface SpeakerNaming {
   enabled: boolean;
   allowed: boolean;
 }
@@ -388,9 +390,9 @@ export const api = {
   callStart: () => invoke<CallStart>("call_start"),
   setCallStart: (start: CallStart) => invoke<void>("set_call_start", { start }),
   notificationPermission: () => invoke<NotificationPermission>("notification_permission"),
-  zoomSpeakers: () => invoke<ZoomSpeakers>("zoom_speakers"),
-  setZoomSpeakers: (enabled: boolean) => invoke<ZoomSpeakers>("set_zoom_speakers", { enabled }),
-  zoomWindowDetails: () => invoke<string>("zoom_window_details"),
+  speakerNaming: (app: CallApp) => invoke<SpeakerNaming>("speaker_naming", { app }),
+  setSpeakerNaming: (app: CallApp, enabled: boolean) => invoke<SpeakerNaming>("set_speaker_naming", { app, enabled }),
+  callWindowDetails: (app: CallApp) => invoke<string>("call_window_details", { app }),
   summarizeOnStop: () => invoke<boolean>("summarize_on_stop"),
   setSummarizeOnStop: (enabled: boolean) => invoke<void>("set_summarize_on_stop", { enabled }),
   recordingsSize: () => invoke<number>("recordings_size"),

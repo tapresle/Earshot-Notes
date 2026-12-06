@@ -1,6 +1,9 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use macos_audio::AxNode;
+
+pub use super::tiles::{Speaking, Unreadable};
+use super::tiles::{Tile, speaking};
 
 pub const BUNDLE_ID: &str = "us.zoom.xos";
 pub const MEETING_WINDOW: &str = "zm.meeting.window.main";
@@ -24,39 +27,8 @@ pub const TILE_STATES: &[&str] = &[
 pub const SELF_TAG: &str = "me";
 pub const PARTICIPANT_TAGS: &[&str] = &[SELF_TAG, "Host", "Co-host", "Guest"];
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Speaking {
-    Other(String),
-    Me,
-    Nobody,
-    Unclear,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Unreadable {
-    NoMeetingWindow,
-    NoTiles,
-}
-
-impl Unreadable {
-    pub fn reason(self) -> &'static str {
-        match self {
-            Unreadable::NoMeetingWindow => "no meeting window",
-            Unreadable::NoTiles => "no video tiles in the meeting window",
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Tile {
-    name: String,
-    is_me: bool,
-    muted: bool,
-    active: bool,
-}
-
 pub fn read(nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
-    let window = meeting_window(nodes).ok_or(Unreadable::NoMeetingWindow)?;
+    let window = meeting_window(nodes).ok_or(Unreadable::NoCallWindow)?;
     let tiles: Vec<Tile> = window
         .iter()
         .filter_map(|node| tile(&node.description))
@@ -70,48 +42,20 @@ pub fn read(nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
         .flat_map(|node| [&node.title, &node.description, &node.value])
         .filter_map(|text| participant_row(text))
         .collect();
-    Ok(speaking(&tiles, &rows))
-}
-
-fn speaking(tiles: &[Tile], rows: &[(String, bool)]) -> Speaking {
-    let me = tiles
+    let me = rows
         .iter()
-        .find(|tile| tile.is_me)
-        .map(|tile| tile.name.as_str())
-        .or_else(|| {
-            rows.iter()
-                .find(|(_, is_me)| *is_me)
-                .map(|(name, _)| name.as_str())
-        });
-    let shared = |name: &str| rows.iter().filter(|(row, _)| row == name).count() > 1;
-    let active: BTreeSet<&str> = tiles
-        .iter()
-        .filter(|tile| tile.active && !tile.muted)
-        .map(|tile| tile.name.as_str())
-        .collect();
-    let named = |name: &str| {
-        if Some(name) == me {
-            Speaking::Me
-        } else if shared(name) {
-            Speaking::Unclear
-        } else {
-            Speaking::Other(name.to_owned())
-        }
-    };
-    match active.len() {
-        0 => {
-            let everyone: BTreeSet<&str> = tiles.iter().map(|tile| tile.name.as_str()).collect();
-            match (me, everyone.len()) {
-                (Some(me), 2) if everyone.contains(me) => everyone
-                    .into_iter()
-                    .find(|name| *name != me)
-                    .map_or(Speaking::Nobody, named),
-                _ => Speaking::Nobody,
-            }
-        }
-        1 => active.into_iter().next().map_or(Speaking::Nobody, named),
-        _ => Speaking::Unclear,
+        .find(|(_, is_me)| *is_me)
+        .map(|(name, _)| name.as_str());
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for (name, _) in &rows {
+        *counts.entry(name.as_str()).or_default() += 1;
     }
+    let shared: BTreeSet<String> = counts
+        .into_iter()
+        .filter(|(_, count)| *count > 1)
+        .map(|(name, _)| name.to_owned())
+        .collect();
+    Ok(speaking(&tiles, me, &shared))
 }
 
 pub fn meeting_window(nodes: &[AxNode]) -> Option<&[AxNode]> {
@@ -146,6 +90,7 @@ fn tile(description: &str) -> Option<Tile> {
         return None;
     }
     Some(Tile {
+        id: name.clone(),
         is_me: tags.contains(&SELF_TAG),
         muted: states.iter().any(|state| MUTED.contains(state)),
         active: states.contains(&ACTIVE),
@@ -301,7 +246,7 @@ pub(crate) mod tests {
             node(1, "AXTabGroup", "", "Ava Stone, Video on, active speaker"),
         ];
 
-        assert_eq!(read(&nodes), Err(Unreadable::NoMeetingWindow));
+        assert_eq!(read(&nodes), Err(Unreadable::NoCallWindow));
     }
 
     #[test]

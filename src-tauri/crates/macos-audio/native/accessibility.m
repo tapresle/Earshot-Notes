@@ -63,6 +63,24 @@ static NSString *field(NSString *text) {
     return [[text componentsSeparatedByCharactersInSet:breaks] componentsJoinedByString:@" "];
 }
 
+static NSString *classes_of(AXUIElementRef element) {
+    CFTypeRef value = NULL;
+    if (AXUIElementCopyAttributeValue(element, CFSTR("AXDOMClassList"), &value) != kAXErrorSuccess ||
+        !value) {
+        return @"";
+    }
+    NSString *joined = @"";
+    if (CFGetTypeID(value) == CFArrayGetTypeID()) {
+        NSMutableArray<NSString *> *names = [NSMutableArray array];
+        for (id name in (__bridge NSArray *)value) {
+            if ([name isKindOfClass:[NSString class]]) [names addObject:name];
+        }
+        joined = [names componentsJoinedByString:@" "];
+    }
+    CFRelease(value);
+    return joined;
+}
+
 static NSArray *children_of(AXUIElementRef element) {
     CFTypeRef value = NULL;
     if (AXUIElementCopyAttributeValue(element, kAXChildrenAttribute, &value) != kAXErrorSuccess ||
@@ -118,13 +136,15 @@ char *gc_ax_windows(int32_t pid, size_t max_nodes, size_t max_depth, double time
             AXUIElementRef element = (__bridge AXUIElementRef)entry[0];
             size_t depth = [entry[1] unsignedIntegerValue];
             visited++;
-            [out appendFormat:@"%zu\t%@\t%@\t%@\t%@\t%@\t%@\n", depth,
+            [out appendFormat:@"%zu\t%@\t%@\t%@\t%@\t%@\t%@\t%@\t%@\n", depth,
                               field(text_attribute(element, kAXRoleAttribute)),
                               field(text_attribute(element, kAXSubroleAttribute)),
                               field(text_attribute(element, kAXIdentifierAttribute)),
                               field(text_attribute(element, kAXTitleAttribute)),
                               field(text_attribute(element, kAXDescriptionAttribute)),
-                              field(text_attribute(element, kAXValueAttribute))];
+                              field(text_attribute(element, kAXValueAttribute)),
+                              field(text_attribute(element, CFSTR("AXDOMIdentifier"))),
+                              field(classes_of(element))];
             if (depth + 1 > max_depth) continue;
             NSArray *children = children_of(element);
             for (id child in children.reverseObjectEnumerator) {
@@ -133,6 +153,29 @@ char *gc_ax_windows(int32_t pid, size_t max_nodes, size_t max_depth, double time
         }
         return strdup(out.UTF8String ?: "");
     }
+}
+
+int32_t gc_ax_manual_accessibility(int32_t pid) {
+    AXUIElementRef app = AXUIElementCreateApplication(pid);
+    if (!app) return -1;
+    CFTypeRef value = NULL;
+    AXError status = AXUIElementCopyAttributeValue(app, CFSTR("AXManualAccessibility"), &value);
+    CFRelease(app);
+    if (status != kAXErrorSuccess || !value) return -1;
+    int32_t on = -1;
+    if (CFGetTypeID(value) == CFBooleanGetTypeID()) on = CFBooleanGetValue(value) ? 1 : 0;
+    CFRelease(value);
+    return on;
+}
+
+int32_t gc_ax_set_manual_accessibility(int32_t pid, int32_t enabled) {
+    AXUIElementRef app = AXUIElementCreateApplication(pid);
+    if (!app) return 0;
+    AXUIElementSetMessagingTimeout(app, 0.5f);
+    AXError status = AXUIElementSetAttributeValue(app, CFSTR("AXManualAccessibility"),
+                                                  enabled ? kCFBooleanTrue : kCFBooleanFalse);
+    CFRelease(app);
+    return status == kAXErrorSuccess ? 1 : 0;
 }
 
 void gc_ax_free(char *text) {

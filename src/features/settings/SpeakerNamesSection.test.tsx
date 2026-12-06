@@ -12,6 +12,8 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 beforeEach(resetTauriMocks);
 
 const SETTING = "Name speakers in Zoom calls Beta";
+const SLACK_SETTING = "Name speakers in Slack huddles Beta";
+const SLACK_DETAILS = 'Slack 4.53.292\nAXWindow\n  AXCell id="huddle-grid-gridcell-ID1" class="p-huddle_peer_tile"\n';
 const DETAILS = "Zoom 7.1.9\nAXWindow #zm.meeting.window.main\n  AXTabGroup description=\"Text 1, Video on, active speaker\"\n";
 
 async function openSettings(user: ReturnType<typeof userEvent.setup>) {
@@ -29,9 +31,10 @@ describe("Speaker names setting", () => {
 
     expect(setting).not.toBeChecked();
     expect(within(setting.closest("label")!).getByText("Beta")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Copy Zoom window details" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: SLACK_SETTING })).not.toBeChecked();
+    expect(screen.queryByRole("button", { name: /window details/ })).not.toBeInTheDocument();
     expect(backend.state.accessibilityAsked).toBe(0);
-    expect(vi.mocked(invoke).mock.calls.map(([command]) => command)).not.toContain("zoom_window_details");
+    expect(vi.mocked(invoke).mock.calls.map(([command]) => command)).not.toContain("call_window_details");
   });
 
   it("asks for Accessibility when you turn it on", async () => {
@@ -41,7 +44,7 @@ describe("Speaker names setting", () => {
 
     await user.click(setting);
 
-    await waitFor(() => expect(backend.state.zoomSpeakers).toBe(true));
+    await waitFor(() => expect(backend.state.speakerNaming.zoom).toBe(true));
     expect(backend.state.accessibilityAsked).toBe(1);
     expect(setting).toBeChecked();
     expect(screen.queryByText(/isn't allowed to read Zoom/)).not.toBeInTheDocument();
@@ -65,7 +68,7 @@ describe("Speaker names setting", () => {
 
   it("opens the Accessibility pane of System Settings", async () => {
     const backend = fakeBackend();
-    backend.state.zoomSpeakers = true;
+    backend.state.speakerNaming.zoom = true;
     const user = userEvent.setup();
     await openSettings(user);
 
@@ -76,7 +79,7 @@ describe("Speaker names setting", () => {
 
   it("notices access allowed in System Settings when the window comes back", async () => {
     const backend = fakeBackend();
-    backend.state.zoomSpeakers = true;
+    backend.state.speakerNaming.zoom = true;
     const user = userEvent.setup();
     await openSettings(user);
     expect(await screen.findByText(/isn't allowed to read Zoom yet/)).toBeInTheDocument();
@@ -89,9 +92,9 @@ describe("Speaker names setting", () => {
 
   it("shows the redacted window details before copying them", async () => {
     const backend = fakeBackend();
-    backend.state.zoomSpeakers = true;
+    backend.state.speakerNaming.zoom = true;
     backend.state.accessibilityAllowed = true;
-    backend.state.zoomWindowDetails = DETAILS;
+    backend.state.windowDetails.zoom = DETAILS;
     const user = userEvent.setup();
     await openSettings(user);
 
@@ -108,7 +111,7 @@ describe("Speaker names setting", () => {
 
   it("explains why there are no window details", async () => {
     const backend = fakeBackend();
-    backend.state.zoomSpeakers = true;
+    backend.state.speakerNaming.zoom = true;
     backend.state.accessibilityAllowed = true;
     const user = userEvent.setup();
     await openSettings(user);
@@ -117,5 +120,59 @@ describe("Speaker names setting", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Zoom isn't open, so open a Zoom meeting and try again.");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("turns on Slack huddles on their own", async () => {
+    const backend = fakeBackend();
+    const user = userEvent.setup();
+    await openSettings(user);
+
+    await user.click(screen.getByRole("checkbox", { name: SLACK_SETTING }));
+
+    await waitFor(() => expect(backend.state.speakerNaming.slack).toBe(true));
+    expect(backend.state.speakerNaming.zoom).toBe(false);
+    expect(screen.getByRole("checkbox", { name: SETTING })).not.toBeChecked();
+    expect(await screen.findByRole("button", { name: "Copy Slack window details" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy Zoom window details" })).not.toBeInTheDocument();
+  });
+
+  it("names every app that is waiting for access", async () => {
+    const backend = fakeBackend();
+    backend.state.speakerNaming = { zoom: true, slack: true };
+    const user = userEvent.setup();
+    await openSettings(user);
+
+    expect(await screen.findByText(/isn't allowed to read Zoom or Slack yet/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Allow" })).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+
+    await waitFor(() => expect(screen.queryByText(/isn't allowed to read/)).not.toBeInTheDocument());
+  });
+
+  it("shows the Slack window details in their own dialog", async () => {
+    const backend = fakeBackend();
+    backend.state.speakerNaming.slack = true;
+    backend.state.accessibilityAllowed = true;
+    backend.state.windowDetails.slack = SLACK_DETAILS;
+    const user = userEvent.setup();
+    await openSettings(user);
+
+    await user.click(await screen.findByRole("button", { name: "Copy Slack window details" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Slack window details" });
+    expect(within(dialog).getByLabelText("Slack window details")).toHaveTextContent("huddle-grid-gridcell-ID1");
+  });
+
+  it("explains why there are no Slack window details", async () => {
+    const backend = fakeBackend();
+    backend.state.speakerNaming.slack = true;
+    backend.state.accessibilityAllowed = true;
+    const user = userEvent.setup();
+    await openSettings(user);
+
+    await user.click(await screen.findByRole("button", { name: "Copy Slack window details" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Slack isn't open, so open a Slack huddle and try again.");
   });
 });

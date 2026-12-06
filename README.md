@@ -33,7 +33,7 @@ Your meetings stay on your Mac.
 
 ## What it does
 
-- **Both sides of the call:** a live transcript of your microphone and the other participants, labeled **Me** and **Meeting Participants**. In Zoom calls, the beta setting **Name speakers in Zoom calls** puts each participant's name on their lines.
+- **Both sides of the call:** a live transcript of your microphone and the other participants, labeled **Me** and **Meeting Participants**. In Zoom calls and Slack huddles, the beta settings **Name speakers in Zoom calls** and **Name speakers in Slack huddles** put each participant's name on their lines.
 - **A notepad during the meeting:** type rough notes as you go. They become the outline of the summary.
 - **Summaries on request:** during or after the meeting, notes grouped by topic, with the specifics kept, personal news people shared, and next steps with their owners. To fit summaries to your own meetings, replace their instructions in **Settings**.
 - **Ask about a meeting:** in the **Chat** tab, ask a question such as "What did we decide about the launch date?" The local model answers from the meeting's transcript and your notes, and each answer links to the lines it came from.
@@ -80,7 +80,7 @@ You decide which model writes your notes.
    - **Microphone:** for your side of the conversation.
    - **Screen & System Audio Recording:** for the other side of your calls. Earshot Notes records only audio, never your screen. If you decline, recording continues with only your microphone.
 
-   Earshot Notes asks for a third permission, **Accessibility**, only if you turn on **Name speakers in Zoom calls** in **Settings**. It lets Earshot Notes read who is speaking in Zoom's window. The names stay on your Mac.
+   Earshot Notes asks for a third permission, **Accessibility**, only if you turn on **Name speakers in Zoom calls** or **Name speakers in Slack huddles** in **Settings**. It lets Earshot Notes read who is speaking in the Zoom or Slack window. The names stay on your Mac.
 4. Download a local AI model from the checklist or from **Settings**. Qwen3.5 4B, the recommended model, is 2.7 GB.
 
 What's new in each version is on the [releases page](https://github.com/tapresle/Earshot-Notes/releases).
