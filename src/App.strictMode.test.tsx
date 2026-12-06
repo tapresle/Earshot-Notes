@@ -2,21 +2,14 @@ import { StrictMode } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import type { MeetingDetail } from "./lib/api";
-import { chatExchange, createFakeBackend, seedMeeting, testModel } from "./testing/fakeBackend";
+import { chatExchange, seedMeeting, testModel } from "./testing/fakeBackend";
+import { fakeBackend, resetTauriMocks, sidebar } from "./testing/appSetup";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
-
-function fakeBackend(seed: MeetingDetail[] = []) {
-  const backend = createFakeBackend(seed);
-  vi.mocked(invoke).mockImplementation(backend.handle);
-  return backend;
-}
 
 function renderStrict() {
   render(
@@ -26,18 +19,11 @@ function renderStrict() {
   );
 }
 
-function sidebar() {
-  return screen.getByRole("navigation", { name: "Meetings" });
-}
-
 function calls(command: string) {
   return vi.mocked(invoke).mock.calls.filter(([name]) => name === command);
 }
 
-beforeEach(() => {
-  vi.mocked(invoke).mockReset();
-  vi.mocked(listen).mockImplementation(async () => () => {});
-});
+beforeEach(resetTauriMocks);
 
 afterEach(() => {
   vi.restoreAllMocks();

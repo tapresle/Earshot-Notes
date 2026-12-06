@@ -8,13 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { CONSENT_NOTICE } from "./features/recording/consent";
 import { showSegment } from "./features/transcript/showSegment";
-import type { MeetingDetail, MeetingOpen, TranscriptSegment } from "./lib/api";
+import type { MeetingDetail, MeetingOpen } from "./lib/api";
 import chatQuestion from "../src-tauri/tests/fixtures/shared/chat-question.json";
 import speakerLabels from "../src-tauri/tests/fixtures/shared/speaker-labels.json";
 import meetingOpen from "../src-tauri/tests/fixtures/shared/meeting-open.json";
 import {
   chatExchange,
-  createFakeBackend,
   FAKE_DEFAULT_INSTRUCTIONS,
   FAKE_READING_RULES,
   savedSummary,
@@ -22,44 +21,17 @@ import {
   segment,
   testModel,
 } from "./testing/fakeBackend";
+import { emit, fakeBackend, listenerCount, resetTauriMocks, sidebar } from "./testing/appSetup";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
-type Listener = (event: { payload: unknown }) => void;
-const listeners = new Map<string, Set<Listener>>();
-
-function emit(event: string, payload: unknown) {
-  act(() => listeners.get(event)?.forEach((listener) => listener({ payload })));
-}
-
-function fakeBackend(seed: MeetingDetail[] = [], segments: TranscriptSegment[] = []) {
-  const backend = createFakeBackend(seed, segments);
-  vi.mocked(invoke).mockImplementation(backend.handle);
-  return backend;
-}
-
 async function settleBackendCalls() {
   await act(() => Promise.allSettled(vi.mocked(invoke).mock.results.map((result) => result.value)));
 }
 
-function sidebar() {
-  return screen.getByRole("navigation", { name: "Meetings" });
-}
-
-beforeEach(() => {
-  vi.mocked(invoke).mockReset();
-  listeners.clear();
-  vi.mocked(listen).mockImplementation(async (event, handler) => {
-    const set = listeners.get(event) ?? new Set<Listener>();
-    set.add(handler as Listener);
-    listeners.set(event, set);
-    return () => {
-      set.delete(handler as Listener);
-    };
-  });
-});
+beforeEach(resetTauriMocks);
 
 describe("App", () => {
   it("shows the first-meeting empty state when there are no meetings", async () => {
@@ -1702,7 +1674,7 @@ describe("App", () => {
         within(await screen.findByRole("group", { name: "Qwen3.5 4B" })).getByRole("button", { name: "Download (2.7 GB)" }),
       );
       expect(document.querySelectorAll(".model-setup")).toHaveLength(2);
-      expect(listeners.get("model:download-progress")?.size).toBe(1);
+      expect(listenerCount("model:download-progress")).toBe(1);
 
       await user.click(screen.getByRole("tab", { name: "Summary" }));
       expect(screen.getByRole("status")).toHaveTextContent("0.0 GB of 2.7 GB (0%)");

@@ -1,7 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { DURATION } from "./timing.mjs";
-
-const T0 = 0.438;
+import { DURATION, T0 } from "./timing.mjs";
 
 const STRETCH = 0.96;
 const bar = (k) => 0.575 + k * 2.4;

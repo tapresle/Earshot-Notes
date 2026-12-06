@@ -14,6 +14,7 @@ const LONG_SEGMENT_FRAMES: usize = frames_in(Duration::from_secs(20));
 const LONG_SEGMENT_SILENCE_FRAMES: usize = frames_in(Duration::from_millis(160));
 const MAX_SEGMENT_FRAMES: usize = frames_in(Duration::from_secs(28));
 const MIN_SPEECH_FRAMES: usize = frames_in(Duration::from_millis(100));
+const INITIAL_SEGMENT_FRAMES: usize = frames_in(Duration::from_millis(1280));
 
 const NANOS_PER_SECOND: u128 = 1_000_000_000;
 
@@ -33,6 +34,10 @@ const fn frames_in(duration: Duration) -> usize {
         "the duration must hold a whole number of frames"
     );
     (nanos / FRAME_DURATION.as_nanos()) as usize
+}
+
+fn ms_in(samples: u64) -> u64 {
+    samples * 1000 / SAMPLE_RATE as u64
 }
 
 pub const MIC_MIN_SPEECH_RMS: f32 = 0.01;
@@ -97,11 +102,11 @@ pub struct Speech {
 
 impl Segment {
     pub fn start_ms(&self) -> u64 {
-        self.start_sample * 1000 / SAMPLE_RATE as u64
+        ms_in(self.start_sample)
     }
 
     pub fn end_ms(&self) -> u64 {
-        (self.start_sample + self.samples.len() as u64) * 1000 / SAMPLE_RATE as u64
+        ms_in(self.start_sample + self.samples.len() as u64)
     }
 }
 
@@ -177,7 +182,7 @@ impl Chunker {
         let Some(current) = self.current.as_mut() else {
             if let Some(margin) = margin {
                 let preroll_frames = self.preroll.len();
-                let mut samples = Vec::with_capacity(FRAME * 64);
+                let mut samples = Vec::with_capacity(INITIAL_SEGMENT_FRAMES * FRAME);
                 for f in self.preroll.drain(..) {
                     samples.extend_from_slice(&f);
                 }
@@ -242,11 +247,11 @@ pub struct OpenSegment<'a> {
 
 impl OpenSegment<'_> {
     pub fn start_ms(&self) -> u64 {
-        self.start_sample * 1000 / SAMPLE_RATE as u64
+        ms_in(self.start_sample)
     }
 
     pub fn end_ms(&self) -> u64 {
-        (self.start_sample + self.samples.len() as u64) * 1000 / SAMPLE_RATE as u64
+        ms_in(self.start_sample + self.samples.len() as u64)
     }
 }
 
@@ -261,7 +266,7 @@ impl Current {
 
     fn speech(&self) -> Option<Speech> {
         (self.speech_frames >= MIN_SPEECH_FRAMES).then(|| Speech {
-            ms: (self.speech_frames * FRAME) as u64 * 1000 / SAMPLE_RATE as u64,
+            ms: ms_in((self.speech_frames * FRAME) as u64),
             margin: self.margin_sum / self.speech_frames as f32,
         })
     }
@@ -333,6 +338,7 @@ mod tests {
         assert_eq!(LONG_SEGMENT_SILENCE_FRAMES, 8);
         assert_eq!(MAX_SEGMENT_FRAMES, 1400);
         assert_eq!(MIN_SPEECH_FRAMES, 5);
+        assert_eq!(INITIAL_SEGMENT_FRAMES, 64);
     }
 
     #[test]
