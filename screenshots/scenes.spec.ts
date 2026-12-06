@@ -12,13 +12,17 @@ function sidebar(page: Page) {
 }
 
 async function openMeeting(page: Page, title: string) {
-  await sidebar(page).getByRole("button", { name: new RegExp(title) }).click();
+  await sidebar(page)
+    .getByRole("button", { name: new RegExp(title) })
+    .click();
   await expect(page.getByLabel("Meeting title")).toHaveValue(title);
 }
 
 test("empty", async ({ page }) => {
   await open(page, "empty");
-  await expect(page.getByRole("heading", { name: "Start your first meeting" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Start your first meeting" }),
+  ).toBeVisible();
   await expect(page).toHaveScreenshot("empty.png");
 });
 
@@ -31,29 +35,42 @@ test("setup", async ({ page }) => {
 test("meeting", async ({ page }) => {
   await open(page, "meeting");
   await openMeeting(page, "Design sync");
-  await expect(page.getByText("Thursday works.", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("Thursday works.", { exact: false }),
+  ).toBeVisible();
   await expect(page).toHaveScreenshot("meeting.png");
 });
 
 test("meeting menu", async ({ page }) => {
   await open(page, "meeting");
   await openMeeting(page, "Design sync");
-  const meeting = sidebar(page).getByRole("button", { name: /^Launch planning,/ });
+  const meeting = sidebar(page).getByRole("button", {
+    name: /^Launch planning,/,
+  });
   const box = (await meeting.boundingBox())!;
-  await page.mouse.click(box.x + 60, box.y + box.height / 2, { button: "right" });
+  await page.mouse.click(box.x + 60, box.y + box.height / 2, {
+    button: "right",
+  });
   await expect(page.getByRole("menuitem", { name: "Export" })).toBeFocused();
   await expect(page).toHaveScreenshot("meeting-menu.png");
 });
 
-test("the meeting menu highlights an item only on hover or from the keyboard", async ({ page }) => {
+test("the meeting menu highlights an item only on hover or from the keyboard", async ({
+  page,
+}) => {
   await open(page, "meeting");
   await openMeeting(page, "Design sync");
-  const meeting = sidebar(page).getByRole("button", { name: /^Launch planning,/ });
+  const meeting = sidebar(page).getByRole("button", {
+    name: /^Launch planning,/,
+  });
   const exportItem = page.getByRole("menuitem", { name: "Export" });
-  const background = () => exportItem.evaluate((item) => getComputedStyle(item).backgroundColor);
+  const background = () =>
+    exportItem.evaluate((item) => getComputedStyle(item).backgroundColor);
   const box = (await meeting.boundingBox())!;
 
-  await page.mouse.click(box.x + 60, box.y + box.height / 2, { button: "right" });
+  await page.mouse.click(box.x + 60, box.y + box.height / 2, {
+    button: "right",
+  });
   await expect(exportItem).toBeFocused();
   const plain = await background();
   expect(plain).toBe("rgba(0, 0, 0, 0)");
@@ -73,11 +90,15 @@ test("delete dialog", async ({ page }) => {
   await open(page, "meeting");
   await openMeeting(page, "Design sync");
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Delete “Design sync”?" })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Delete “Design sync”?" }),
+  ).toBeVisible();
   await expect(page).toHaveScreenshot("delete-dialog.png");
 });
 
-test("the meeting's Delete button is red like the dialog's, without a border", async ({ page }) => {
+test("the meeting's Delete button is red like the dialog's, without a border", async ({
+  page,
+}) => {
   await open(page, "meeting");
   await openMeeting(page, "Design sync");
   const style = (element: Locator) =>
@@ -85,11 +106,16 @@ test("the meeting's Delete button is red like the dialog's, without a border", a
       const { color, borderColor } = getComputedStyle(button);
       return { color, borderColor };
     });
-  const deleteButton = page.getByRole("button", { name: "Delete", exact: true });
+  const deleteButton = page.getByRole("button", {
+    name: "Delete",
+    exact: true,
+  });
   const header = await style(deleteButton);
 
   await deleteButton.click();
-  const dialog = await style(page.getByRole("button", { name: "Delete meeting" }));
+  const dialog = await style(
+    page.getByRole("button", { name: "Delete meeting" }),
+  );
 
   expect(header.color).toBe(dialog.color);
   expect(header.borderColor).toBe("rgba(0, 0, 0, 0)");
@@ -107,39 +133,63 @@ test("chat", async ({ page }) => {
   await open(page, "chat");
   await openMeeting(page, "Design sync");
   await page.getByRole("tab", { name: "Chat" }).click();
-  await expect(page.getByRole("button", { name: "Show 0:37 in the transcript" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Show 0:37 in the transcript" }),
+  ).toBeVisible();
   await expect(page).toHaveScreenshot("chat.png");
 });
 
 test("recording", async ({ page }) => {
   await open(page, "recording");
   await openMeeting(page, "Customer call");
-  await expect(page.getByText("Transcripts, mostly in Markdown.")).toBeVisible();
+  await expect(
+    page.getByText("Transcripts, mostly in Markdown."),
+  ).toBeVisible();
   await page.evaluate(() =>
-    (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<unknown> } })
-      .__TAURI_INTERNALS__.invoke("plugin:event|emit", {
-        event: "transcript:preview",
-        payload: { meetingId: 6, source: "them", startMs: 28_000, text: "We'd want the import to keep the speaker" },
-      }),
+    (
+      window as unknown as {
+        __TAURI_INTERNALS__: {
+          invoke: (cmd: string, args: unknown) => Promise<unknown>;
+        };
+      }
+    ).__TAURI_INTERNALS__.invoke("plugin:event|emit", {
+      event: "transcript:preview",
+      payload: {
+        meetingId: 6,
+        source: "them",
+        startMs: 28_000,
+        text: "We'd want the import to keep the speaker",
+      },
+    }),
   );
-  await expect(page.getByText("We'd want the import to keep the speaker")).toBeVisible();
+  await expect(
+    page.getByText("We'd want the import to keep the speaker"),
+  ).toBeVisible();
   await expect(page).toHaveScreenshot("recording.png");
 });
 
 test("recording-scrolled", async ({ page }) => {
   await open(page, "recording-scrolled");
   await openMeeting(page, "Customer call");
-  await expect(page.getByText("Let's make that the first import to try next week.")).toBeVisible();
+  await expect(
+    page.getByText("Let's make that the first import to try next week."),
+  ).toBeVisible();
 
-  await page.locator(".transcript-panel").evaluate((pane) => pane.scrollTo(0, 0));
-  await expect(page.getByRole("button", { name: "Jump to latest" })).toBeVisible();
+  await page
+    .locator(".transcript-panel")
+    .evaluate((pane) => pane.scrollTo(0, 0));
+  await expect(
+    page.getByRole("button", { name: "Jump to latest" }),
+  ).toBeVisible();
   await expect(page).toHaveScreenshot("recording-scrolled.png");
 });
 
 test("settings", async ({ page }) => {
   await open(page, "settings");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Settings" }),
+  ).toBeVisible();
   await expect(page.getByLabel("Record from")).toBeVisible();
   await expect(page).toHaveScreenshot("settings.png");
 });
@@ -148,8 +198,12 @@ test("named speakers", async ({ page }) => {
   await open(page, "speaker-names");
   await openMeeting(page, "Partner call");
   const transcript = page.getByRole("complementary", { name: "Transcript" });
-  await expect(transcript.locator(".speaker", { hasText: "Ava Stone" })).toBeVisible();
-  await expect(transcript.locator(".speaker", { hasText: "Ben Ito" })).toBeVisible();
+  await expect(
+    transcript.locator(".speaker", { hasText: "Ava Stone" }),
+  ).toBeVisible();
+  await expect(
+    transcript.locator(".speaker", { hasText: "Ben Ito" }),
+  ).toBeVisible();
   await expect(page).toHaveScreenshot("named-speakers.png");
 });
 
@@ -157,9 +211,18 @@ test("speaker names setting", async ({ page }) => {
   await open(page, "speaker-names");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();
   const section = page.getByRole("region", { name: "Speaker names" });
-  await expect(section.getByRole("checkbox", { name: "Name speakers in Zoom calls Beta" })).toBeChecked();
+  await expect(
+    section.getByRole("checkbox", { name: "Name speakers in Zoom calls Beta" }),
+  ).toBeChecked();
+  await expect(
+    section.getByRole("checkbox", {
+      name: "Name speakers in Slack huddles Beta",
+    }),
+  ).toBeChecked();
   await expect(section.getByRole("button", { name: "Allow" })).toBeVisible();
-  await section.getByRole("heading", { name: "Speaker names" }).evaluate((heading) => heading.scrollIntoView());
+  await section
+    .getByRole("heading", { name: "Speaker names" })
+    .evaluate((heading) => heading.scrollIntoView());
   await expect(page).toHaveScreenshot("speaker-names-setting.png");
 });
 
@@ -167,8 +230,20 @@ test("zoom window details", async ({ page }) => {
   await open(page, "zoom-details");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Copy Zoom window details" }).click();
-  await expect(page.getByRole("dialog", { name: "Zoom window details" })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Zoom window details" }),
+  ).toBeVisible();
   await expect(page).toHaveScreenshot("zoom-window-details.png");
+});
+
+test("slack window details", async ({ page }) => {
+  await open(page, "slack-details");
+  await sidebar(page).getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Copy Slack window details" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Slack window details" }),
+  ).toBeVisible();
+  await expect(page).toHaveScreenshot("slack-window-details.png");
 });
 
 test("summary instructions", async ({ page }) => {
@@ -176,8 +251,12 @@ test("summary instructions", async ({ page }) => {
   await sidebar(page).getByRole("button", { name: "Settings" }).click();
   const section = page.getByRole("region", { name: "Summaries" });
   await section.getByRole("button", { name: "Customize" }).click();
-  await expect(section.getByRole("textbox", { name: "Your summary instructions" })).toBeVisible();
-  await section.getByRole("heading", { name: "Summaries" }).evaluate((heading) => heading.scrollIntoView());
+  await expect(
+    section.getByRole("textbox", { name: "Your summary instructions" }),
+  ).toBeVisible();
+  await section
+    .getByRole("heading", { name: "Summaries" })
+    .evaluate((heading) => heading.scrollIntoView());
   await expect(page).toHaveScreenshot("summary-instructions.png");
 });
 
@@ -186,7 +265,9 @@ test("settings scroll inside their pane, not the window", async ({ page }) => {
   await sidebar(page).getByRole("button", { name: "Settings" }).click();
   await expect(page.getByLabel("Record from")).toBeVisible();
 
-  await page.locator(".workspace").evaluate((pane) => pane.scrollTo(0, pane.scrollHeight));
+  await page
+    .locator(".workspace")
+    .evaluate((pane) => pane.scrollTo(0, pane.scrollHeight));
 
   const size = await page.evaluate(() => ({
     height: document.scrollingElement!.scrollHeight,
@@ -195,11 +276,17 @@ test("settings scroll inside their pane, not the window", async ({ page }) => {
   expect(size.height).toBeLessThanOrEqual(size.window);
 });
 
-test("settings fill the window beside the meeting list as it resizes", async ({ page }) => {
+test("settings fill the window beside the meeting list as it resizes", async ({
+  page,
+}) => {
   await open(page, "settings");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Transcript" })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Settings" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("complementary", { name: "Transcript" }),
+  ).toHaveCount(0);
 
   for (const width of [1200, 900]) {
     await page.setViewportSize({ width, height: 780 });
@@ -210,21 +297,28 @@ test("settings fill the window beside the meeting list as it resizes", async ({ 
   }
 });
 
-test("the meeting list scrolls while New meeting, search, and Settings stay put", async ({ page }) => {
+test("the meeting list scrolls while New meeting, search, and Settings stay put", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1200, height: 420 });
   await open(page, "meeting");
   const newMeeting = page.getByRole("button", { name: "New meeting" });
   const settings = sidebar(page).getByRole("button", { name: "Settings" });
   const list = page.locator(".sidebar-list");
   await expect(newMeeting).toBeVisible();
-  const before = { top: await newMeeting.boundingBox(), bottom: await settings.boundingBox() };
+  const before = {
+    top: await newMeeting.boundingBox(),
+    bottom: await settings.boundingBox(),
+  };
 
   const scrolled = await list.evaluate((pane) => {
     pane.scrollTo(0, pane.scrollHeight);
     return pane.scrollTop;
   });
 
-  expect(scrolled, "the list should overflow at this height").toBeGreaterThan(0);
+  expect(scrolled, "the list should overflow at this height").toBeGreaterThan(
+    0,
+  );
   expect(await newMeeting.boundingBox()).toEqual(before.top);
   expect(await settings.boundingBox()).toEqual(before.bottom);
   await expect(page.getByRole("searchbox")).toBeInViewport();

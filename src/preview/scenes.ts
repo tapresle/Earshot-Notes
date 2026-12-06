@@ -11,7 +11,13 @@ import {
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-function meeting(id: number, title: string, minutesAgo: number, lengthMinutes: number | null, notesMarkdown = ""): MeetingDetail {
+function meeting(
+  id: number,
+  title: string,
+  minutesAgo: number,
+  lengthMinutes: number | null,
+  notesMarkdown = "",
+): MeetingDetail {
   const startedAt = Date.now() - minutesAgo * MINUTE;
   return {
     id,
@@ -47,19 +53,43 @@ The team compared two layouts for **Settings** and chose the grouped version, be
 
 const DESIGN_TRANSCRIPT: [number, "me" | "them", string][] = [
   [4_000, "me", "Let's start with the onboarding copy."],
-  [9_500, "them", "I have one more pass on the second screen, then it's final."],
+  [
+    9_500,
+    "them",
+    "I have one more pass on the second screen, then it's final.",
+  ],
   [16_000, "me", "Great. Can you have that done by Thursday?"],
-  [20_500, "them", "Thursday works. I'll send the strings over when it's done."],
-  [31_000, "me", "Next, the settings layout. Sam, did you compare the two versions?"],
-  [37_500, "them", "The grouped one tested better. People found the model sizes faster."],
+  [
+    20_500,
+    "them",
+    "Thursday works. I'll send the strings over when it's done.",
+  ],
+  [
+    31_000,
+    "me",
+    "Next, the settings layout. Sam, did you compare the two versions?",
+  ],
+  [
+    37_500,
+    "them",
+    "The grouped one tested better. People found the model sizes faster.",
+  ],
   [46_000, "me", "Then let's ship the grouped layout in 0.2."],
-  [52_000, "them", "Sounds good. I'll prototype the export folder picker this week."],
+  [
+    52_000,
+    "them",
+    "Sounds good. I'll prototype the export folder picker this week.",
+  ],
 ];
 
 const CALL_TRANSCRIPT: [number, "me" | "them", string][] = [
   [2_000, "them", "Thanks for making time today."],
   [6_500, "me", "Of course. What would you like to cover first?"],
-  [11_000, "them", "Mostly the import flow. Our team keeps a lot of older recordings."],
+  [
+    11_000,
+    "them",
+    "Mostly the import flow. Our team keeps a lot of older recordings.",
+  ],
   [18_500, "me", "Got it. Are those audio files or existing transcripts?"],
   [24_000, "them", "Transcripts, mostly in Markdown."],
 ];
@@ -67,7 +97,11 @@ const CALL_TRANSCRIPT: [number, "me" | "them", string][] = [
 const LONG_CALL_TRANSCRIPT: [number, "me" | "them", string][] = [
   ...CALL_TRANSCRIPT,
   [29_500, "me", "Then we can skip the audio step and start from your notes."],
-  [35_000, "them", "That would save us a weekend. How are the timestamps handled?"],
+  [
+    35_000,
+    "them",
+    "That would save us a weekend. How are the timestamps handled?",
+  ],
   [41_500, "me", "Each line keeps its offset from the start of the call."],
   [48_000, "them", "Good. What happens when two people talk at once?"],
   [55_500, "me", "We show both sides, so you can tell who said what."],
@@ -79,8 +113,14 @@ const LONG_CALL_TRANSCRIPT: [number, "me" | "them", string][] = [
   [102_000, "me", "Let's make that the first import to try next week."],
 ];
 
-function transcript(meetingId: number, lines: [number, "me" | "them", string][], firstId: number): TranscriptSegment[] {
-  return lines.map(([startMs, source, text], i) => segment(firstId + i, meetingId, source, startMs, text));
+function transcript(
+  meetingId: number,
+  lines: [number, "me" | "them", string][],
+  firstId: number,
+): TranscriptSegment[] {
+  return lines.map(([startMs, source, text], i) =>
+    segment(firstId + i, meetingId, source, startMs, text),
+  );
 }
 
 const CALL_SPEAKERS = ["Ava Stone", "Ben Ito", null];
@@ -92,7 +132,9 @@ function namedCall(): MeetingDetail[] {
 function namedTranscript(): TranscriptSegment[] {
   let them = 0;
   return transcript(7, CALL_TRANSCRIPT, 200).map((line) =>
-    line.source === "them" ? { ...line, speaker: CALL_SPEAKERS[them++] ?? null } : line,
+    line.source === "them"
+      ? { ...line, speaker: CALL_SPEAKERS[them++] ?? null }
+      : line,
   );
 }
 
@@ -109,10 +151,29 @@ AXWindow /AXStandardWindow #zm.meeting.window.main title="Text 1"
   AXButton description="Mute my audio"
 `;
 
+const SLACK_DETAILS = `Slack 4.53.292
+AXWindow /AXStandardWindow title="Text 1"
+  AXGroup class="p-view_contents p-view_contents--huddle"
+    AXTable class="p-huddle_grid_component"
+      AXRow
+        AXCell id="huddle-grid-gridcell-self_ID1" class="p-huddle_peer_tile" description="View Text 2's profile"
+          AXGroup class="p-huddle_peer_tile__mic_overlay"
+        AXCell id="huddle-grid-gridcell-ID2" class="p-huddle_peer_tile" description="View Text 3's profile"
+          AXGroup class="p-huddle_peer_tile__mic_overlay p-huddle_peer_tile__overlay--active_speaker"
+    AXButton description="Mute microphone"
+    AXButton description="Leave Huddle"
+`;
+
 function history(): MeetingDetail[] {
   return [
     meeting(1, "Design sync", 90, 42, DESIGN_NOTES),
-    meeting(2, "Launch planning", 5 * 60, 30, "- Launch moves to the second week of November"),
+    meeting(
+      2,
+      "Launch planning",
+      5 * 60,
+      30,
+      "- Launch moves to the second week of November",
+    ),
     meeting(3, "Weekly 1:1", DAY / MINUTE + 120, 25),
     meeting(4, "Hiring debrief", (3 * DAY) / MINUTE, 45),
     meeting(5, "Quarterly roadmap review", (8 * DAY) / MINUTE, 60),
@@ -127,12 +188,23 @@ function history(): MeetingDetail[] {
   ];
 }
 
-function withHistory(extra: MeetingDetail[] = [], segments: TranscriptSegment[] = []): FakeBackend {
-  const backend = createFakeBackend([...extra, ...history()], [...transcript(1, DESIGN_TRANSCRIPT, 1), ...segments]);
-  const model = testModel("/Users/you/Library/Application Support/com.tedpresley.earshot/models/Qwen3.5-4B-Q4_K_M.gguf");
+function withHistory(
+  extra: MeetingDetail[] = [],
+  segments: TranscriptSegment[] = [],
+): FakeBackend {
+  const backend = createFakeBackend(
+    [...extra, ...history()],
+    [...transcript(1, DESIGN_TRANSCRIPT, 1), ...segments],
+  );
+  const model = testModel(
+    "/Users/you/Library/Application Support/com.tedpresley.earshot/models/Qwen3.5-4B-Q4_K_M.gguf",
+  );
   backend.state.installed = [{ ...model, source: "download" }];
   backend.state.model = backend.state.installed[0];
-  backend.state.summaries.set(1, { ...savedSummary(1, DESIGN_SUMMARY), uptoMs: 42 * MINUTE });
+  backend.state.summaries.set(1, {
+    ...savedSummary(1, DESIGN_SUMMARY),
+    uptoMs: 42 * MINUTE,
+  });
   backend.state.whisperInstalled = true;
   backend.state.transcriptionModel = "whisper-large-v3-turbo-q5_0";
   return backend;
@@ -166,48 +238,84 @@ export const scenes: Record<string, () => FakeBackend> = {
         [
           { kind: "transcript", label: "S1", segmentId: 6, startMs: 37_500 },
           { kind: "transcript", label: "S2", segmentId: 7, startMs: 46_000 },
-          { kind: "notes", label: "N1", text: "- **Decision:** ship the new settings layout in 0.2" },
+          {
+            kind: "notes",
+            label: "N1",
+            text: "- **Decision:** ship the new settings layout in 0.2",
+          },
         ],
       ),
-      ...chatExchange(1, 3, "Who is sending the onboarding strings?", "Megan sends them on Thursday, after one more pass on the second screen [S1].", [
-        { kind: "transcript", label: "S1", segmentId: 4, startMs: 20_500 },
-      ]),
+      ...chatExchange(
+        1,
+        3,
+        "Who is sending the onboarding strings?",
+        "Megan sends them on Thursday, after one more pass on the second screen [S1].",
+        [{ kind: "transcript", label: "S1", segmentId: 4, startMs: 20_500 }],
+      ),
     ]);
     return backend;
   },
 
   recording: () => {
-    const call = meeting(6, "Customer call", 4, null, "- Import from Markdown transcripts\n- ");
+    const call = meeting(
+      6,
+      "Customer call",
+      4,
+      null,
+      "- Import from Markdown transcripts\n- ",
+    );
     const backend = withHistory([call], transcript(6, CALL_TRANSCRIPT, 100));
     backend.state.recording = 6;
     return backend;
   },
 
   "recording-scrolled": () => {
-    const call = meeting(6, "Customer call", 4, null, "- Import from Markdown transcripts\n- ");
-    const backend = withHistory([call], transcript(6, LONG_CALL_TRANSCRIPT, 100));
+    const call = meeting(
+      6,
+      "Customer call",
+      4,
+      null,
+      "- Import from Markdown transcripts\n- ",
+    );
+    const backend = withHistory(
+      [call],
+      transcript(6, LONG_CALL_TRANSCRIPT, 100),
+    );
     backend.state.recording = 6;
     return backend;
   },
 
   "speaker-names": () => {
     const backend = withHistory(namedCall(), namedTranscript());
-    backend.state.zoomSpeakers = true;
+    backend.state.speakerNaming = { zoom: true, slack: true };
     backend.state.accessibilityAllowed = false;
     return backend;
   },
 
   "zoom-details": () => {
     const backend = withHistory();
-    backend.state.zoomSpeakers = true;
+    backend.state.speakerNaming.zoom = true;
     backend.state.accessibilityAllowed = true;
-    backend.state.zoomWindowDetails = ZOOM_DETAILS;
+    backend.state.windowDetails.zoom = ZOOM_DETAILS;
+    return backend;
+  },
+
+  "slack-details": () => {
+    const backend = withHistory();
+    backend.state.speakerNaming.slack = true;
+    backend.state.accessibilityAllowed = true;
+    backend.state.windowDetails.slack = SLACK_DETAILS;
     return backend;
   },
 
   settings: () => {
     const backend = withHistory();
-    backend.state.vocabulary = [{ term: "Bluefin Ledger", heardAs: ["blue fin ledger", "bluefinn ledger"] }];
+    backend.state.vocabulary = [
+      {
+        term: "Bluefin Ledger",
+        heardAs: ["blue fin ledger", "bluefinn ledger"],
+      },
+    ];
     return backend;
   },
 };
