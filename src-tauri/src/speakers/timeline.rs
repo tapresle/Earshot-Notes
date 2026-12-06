@@ -107,12 +107,12 @@ mod tests {
     #[test]
     fn allows_for_the_lag_of_the_highlight() {
         let mut timeline = Timeline::default();
-        for at in (11_200..15_200).step_by(1000) {
+        for at in [11_200, 12_200, 13_200] {
             timeline.push(at, other("Ava Stone"));
         }
 
-        assert_eq!(timeline.name_for(10_000, 14_000), Some("Ava Stone".into()));
-        assert_eq!(timeline.name_for(16_000, 20_000), None);
+        assert_eq!(timeline.name_for(10_000, 12_000), Some("Ava Stone".into()));
+        assert_eq!(timeline.name_for(13_600, 15_000), None);
     }
 
     #[test]
@@ -171,11 +171,15 @@ mod tests {
     #[test]
     fn keeps_readings_in_time_order_when_one_arrives_late() {
         let mut timeline = Timeline::default();
-        timeline.push(14_200, other("Ava Stone"));
-        timeline.push(12_200, other("Ava Stone"));
-        timeline.push(13_200, other("Ava Stone"));
+        for at in [50_200, 51_200, 52_200] {
+            timeline.push(at, other("Ben Ito"));
+        }
+        for at in [12_200, 13_200, 14_200] {
+            timeline.push(at, other("Ava Stone"));
+        }
 
         assert_eq!(timeline.name_for(11_000, 14_000), Some("Ava Stone".into()));
+        assert_eq!(timeline.name_for(49_000, 52_000), Some("Ben Ito".into()));
     }
 
     #[test]
