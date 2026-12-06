@@ -1,0 +1,216 @@
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AxNode {
+    pub depth: usize,
+    pub role: String,
+    pub subrole: String,
+    pub identifier: String,
+    pub title: String,
+    pub description: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TreeLimits {
+    pub max_nodes: usize,
+    pub max_depth: usize,
+    pub timeout_seconds: f64,
+    pub budget_seconds: f64,
+}
+
+impl Default for TreeLimits {
+    fn default() -> Self {
+        Self {
+            max_nodes: 4000,
+            max_depth: 60,
+            timeout_seconds: 0.25,
+            budget_seconds: 1.5,
+        }
+    }
+}
+
+pub fn parse_tree(text: &str) -> Vec<AxNode> {
+    text.lines()
+        .filter_map(|line| {
+            let mut fields = line.split('\t');
+            let depth = fields.next()?.parse().ok()?;
+            let mut next = || fields.next().unwrap_or_default().to_owned();
+            Some(AxNode {
+                depth,
+                role: next(),
+                subrole: next(),
+                identifier: next(),
+                title: next(),
+                description: next(),
+                value: next(),
+            })
+        })
+        .collect()
+}
+
+pub fn accessibility_trusted() -> bool {
+    imp::trusted()
+}
+
+pub fn request_accessibility() -> bool {
+    imp::request()
+}
+
+pub fn running_app_pid(bundle_id: &str) -> Option<i32> {
+    imp::running_app_pid(bundle_id)
+}
+
+pub fn app_version(pid: i32) -> String {
+    imp::app_version(pid)
+}
+
+pub fn window_tree(pid: i32, limits: TreeLimits) -> Result<Vec<AxNode>, String> {
+    imp::window_tree(pid, limits).map(|text| parse_tree(&text))
+}
+
+#[cfg(target_os = "macos")]
+mod imp {
+    use std::ffi::{CStr, CString, c_char};
+
+    use super::TreeLimits;
+
+    unsafe extern "C" {
+        fn gc_ax_trusted() -> i32;
+        fn gc_ax_request() -> i32;
+        fn gc_running_app_pid(bundle_id: *const c_char) -> i32;
+        fn gc_app_version(pid: i32, version: *mut c_char, version_len: usize);
+        fn gc_ax_windows(
+            pid: i32,
+            max_nodes: usize,
+            max_depth: usize,
+            timeout_seconds: f64,
+            budget_seconds: f64,
+            error: *mut c_char,
+            error_len: usize,
+        ) -> *mut c_char;
+        fn gc_ax_free(text: *mut c_char);
+    }
+
+    pub fn trusted() -> bool {
+        unsafe { gc_ax_trusted() == 1 }
+    }
+
+    pub fn request() -> bool {
+        unsafe { gc_ax_request() == 1 }
+    }
+
+    pub fn running_app_pid(bundle_id: &str) -> Option<i32> {
+        let bundle_id = CString::new(bundle_id).ok()?;
+        match unsafe { gc_running_app_pid(bundle_id.as_ptr()) } {
+            0 => None,
+            pid => Some(pid),
+        }
+    }
+
+    pub fn app_version(pid: i32) -> String {
+        let mut version = [0 as c_char; 64];
+        unsafe { gc_app_version(pid, version.as_mut_ptr(), version.len()) };
+        // SAFETY: the native side writes a NUL-terminated string into the zeroed buffer.
+        unsafe { CStr::from_ptr(version.as_ptr()) }
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    pub fn window_tree(pid: i32, limits: TreeLimits) -> Result<String, String> {
+        let mut error = [0 as c_char; 256];
+        let text = unsafe {
+            gc_ax_windows(
+                pid,
+                limits.max_nodes,
+                limits.max_depth,
+                limits.timeout_seconds,
+                limits.budget_seconds,
+                error.as_mut_ptr(),
+                error.len(),
+            )
+        };
+        if text.is_null() {
+            // SAFETY: the native side writes a NUL-terminated message into the zeroed buffer.
+            let message = unsafe { CStr::from_ptr(error.as_ptr()) };
+            return Err(message.to_string_lossy().into_owned());
+        }
+        // SAFETY: `text` is a NUL-terminated string from `strdup`, freed only below.
+        let owned = unsafe { CStr::from_ptr(text) }
+            .to_string_lossy()
+            .into_owned();
+        unsafe { gc_ax_free(text) };
+        Ok(owned)
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+mod imp {
+    use super::TreeLimits;
+
+    pub fn trusted() -> bool {
+        false
+    }
+
+    pub fn request() -> bool {
+        false
+    }
+
+    pub fn running_app_pid(_bundle_id: &str) -> Option<i32> {
+        None
+    }
+
+    pub fn app_version(_pid: i32) -> String {
+        String::new()
+    }
+
+    pub fn window_tree(_pid: i32, _limits: TreeLimits) -> Result<String, String> {
+        Err("reading other apps isn't supported on this platform yet".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_one_element_per_line() {
+        let nodes = parse_tree(
+            "0\tAXWindow\tAXStandardWindow\tzm.meeting.window.main\tZoom Meeting\t\t\n\
+             1\tAXTabGroup\t\t\t\tAva Stone, Video off\t\n",
+        );
+
+        assert_eq!(
+            nodes,
+            vec![
+                AxNode {
+                    depth: 0,
+                    role: "AXWindow".into(),
+                    subrole: "AXStandardWindow".into(),
+                    identifier: "zm.meeting.window.main".into(),
+                    title: "Zoom Meeting".into(),
+                    ..AxNode::default()
+                },
+                AxNode {
+                    depth: 1,
+                    role: "AXTabGroup".into(),
+                    description: "Ava Stone, Video off".into(),
+                    ..AxNode::default()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn skips_lines_without_a_depth() {
+        assert!(parse_tree("AXWindow\t\t\n\n").is_empty());
+    }
+
+    #[test]
+    fn finds_no_app_for_an_unknown_bundle() {
+        assert_eq!(running_app_pid("com.example.not-installed"), None);
+    }
+
+    #[test]
+    fn reads_accessibility_trust_without_prompting() {
+        let _ = accessibility_trusted();
+    }
+}

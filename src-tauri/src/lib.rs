@@ -12,6 +12,7 @@ pub mod llm;
 pub mod models;
 pub mod recording;
 pub mod recordings;
+pub mod speakers;
 pub mod store;
 pub mod summarize;
 pub mod transcribe;
