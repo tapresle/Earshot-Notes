@@ -5,28 +5,35 @@
 
 ## Context
 
-These decisions were code comments until the codebase stopped using comments (see [Ban code comments](20261202-no-code-comments.md)). Each entry names the file and the line of code the comment sat above, as it read on 2026-12-02. When you change that code, update or remove its entry here.
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](20261202-no-code-comments.md)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ## Decisions
 
 ### `video/audio.mjs`
 
-- `File overview`: The music and sound effects, downloaded from Freesound on first use and checked against pinned SHA-256 checksums. They aren't committed.
+- The music and the sound effects come from Freesound. The script downloads them the first time you need them, and checks each one against a pinned SHA-256 checksum. They are not committed.
+  Code: the whole file
 
 ### `video/make.mjs`
 
-- `const TARGET_LUFS = -21.8;`: The soundtrack's loudness, set once by ear. A static gain reaches it, so regenerating a longer or busier video keeps the same level.
+- This is the loudness of the soundtrack. It was set one time, by ear. One fixed gain gets to it. So if you make the video again, longer or with more sound, the level stays the same.
+  Code: `const TARGET_LUFS = -21.8;`
 
 ### `video/mix.mjs`
 
-- `const STRETCH = 0.96;`: The track runs at 100 BPM. Slowed to 96 BPM, three of its beats fill one beat of the video's 128 BPM grid, so 3 track bars fill 4 video bars and every scene cut lands on a downbeat. To lengthen the video by 4 bars, add 3 bars of the track.
-- `if (cue.name === "click") chain += ",highpass=f=250,lowpass=f=5000";`: Keeps the click's body and drops its single-sample spike, which made the mix peak.
-- `filters.push('[mix]atrim=0:${DURATION},volume=${gainDb.toFixed(2)}dB[out]');`: A static gain, never loudnorm or a limiter: both made the loud parts sound gritty.
+- The music plays at 100 BPM. Slowed to 96 BPM, three of its beats fill one beat of the 128 BPM grid of the video. So 3 bars of music fill 4 bars of video, and every cut between scenes falls on a downbeat. To make the video 4 bars longer, add 3 bars of music.
+  Code: `const STRETCH = 0.96;`
+- These filters keep the main sound of the click, and remove its one-sample spike. That spike made the mix too loud at its peak.
+  Code: `if (cue.name === "click") chain += ",highpass=f=250,lowpass=f=5000";`
+- The mix uses one fixed gain, never `loudnorm` or a limiter. Both of those made the loud parts sound rough.
+  Code: `filters.push('[mix]atrim=0:${DURATION},volume=${gainDb.toFixed(2)}dB[out]');`
 
 ### `video/render.mjs`
 
-- `const PORT = 1431;`: The screenshot tests use 1430, so both can run at once.
+- The screenshot tests use port 1430. The video uses 1431, so both can run at the same time.
+  Code: `const PORT = 1431;`
 
 ### `video/stage.html`
 
-- `const BEAT = 60 / 128, T0 = 0.438;`: Music grid: 128 BPM, first beat at 0.438 s.
+- This is the grid of the music: 128 BPM, with the first beat at 0.438 seconds.
+  Code: `const BEAT = 60 / 128, T0 = 0.438;`
