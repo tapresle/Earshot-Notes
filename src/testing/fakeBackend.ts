@@ -14,20 +14,9 @@ import { instructionLength } from "../features/settings/instructionLength";
 
 type Args = Record<string, unknown>;
 
-const CALL_APPS: Record<
-  CallApp,
-  { name: string; setting: string; call: string }
-> = {
-  zoom: {
-    name: "Zoom",
-    setting: "Name speakers in Zoom calls",
-    call: "a Zoom meeting",
-  },
-  slack: {
-    name: "Slack",
-    setting: "Name speakers in Slack huddles",
-    call: "a Slack huddle",
-  },
+const CALL_APPS: Record<CallApp, { name: string; setting: string; call: string }> = {
+  zoom: { name: "Zoom", setting: "Name speakers in Zoom calls", call: "a Zoom meeting" },
+  slack: { name: "Slack", setting: "Name speakers in Slack huddles", call: "a Slack huddle" },
 };
 
 const WHISPER_ID = "whisper-large-v3-turbo-q5_0";
@@ -44,17 +33,10 @@ export const FAKE_READING_RULES = `- Only state what the transcript or notes sup
 - Reply with the notes only, no preamble.`;
 const MAX_INSTRUCTION_CHARS = 6000;
 
-export function createFakeBackend(
-  seed: MeetingDetail[] = [],
-  segments: TranscriptSegment[] = [],
-) {
+export function createFakeBackend(seed: MeetingDetail[] = [], segments: TranscriptSegment[] = []) {
   const meetings = new Map(seed.map((m) => [m.id, { ...m }]));
   let nextId = Math.max(0, ...seed.map((m) => m.id)) + 1;
-  const notFound = {
-    kind: "notFound",
-    missing: "meeting",
-    message: "meeting doesn't exist",
-  };
+  const notFound = { kind: "notFound", missing: "meeting", message: "meeting doesn't exist" };
   const state = {
     listError: null as unknown,
     queries: [] as (string | null)[],
@@ -98,10 +80,7 @@ export function createFakeBackend(
     accessibilityAllowed: false,
     accessibilityAnswer: true,
     accessibilityAsked: 0,
-    windowDetails: { zoom: null, slack: null } as Record<
-      CallApp,
-      string | null
-    >,
+    windowDetails: { zoom: null, slack: null } as Record<CallApp, string | null>,
     summarizeOnStop: false,
     keepModelLoaded: "fiveMinutes" as string,
     launchAtLogin: { enabled: false, needsApproval: false, available: true },
@@ -125,12 +104,7 @@ export function createFakeBackend(
     vocabularyError: null as unknown,
     customInstructions: null as string | null,
     updateChecks: 0,
-    updateCheck: {
-      current: "0.1.6",
-      latest: "0.1.6",
-      newer: false,
-      notes: "",
-    } as UpdateCheck,
+    updateCheck: { current: "0.1.6", latest: "0.1.6", newer: false, notes: "" } as UpdateCheck,
     updateCheckError: null as unknown,
     openedReleasePage: null as string | null,
   };
@@ -147,44 +121,23 @@ export function createFakeBackend(
       if (state.listError) throw state.listError;
       state.queries.push((query as string | null) ?? null);
       const cursor = after as { createdAt: number; id: number } | null;
-      const wordsOf = (text: string) =>
-        text.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+      const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u);
       const terms = wordsOf((query as string | null) ?? "").filter(Boolean);
       const matches = (m: MeetingDetail) => {
         const words = wordsOf(
-          [
-            m.title,
-            m.notesMarkdown,
-            ...segments.filter((s) => s.meetingId === m.id).map((s) => s.text),
-          ].join(" "),
+          [m.title, m.notesMarkdown, ...segments.filter((s) => s.meetingId === m.id).map((s) => s.text)].join(" "),
         );
-        return terms.every((term) =>
-          words.some((word) => word.startsWith(term)),
-        );
+        return terms.every((term) => words.some((word) => word.startsWith(term)));
       };
       const newestFirst = [...meetings.values()]
         .filter(matches)
         .sort((a, b) => b.createdAt - a.createdAt || b.id - a.id)
-        .filter(
-          (m) =>
-            !cursor ||
-            m.createdAt < cursor.createdAt ||
-            (m.createdAt === cursor.createdAt && m.id < cursor.id),
-        );
+        .filter((m) => !cursor || m.createdAt < cursor.createdAt || (m.createdAt === cursor.createdAt && m.id < cursor.id));
       const page = newestFirst.slice(0, limit as number);
       const last = page[page.length - 1];
       return {
-        meetings: page.map(({ id, title, createdAt, startedAt, endedAt }) => ({
-          id,
-          title,
-          createdAt,
-          startedAt,
-          endedAt,
-        })),
-        next:
-          newestFirst.length > page.length
-            ? { createdAt: last.createdAt, id: last.id }
-            : null,
+        meetings: page.map(({ id, title, createdAt, startedAt, endedAt }) => ({ id, title, createdAt, startedAt, endedAt })),
+        next: newestFirst.length > page.length ? { createdAt: last.createdAt, id: last.id } : null,
       };
     },
     create_meeting: () => {
@@ -218,21 +171,13 @@ export function createFakeBackend(
       return Date.now();
     },
     delete_meeting: ({ id }) => {
-      if (state.recording === id)
-        throw {
-          kind: "conflict",
-          message: "stop recording before deleting this meeting",
-        };
+      if (state.recording === id) throw { kind: "conflict", message: "stop recording before deleting this meeting" };
       if (!meetings.delete(id as number)) throw notFound;
     },
     active_recording: () => state.recording,
     start_recording: ({ meetingId }) => {
       if (state.startError) throw state.startError;
-      if (state.recording !== null)
-        throw {
-          kind: "conflict",
-          message: "another meeting is already recording; stop it first",
-        };
+      if (state.recording !== null) throw { kind: "conflict", message: "another meeting is already recording; stop it first" };
       state.recording = meetingId as number;
       return { unavailable: state.unavailable };
     },
@@ -241,34 +186,25 @@ export function createFakeBackend(
       state.recording = null;
       return stopped;
     },
-    list_transcript: ({ meetingId }) =>
-      segments.filter((s) => s.meetingId === meetingId),
+    list_transcript: ({ meetingId }) => segments.filter((s) => s.meetingId === meetingId),
     selected_model: () => state.model,
     available_models: () => [
       {
         id: "qwen3.5-4b-q4_k_m",
         displayName: "Qwen3.5 4B",
-        description:
-          "Fast and light, with detailed summaries. A good fit for most meetings.",
+        description: "Fast and light, with detailed summaries. A good fit for most meetings.",
         fileName: "Qwen3.5-4B-Q4_K_M.gguf",
         huggingFace: RECOMMENDED_SOURCE,
         sizeBytes: 2_740_937_888,
         recommended: true,
         installed: state.model !== null,
         partialBytes: state.partialBytes,
-        download: state.downloading
-          ? {
-              phase: "downloading",
-              received: state.partialBytes,
-              total: 2_740_937_888,
-            }
-          : null,
+        download: state.downloading ? { phase: "downloading", received: state.partialBytes, total: 2_740_937_888 } : null,
       },
       {
         id: "qwen3.5-9b-q4_k_m",
         displayName: "Qwen3.5 9B",
-        description:
-          "The most detailed summaries. Slower, and uses more memory.",
+        description: "The most detailed summaries. Slower, and uses more memory.",
         fileName: "Qwen3.5-9B-Q4_K_M.gguf",
         huggingFace: {
           repo: "unsloth/Qwen3.5-9B-GGUF",
@@ -293,15 +229,9 @@ export function createFakeBackend(
     },
     export_meetings: ({ meetingIds, folder }) => {
       const ids = (meetingIds as number[] | null) ?? [...meetings.keys()];
-      state.exports.push({
-        ids: meetingIds as number[] | null,
-        folder: String(folder),
-      });
+      state.exports.push({ ids: meetingIds as number[] | null, folder: String(folder) });
       const failed = state.exportFailures;
-      return {
-        written: ids.slice(failed.length).map((id) => `${folder}/${id}.md`),
-        failed,
-      };
+      return { written: ids.slice(failed.length).map((id) => `${folder}/${id}.md`), failed };
     },
     transcription_models: () => {
       if (state.transcriptionModelsError) throw state.transcriptionModelsError;
@@ -328,11 +258,7 @@ export function createFakeBackend(
             installed: state.whisperInstalled,
             partialBytes: state.whisperPartialBytes,
             download: state.whisperDownloading
-              ? {
-                  phase: "downloading",
-                  received: state.whisperPartialBytes,
-                  total: WHISPER_BYTES,
-                }
+              ? { phase: "downloading", received: state.whisperPartialBytes, total: WHISPER_BYTES }
               : null,
             huggingFace: {
               repo: "ggerganov/whisper.cpp",
@@ -348,10 +274,7 @@ export function createFakeBackend(
     },
     select_transcription_model: ({ modelId }) => {
       if (modelId === WHISPER_ID && !state.whisperInstalled) {
-        throw {
-          kind: "invalid",
-          message: "download Whisper before choosing it",
-        };
+        throw { kind: "invalid", message: "download Whisper before choosing it" };
       }
       state.transcriptionModel = String(modelId);
     },
@@ -364,8 +287,7 @@ export function createFakeBackend(
     },
     input_devices: () => state.devices,
     input_device: () => state.inputDevice,
-    vocabulary: () =>
-      state.vocabulary.map((t) => ({ ...t, heardAs: [...t.heardAs] })),
+    vocabulary: () => state.vocabulary.map((t) => ({ ...t, heardAs: [...t.heardAs] })),
     set_vocabulary: ({ terms }) => {
       if (state.vocabularyError) throw state.vocabularyError;
       state.vocabulary = (terms as VocabularyTerm[]).map((t) => ({
@@ -383,8 +305,7 @@ export function createFakeBackend(
           message: `summary instructions can be at most ${MAX_INSTRUCTION_CHARS.toLocaleString("en-US")} characters`,
         };
       }
-      state.customInstructions =
-        trimmed && trimmed !== FAKE_DEFAULT_INSTRUCTIONS ? trimmed : null;
+      state.customInstructions = trimmed && trimmed !== FAKE_DEFAULT_INSTRUCTIONS ? trimmed : null;
       return instructions();
     },
     check_for_update: () => {
@@ -398,10 +319,7 @@ export function createFakeBackend(
     launch_at_login: () => ({ ...state.launchAtLogin }),
     set_launch_at_login: ({ enabled }) => {
       if (state.launchAtLoginError) throw state.launchAtLoginError;
-      state.launchAtLogin = {
-        ...state.launchAtLogin,
-        enabled: Boolean(enabled),
-      };
+      state.launchAtLogin = { ...state.launchAtLogin, enabled: Boolean(enabled) };
       return { ...state.launchAtLogin };
     },
     record_new_meetings: () => state.recordNewMeetings,
@@ -421,10 +339,7 @@ export function createFakeBackend(
       state.callStart = String(start);
     },
     notification_permission: () => state.notificationPermission,
-    speaker_naming: ({ app }) => ({
-      enabled: state.speakerNaming[app as CallApp],
-      allowed: state.accessibilityAllowed,
-    }),
+    speaker_naming: ({ app }) => ({ enabled: state.speakerNaming[app as CallApp], allowed: state.accessibilityAllowed }),
     set_speaker_naming: ({ app, enabled }) => {
       state.speakerNaming[app as CallApp] = Boolean(enabled);
       if (enabled && !state.accessibilityAllowed) {
@@ -435,22 +350,16 @@ export function createFakeBackend(
     },
     call_window_details: ({ app }) => {
       const call = CALL_APPS[app as CallApp];
-      if (!state.speakerNaming[app as CallApp]) {
-        throw { kind: "unavailable", message: `turn on ${call.setting} first` };
-      }
+      if (!state.speakerNaming[app as CallApp]) throw { kind: "unavailable", message: `turn on ${call.setting} first` };
       if (!state.accessibilityAllowed) {
         throw {
           kind: "unavailable",
-          message:
-            "allow Earshot Notes in System Settings > Privacy & Security > Accessibility first",
+          message: "allow Earshot Notes in System Settings > Privacy & Security > Accessibility first",
         };
       }
       const details = state.windowDetails[app as CallApp];
       if (details === null) {
-        throw {
-          kind: "unavailable",
-          message: `${call.name} isn't open, so open ${call.call} and try again`,
-        };
+        throw { kind: "unavailable", message: `${call.name} isn't open, so open ${call.call} and try again` };
       }
       return details;
     },
@@ -464,11 +373,7 @@ export function createFakeBackend(
     },
     recordings_size: () => state.recordingsSize,
     delete_all_recordings: () => {
-      if (state.recording !== null)
-        throw {
-          kind: "conflict",
-          message: "stop recording to delete recordings",
-        };
+      if (state.recording !== null) throw { kind: "conflict", message: "stop recording to delete recordings" };
       state.recordingsSize = 0;
       return 0;
     },
@@ -487,10 +392,7 @@ export function createFakeBackend(
       state.inputDevice = (deviceId as string | null) ?? null;
     },
     installed_models: () => ({
-      models: state.installed.map((m) => ({
-        ...m,
-        huggingFace: m.id === "qwen3.5-4b-q4_k_m" ? RECOMMENDED_SOURCE : null,
-      })),
+      models: state.installed.map((m) => ({ ...m, huggingFace: m.id === "qwen3.5-4b-q4_k_m" ? RECOMMENDED_SOURCE : null })),
       selectedId: state.model?.id ?? null,
     }),
     open_model_page: ({ modelId }) => {
@@ -499,12 +401,7 @@ export function createFakeBackend(
     },
     select_model: ({ modelId }) => {
       const model = state.installed.find((m) => m.id === modelId);
-      if (!model)
-        throw {
-          kind: "notFound",
-          missing: "model",
-          message: `model ${String(modelId)} doesn't exist`,
-        };
+      if (!model) throw { kind: "notFound", missing: "model", message: `model ${String(modelId)} doesn't exist` };
       state.model = model;
     },
     remove_model: ({ modelId }) => {
@@ -538,8 +435,7 @@ export function createFakeBackend(
       state.model = testModel(String(path));
       return state.model;
     },
-    latest_summary: ({ meetingId }) =>
-      state.summaries.get(meetingId as number) ?? null,
+    latest_summary: ({ meetingId }) => state.summaries.get(meetingId as number) ?? null,
     active_summary: () => state.summarizing,
     summarize_meeting: ({ meetingId }) => {
       if (state.summarizeError) throw state.summarizeError;
@@ -549,16 +445,12 @@ export function createFakeBackend(
       state.cancelled = true;
       return true;
     },
-    chat_messages: ({ meetingId }) =>
-      state.chats.get(meetingId as number) ?? [],
+    chat_messages: ({ meetingId }) => state.chats.get(meetingId as number) ?? [],
     active_chat: () => state.asking,
     ask_meeting: ({ meetingId, question }) => {
       if (state.askError) throw state.askError;
       state.asking = meetingId as number;
-      state.asked.push({
-        meetingId: meetingId as number,
-        question: String(question),
-      });
+      state.asked.push({ meetingId: meetingId as number, question: String(question) });
     },
     cancel_chat: () => {
       state.chatCancelled = true;
@@ -598,20 +490,8 @@ export function testModel(path = "/models/qwen.gguf"): ModelRecord {
   };
 }
 
-export function savedSummary(
-  meetingId: number,
-  bodyMarkdown: string,
-  isFinal = true,
-): Summary {
-  return {
-    id: 1,
-    meetingId,
-    uptoMs: 754_000,
-    isFinal,
-    bodyMarkdown,
-    modelId: "qwen3.5-4b-q4_k_m",
-    createdAt: 0,
-  };
+export function savedSummary(meetingId: number, bodyMarkdown: string, isFinal = true): Summary {
+  return { id: 1, meetingId, uptoMs: 754_000, isFinal, bodyMarkdown, modelId: "qwen3.5-4b-q4_k_m", createdAt: 0 };
 }
 
 export function segment(
@@ -622,33 +502,12 @@ export function segment(
   text: string,
   speaker: string | null = null,
 ): TranscriptSegment {
-  return {
-    id,
-    meetingId,
-    source,
-    startMs,
-    endMs: startMs + 2000,
-    text,
-    language: "en",
-    speaker,
-  };
+  return { id, meetingId, source, startMs, endMs: startMs + 2000, text, language: "en", speaker };
 }
 
-export function seedMeeting(
-  id: number,
-  title: string,
-  notesMarkdown = "",
-): MeetingDetail {
+export function seedMeeting(id: number, title: string, notesMarkdown = ""): MeetingDetail {
   const createdAt = Date.now() - id * 1000;
-  return {
-    id,
-    title,
-    createdAt,
-    startedAt: null,
-    endedAt: null,
-    notesMarkdown,
-    notesUpdatedAt: createdAt,
-  };
+  return { id, title, createdAt, startedAt: null, endedAt: null, notesMarkdown, notesUpdatedAt: createdAt };
 }
 
 export function chatExchange(
@@ -660,21 +519,7 @@ export function chatExchange(
 ): ChatMessage[] {
   const base = { meetingId, createdAt: 0 };
   return [
-    {
-      ...base,
-      id,
-      role: "user",
-      bodyMarkdown: question,
-      sources: [],
-      modelId: null,
-    },
-    {
-      ...base,
-      id: id + 1,
-      role: "assistant",
-      bodyMarkdown: answer,
-      sources,
-      modelId: "qwen3.5-4b-q4_k_m",
-    },
+    { ...base, id, role: "user", bodyMarkdown: question, sources: [], modelId: null },
+    { ...base, id: id + 1, role: "assistant", bodyMarkdown: answer, sources, modelId: "qwen3.5-4b-q4_k_m" },
   ];
 }

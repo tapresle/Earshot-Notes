@@ -59,8 +59,7 @@ export type KeepLoaded = "never" | "fiveMinutes" | "fifteenMinutes" | "always";
 
 export type CallStart = "ask" | "record";
 
-export type NotificationPermission =
-  "unavailable" | "notAsked" | "denied" | "allowed";
+export type NotificationPermission = "unavailable" | "notAsked" | "denied" | "allowed";
 
 export interface SourceProblem {
   source: Source;
@@ -148,9 +147,7 @@ export interface HuggingFaceSource {
   variant?: string | null;
 }
 
-export type DownloadPhase =
-  | { phase: "downloading"; received: number; total: number }
-  | { phase: "verifying" };
+export type DownloadPhase = { phase: "downloading"; received: number; total: number } | { phase: "verifying" };
 
 export interface AvailableModel {
   id: string;
@@ -173,10 +170,7 @@ export interface DownloadFailed {
   cancelled: boolean;
 }
 
-export type SummaryStage =
-  | { stage: "loading" }
-  | { stage: "reading"; part: number; parts: number }
-  | { stage: "writing" };
+export type SummaryStage = { stage: "loading" } | { stage: "reading"; part: number; parts: number } | { stage: "writing" };
 
 export type SummaryProgress = SummaryStage & { meetingId: number };
 
@@ -270,8 +264,7 @@ export interface InstalledModels {
   selectedId: string | null;
 }
 
-export type Permission =
-  "notDetermined" | "restricted" | "denied" | "authorized";
+export type Permission = "notDetermined" | "restricted" | "denied" | "authorized";
 
 export type PrivacyPane = "microphone" | "systemAudio" | "accessibility";
 
@@ -289,12 +282,7 @@ export interface CommandError {
 }
 
 export function isCommandError(error: unknown): error is CommandError {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "kind" in error &&
-    "message" in error
-  );
+  return typeof error === "object" && error !== null && "kind" in error && "message" in error;
 }
 
 export function errorMessage(error: unknown): string {
@@ -320,178 +308,93 @@ export function errorMessage(error: unknown): string {
 
 export const api = {
   createMeeting: (title = "") => invoke<Meeting>("create_meeting", { title }),
-  listMeetings: (
-    query = "",
-    after: MeetingCursor | null = null,
-    limit = MEETING_PAGE_SIZE,
-  ) =>
-    invoke<MeetingPage>("list_meetings", {
-      query: query.trim() || null,
-      after,
-      limit,
-    }),
+  listMeetings: (query = "", after: MeetingCursor | null = null, limit = MEETING_PAGE_SIZE) =>
+    invoke<MeetingPage>("list_meetings", { query: query.trim() || null, after, limit }),
   getMeeting: (id: number) => invoke<MeetingDetail>("get_meeting", { id }),
-  renameMeeting: (id: number, title: string) =>
-    invoke<string>("rename_meeting", { id, title }),
-  updateNotes: (id: number, bodyMarkdown: string) =>
-    invoke<number>("update_notes", { id, bodyMarkdown }),
+  renameMeeting: (id: number, title: string) => invoke<string>("rename_meeting", { id, title }),
+  updateNotes: (id: number, bodyMarkdown: string) => invoke<number>("update_notes", { id, bodyMarkdown }),
   deleteMeeting: (id: number) => invoke<void>("delete_meeting", { id }),
-  startRecording: (meetingId: number) =>
-    invoke<StartReport>("start_recording", { meetingId }),
+  startRecording: (meetingId: number) => invoke<StartReport>("start_recording", { meetingId }),
   stopRecording: () => invoke<number | null>("stop_recording"),
   activeRecording: () => invoke<number | null>("active_recording"),
-  listTranscript: (meetingId: number) =>
-    invoke<TranscriptSegment[]>("list_transcript", { meetingId }),
-  onTranscriptSegment: (
-    handler: (segment: TranscriptSegment) => void,
-  ): Promise<UnlistenFn> =>
-    listen<TranscriptSegment>("transcript:segment", (event) =>
-      handler(event.payload),
-    ),
-  onTranscriptPreview: (
-    handler: (preview: TranscriptPreview) => void,
-  ): Promise<UnlistenFn> =>
-    listen<TranscriptPreview>("transcript:preview", (event) =>
-      handler(event.payload),
-    ),
-  onTranscriptRemoved: (
-    handler: (removed: TranscriptRemoved) => void,
-  ): Promise<UnlistenFn> =>
-    listen<TranscriptRemoved>("transcript:removed", (event) =>
-      handler(event.payload),
-    ),
-  onRecordingIssue: (
-    handler: (issue: RecordingIssue) => void,
-  ): Promise<UnlistenFn> =>
-    listen<RecordingIssue>("recording:issue", (event) =>
-      handler(event.payload),
-    ),
-  onRecordingChanged: (
-    handler: (change: RecordingChanged) => void,
-  ): Promise<UnlistenFn> =>
-    listen<RecordingChanged>("recording:changed", (event) =>
-      handler(event.payload),
-    ),
+  listTranscript: (meetingId: number) => invoke<TranscriptSegment[]>("list_transcript", { meetingId }),
+  onTranscriptSegment: (handler: (segment: TranscriptSegment) => void): Promise<UnlistenFn> =>
+    listen<TranscriptSegment>("transcript:segment", (event) => handler(event.payload)),
+  onTranscriptPreview: (handler: (preview: TranscriptPreview) => void): Promise<UnlistenFn> =>
+    listen<TranscriptPreview>("transcript:preview", (event) => handler(event.payload)),
+  onTranscriptRemoved: (handler: (removed: TranscriptRemoved) => void): Promise<UnlistenFn> =>
+    listen<TranscriptRemoved>("transcript:removed", (event) => handler(event.payload)),
+  onRecordingIssue: (handler: (issue: RecordingIssue) => void): Promise<UnlistenFn> =>
+    listen<RecordingIssue>("recording:issue", (event) => handler(event.payload)),
+  onRecordingChanged: (handler: (change: RecordingChanged) => void): Promise<UnlistenFn> =>
+    listen<RecordingChanged>("recording:changed", (event) => handler(event.payload)),
   onMeetingOpen: (handler: (open: MeetingOpen) => void): Promise<UnlistenFn> =>
     listen<MeetingOpen>("meeting:open", (event) => handler(event.payload)),
   launchAtLogin: () => invoke<LaunchAtLogin>("launch_at_login"),
-  setLaunchAtLogin: (enabled: boolean) =>
-    invoke<LaunchAtLogin>("set_launch_at_login", { enabled }),
+  setLaunchAtLogin: (enabled: boolean) => invoke<LaunchAtLogin>("set_launch_at_login", { enabled }),
 
-  summarizeMeeting: (meetingId: number) =>
-    invoke<void>("summarize_meeting", { meetingId }),
+  summarizeMeeting: (meetingId: number) => invoke<void>("summarize_meeting", { meetingId }),
   cancelSummary: () => invoke<boolean>("cancel_summary"),
   activeSummary: () => invoke<number | null>("active_summary"),
-  latestSummary: (meetingId: number) =>
-    invoke<Summary | null>("latest_summary", { meetingId }),
+  latestSummary: (meetingId: number) => invoke<Summary | null>("latest_summary", { meetingId }),
   selectedModel: () => invoke<ModelRecord | null>("selected_model"),
-  askMeeting: (meetingId: number, question: string) =>
-    invoke<void>("ask_meeting", { meetingId, question }),
+  askMeeting: (meetingId: number, question: string) => invoke<void>("ask_meeting", { meetingId, question }),
   cancelChat: () => invoke<boolean>("cancel_chat"),
   activeChat: () => invoke<number | null>("active_chat"),
-  chatMessages: (meetingId: number) =>
-    invoke<ChatMessage[]>("chat_messages", { meetingId }),
+  chatMessages: (meetingId: number) => invoke<ChatMessage[]>("chat_messages", { meetingId }),
   availableModels: () => invoke<AvailableModel[]>("available_models"),
-  downloadModel: (modelId: string) =>
-    invoke<void>("download_model", { modelId }),
+  downloadModel: (modelId: string) => invoke<void>("download_model", { modelId }),
   cancelDownload: () => invoke<boolean>("cancel_download"),
-  onDownloadProgress: (
-    handler: (event: DownloadProgress) => void,
-  ): Promise<UnlistenFn> =>
-    listen<DownloadProgress>("model:download-progress", (event) =>
-      handler(event.payload),
-    ),
-  onDownloadDone: (
-    handler: (event: { model: ModelRecord }) => void,
-  ): Promise<UnlistenFn> =>
-    listen<{ model: ModelRecord }>("model:download-done", (event) =>
-      handler(event.payload),
-    ),
-  onDownloadFailed: (
-    handler: (event: DownloadFailed) => void,
-  ): Promise<UnlistenFn> =>
-    listen<DownloadFailed>("model:download-failed", (event) =>
-      handler(event.payload),
-    ),
+  onDownloadProgress: (handler: (event: DownloadProgress) => void): Promise<UnlistenFn> =>
+    listen<DownloadProgress>("model:download-progress", (event) => handler(event.payload)),
+  onDownloadDone: (handler: (event: { model: ModelRecord }) => void): Promise<UnlistenFn> =>
+    listen<{ model: ModelRecord }>("model:download-done", (event) => handler(event.payload)),
+  onDownloadFailed: (handler: (event: DownloadFailed) => void): Promise<UnlistenFn> =>
+    listen<DownloadFailed>("model:download-failed", (event) => handler(event.payload)),
   importModel: (path: string) => invoke<ModelRecord>("import_model", { path }),
   pickModelFile: async (): Promise<string | null> => {
-    const path = await open({
-      multiple: false,
-      directory: false,
-      filters: [{ name: "GGUF model", extensions: ["gguf"] }],
-    });
+    const path = await open({ multiple: false, directory: false, filters: [{ name: "GGUF model", extensions: ["gguf"] }] });
     return typeof path === "string" ? path : null;
   },
-  exportFileName: (meetingId: number) =>
-    invoke<string>("export_file_name", { meetingId }),
-  exportMeeting: (meetingId: number, path: string) =>
-    invoke<string>("export_meeting", { meetingId, path }),
+  exportFileName: (meetingId: number) => invoke<string>("export_file_name", { meetingId }),
+  exportMeeting: (meetingId: number, path: string) => invoke<string>("export_meeting", { meetingId, path }),
   exportMeetings: (meetingIds: number[] | null, folder: string) =>
     invoke<ExportReport>("export_meetings", { meetingIds, folder }),
   pickSavePath: async (defaultName: string): Promise<string | null> =>
-    (await save({
-      defaultPath: defaultName,
-      filters: [{ name: "Markdown", extensions: ["md"] }],
-    })) ?? null,
+    (await save({ defaultPath: defaultName, filters: [{ name: "Markdown", extensions: ["md"] }] })) ?? null,
   pickFolder: async (): Promise<string | null> => {
     const path = await open({ directory: true, multiple: false });
     return typeof path === "string" ? path : null;
   },
-  transcriptionModels: () =>
-    invoke<TranscriptionModels>("transcription_models"),
-  selectTranscriptionModel: (modelId: string) =>
-    invoke<void>("select_transcription_model", { modelId }),
-  downloadTranscriptionModel: (modelId: string) =>
-    invoke<void>("download_transcription_model", { modelId }),
-  removeTranscriptionModel: (modelId: string) =>
-    invoke<void>("remove_transcription_model", { modelId }),
-  onTranscriptionDownloadProgress: (
-    handler: (event: DownloadProgress) => void,
-  ): Promise<UnlistenFn> =>
-    listen<DownloadProgress>("transcription:download-progress", (event) =>
-      handler(event.payload),
-    ),
-  onTranscriptionDownloadDone: (
-    handler: (event: { modelId: string }) => void,
-  ): Promise<UnlistenFn> =>
-    listen<{ modelId: string }>("transcription:download-done", (event) =>
-      handler(event.payload),
-    ),
-  onTranscriptionDownloadFailed: (
-    handler: (event: DownloadFailed) => void,
-  ): Promise<UnlistenFn> =>
-    listen<DownloadFailed>("transcription:download-failed", (event) =>
-      handler(event.payload),
-    ),
+  transcriptionModels: () => invoke<TranscriptionModels>("transcription_models"),
+  selectTranscriptionModel: (modelId: string) => invoke<void>("select_transcription_model", { modelId }),
+  downloadTranscriptionModel: (modelId: string) => invoke<void>("download_transcription_model", { modelId }),
+  removeTranscriptionModel: (modelId: string) => invoke<void>("remove_transcription_model", { modelId }),
+  onTranscriptionDownloadProgress: (handler: (event: DownloadProgress) => void): Promise<UnlistenFn> =>
+    listen<DownloadProgress>("transcription:download-progress", (event) => handler(event.payload)),
+  onTranscriptionDownloadDone: (handler: (event: { modelId: string }) => void): Promise<UnlistenFn> =>
+    listen<{ modelId: string }>("transcription:download-done", (event) => handler(event.payload)),
+  onTranscriptionDownloadFailed: (handler: (event: DownloadFailed) => void): Promise<UnlistenFn> =>
+    listen<DownloadFailed>("transcription:download-failed", (event) => handler(event.payload)),
   inputDevices: () => invoke<InputDevice[]>("input_devices"),
   inputDevice: () => invoke<string | null>("input_device"),
-  setInputDevice: (deviceId: string | null) =>
-    invoke<void>("set_input_device", { deviceId }),
+  setInputDevice: (deviceId: string | null) => invoke<void>("set_input_device", { deviceId }),
   keepAudio: () => invoke<boolean>("keep_audio"),
-  setKeepAudio: (enabled: boolean) =>
-    invoke<void>("set_keep_audio", { enabled }),
+  setKeepAudio: (enabled: boolean) => invoke<void>("set_keep_audio", { enabled }),
   recordNewMeetings: () => invoke<boolean>("record_new_meetings"),
-  setRecordNewMeetings: (enabled: boolean) =>
-    invoke<void>("set_record_new_meetings", { enabled }),
+  setRecordNewMeetings: (enabled: boolean) => invoke<void>("set_record_new_meetings", { enabled }),
   recordCalls: () => invoke<boolean>("record_calls"),
-  setRecordCalls: (enabled: boolean) =>
-    invoke<void>("set_record_calls", { enabled }),
+  setRecordCalls: (enabled: boolean) => invoke<void>("set_record_calls", { enabled }),
   stopWhenCallEnds: () => invoke<boolean>("stop_when_call_ends"),
-  setStopWhenCallEnds: (enabled: boolean) =>
-    invoke<void>("set_stop_when_call_ends", { enabled }),
+  setStopWhenCallEnds: (enabled: boolean) => invoke<void>("set_stop_when_call_ends", { enabled }),
   callStart: () => invoke<CallStart>("call_start"),
   setCallStart: (start: CallStart) => invoke<void>("set_call_start", { start }),
-  notificationPermission: () =>
-    invoke<NotificationPermission>("notification_permission"),
-  speakerNaming: (app: CallApp) =>
-    invoke<SpeakerNaming>("speaker_naming", { app }),
-  setSpeakerNaming: (app: CallApp, enabled: boolean) =>
-    invoke<SpeakerNaming>("set_speaker_naming", { app, enabled }),
-  callWindowDetails: (app: CallApp) =>
-    invoke<string>("call_window_details", { app }),
+  notificationPermission: () => invoke<NotificationPermission>("notification_permission"),
+  speakerNaming: (app: CallApp) => invoke<SpeakerNaming>("speaker_naming", { app }),
+  setSpeakerNaming: (app: CallApp, enabled: boolean) => invoke<SpeakerNaming>("set_speaker_naming", { app, enabled }),
+  callWindowDetails: (app: CallApp) => invoke<string>("call_window_details", { app }),
   summarizeOnStop: () => invoke<boolean>("summarize_on_stop"),
-  setSummarizeOnStop: (enabled: boolean) =>
-    invoke<void>("set_summarize_on_stop", { enabled }),
+  setSummarizeOnStop: (enabled: boolean) => invoke<void>("set_summarize_on_stop", { enabled }),
   recordingsSize: () => invoke<number>("recordings_size"),
   deleteAllRecordings: () => invoke<number>("delete_all_recordings"),
   showRecordings: () => invoke<void>("show_recordings"),
@@ -501,49 +404,32 @@ export const api = {
   installedModels: () => invoke<InstalledModels>("installed_models"),
   selectModel: (modelId: string) => invoke<void>("select_model", { modelId }),
   keepModelLoaded: () => invoke<KeepLoaded>("keep_model_loaded"),
-  setKeepModelLoaded: (keep: KeepLoaded) =>
-    invoke<void>("set_keep_model_loaded", { keep }),
-  openModelPage: (modelId: string) =>
-    invoke<void>("open_model_page", { modelId }),
+  setKeepModelLoaded: (keep: KeepLoaded) => invoke<void>("set_keep_model_loaded", { keep }),
+  openModelPage: (modelId: string) => invoke<void>("open_model_page", { modelId }),
   vocabulary: () => invoke<VocabularyTerm[]>("vocabulary"),
-  setVocabulary: (terms: VocabularyTerm[]) =>
-    invoke<SavedVocabulary>("set_vocabulary", { terms }),
-  summaryInstructions: () =>
-    invoke<SummaryInstructions>("summary_instructions"),
+  setVocabulary: (terms: VocabularyTerm[]) => invoke<SavedVocabulary>("set_vocabulary", { terms }),
+  summaryInstructions: () => invoke<SummaryInstructions>("summary_instructions"),
   setSummaryInstructions: (text: string | null) =>
     invoke<SummaryInstructions>("set_summary_instructions", { text }),
   checkForUpdate: () => invoke<UpdateCheck>("check_for_update"),
-  openReleasePage: (version: string) =>
-    invoke<void>("open_release_page", { version }),
+  openReleasePage: (version: string) => invoke<void>("open_release_page", { version }),
   removeModel: (modelId: string) => invoke<void>("remove_model", { modelId }),
   micPermission: () => invoke<Permission>("mic_permission"),
   requestMicPermission: () => invoke<Permission>("request_mic_permission"),
-  systemAudioPermission: () =>
-    invoke<Permission | null>("system_audio_permission"),
-  requestSystemAudioPermission: () =>
-    invoke<Permission | null>("request_system_audio_permission"),
-  openPrivacySettings: (pane: PrivacyPane) =>
-    invoke<void>("open_privacy_settings", { pane }),
+  systemAudioPermission: () => invoke<Permission | null>("system_audio_permission"),
+  requestSystemAudioPermission: () => invoke<Permission | null>("request_system_audio_permission"),
+  openPrivacySettings: (pane: PrivacyPane) => invoke<void>("open_privacy_settings", { pane }),
   setupComplete: () => invoke<boolean>("setup_complete"),
-  setSetupComplete: (complete: boolean) =>
-    invoke<void>("set_setup_complete", { complete }),
-  onSummaryProgress: (
-    handler: (event: SummaryProgress) => void,
-  ): Promise<UnlistenFn> =>
-    listen<SummaryProgress>("summary:progress", (event) =>
-      handler(event.payload),
-    ),
+  setSetupComplete: (complete: boolean) => invoke<void>("set_setup_complete", { complete }),
+  onSummaryProgress: (handler: (event: SummaryProgress) => void): Promise<UnlistenFn> =>
+    listen<SummaryProgress>("summary:progress", (event) => handler(event.payload)),
   onSummaryText: (handler: (event: SummaryText) => void): Promise<UnlistenFn> =>
     listen<SummaryText>("summary:text", (event) => handler(event.payload)),
   onSummaryDone: (handler: (event: SummaryDone) => void): Promise<UnlistenFn> =>
     listen<SummaryDone>("summary:done", (event) => handler(event.payload)),
-  onSummaryFailed: (
-    handler: (event: SummaryFailed) => void,
-  ): Promise<UnlistenFn> =>
+  onSummaryFailed: (handler: (event: SummaryFailed) => void): Promise<UnlistenFn> =>
     listen<SummaryFailed>("summary:failed", (event) => handler(event.payload)),
-  onChatProgress: (
-    handler: (event: ChatProgress) => void,
-  ): Promise<UnlistenFn> =>
+  onChatProgress: (handler: (event: ChatProgress) => void): Promise<UnlistenFn> =>
     listen<ChatProgress>("chat:progress", (event) => handler(event.payload)),
   onChatText: (handler: (event: ChatText) => void): Promise<UnlistenFn> =>
     listen<ChatText>("chat:text", (event) => handler(event.payload)),
