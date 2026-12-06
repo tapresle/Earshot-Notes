@@ -2,9 +2,11 @@
 
 [Architecture overview](README.md)
 
-Earshot Notes runs in the menu bar. The window can close while a recording continues, and quitting has to free the native models in a set order. This page covers startup, the menu bar and window, quitting, exporting, the network boundary, and how the app is packaged.
+Earshot Notes lives in the menu bar. You can close the window, and a recording continues. When you quit, the app must free the native models in a fixed order. This page covers what happens at start, the menu bar and the window, quitting, export, the limits on network use, and how the app is packaged.
 
 ## Startup
+
+When the app starts, it opens the database, loads the speech model, and makes the menu bar icon. If something fails to load, the rest of the app still works. If macOS opened the app at login, the window stays hidden.
 
 ```mermaid
 sequenceDiagram
@@ -39,6 +41,8 @@ sequenceDiagram
 
 ## Menu bar and window
 
+When you close the window, the app hides it and keeps running in the menu bar.
+
 ```mermaid
 stateDiagram-v2
     state "Window shown, Dock icon shown" as Shown
@@ -51,37 +55,37 @@ stateDiagram-v2
     Hidden --> [*]: Quit
 ```
 
-- **The page stays loaded while hidden**, so it keeps receiving events and reopens where it was.
-- **The Dock icon** is shown and hidden only through `macos_audio::show_dock_icon` and `hide_dock_icon`, on the main thread. Tauri's activation policy redraws the whole menu bar.
-- **Recording from the menu bar:** the toggle runs on the blocking pool. Starting creates an untitled meeting and records it, deleting the meeting again if recording can't start. Starting and stopping use the same `commands::recording::start` and `stop` as the window, which emit `recording:changed` and update the menu's status and icon. The window then opens the new meeting.
-- **Recording a new meeting from the window:** with **Start recording when I create a new meeting** on (`record_new_meetings` in `settings`), **New meeting** opens the meeting and its `RecordingControls` starts recording once, as if you clicked **Start recording**, so progress and errors look the same. Unlike the menu bar, the window keeps the meeting when recording can't start, and starts nothing while another meeting is recording.
-- **Summarizing when a recording stops:** stopping from the window or the menu bar goes through `commands::recording::stop`, which can summarize the meeting afterward, even with the window closed (see [the local AI model](local-ai-model.md)). Quitting doesn't.
+- **The page stays loaded while it is hidden.** So it still gets events, and it opens again where you left it.
+- **The Dock icon** shows and hides only through `macos_audio::show_dock_icon` and `hide_dock_icon`, on the main thread. The activation policy of Tauri makes macOS draw the whole menu bar again, so the app does not use it.
+- **To record from the menu bar:** the switch runs on the group of threads for slow work. A start makes a meeting with no title and records it. If the recording cannot start, the app deletes that meeting again. Start and stop use the same `commands::recording::start` and `stop` as the window. These send `recording:changed`, and update the status and the icon of the menu. The window then opens the new meeting.
+- **To record a new meeting from the window:** turn on **Start recording when I create a new meeting** (`record_new_meetings` in `settings`). Then **New meeting** opens the meeting, and its `RecordingControls` starts the recording one time, as if you clicked **Start recording**. So progress and errors look the same. The window works differently from the menu bar in two ways. It keeps the meeting when the recording cannot start. It starts nothing while a different meeting records.
+- **To summarize when a recording stops:** a stop from the window or from the menu bar goes through `commands::recording::stop`. That can summarize the meeting after the stop, also when the window is closed (see [the local AI model](local-ai-model.md)). A quit does not summarize.
 
 ## Recording calls automatically
 
-With **Record calls automatically** on (`record_calls` in `settings`), a call in another app starts and stops a recording (#28). **When a call starts** (`call_start` in `settings`) chooses whether the call asks first, the default, or records right away (#207).
+When **Record calls automatically** is on (`record_calls` in `settings`), a call in a different app starts a recording, and the end of the call stops it (#28). **When a call starts** (`call_start` in `settings`) chooses one of two ways. The app can ask you first, which is the default. Or it can record at once (#207).
 
-- **Detection:** Core Audio lists every process that uses audio, and `kAudioProcessPropertyIsRunningInput` says which ones are capturing. `macos_audio::MicUsersWatcher` listens to that list and to each process's input state, and `macos_audio::mic_users` reads it. A process is named after the outermost `.app` in its executable path, read with `proc_pidpath`, so a helper bundled inside another app, such as Slack's or a browser's audio service, is named after that app. Launch Services can't name these helpers, because their app starts them directly.
-- **Rules:** `call_detection::Detector` is pure, with time passed in. Any app other than Earshot Notes, the system speech services, and the screen capture service (`replayd`, which opens the microphone alongside Slack) that holds the microphone for 3 seconds starts a call. The call ends 5 seconds after that app quits or lets go, so a brief release, such as a switch to another microphone, keeps it going.
-- **Runner:** `call_detection::Runner` is a thread that wakes on a change, an answer, or the next deadline, so it never polls. It drives `call_detection::Follow`, which is pure like the detector and reads `call_start` as each call starts. Recording creates an untitled meeting through the same `commands::recording::record_new_meeting` as the menu bar, so summarizing names it like any other meeting. A call during a recording you started records nothing.
-- **Asking first:** the call shows a notification with **Record** and **Not now**, identified as `earshot-call-<watch start>-N` so an identifier is never reused, and records only on **Record**. The question is taken back, and nothing records, when no one answers within 15 seconds (`ASK_FOR`), when the call ends first, or when watching stops. An answer to a question that's no longer open does nothing, so a late **Record** never records a later call. **Not now** and an unanswered question don't ask again during that call. When notifications are off, macOS drops the question, so the call goes unrecorded, and Settings says why.
-- **Recording right away:** the recording starts at once, then a notification says so.
-- **Stopping:** `commands::recording::stop_meeting` stops the recording only if it still belongs to the call's meeting, checked under the recorder's lock. If you stop the recording, or start another one, in the 5 seconds after the call let go, the call stops nothing. It goes through the same `stopped_recording` as **Stop recording**, so **Summarize a meeting when I stop recording** applies. When the stop ends a recording, a notification names the app, such as "Stopped recording: Zoom call ended". It has no buttons.
-- **Notifications:** `macos_audio::notify` and `macos_audio::ask` use `UNUserNotificationCenter`. Answers reach the runner through `macos_audio::NotificationAnswers`, a process-wide receiver that the watch holds and that stops before the runner. Both wait up to 2 seconds for macOS to accept the notification and log its reason when it refuses, and each question logs the app's notification settings. Accepted isn't the same as shown: Focus or the alert style can still hide it. Turning the setting on asks for permission once, and `notification_permission` lets Settings warn while it's denied or not given yet. Outside an app bundle, as in tests and `npm run tauri dev`, no notification shows, because the notification center aborts an unbundled process. There, asking first never records.
-- **The setting:** `set_record_calls` saves the setting, then starts or stops the watch with `call_detection::sync`. A watch that can't start saves the setting as off again. Turning the setting off leaves a running recording alone. The watch keeps running during that recording if **Stop recording when a call ends** is on, so its call still stops it.
+- **How the app finds a call:** Core Audio lists every process that uses audio. `kAudioProcessPropertyIsRunningInput` tells which of them capture sound. `macos_audio::MicUsersWatcher` listens to that list, and to the input state of each process. `macos_audio::mic_users` reads it. The app names a process after the outermost `.app` in the path of its program, which it reads with `proc_pidpath`. So a helper inside a different app, such as the audio service of Slack or of a browser, gets the name of that app. Launch Services cannot name these helpers, because their app starts them directly.
+- **The rules:** `call_detection::Detector` has no side effects, and the code gives it the time. A call starts when an app holds the microphone for 3 seconds. This does not apply to Earshot Notes, the speech services of macOS, or the screen capture service (`replayd`, which opens the microphone together with Slack). The call ends 5 seconds after that app quits or lets go. So a short release, such as a change to a different microphone, does not end it.
+- **The runner:** `call_detection::Runner` is a thread. It wakes up only for a change, an answer, or the next time limit. So it never checks again and again. It drives `call_detection::Follow`, which also has no side effects. `Follow` reads `call_start` when each call starts. To record, the runner makes a meeting with no title through `commands::recording::record_new_meeting`, the same as the menu bar. So the summary names it like any other meeting. A call during a recording that you started records nothing new.
+- **To ask first:** the app shows a notification with **Record** and **Not now**. It records only if you choose **Record**. Each question has the identifier `earshot-call-<start of the watch>-N`, so an identifier is never used two times. The app takes the question back, and records nothing, in three cases: nobody answers within 15 seconds (`ASK_FOR`), the call ends first, or the watch stops. An answer to a question that is closed does nothing. So a late **Record** never records a later call. After **Not now**, or a question with no answer, the app does not ask again during that call. When notifications are off, macOS drops the question. So the call is not recorded, and Settings tells you why.
+- **To record at once:** the recording starts at once. Then a notification tells you.
+- **To stop:** `commands::recording::stop_meeting` stops the recording only if it still belongs to the meeting of the call. It checks this while the recorder is locked. If you stop the recording, or start a different one, in the 5 seconds after the call let go, the call stops nothing. The stop goes through the same `stopped_recording` as **Stop recording**. So **Summarize a meeting when I stop recording** applies. When the stop ends a recording, a notification names the app, for example "Stopped recording: Zoom call ended". It has no buttons.
+- **Notifications:** `macos_audio::notify` and `macos_audio::ask` use `UNUserNotificationCenter`. Answers get to the runner through `macos_audio::NotificationAnswers`. That is one receiver for the whole process. The watch holds it, and it stops before the runner. Both calls wait up to 2 seconds for macOS to accept the notification. If macOS refuses, they write the reason to the log. Each question also writes the notification settings of the app to the log. Accepted does not mean shown: Focus or the alert style can still hide it. When you turn the setting on, the app asks for permission one time. `notification_permission` lets Settings show a warning while permission is denied or not given yet. Outside an app bundle, as in tests and `npm run tauri dev`, no notification shows, because the notification center stops a process that is not bundled. There, a question never records.
+- **The setting:** `set_record_calls` saves the setting, then starts or stops the watch with `call_detection::sync`. If the watch cannot start, the app saves the setting as off again. When you turn the setting off, a recording that runs continues. If **Stop recording when a call ends** is on, the watch keeps running during that recording. So the end of its call still stops it.
 
 ## Stopping a recording you started when its call ends
 
-With **Stop recording when a call ends** on (`stop_when_call_ends` in `settings`, on by default, stored as `off` only when you turn it off), a call also stops a recording you started (#248). This works whether **Record calls automatically** is on or off.
+When **Stop recording when a call ends** is on, a call also stops a recording that you started (#248). The setting is `stop_when_call_ends` in `settings`. It is on by default, and the app stores `off` only when you turn it off. This works when **Record calls automatically** is on, and when it is off.
 
-- **The watch:** `call_detection::sync` runs the watch while `call_detection::watch_wanted` says so: while **Record calls automatically** is on, or while a recording runs with this setting on. `commands::recording::start` and `stopped_recording` call it on the blocking pool, because the watch's own thread starts and stops recordings, and stopping the watch joins that thread. When the watch already runs, `sync` makes the runner list the apps again, so a recording that starts during a call finds it.
-- **Which call:** the first app that holds the microphone for 3 seconds during the recording, under the same rules as above, is that recording's call (`Follow::follow_your_recording`). Earshot Notes and the excluded system services never are. With no such app, as in a meeting in a room, the recording never stops on its own. A recording you start while a call holds the microphone becomes that call's recording. A recording you start in the 5 seconds after a call let go doesn't.
-- **When it stops:** 5 seconds after the call app quits or lets go of the microphone, through `stop_meeting`, as for a call that started the recording. A brief release, such as a switch to another microphone, keeps it going.
-- **The setting off:** a recording you started never stops on its own. `Follow` reads the setting again when the call ends, so turning it off during a call keeps the recording. A recording that a call started still stops when its call ends.
+- **The watch:** `call_detection::sync` runs the watch while `call_detection::watch_wanted` says so. That is while **Record calls automatically** is on, or while a recording runs with this setting on. `commands::recording::start` and `stopped_recording` call `sync` on the group of threads for slow work. The thread of the watch starts and stops recordings itself, and to stop the watch, the app waits for that thread. When the watch already runs, `sync` makes the runner list the apps again. So a recording that starts during a call finds the call.
+- **Which call:** during the recording, the first app that holds the microphone for 3 seconds is the call of that recording (`Follow::follow_your_recording`). The same rules as above apply. Earshot Notes and the excluded system services are never the call. If no app does this, as in a meeting in a room, the recording never stops by itself. If you start a recording while a call holds the microphone, the recording belongs to that call. If you start a recording in the 5 seconds after a call let go, it does not.
+- **When it stops:** 5 seconds after the call app quits or lets go of the microphone, through `stop_meeting`. This is the same as for a call that started the recording. A short release, such as a change to a different microphone, does not stop it.
+- **When the setting is off:** a recording that you started never stops by itself. `Follow` reads the setting again when the call ends. So if you turn it off during a call, the recording continues. A recording that a call started still stops when its call ends.
 
 ## Quitting
 
-**Quit** in the menu bar or the app menu calls `app.exit(0)`. `RunEvent::Exit` then frees everything native in order, because ggml's Metal backend aborts the process at exit while a model is loaded.
+**Quit** in the menu bar or in the app menu calls `app.exit(0)`. Then `RunEvent::Exit` frees everything native, in order. If a model is still loaded when the app closes, the Metal part of ggml crashes the app.
 
 ```mermaid
 sequenceDiagram
@@ -98,9 +102,11 @@ sequenceDiagram
     Note over Exit: The process exits
 ```
 
-Quitting calls `recording::stop_recording` directly rather than `commands::recording::stop`, since there's no window or menu left to update.
+A quit calls `recording::stop_recording` directly, not `commands::recording::stop`, because there is no window or menu left to update.
 
 ## Exporting
+
+You can export one meeting, the selected meetings, or all meetings. All three use the same code to write the Markdown. An export to a folder never writes over a file.
 
 ```mermaid
 flowchart LR
@@ -115,6 +121,8 @@ flowchart LR
 ```
 
 ## The network boundary
+
+The window cannot use the network. Only the Rust core can, for two things that you start. Links to Hugging Face and to release pages open in your browser, and the app does not fetch them.
 
 ```mermaid
 flowchart TB
@@ -133,7 +141,7 @@ flowchart TB
     page --> open
 ```
 
-Logs stay on the Mac, and never include transcript, notes, or summary text.
+Logs stay on the Mac. They never hold the text of transcripts, notes, or summaries.
 
 ## Packaging
 
@@ -161,7 +169,7 @@ flowchart LR
     app --> sign["scripts/build-macos.sh<br/>sign (hardened runtime), notarize,<br/>staple, DMG, Gatekeeper check"]
 ```
 
-whisper.cpp and llama.cpp each include ggml, and two copies can't be linked into one binary. That's why whisper.cpp is a separate dynamic library that exports only Earshot's C interface.
+whisper.cpp and llama.cpp each include ggml. Two copies cannot be linked into one program. So whisper.cpp is a separate dynamic library that shows only the C interface of Earshot Notes.
 
 ## Where the code is
 
