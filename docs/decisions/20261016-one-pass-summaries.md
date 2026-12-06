@@ -5,28 +5,30 @@
 
 ## Context
 
-The notes come from one model call over the transcript (`summary_messages`), or over its condensed parts when the meeting is too long (`combine_messages`). Twice, a gap in the notes has suggested adding a first pass that prepares material for the writer:
+The app writes the notes with one call to the model. The call reads the transcript (`summary_messages`). When the meeting is too long, it reads condensed parts of the transcript instead (`combine_messages`).
 
-- [#70](https://github.com/tapresle/Earshot-Notes/issues/70) tried **extract, then write.** The first pass lists the facts in the transcript, and the writer gets that list along with the transcript. `summary_eval` measured it with an `--approach extract` option, which [#229](https://github.com/tapresle/Earshot-Notes/issues/229) removed after this decision.
-- [#162](https://github.com/tapresle/Earshot-Notes/issues/162) tried **outline, then write.** The first pass plans the notes: the topics in order, the note-taker's points the meeting never discussed, the personal details, and the tasks. The writer gets that plan along with the same input. This was its named fallback after the prompt changes in [#164](https://github.com/tapresle/Earshot-Notes/pull/164).
+Two times, notes left something out. Each time, a fix seemed to be a first pass: a call before the writer that prepares material for it.
+
+- [#70](https://github.com/tapresle/Earshot-Notes/issues/70) tried **extract, then write.** The first pass lists the facts in the transcript. The writer gets that list and the transcript. `summary_eval` measured it with an `--approach extract` option. [#229](https://github.com/tapresle/Earshot-Notes/issues/229) removed that option after this decision.
+- [#162](https://github.com/tapresle/Earshot-Notes/issues/162) tried **outline, then write.** The first pass plans the notes. The plan lists the topics in order, the points of the note-taker that the meeting did not discuss, the personal details, and the tasks. The writer gets that plan and the same input. It was the fallback that #162 named, after the prompt changes in [#164](https://github.com/tapresle/Earshot-Notes/pull/164).
 
 ## Decision
 
-Keep one pass. Don't add a planning or extraction pass in front of the notes to recover specifics, sections, or the note-taker's points. Fix those gaps in the one-pass prompt, or with a larger model.
+Keep one pass. Do not add a pass before the notes that plans or extracts. Do not add one to get back specifics, sections, or the points of the note-taker. Fix those gaps in the prompt of the one pass, or use a larger model.
 
 ## Evidence
 
 ### Extract, then write (#70, 2026-10-08)
 
-Measured on Gemma 4 E4B, with 25 specifics planted across two meetings ([results](https://github.com/tapresle/Earshot-Notes/issues/70#issuecomment-6050430141)):
+Measured on Gemma 4 E4B. Two meetings had 25 specifics in them on purpose ([results](https://github.com/tapresle/Earshot-Notes/issues/70#issuecomment-6050430141)):
 
-- It took twice as long: 73 + 74 seconds on the long meeting, against 40 + 32 for one pass.
-- It kept 20 specifics on the long meeting, against 24 for one pass.
-- It brought back values that speakers had corrected. The extraction lists both values, and the writer can't tell which one stands.
+- It took twice as long. On the long meeting it took 73 + 74 seconds. One pass took 40 + 32.
+- On the long meeting it kept 20 specifics. One pass kept 24.
+- It brought back values that speakers had corrected. The extraction lists both values, and the writer cannot tell which value is correct.
 
 ### Outline, then write (#162, 2026-10-16)
 
-Measured on Qwen3.5 4B with `summary_eval` on all three fixtures. Each fixture ran as a single pass and condensed (`--context 8192 --pad 20|30|40`), each clean and with `--noisy`: 24 runs per prompt. Three wordings of the plan were measured against `main` at `f22ef90`:
+Measured on Qwen3.5 4B, with `summary_eval`, on all three fixtures. Each fixture ran two ways: as a single pass, and condensed (`--context 8192 --pad 20|30|40`). Each way ran clean, and with `--noisy`. That makes 24 runs for each prompt. Three wordings of the plan were measured against `main` at `f22ef90`:
 
 | Metric | One pass | Plan v2 | Plan v3 | Plan v4 |
 |---|---|---|---|---|
@@ -38,22 +40,22 @@ Measured on Qwen3.5 4B with `summary_eval` on all three fixtures. Each fixture r
 | Runs with a padding name as a task owner | 2 | 4 | 4 | 3 |
 | "You" plus a third-person verb, such as "You signs" | 0 | 4 | 4 | 1 |
 
-No version invented ticket numbers or copied a prompt example. The plan made each summary about 1.2 to 1.5 times as long to write.
+No version invented ticket numbers. No version copied an example from the prompt. With the plan, each summary took about 1.2 to 1.5 times as long to write.
 
 What the notes showed:
 
-- **The plan was right, and the writer ignored it.** In single passes, the plan listed "ask about hiring plan for Q1 (not discussed)". The notes still dropped it, or turned it into a heading as if the meeting had discussed it. In condensed runs, the plan also marked topics the meeting did discuss as not discussed.
-- **The plan loses what condensing kept.** The condensed parts kept Porto (`found_in_parts` was 18 of 19, missing only the hiring point), but most plans built from them said there was nothing personal.
-- **Asking for a list invites filler.** With a Personal list to fill, the plan listed the noisy transcript's weather remark, and the writer put it under `## Personal notes` in work meetings. Filtering it out would mean telling the model to drop small talk, which the summaries keep at every stage.
-- **The plan adds its own errors.** Names from the padding's status updates became task owners, and "Me writes" in the plan became "You writes" in the notes.
+- **The plan was right, but the writer did not use it.** In single passes, the plan listed "ask about hiring plan for Q1 (not discussed)". But the notes left it out, or made it a heading, as if the meeting discussed it. In condensed runs, the plan also marked topics as not discussed when the meeting did discuss them.
+- **The plan loses what the condensed parts kept.** The condensed parts kept Porto (`found_in_parts` was 18 of 19, and only the hiring point was missing). But most plans made from those parts said that there was nothing personal.
+- **A list to fill invites filler.** The plan had a Personal list to fill. So it listed the remark about the weather from the noisy transcript. Then the writer put that remark under `## Personal notes` in work meetings. To filter it out, you would have to tell the model to drop small talk. The summaries keep small talk at every stage.
+- **The plan adds its own errors.** Names from the status updates in the padding became owners of tasks. Also, "Me writes" in the plan became "You writes" in the notes.
 
 ## Alternatives considered
 
-- **Parse the plan and add its undiscussed points to the notes in code:** in condensed runs the plan lists discussed topics as undiscussed, so code would add false lines.
-- **More wordings of the plan:** three wordings moved the counts by one or two in either direction. None fixed the hiring point or Porto, and each one put personal notes into work meetings more often than one pass did.
+- **Read the plan in code, and add its points that the meeting did not discuss to the notes:** In condensed runs, the plan marks discussed topics as not discussed. So the code would add lines that are false.
+- **More wordings of the plan:** Three wordings moved the counts by one or two, up or down. No wording fixed the hiring point or Porto. Each wording put personal notes into work meetings more often than one pass did.
 
 ## Consequences
 
-- One summary takes one model call, or one per condensed part plus one.
-- The one real gain from the plan was `## Next steps` (13 to as many as 23 of 24 runs, and 2 to 6 of 6 single passes). That probably comes from handing the writer an explicit task list, not from the extra call, so it's worth trying as a one-pass prompt change.
-- `summary_eval` uses a fixed sampling seed (`LlamaSampler::dist(1234)` in `src/llm/llama.rs`), so repeating a run gives identical notes. To measure a prompt change, compare more configurations or fixtures, not repeated runs.
+- One summary takes one call to the model. A condensed meeting takes one call for each part, plus one.
+- The plan helped in one real way: `## Next steps` (from 13 to as many as 23 of 24 runs, and from 2 to 6 of 6 single passes). This probably comes from a clear list of tasks for the writer, not from the extra call. So try it as a change to the prompt of the one pass.
+- `summary_eval` uses a fixed seed for sampling (`LlamaSampler::dist(1234)` in `src/llm/llama.rs`). So when you run it again, you get the same notes. To measure a change to a prompt, compare more configurations or fixtures. Do not run the same one again.
