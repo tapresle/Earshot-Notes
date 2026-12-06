@@ -5,46 +5,66 @@
 
 ## Context
 
-**Name speakers in Zoom calls (Beta)** (#255) and **Name speakers in Slack huddles (Beta)** (#256) put a participant's name on lines that would say **Meeting Participants**. Earshot Notes reads who is speaking from the app's window through the macOS Accessibility API. Neither app has a local API for this. The developer can't test real calls, so both settings are betas. The Zoom structure comes from one open-source report for Zoom 7.1.9. The Slack structure comes from one probe of a huddle in Slack 4.53.292.
+**Name speakers in Zoom calls (Beta)** (#255) and **Name speakers in Slack huddles (Beta)** (#256) put the name of a participant on lines that would say **Meeting Participants**. Earshot Notes reads who speaks from the window of the call app, through the macOS Accessibility API. Neither app has a local API for this. The developer cannot test real calls, so both settings are betas. The structure of the Zoom window comes from one open-source report for Zoom 7.1.9. The structure of the Slack window comes from one check of a huddle in Slack 4.53.292.
 
-Each entry names the file and the line of code it is about. When you change that code, update or remove its entry here.
+Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line of code that the note is about. When you change that code, change or remove its note here.
 
 ## Decisions
 
 ### `src-tauri/src/speakers/zoom.rs`
 
-- `pub const MEETING_WINDOW: &str = "zm.meeting.window.main";`: Zoom names its meeting window with this identifier. Only this window is read, so a chat window or the home window can't name anyone.
-- `fn tile(description: &str) -> Option<Tile>`: A video tile's description is the name, then states such as "Video off" and "active speaker", split by ", ". The states are read from the end, so a name with a comma in it, such as "Stone, Ava", stays whole. A description that doesn't end in a known state isn't a tile.
-- `let shared: BTreeSet<String> = counts`: The same person can show in two tiles, for example in Speaker view, so Zoom tiles with the same name count as one person. Two rows with the same name in the Participants list are two people, so that name gives no name.
+- Zoom gives its meeting window this identifier. Earshot Notes reads only this window. So a chat window or the home window cannot give anyone a name.
+  Code: `pub const MEETING_WINDOW: &str = "zm.meeting.window.main";`
+- The description of a video tile starts with the name. States such as "Video off" and "active speaker" come after it, split by ", ". Earshot Notes reads the states from the end. So a name with a comma in it, such as "Stone, Ava", stays whole. If a description does not end with a known state, it is not a tile.
+  Code: `fn tile(description: &str) -> Option<Tile>`
+- The same person can show in two tiles, for example in Speaker view. So Zoom tiles with the same name count as one person. But two rows with the same name in the Participants list are two people. So Earshot Notes does not use that name.
+  Code: `let shared: BTreeSet<String> = counts`
 
 ### `src-tauri/src/speakers/tiles.rs`
 
-- `.filter(|tile| tile.active && !tile.muted)`: Zoom can mark a muted person as the active speaker for a moment. A muted person can't be the voice Earshot Notes hears, so that mark is ignored.
-- `0 => match (me, everyone.len()) {`: Zoom marks no active speaker when only 2 people are in the call. Then every voice from the call is the other person, but only once Earshot Notes knows which tile is you. In Zoom, "(me)" shows only while the Participants list is open, so 2-person calls get names only then. Slack always marks your own tile.
+- Zoom can mark a muted person as the active speaker for a moment. A muted person cannot be the voice that Earshot Notes hears. So Earshot Notes ignores that mark.
+  Code: `.filter(|tile| tile.active && !tile.muted)`
+- When only 2 people are in a Zoom call, Zoom marks no active speaker. Then every voice from the call is the other person. But Earshot Notes must first know which tile is you. Zoom shows "(me)" only while the Participants list is open. So calls with 2 people get names only then. Slack always marks your own tile.
+  Code: `0 => match (me, everyone.len()) {`
 
 ### `src-tauri/src/speakers/slack.rs`
 
-- `pub const HUDDLE_CLASS: &str = "p-view_contents--huddle";`: Slack is an Electron app, so its window is a web page. The tiles have no useful role or identifier, but their HTML classes do. Earshot Notes reads only the huddle area, so a channel or a message can't name anyone.
-- `Some(seen) => seen.active |= active,`: Each tile shows twice in Slack's accessibility tree, once under its row and once under its column. Tiles with the same user ID are one person.
-- `let shared: BTreeSet<String> = ids_by_name`: Two people with different user IDs can have the same name. That name gives no name.
-- `.any(|node| node.has_class(SHARED_SCREEN_CLASS))`: A shared screen at full size hides the tiles. That isn't a broken window, so it gives no name and logs nothing.
+- Slack is an Electron app, so its window is a web page. The tiles have no useful role or identifier, but their HTML classes do. Earshot Notes reads only the area of the huddle. So a channel or a message cannot give anyone a name.
+  Code: `pub const HUDDLE_CLASS: &str = "p-view_contents--huddle";`
+- Each tile shows two times in the accessibility tree of Slack: one time under its row, and one time under its column. Tiles with the same user ID are one person.
+  Code: `Some(seen) => seen.active |= active,`
+- Two people with different user IDs can have the same name. Earshot Notes does not use that name.
+  Code: `let shared: BTreeSet<String> = ids_by_name`
+- A shared screen at full size hides the tiles. The window is not broken. So Earshot Notes gives no name, and writes nothing to the log.
+  Code: `.any(|node| node.has_class(SHARED_SCREEN_CLASS))`
 
 ### `src-tauri/src/speakers/mod.rs`
 
-- `.filter(|app| (self.enabled)(*app))`: Each app's setting is checked before anything else, so with a setting off Earshot Notes never reads that app.
-- `_ => names.record(meeting_id, at_ms, Speaking::Unclear),`: When Zoom and Slack both show a call, Earshot Notes can't tell which one it hears, so it gives no name.
-- `if !self.logged.insert((meeting_id, app, reason.clone())) {`: A window Earshot Notes can't read is logged once for each meeting, app, and reason, not once a second. The log line holds no names.
-- `fn tree_ready(&mut self, app: CallApp) -> bool {`: Slack builds its accessibility tree only when an app asks for it through `AXManualAccessibility`, and the tree makes Slack slower. Earshot Notes turns it on only while it records, the setting is on, and Slack holds the microphone, which means a huddle runs. It waits one tick before the first read, so the tree has time to fill. It turns the tree off when any of those stops. When the tree was already on, for example for a screen reader, Earshot Notes never turns it off.
-- `let turned_on =`: **Copy Slack window details** turns the tree on for one read, then turns it off again, unless it was already on.
+- Earshot Notes checks the setting for each app before it does anything else. So when a setting is off, Earshot Notes never reads that app.
+  Code: `.filter(|app| (self.enabled)(*app))`
+- When Zoom and Slack both show a call, Earshot Notes cannot tell which one it hears. So it gives no name.
+  Code: `_ => names.record(meeting_id, at_ms, Speaking::Unclear),`
+- When Earshot Notes cannot read a window, it writes this to the log one time for each meeting, app, and reason. It does not write it again each second. The line in the log holds no names.
+  Code: `if !self.logged.insert((meeting_id, app, reason.clone())) {`
+- Slack makes its accessibility tree only when an app asks for it through `AXManualAccessibility`. The tree makes Slack slower. So Earshot Notes turns the tree on only while all of these are true: it records, the setting is on, and Slack holds the microphone, which means that a huddle runs. It waits one tick before the first read, so the tree has time to fill. When one of those stops, it turns the tree off. If the tree was already on, for example for a screen reader, Earshot Notes never turns it off.
+  Code: `fn tree_ready(&mut self, app: CallApp) -> bool {`
+- **Copy Slack window details** turns the tree on for one read, then turns it off again. If the tree was already on, it stays on.
+  Code: `let turned_on =`
 
 ### `src-tauri/src/speakers/timeline.rs`
 
-- `pub const LAG_MS: i64 = 1200;`: Zoom marks a speaker about 1.2 seconds after they start to talk. A reading is moved back by this much to line up with the audio. The lag of Slack's speaker mark isn't measured yet, so Slack uses the same value.
-- `pub const HOLD_MS: i64 = 1500;`: Each reading covers 1.5 seconds. Readings come once a second, so the covered times overlap and leave no gaps.
-- `Mark::Name(name) if most * 2 > duration && others_small`: A line gets a name only when that name covers more than half of the line, and every other name, crosstalk, or you covers less than a fifth. A wrong name is worse than no name.
+- Zoom marks a speaker about 1.2 seconds after they start to talk. So Earshot Notes moves each reading 1.2 seconds back, to match the audio. Nobody has measured this delay for Slack yet, so Slack uses the same value.
+  Code: `pub const LAG_MS: i64 = 1200;`
+- Each reading covers 1.5 seconds. Readings come one time each second. So the times that they cover overlap, and there are no gaps.
+  Code: `pub const HOLD_MS: i64 = 1500;`
+- A line gets a name only when that name covers more than half of the line. Also, every other name, people who talk at the same time, and you must each cover less than a fifth. A wrong name is worse than no name.
+  Code: `Mark::Name(name) if most * 2 > duration && others_small`
 
 ### `src-tauri/src/speakers/redact.rs`
 
-- `fn placeholder(&mut self, text: &str) -> String`: Unknown text becomes **Text 1**, **Text 2**, and so on, and the same text gets the same number in one copy. That shows which tile and which row of the Participants list are the same person. A hash would look safer, but anyone with a list of likely names could reverse it.
-- `fn known(part: &str) -> bool`: The redaction keeps only phrases the parser also knows. When a bug report shows a new Zoom or Slack phrase as a placeholder, add the phrase to the lists in `zoom.rs` or `INTERFACE_PHRASES`. Then the parser reads it, and the next copy shows it.
-- `fn ids(&mut self, identifier: &str) -> String`: Slack's HTML ids hold user and channel IDs, which point to real people. They become **ID1**, **ID2**, and so on. The rest of the id and the HTML classes stay, because Slack writes them, not people, and they show the structure.
+- Text that Earshot Notes does not know becomes **Text 1**, **Text 2**, and so on. In one copy, the same text always gets the same number. That shows which tile and which row of the Participants list are the same person. A hash would look safer. But a person with a list of probable names could find the name from the hash.
+  Code: `fn placeholder(&mut self, text: &str) -> String`
+- The redaction keeps only the phrases that the parser also knows. A bug report can show a new Zoom or Slack phrase as a placeholder. Then add the phrase to the lists in `zoom.rs` or to `INTERFACE_PHRASES`. The parser then reads it, and the next copy shows it.
+  Code: `fn known(part: &str) -> bool`
+- The HTML IDs of Slack hold user IDs and channel IDs, which point to real people. They become **ID1**, **ID2**, and so on. The rest of the ID and the HTML classes stay. Slack writes them, not people, and they show the structure.
+  Code: `fn ids(&mut self, identifier: &str) -> String`
