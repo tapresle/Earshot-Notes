@@ -5,40 +5,75 @@
 
 ## Context
 
-These decisions were code comments until the codebase stopped using comments (see [Ban code comments](20261202-no-code-comments.md)). Each entry names the file and the line of code the comment sat above, as it read on 2026-12-02. When you change that code, update or remove its entry here.
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](20261202-no-code-comments.md)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ## Decisions
 
 ### `src-tauri/src/chunker.rs`
 
-- `File overview`: Splits a 16 kHz mono stream into speech segments that fit Whistle's 30 s limit. An energy-based voice activity detector marks 20 ms frames as speech or silence. A segment starts at the first speech frame (with a short pre-roll so the first syllable isn't clipped) and ends after a pause, earlier on a shorter pause once the segment is long, or at the hard length cap. The pause that ends a segment is long (2 s), because people pause mid-sentence and Whistle transcribes a whole sentence far better than its pieces: a word like "async" needs the words around it. A closed segment keeps only `TRAILING_SILENCE_FRAMES` of the pause, so clips don't end in long silence.
-- `pub const MIC_MIN_SPEECH_RMS: f32 = 0.01;`: Absolute floor for the microphone, so a near-silent room or the microphone's own hiss isn't treated as speech.
-- `pub const SYSTEM_MIN_SPEECH_RMS: f32 = 0.003;`: Absolute floor for system audio (about -50 dBFS). Call audio is quieter than a close microphone and arrives noise-suppressed, so the microphone floor drops quiet speakers. Silence there is digital silence, so a lower floor is safe.
-- `const NOISE_MULTIPLIER: f32 = 3.0;`: Speech must be this many times louder than the tracked background noise.
-- `pub enum Sensitivity`: How readily quiet audio counts as speech. Each level sets the absolute floor; `Normal` uses `MIC_MIN_SPEECH_RMS` and `SYSTEM_MIN_SPEECH_RMS`.
-- `pub struct Speech`: How much speech a segment holds. A segment can be mostly pre-roll and trailing silence, which Whistle may still turn into words.
-- `pub margin: f32,`: How many times louder than the speech threshold the speech frames were, on average. Always above 1.
-- `let rate = match (speech, rms < floor)`: Follow the background down quickly and up slowly. During speech the floor still creeps up, so noise that starts mid-stream (a fan, an air conditioner) is absorbed in about 15 s. Pauses between words pull it back down, so real speech isn't affected.
-- `let audio = concat(&[`: People pause this long mid-sentence; splitting there costs Whistle the context.
-- `let audio = concat(&[tone(1000), silence(1000)]);`: The noise floor is seeded from the first frame, so speech that starts at the very first frame is detected only once pauses pull the floor down. Here detection begins at the third syllable (500 ms).
+- This cuts a stream of 16 kHz audio with one channel into pieces of speech, called segments. Whistle can take at most 30 seconds at a time, so each segment fits in that limit.
+  - A simple detector looks at the loudness of each 20 ms frame, and marks it as speech or silence.
+  - A segment starts at the first frame of speech. It also keeps a short time before that frame, so the first syllable is not cut off.
+  - A segment ends after a pause. Once the segment is long, a shorter pause ends it. A segment also ends at the length limit.
+  - The pause that ends a segment is long, 2 seconds. People pause in the middle of a sentence. Whistle writes a whole sentence much better than its parts, because a word like "async" needs the words around it.
+  - A closed segment keeps only 500 ms of the pause (`TRAILING_SILENCE_FRAMES`). So clips do not end in long silence.
+
+  Code: the whole file
+- This is the lowest loudness that counts as speech from the microphone. So a room that is almost silent, or the hiss of the microphone itself, is not speech.
+  Code: `pub const MIC_MIN_SPEECH_RMS: f32 = 0.01;`
+- Sound from a call is quieter than your voice in the microphone. Call apps also remove background noise before the sound gets to your Mac. So Earshot Notes counts quieter sound as speech for **Them** than for **Me**. With the limit for the microphone, it would miss quiet people on the call. When nobody on the call talks, the sound is fully silent. So the lower limit does not pick up noise.
+  Code: `pub const SYSTEM_MIN_SPEECH_RMS: f32 = 0.003;` (about -50 dBFS)
+- Speech must be 3 times louder than the background noise that the detector tracks.
+  Code: `const NOISE_MULTIPLIER: f32 = 3.0;`
+- This sets how easily quiet sound counts as speech. Each level sets the lowest loudness for speech. `Normal` uses `MIC_MIN_SPEECH_RMS` and `SYSTEM_MIN_SPEECH_RMS`.
+  Code: `pub enum Sensitivity`
+- This tells how much speech a segment holds. A segment can be mostly the time before the speech and the silence after it. Whistle can still turn that into words.
+  Code: `pub struct Speech`
+- This tells how many times louder than the speech limit the speech frames were, on average. It is always more than 1.
+  Code: `pub margin: f32,`
+- The detector follows the background noise down fast, and up slowly. During speech, the level still goes up a little. So noise that starts in the middle, such as a fan or an air conditioner, becomes part of the background in about 15 seconds. The pauses between words pull the level back down. So real speech is not affected.
+  Code: `let rate = match (speech, rms < floor)`
+- In a test: people pause this long in the middle of a sentence. A cut there takes away the context that Whistle needs.
+  Code: `let audio = concat(&[`
+- In a test: the detector learns the background noise from the first frame. So when speech starts at the very first frame, the detector finds it only after pauses pull the level down. Here, it finds the speech at the third syllable (500 ms).
+  Code: `let audio = concat(&[tone(1000), silence(1000)]);`
 
 ### `src-tauri/src/recording.rs`
 
-- `const CAPTURE_BACKLOG: usize = 256;`: Interleaved buffers the pipeline may fall behind by before capture drops audio (about 2.5 s at typical 10 ms device buffers).
-- `pub fn start_recording(`: Starts every source it can and records the meeting if at least one works. `transcription` is the worker and the engine for this recording's segments, or why transcription is unavailable. The meeting is marked as recording only after a capture is running, so a failed start leaves it unchanged.
-- `let keywords = store`: The vocabulary forbids control characters, so the terms never contain a NUL.
-- `pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>, Record...`: Stops the active recording, waits for its last segments to be queued for transcription, and returns the meeting it belonged to.
-- `pub fn stop_recording_of(`: Stops the active recording only if it belongs to `meeting_id`, so a stop meant for one recording never ends another that started since. Returns the meeting it stopped, if any.
-- `pub fn with_keywords(mut self, keywords: Option<Arc<CString>>) -> Self`: Biases this pipeline's transcription toward `keywords`.
-- `pub fn run_pipeline(`: Converts captured buffers into transcription jobs until the capture closes, handing the 16 kHz audio to `kept` first when the recording keeps its audio. While a segment is open, it also asks for a preview of it about once a second, one at a time, and clears the preview once the segment closes. `resampler` starts at the capture's initial rate. When a buffer arrives at another rate, the pipeline replaces it, first flushing the old one so later segments keep their timing.
-- `fn due(&mut self, start: u64, len: usize) -> Option<Arc<AtomicBool>>`: Whether to send a preview of the open segment starting at `start`, now `len` samples long: a second after the last one, once the worker has finished it, and only if it heard more (a pause adds nothing, as it's trimmed). Returns the flag to send with it.
-- `const KEPT_TOLERANCE: usize = 40 * 16;`: The resampler holds back about 20 ms that only a rate change flushes, so a kept file can be that much shorter than the audio sent.
+- The pipeline can fall behind by 256 buffers before the capture drops audio. That is about 2.5 seconds, with the usual buffers of 10 ms.
+  Code: `const CAPTURE_BACKLOG: usize = 256;`
+- This starts every source that it can. It records the meeting if at least one source works. `transcription` is the worker and the engine for the segments of this recording, or the reason why transcription cannot run. Earshot Notes marks the meeting as recording only after a capture runs. So if the start fails, the meeting does not change.
+  Code: `pub fn start_recording(`
+- The vocabulary does not allow control characters. So the terms never hold a NUL.
+  Code: `let keywords = store`
+- This stops the recording that runs now. It waits until the last segments are in the queue for transcription. Then it returns the meeting that the recording belonged to.
+  Code: `pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>, Record...`
+- This stops the recording that runs now, but only if it belongs to `meeting_id`. So a stop for one recording never ends a different recording that started after it. The check and the stop happen as one step, while the recorder is locked. So a new recording cannot start between the check and the stop. It returns the meeting that it stopped, or nothing.
+  Code: `pub fn stop_recording_of(`
+- This makes the transcription of this pipeline favor the words in `keywords`.
+  Code: `pub fn with_keywords(mut self, keywords: Option<Arc<CString>>) -> Self`
+- This turns captured buffers into transcription jobs until the capture closes.
+  - When the recording keeps its audio, the pipeline first gives the 16 kHz audio to `kept`.
+  - While a segment is open, the pipeline also asks for a draft of it about once a second, one at a time. When the segment closes, the pipeline clears the draft.
+  - `resampler` starts at the first rate of the capture. When a buffer comes at a different rate, the pipeline replaces the resampler. It first empties the old one, so later segments keep their timing.
+
+  Code: `pub fn run_pipeline(`
+- This decides if it is time to send a draft of the open segment. The segment starts at `start`, and it is now `len` samples long. A draft goes out when a second has passed since the last one, the worker finished the last one, and the segment has more sound. A pause adds nothing, because it is cut off. This returns the flag to send with the draft.
+  Code: `fn due(&mut self, start: u64, len: usize) -> Option<Arc<AtomicBool>>`
+- In a test: the resampler holds back about 20 ms, which only a change of rate pushes out. So a kept file can be that much shorter than the audio that was sent.
+  Code: `const KEPT_TOLERANCE: usize = 40 * 16;`
 
 ### `src-tauri/src/recordings.rs`
 
-- `const BACKLOG: usize = 1024;`: Buffers the writer may fall behind by before audio is dropped from the file (about 10 s at typical 10 ms device buffers).
-- `const FLUSH_EVERY: u64 = 2 * SAMPLE_RATE as u64;`: Samples written between header updates, so a crash loses at most this much.
-- `let file = File::options().write(true).create_new(true).open(&path)?;`: `create_new` refuses to replace an earlier recording's file.
-- `pub struct KeptAudio`: One source's kept audio. The pipeline pushes samples without waiting, and `finish` completes the file once the recording ends.
-- `pub fn push(&mut self, samples: &[f32])`: Hands samples to the writer. Never blocks: when the writer is behind, the samples are dropped and later replaced with silence.
-- `if let Some(chunks) = self.chunks.take()`: Blocking is fine now that the recording is over: hand over any silence still owed.
+- The writer can fall behind by 1024 buffers before audio is dropped from the file. That is about 10 seconds, with the usual buffers of 10 ms.
+  Code: `const BACKLOG: usize = 1024;`
+- The writer updates the header of the file after this many samples (2 seconds). So a crash loses at most this much.
+  Code: `const FLUSH_EVERY: u64 = 2 * SAMPLE_RATE as u64;`
+- `create_new` refuses to replace the file of an earlier recording.
+  Code: `let file = File::options().write(true).create_new(true).open(&path)?;`
+- This is the kept audio of one source. The pipeline sends samples to it and does not wait. When the recording ends, `finish` completes the file.
+  Code: `pub struct KeptAudio`
+- This gives samples to the writer. It never waits. When the writer is behind, the samples are dropped. Later, the writer puts silence in their place.
+  Code: `pub fn push(&mut self, samples: &[f32])`
+- The recording is over now, so a wait is fine. The code gives the writer any silence that it still owes.
+  Code: `if let Some(chunks) = self.chunks.take()`
