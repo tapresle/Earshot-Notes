@@ -277,7 +277,10 @@ mod worker {
         let (start_ms, text) = results.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(start_ms, 5000);
         assert!(normalize(&text).contains("quarterly planning meeting"));
-        assert!(results.recv_timeout(Duration::from_secs(2)).is_err());
+        assert_eq!(
+            results.recv_timeout(Duration::from_secs(10)),
+            Err(mpsc::RecvTimeoutError::Disconnected)
+        );
     }
 
     #[test]
@@ -404,6 +407,14 @@ mod worker {
         (request, pending)
     }
 
+    fn hold(worker: &TranscriptionWorker) -> mpsc::Sender<()> {
+        let (release, released) = mpsc::channel();
+        worker
+            .after_queued(move || released.recv().unwrap())
+            .unwrap();
+        release
+    }
+
     const END_MARKER_MS: i64 = 99_000;
 
     fn drain(worker: &TranscriptionWorker, events: &mpsc::Receiver<String>) -> Vec<String> {
@@ -473,14 +484,12 @@ mod worker {
         let (worker, events) = worker_with_events();
         let (request, pending) = preview(speech_job(Source::Me, 10_000));
 
-        worker.submit(speech_job(Source::Them, 0)).unwrap();
+        let release = hold(&worker);
         worker.send(request).unwrap();
         worker.submit(speech_job(Source::Me, 10_000)).unwrap();
+        release.send(()).unwrap();
 
-        assert_eq!(
-            drain(&worker, &events),
-            ["segment Them 0", "segment Me 10000"]
-        );
+        assert_eq!(drain(&worker, &events), ["segment Me 10000"]);
         assert!(!pending.load(Ordering::Acquire));
         worker.shutdown(Duration::from_secs(10));
     }
@@ -495,15 +504,13 @@ mod worker {
         silence.samples = vec![0.0; 16_000];
         let (silent, _) = preview(silence);
 
-        worker.submit(speech_job(Source::Them, 0)).unwrap();
+        let release = hold(&worker);
         worker.send(older).unwrap();
         worker.send(newer).unwrap();
         worker.send(silent).unwrap();
+        release.send(()).unwrap();
 
-        assert_eq!(
-            drain(&worker, &events),
-            ["segment Them 0", "preview Me 10000: "]
-        );
+        assert_eq!(drain(&worker, &events), ["preview Me 10000: "]);
         assert!(!older_pending.load(Ordering::Acquire));
         worker.shutdown(Duration::from_secs(10));
     }
