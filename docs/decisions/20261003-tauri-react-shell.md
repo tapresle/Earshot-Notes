@@ -5,19 +5,28 @@
 
 ## Context
 
-The app ships on macOS first and needs a path to Windows and Linux. The core work is native: audio capture, Whistle transcription through a C API, and llama.cpp inference. The UI is a document-style editor with lists and panels.
+The app ships on macOS first. Later it must also run on Windows and Linux. Most of the hard work happens outside the window, in native code:
+
+- It records audio.
+- It transcribes the audio with Whistle, through a C API.
+- It runs the AI model with llama.cpp.
+
+The window itself is simple. It is an editor for documents, with lists and panels.
 
 ## Decision
 
-Use Tauri 2. The Rust core owns audio, inference, and storage, and a React and TypeScript UI runs in the system webview.
+Use Tauri 2. Tauri splits the app in two parts:
+
+- A core, written in Rust, does the audio, the AI models, and the storage.
+- A window, written in React and TypeScript, shows the app. It runs in the web view that the system already has.
 
 ## Alternatives considered
 
-- **Native SwiftUI:** This has the best macOS feel and the simplest system audio capture. Windows and Linux would need a full UI rewrite.
-- **Electron:** This has mature cross-platform tooling. It has a much larger footprint (about 150 MB), and native inference would have to go through Node addons.
+- **Native SwiftUI:** This looks and feels the most like a Mac app. It also makes it the easiest to record system audio. But for Windows and Linux, you must write the whole window again.
+- **Electron:** It has good tools for all three systems. But the app is much larger (about 150 MB). Also, the AI models must run through Node add-ons.
 
 ## Consequences
 
-- Rust calls the C APIs of Whistle and llama.cpp directly, with no extra runtime in between.
-- Most of the code is shared across platforms. Platform-specific work is limited to system audio capture and native library builds.
-- Webview rendering differs slightly between platforms (WebKit, WebView2, and WebKitGTK). UI tests run in jsdom, so you check platform differences manually.
+- Rust calls the C APIs of Whistle and llama.cpp directly. No other runtime sits between them.
+- All three systems share most of the code. Only two parts are different for each system: the recording of system audio, and the build of the native libraries.
+- Each system shows the window with a different web view (WebKit, WebView2, and WebKitGTK). So the window can look a little different on each one. The UI tests run in jsdom, not in these web views. So you must check these differences yourself.
