@@ -5,80 +5,136 @@
 
 ## Context
 
-These decisions were code comments until the codebase stopped using comments (see [Ban code comments](20261202-no-code-comments.md)). Each entry names the file and the line of code the comment sat above, as it read on 2026-12-02. When you change that code, update or remove its entry here.
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](20261202-no-code-comments.md)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ## Decisions
 
 ### `src-tauri/crates/macos-audio/native/audio_tap.m`
 
-- `double sample_rate;`: Written by rate_listener and read by the IO block. Both run on `queue`, which is serial, so they never race.
-- `if (t->queue) dispatch_sync(t->queue, ^{});`: Wait for any IO or rate block already queued so the callback never runs after stop.
-- `AudioObjectID output = kAudioObjectUnknown;`: The default output device is where calls play. The default system output device is only where alert sounds play, and can be a different device.
-- `Float64 device_rate = 0;`: Fall back to the tap's rate only if the device won't report its own.
-- `dispatch_sync(w->queue, ^{});`: Wait for a notification already queued so the callback never runs after this returns.
-- `static NSString *app_name(pid_t pid)`: The app a process belongs to. Browsers and Electron apps capture audio in a helper bundled inside the app and started directly, which Launch Services doesn't know as an app. So the name comes from the executable's path: the outermost .app in it, else the app Launch Services knows, else the executable's own name.
-- `if (AudioObjectGetPropertyData(id, &kRunningInputAddress, 0, NULL, &size, &running) !=`: A process can exit between listing and reading; skip it.
-- `AudioObjectRemovePropertyListenerBlock(gone.unsignedIntValue, &kRunningInputAddress,`: The object may already be gone, which removes its listeners anyway.
-- `static NSString *const kAskCategory = @"earshot.ask";`: Notifications. UNUserNotificationCenter aborts the process when it isn't an app bundle, as in tests and unbundled development builds, so every call checks first.
-- `static CFStringRef const kAudioCaptureService = CFSTR("kTCCServiceAudioCapture");`: The private TCC framework has the only API that checks and requests system audio recording permission. It's resolved at runtime so a future macOS that changes it degrades to "unknown" instead of failing to launch.
-- `dispatch_block_t apply = ^{ NSApplication.sharedApplication.applicationIconImage = icon...`: AppKit must be used on the main thread.
-- `static const NSTimeInterval kSettleAfterShow = 1.0;`: Showing the Dock icon finishes asynchronously, and hiding it again before that settles makes macOS redraw the whole menu bar. A hide this soon after a show waits until the interval has passed.
-- `static NSUInteger dock_generation;`: Bumped by every show and hide, so a delayed hide that's been superseded does nothing.
+- Two blocks of code use this value: `rate_listener` writes it, and the IO block reads it. Both run on `queue`, which runs one block at a time. So they never touch the value at the same time.
+  Code: `double sample_rate;`
+- To stop, the code first waits for any IO block or rate block that is already in the queue. So the callback never runs after the stop.
+  Code: `if (t->queue) dispatch_sync(t->queue, ^{});`
+- Calls play on the default output device. The default system output device is only where alert sounds play, and it can be a different device. So Earshot Notes listens to the default output device.
+  Code: `AudioObjectID output = kAudioObjectUnknown;`
+- Earshot Notes uses the rate of the tap only when the device does not tell its own rate.
+  Code: `Float64 device_rate = 0;`
+- The code waits for a notification that is already in the queue. So the callback never runs after this returns.
+  Code: `dispatch_sync(w->queue, ^{});`
+- This finds the app that a process belongs to. Browsers and Electron apps capture audio in a helper. The helper is inside the app bundle and starts directly, so Launch Services does not know it as an app. So the name comes from the path of the program. Earshot Notes uses the outermost `.app` in the path. If there is none, it uses the app that Launch Services knows. If there is none, it uses the name of the program.
+  Code: `static NSString *app_name(pid_t pid)`
+- A process can stop between the time it is listed and the time it is read. The code then skips it.
+  Code: `if (AudioObjectGetPropertyData(id, &kRunningInputAddress, 0, NULL, &size, &running) !=`
+- The object can already be gone. That removes its listeners anyway.
+  Code: `AudioObjectRemovePropertyListenerBlock(gone.unsignedIntValue, &kRunningInputAddress,`
+- Notifications: `UNUserNotificationCenter` stops the whole process when the process is not an app bundle. Tests and development builds are not app bundles. So every call checks first.
+  Code: `static NSString *const kAskCategory = @"earshot.ask";`
+- Only the private TCC framework can check and ask for permission to record system audio. Earshot Notes finds it when the app runs, not when the app is built. So if a future macOS changes it, the permission shows as "unknown", and the app still opens.
+  Code: `static CFStringRef const kAudioCaptureService = CFSTR("kTCCServiceAudioCapture");`
+- AppKit must be used on the main thread.
+  Code: `dispatch_block_t apply = ^{ NSApplication.sharedApplication.applicationIconImage = icon...`
+- To show the Dock icon takes a short time to finish. If the app hides the icon again before then, macOS draws the whole menu bar again. So a hide that comes less than 1 second after a show waits until that second has passed.
+  Code: `static const NSTimeInterval kSettleAfterShow = 1.0;`
+- Every show and every hide adds 1 to this number. A hide that waits checks the number. If a newer show or hide came, the old hide does nothing.
+  Code: `static NSUInteger dock_generation;`
 
 ### `src-tauri/crates/macos-audio/src/lib.rs`
 
-- `pub sample_rate: u32,`: The capture device's rate when capture started. Each buffer carries the current rate, which can differ from this one later.
-- `pub struct SystemAudioTap`: A running system audio capture. Dropping it stops the capture; after drop returns, the callback has finished its last call.
-- `callback: *mut Callback,`: Owned here and freed only after the native side has stopped calling it.
-- `unsafe impl Send for SystemAudioTap {}`: The handle is only touched in `drop`, and the native side serializes its callbacks.
-- `pub fn start(`: Starts capturing everything the system plays except this app. `on_samples` receives interleaved samples and the rate they were captured at on a real-time thread, and must not block.
-- `pub struct OutputDeviceWatcher`: Watches the default output device, the one calls play through. Dropping it stops watching; after drop returns, the callback has finished its last call.
-- `pub fn notify(title: &str, body: &str) -> Result<(), NotifyError>`: Shows a notification, waiting up to 2 seconds for macOS to accept it. Accepted isn't the same as shown: macOS settings or Focus can still hide it.
-- `pub fn notification_settings() -> Option<String>`: A one-line description of the app's notification settings, such as its permission and alert style, or `None` when macOS can't say, as outside an app bundle. Waits up to 2 seconds, so don't call it on the main thread.
-- `pub fn notification_permission() -> NotificationPermission`: Whether the app may show notifications. Waits up to 2 seconds for macOS, so don't call it on the main thread.
-- `pub struct NotificationAnswers`: Receives the answers to [`ask`]. There's one receiver at a time: starting a new one replaces the last. Dropping it stops answers reaching its callback.
-- `let callback = answers()`: Cloned so the callback runs without the lock held.
-- `pub fn hide_dock_icon()`: Hides the Dock icon after the app steps aside, the way menu bar apps do, so macOS doesn't redraw the whole menu bar. Call on the main thread.
-- `pub fn set_app_icon(image: &[u8]) -> Result<(), String>`: Sets the Dock icon from image data such as a PNG. Only development builds need this: a bundled app's icon comes from its bundle.
-- `fn from_code(code: i32) -> Self`: Decodes `SMAppServiceStatus`. `notFound` (3) counts as off: macOS reports it for an installed app that has never registered, and only registering changes it. Where registering can't work, such as a development build, `set_login_item` returns macOS's reason.
-- `pub fn launched_as_login_item() -> bool`: Whether macOS opened the app as a login item. Only meaningful while the app is finishing launching, such as during Tauri's setup.
-- `pub fn request_mic_access() -> bool`: Prompts for microphone access if needed and waits for the answer. Blocks, so never call it on the UI thread.
-- `pub fn system_audio_permission() -> Option<Permission>`: System audio recording permission, or `None` when macOS doesn't let the app check (the private API it relies on is unavailable).
-- `pub fn request_system_audio_access() -> Option<bool>`: Prompts for system audio recording access if needed and waits for the answer. Returns `None` when macOS doesn't let the app ask directly. Blocks, so never call it on the UI thread.
-- `let _ = mic_permission();`: Any status is valid; this proves the native library links and runs.
-- `assert!(`: On current macOS the private TCC API resolves, so a status comes back. Any status is valid; this proves the lookup links and doesn't crash.
-- `let watcher = OutputDeviceWatcher::start(|| {}).unwrap();`: No device changes during the test; this proves the listener installs and that dropping it returns, so the callback can be freed safely.
-- `request_notifications();`: A test binary isn't an app bundle, where the notification center would abort the process.
-- `let helper = FakeProcess::start(`: Electron and Chromium start helpers like this directly, so Launch Services doesn't know them as apps.
-- `use std::sync::{Arc, Mutex};`: One test, since the receiver is process-wide.
-- `let _ = login_item();`: A test binary isn't an app bundle, so macOS can't register it; this proves the call links and runs.
-- `assert_eq!(LoginItem::from_code(3), LoginItem::Off);`: notFound: an installed app that has never registered reports this.
+- This is the rate of the capture device when the capture started. Each buffer carries the rate of that moment, which can be different later.
+  Code: `pub sample_rate: u32,`
+- This is a running capture of system audio. To drop it stops the capture. After the drop returns, the callback has made its last call.
+  Code: `pub struct SystemAudioTap`
+- The callback belongs to this struct. Earshot Notes frees it only after the native code stops calling it.
+  Code: `callback: *mut Callback,`
+- Only `drop` uses the handle, and the native code calls the callback one call at a time. So it is safe to send the tap to another thread.
+  Code: `unsafe impl Send for SystemAudioTap {}`
+- This starts to capture all sound that the Mac plays, except the sound of this app. `on_samples` gets the samples and the rate they were captured at. It runs on a real-time audio thread, so it must never wait.
+  Code: `pub fn start(`
+- This watches the default output device, which is the device that calls play through. To drop it stops the watch. After the drop returns, the callback has made its last call.
+  Code: `pub struct OutputDeviceWatcher`
+- This shows a notification. It waits up to 2 seconds for macOS to accept it. Accepted does not mean shown: macOS settings or Focus can still hide it.
+  Code: `pub fn notify(title: &str, body: &str) -> Result<(), NotifyError>`
+- This gives one line about the notification settings of the app, such as its permission and alert style. It gives `None` when macOS cannot tell, for example outside an app bundle. It waits up to 2 seconds, so do not call it on the main thread.
+  Code: `pub fn notification_settings() -> Option<String>`
+- This tells if the app can show notifications. It waits up to 2 seconds for macOS, so do not call it on the main thread.
+  Code: `pub fn notification_permission() -> NotificationPermission`
+- This gets the answers to the questions that `ask` shows. Only one receiver works at a time: a new one replaces the last one. When you drop it, answers stop going to its callback.
+  Code: `pub struct NotificationAnswers`
+- The code copies the callback, so the callback runs after the lock is released.
+  Code: `let callback = answers()`
+- This hides the Dock icon after the app lets the next app come to the front, as menu bar apps do. So macOS does not draw the whole menu bar again. Call it on the main thread.
+  Code: `pub fn hide_dock_icon()`
+- This sets the Dock icon from image data such as a PNG. Only development builds need it. A bundled app gets its icon from its bundle.
+  Code: `pub fn set_app_icon(image: &[u8]) -> Result<(), String>`
+- This reads `SMAppServiceStatus`. Earshot Notes treats `notFound` (3) as off. macOS reports `notFound` for an installed app that never registered, and only a registration changes it. Where a registration cannot work, for example in a development build, `set_login_item` returns the reason that macOS gives.
+  Code: `fn from_code(code: i32) -> Self`
+- This tells if macOS opened the app as a login item. The answer is correct only while the app finishes its launch, for example during the setup of Tauri.
+  Code: `pub fn launched_as_login_item() -> bool`
+- This asks for access to the microphone if necessary, and waits for the answer. It waits, so never call it on the UI thread.
+  Code: `pub fn request_mic_access() -> bool`
+- This gives the permission to record system audio. It gives `None` when macOS does not let the app check, because the private API is not there.
+  Code: `pub fn system_audio_permission() -> Option<Permission>`
+- This asks for access to record system audio if necessary, and waits for the answer. It gives `None` when macOS does not let the app ask directly. It waits, so never call it on the UI thread.
+  Code: `pub fn request_system_audio_access() -> Option<bool>`
+- In a test: any status is correct. The test proves that the native library links and runs.
+  Code: `let _ = mic_permission();`
+- In a test: on current macOS the private TCC API is there, so a status comes back. Any status is correct. The test proves that the lookup links and does not crash.
+  Code: `assert!(`
+- In a test: no device changes during the test. The test proves that the listener starts, and that a drop returns, so the callback is safe to free.
+  Code: `let watcher = OutputDeviceWatcher::start(|| {}).unwrap();`
+- In a test: a test program is not an app bundle, where the notification center would stop the process.
+  Code: `request_notifications();`
+- In a test: Electron and Chromium start helpers directly, like this one. So Launch Services does not know them as apps.
+  Code: `let helper = FakeProcess::start(`
+- In a test: there is only one test, because the whole process has only one receiver.
+  Code: `use std::sync::{Arc, Mutex};`
+- In a test: a test program is not an app bundle, so macOS cannot register it. The test proves that the call links and runs.
+  Code: `let _ = login_item();`
+- In a test: an installed app that never registered reports `notFound`.
+  Code: `assert_eq!(LoginItem::from_code(3), LoginItem::Off);`
 
 ### `src-tauri/src/audio/mic.rs`
 
-- `pub id: String,`: Stable across restarts and reconnects; stored in settings.
-- `pub fn start(`: Starts capturing from `preferred` (a device id from settings) or the default microphone, asking for permission first if needed (this blocks until the prompt is answered). If the preferred device is missing, capture falls back to the default and says so through `on_error`. Interleaved buffers go to `frames`; when the pipeline falls behind, buffers are dropped rather than blocking the audio thread. Stream failures after start go to `on_error`.
-- `use cpal::ErrorKind::{DeviceChanged, RealtimeDenied, Xrun};`: Overruns, automatic reroutes to a new default device, and a refused real-time priority leave the stream running.
+- The ID of a device stays the same after a restart or a reconnect. Earshot Notes stores it in settings.
+  Code: `pub id: String,`
+- This starts to capture from the microphone that you chose in settings (`preferred`), or from the default microphone. It asks for permission first if necessary, and waits for your answer. If the chosen microphone is not there, it uses the default and says so through `on_error`. Buffers of audio go to `frames`. When the next step falls behind, Earshot Notes drops buffers, so the audio thread never waits. Failures of the stream after the start go to `on_error`.
+  Code: `pub fn start(`
+- Some errors do not stop the stream: overruns, a change to a new default device that macOS does itself, and a refusal of real-time priority. Earshot Notes keeps recording after them.
+  Code: `use cpal::ErrorKind::{DeviceChanged, RealtimeDenied, Xrun};`
 
 ### `src-tauri/src/audio/mod.rs`
 
-- `pub struct Buffer`: Interleaved samples and the rate the device captured them at. The rate can change during a recording, for example when a Bluetooth headset switches profile, so it travels with every buffer.
+- A buffer holds samples and the rate that the device captured them at. The rate can change during a recording, for example when a Bluetooth headset changes its profile. So the rate goes with every buffer.
+  Code: `pub struct Buffer`
 
 ### `src-tauri/src/audio/resample.rs`
 
-- `pub struct To16k`: Accepts mono samples in pieces of any size and returns 16 kHz samples as they become available. The resampler's startup delay is trimmed, so output sample N lines up with input time N / 16 kHz.
-- `pub fn finish(self) -> Vec<f32>`: Returns the output still held back, so that everything this resampler returned lasts as long as everything it received, to the nearest 16 kHz sample. Call it before replacing the resampler, so later audio keeps its timing.
-- `while inner.emitted < total`: Silence pushes the held-back input, and the resampler's delay, through.
+- This changes audio of one channel to 16 kHz. It accepts pieces of any size and returns 16 kHz samples when they are ready. It removes the delay at the start, so output sample N is at the same time as input time N / 16 kHz.
+  Code: `pub struct To16k`
+- This returns the output that is still held back. Then all the output lasts as long as all the input, to the nearest 16 kHz sample. Call it before you replace the resampler, so later audio keeps its timing.
+  Code: `pub fn finish(self) -> Vec<f32>`
+- The code adds silence to push the held-back input, and the delay of the resampler, out.
+  Code: `while inner.emitted < total`
 
 ### `src-tauri/src/audio/system.rs`
 
-- `const SETTLE: Duration = Duration::from_millis(300);`: How long to let a device switch settle before rebuilding, so a burst of notifications (AirPods often send several) rebuilds once.
-- `const MAX_GAP: Duration = Duration::from_secs(10);`: The longest gap filled with silence after a rebuild. Longer outages, such as a rebuild that failed and succeeded on a later change, shift later times.
-- `trait TapStarter: Send + 'static`: Starts a tap on the current default output device. A trait so tests can stand in for Core Audio.
-- `pub fn start(`: Starts capturing system audio, asking for permission first if needed (this blocks until the prompt is answered). When macOS won't report the permission, capture starts anyway; a denied permission then records silence. When the default output device changes, capture moves to the new device.
-- `let (changes, changed) = sync_channel(1);`: One pending signal is enough: a rebuild always uses the device current then.
-- `let watcher = watch(Box::new(move ||`: Without the watcher, capture still works but stays on this device.
-- `drop(self.tap.take());`: Stop the old tap first, so its last buffers can't interleave with the new one's.
-- `fn start_tap(&mut self, gap_from: Option<Instant>) -> Result<Format, String>`: Starts a tap that sends to `frames`. After a rebuild, `gap_from` is when the old tap's last buffer arrived: the new tap first sends silence for the time since, up to `MAX_GAP`, so transcript times stay in step.
-- `fn check_access(`: Decides whether to start capture from the permission status, asking first when it's undecided. An unknown status lets capture proceed.
-- `assert!(check_access(Some(Permission::NotDetermined), || None).is_ok());`: If macOS won't let the app ask, starting the tap shows the prompt instead.
+- After a device change, Earshot Notes waits 300 ms before it starts again on the new device. AirPods often send many notifications in a row, and this way Earshot Notes starts again only one time.
+  Code: `const SETTLE: Duration = Duration::from_millis(300);`
+- After a restart on a new device, Earshot Notes fills the gap with silence, up to 10 seconds. A longer gap moves later times in the transcript. For example, a restart can fail, and then work at a later device change.
+  Code: `const MAX_GAP: Duration = Duration::from_secs(10);`
+- This starts a tap on the current default output device. It is a trait, so tests can use a fake in place of Core Audio.
+  Code: `trait TapStarter: Send + 'static`
+- This starts to capture system audio. It asks for permission first if necessary, and waits for your answer. When macOS does not report the permission, the capture starts anyway. If you refused the permission, the recording is silent. When the default output device changes, the capture moves to the new device.
+  Code: `pub fn start(`
+- One signal that waits is enough. A restart always uses the device that is the default at that time.
+  Code: `let (changes, changed) = sync_channel(1);`
+- Without the watcher, the capture still works, but it stays on this device.
+  Code: `let watcher = watch(Box::new(move ||`
+- Earshot Notes stops the old tap first. So the last buffers of the old tap cannot mix with the buffers of the new tap.
+  Code: `drop(self.tap.take());`
+- This starts a tap that sends to `frames`. After a restart, `gap_from` is the time when the last buffer of the old tap came. The new tap first sends silence for the time since then, up to `MAX_GAP`. So the times in the transcript stay correct.
+  Code: `fn start_tap(&mut self, gap_from: Option<Instant>) -> Result<Format, String>`
+- This decides from the permission status if the capture can start. If you did not answer yet, it asks first. If the status is unknown, the capture starts.
+  Code: `fn check_access(`
+- In a test: if macOS does not let the app ask, the start of the tap shows the question instead.
+  Code: `assert!(check_access(Some(Permission::NotDetermined), || None).is_ok());`
