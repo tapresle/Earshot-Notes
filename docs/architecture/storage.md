@@ -119,6 +119,14 @@ Settings are rows of a key and a value in `settings`. The app reads and writes t
 | `summary_instructions` | your own summary instructions; absent means the default | each summary, when requested |
 | `keep_audio_recordings` | `on` to keep WAV files | recording start |
 | `setup_complete` | whether the setup checklist finished | when the window loads |
+| `record_new_meetings` | `on` to start a recording when you create a meeting | each new meeting |
+| `summarize_on_stop` | `on` to summarize a meeting when you stop its recording | each stop, after the transcript is done |
+| `record_calls` | `on` to watch for calls | app start, each call, and when changed |
+| `call_start` | `ask` or `record`: what happens when a call starts; absent means `ask` | each call start |
+| `stop_when_call_ends` | `off` to keep the recording after a call ends; absent means on | each call end |
+| `name_zoom_speakers`, `name_slack_speakers` | `on` to read the names of speakers from the call window | each check of the call window while a call records |
+
+Most switches are off until you turn them on. The app stores `on` for them, and removes the row when you turn them off. `stop_when_call_ends` is the opposite. It is on until you turn it off, so the app stores only `off`.
 
 The app does not store **Open at login** here. That is the login item setting of macOS, and the app reads it each time.
 
