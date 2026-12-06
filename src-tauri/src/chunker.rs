@@ -36,6 +36,10 @@ const fn frames_in(duration: Duration) -> usize {
     (nanos / FRAME_DURATION.as_nanos()) as usize
 }
 
+fn ms_in(samples: u64) -> u64 {
+    samples * 1000 / SAMPLE_RATE as u64
+}
+
 pub const MIC_MIN_SPEECH_RMS: f32 = 0.01;
 pub const SYSTEM_MIN_SPEECH_RMS: f32 = 0.003;
 const NOISE_MULTIPLIER: f32 = 3.0;
@@ -98,11 +102,11 @@ pub struct Speech {
 
 impl Segment {
     pub fn start_ms(&self) -> u64 {
-        self.start_sample * 1000 / SAMPLE_RATE as u64
+        ms_in(self.start_sample)
     }
 
     pub fn end_ms(&self) -> u64 {
-        (self.start_sample + self.samples.len() as u64) * 1000 / SAMPLE_RATE as u64
+        ms_in(self.start_sample + self.samples.len() as u64)
     }
 }
 
@@ -243,11 +247,11 @@ pub struct OpenSegment<'a> {
 
 impl OpenSegment<'_> {
     pub fn start_ms(&self) -> u64 {
-        self.start_sample * 1000 / SAMPLE_RATE as u64
+        ms_in(self.start_sample)
     }
 
     pub fn end_ms(&self) -> u64 {
-        (self.start_sample + self.samples.len() as u64) * 1000 / SAMPLE_RATE as u64
+        ms_in(self.start_sample + self.samples.len() as u64)
     }
 }
 
@@ -262,7 +266,7 @@ impl Current {
 
     fn speech(&self) -> Option<Speech> {
         (self.speech_frames >= MIN_SPEECH_FRAMES).then(|| Speech {
-            ms: (self.speech_frames * FRAME) as u64 * 1000 / SAMPLE_RATE as u64,
+            ms: ms_in((self.speech_frames * FRAME) as u64),
             margin: self.margin_sum / self.speech_frames as f32,
         })
     }
