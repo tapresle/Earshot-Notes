@@ -86,13 +86,14 @@ sequenceDiagram
     A--)C: handler(payload)
 ```
 
-`api.ts` declares about 60 commands and these events:
+`api.ts` declares 75 commands and these events:
 
 | Events | Sent by | Used by |
 |---|---|---|
 | `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `lib.rs` | `TranscriptPanel` |
 | `recording:changed` | `commands::recording` | `App` |
 | `recording:issue` | `commands::recording`, from the capture threads | `RecordingControls` |
+| `meeting:open` | the menu bar (`tray.rs`), when you stop a recording there | `App`, which shows that meeting |
 | `summary:progress`, `summary:text`, `summary:done`, `summary:failed` | the model worker | `useSummary`; on `summary:done`, `App` and `MeetingView` also pick up a new title |
 | `chat:progress`, `chat:text`, `chat:done`, `chat:failed` | the model worker | `useChat` |
 | `model:download-progress`, `model:download-done`, `model:download-failed` | `models::manager` | `ModelSetup` (Summary tab, Chat tab, Settings) |
