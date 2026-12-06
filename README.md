@@ -97,4 +97,4 @@ Bug reports, ideas, and pull requests are welcome. [Contributing to Earshot Note
 
 Earshot Notes is free software, licensed under the [GNU General Public License, version 3](LICENSE) only (`GPL-3.0-only`).
 
-It bundles the needle engine and the Whistle model (Apache 2.0), links llama.cpp (MIT), and bundles whisper.cpp (MIT). [Cactus Whistle](https://huggingface.co/Cactus-Compute/whistle) is included; [Whisper large-v3-turbo](https://huggingface.co/ggerganov/whisper.cpp) (MIT) downloads when you ask. Their licenses, and the notices for every Rust crate and JavaScript package compiled into the app, are in the app bundle under `Contents/Resources/licenses`.
+It bundles the Cactus engine (once called needle) and the Whistle model (Apache 2.0), links llama.cpp (MIT), and bundles whisper.cpp (MIT). [Cactus Whistle](https://huggingface.co/Cactus-Compute/whistle) is included; [Whisper large-v3-turbo](https://huggingface.co/ggerganov/whisper.cpp) (MIT) downloads when you ask. Their licenses, and the notices for every Rust crate and JavaScript package compiled into the app, are in the app bundle under `Contents/Resources/licenses`.
