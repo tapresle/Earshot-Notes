@@ -111,8 +111,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
         ],
     )?;
     let icon = TrayIconBuilder::with_id("main")
-        .icon(IDLE_ICON)
-        .icon_as_template(true)
+        .icon_templated(IDLE_ICON)
         .tooltip("Earshot Notes")
         .menu(&menu)
         .show_menu_on_left_click(true)
@@ -163,8 +162,7 @@ impl Tray {
         } else {
             IDLE_ICON
         };
-        self.icon.set_icon(Some(icon))?;
-        self.icon.set_icon_as_template(true)
+        self.icon.set_icon_templated(Some(icon))
     }
 }
 

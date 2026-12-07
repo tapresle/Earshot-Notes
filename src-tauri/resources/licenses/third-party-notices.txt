@@ -1975,7 +1975,7 @@ Used by:
 Apache License 2.0 (Apache-2.0)
 
 Used by:
-  - json-patch 4.2.0 (https://github.com/idubrov/json-patch)
+  - json-patch 5.0.0 (https://github.com/idubrov/json-patch)
 
                                  Apache License
                            Version 2.0, January 2004
@@ -2610,7 +2610,7 @@ Used by:
 Apache License 2.0 (Apache-2.0)
 
 Used by:
-  - jsonptr 0.7.1 (https://github.com/chanced/jsonptr)
+  - jsonptr 0.8.2 (https://github.com/chanced/jsonptr)
 
                                  Apache License
                            Version 2.0, January 2004
@@ -4088,18 +4088,18 @@ Used by:
   - glob 0.3.4 (https://github.com/rust-lang/glob)
   - hashbrown 0.17.1 (https://github.com/rust-lang/hashbrown)
   - heck 0.5.0 (https://github.com/withoutboats/heck)
-  - html5ever 0.39.0 (https://github.com/servo/html5ever)
+  - html5ever 0.40.1 (https://github.com/servo/html5ever)
   - httparse 1.10.1 (https://github.com/seanmonstar/httparse)
   - idna 1.1.0 (https://github.com/servo/rust-url/)
   - idna_adapter 1.2.2 (https://github.com/hsivonen/idna_adapter)
   - indexmap 2.14.2 (https://github.com/indexmap-rs/indexmap)
   - lock_api 0.4.14 (https://github.com/Amanieu/parking_lot)
   - log 0.4.35 (https://github.com/rust-lang/log)
-  - markup5ever 0.39.0 (https://github.com/servo/html5ever)
+  - markup5ever 0.40.0 (https://github.com/servo/html5ever)
   - mime 0.3.17 (https://github.com/hyperium/mime)
   - minijinja-contrib 3.1.0 (https://github.com/mitsuhiko/minijinja)
   - minijinja 3.1.0 (https://github.com/mitsuhiko/minijinja)
-  - muda 0.20.0 (https://github.com/tauri-apps/muda)
+  - muda 0.22.2 (https://github.com/tauri-apps/muda)
   - num-complex 0.4.6 (https://github.com/rust-num/num-complex)
   - num-integer 0.1.47 (https://github.com/rust-num/num-integer)
   - num-traits 0.2.19 (https://github.com/rust-num/num-traits)
@@ -4117,17 +4117,17 @@ Used by:
   - scopeguard 1.2.0 (https://github.com/bluss/scopeguard)
   - serde_with 3.24.0 (https://github.com/jonasbb/serde_with/)
   - serde_with_macros 3.24.0 (https://github.com/jonasbb/serde_with/)
-  - servo_arc 0.4.3 (https://github.com/servo/stylo)
+  - servo_arc 0.5.0 (https://github.com/servo/stylo)
   - smallvec 1.16.2 (https://github.com/servo/rust-smallvec)
   - stable_deref_trait 1.2.1 (https://github.com/storyyeller/stable_deref_trait)
-  - string_cache 0.9.0 (https://github.com/servo/string-cache)
+  - string_cache 0.11.0 (https://github.com/servo/string-cache)
   - tendril 0.5.1 (https://github.com/servo/html5ever)
-  - tray-icon 0.25.1 (https://github.com/tauri-apps/tray-icon)
+  - tray-icon 0.27.0 (https://github.com/tauri-apps/tray-icon)
   - url 2.5.8 (https://github.com/servo/rust-url)
   - uuid 1.27.0 (https://github.com/uuid-rs/uuid)
-  - web_atoms 0.2.6 (https://github.com/servo/html5ever)
+  - web_atoms 0.3.0 (https://github.com/servo/html5ever)
   - window-vibrancy 0.8.1 (https://github.com/tauri-apps/tauri-plugin-vibrancy)
-  - wry 0.57.0 (https://github.com/tauri-apps/wry)
+  - wry 0.58.2 (https://github.com/tauri-apps/wry)
 
                               Apache License
                         Version 2.0, January 2004
@@ -4542,8 +4542,8 @@ limitations under the License.
 Apache License 2.0 (Apache-2.0)
 
 Used by:
-  - bit-set 0.8.0 (https://github.com/contain-rs/bit-set)
-  - bit-vec 0.8.0 (https://github.com/contain-rs/bit-vec)
+  - bit-set 0.11.1 (https://github.com/contain-rs/bit-vec)
+  - bit-vec 0.10.2 (https://github.com/contain-rs/bit-vec)
 
                               Apache License
                         Version 2.0, January 2004
@@ -4757,7 +4757,7 @@ Used by:
   - crypto-common 0.2.2 (https://github.com/RustCrypto/traits)
   - digest 0.11.3 (https://github.com/RustCrypto/traits)
   - hybrid-array 0.4.15 (https://github.com/RustCrypto/hybrid-array)
-  - sha2 0.11.1 (https://github.com/RustCrypto/hashes)
+  - sha2 0.11.3 (https://github.com/RustCrypto/hashes)
 
                               Apache License
                         Version 2.0, January 2004
@@ -5176,7 +5176,7 @@ Apache License 2.0 (Apache-2.0)
 
 Used by:
   - adler2 2.0.1 (https://github.com/oyvindln/adler2)
-  - cargo-platform 0.1.9 (https://github.com/rust-lang/cargo)
+  - cargo-platform 0.3.3 (https://github.com/rust-lang/cargo)
 
                               Apache License
                         Version 2.0, January 2004
@@ -5743,7 +5743,7 @@ Apache License 2.0 (Apache-2.0)
 
 Used by:
   - dpi 0.1.2 (https://github.com/rust-windowing/winit)
-  - tao 0.37.1 (https://github.com/tauri-apps/tao)
+  - tao 0.38.0 (https://github.com/tauri-apps/tao)
 
 Apache License
                            Version 2.0, January 2004
@@ -6186,6 +6186,7 @@ Used by:
   - objc2-core-graphics 0.3.2 (https://github.com/madsmtm/objc2)
   - objc2-exception-helper 0.1.1 (https://github.com/madsmtm/objc2)
   - objc2-quartz-core 0.3.2 (https://github.com/madsmtm/objc2)
+  - objc2-uniform-type-identifiers 0.3.2 (https://github.com/madsmtm/objc2)
   - objc2-web-kit 0.3.2 (https://github.com/madsmtm/objc2)
   - pin-project-lite 0.2.17 (https://github.com/taiki-e/pin-project-lite)
   - proc-macro2 1.0.107 (https://github.com/dtolnay/proc-macro2)
@@ -6202,15 +6203,15 @@ Used by:
   - serde_repr 0.1.21 (https://github.com/dtolnay/serde-repr)
   - syn 2.0.119 (https://github.com/dtolnay/syn)
   - syn 3.0.6 (https://github.com/dtolnay/syn)
-  - tauri-codegen 2.7.6 (https://github.com/tauri-apps/tauri)
-  - tauri-macros 2.7.6 (https://github.com/tauri-apps/tauri)
-  - tauri-plugin-dialog 2.8.4 (https://github.com/tauri-apps/plugins-workspace)
-  - tauri-plugin-fs 2.7.1 (https://github.com/tauri-apps/plugins-workspace)
+  - tauri-codegen 2.8.0 (https://github.com/tauri-apps/tauri)
+  - tauri-macros 2.8.0 (https://github.com/tauri-apps/tauri)
+  - tauri-plugin-dialog 2.9.0 (https://github.com/tauri-apps/plugins-workspace)
+  - tauri-plugin-fs 2.8.0 (https://github.com/tauri-apps/plugins-workspace)
   - tauri-plugin-log 2.10.2 (https://github.com/tauri-apps/plugins-workspace)
-  - tauri-runtime-wry 2.12.5 (https://github.com/tauri-apps/tauri)
-  - tauri-runtime 2.12.4 (https://github.com/tauri-apps/tauri)
-  - tauri-utils 2.10.4 (https://github.com/tauri-apps/tauri)
-  - tauri 2.12.7 (https://github.com/tauri-apps/tauri)
+  - tauri-runtime-wry 2.13.0 (https://github.com/tauri-apps/tauri)
+  - tauri-runtime 2.13.0 (https://github.com/tauri-apps/tauri)
+  - tauri-utils 2.11.0 (https://github.com/tauri-apps/tauri)
+  - tauri 2.13.0 (https://github.com/tauri-apps/tauri)
   - thiserror-impl 2.0.21 (https://github.com/dtolnay/thiserror)
   - thiserror 2.0.21 (https://github.com/dtolnay/thiserror)
   - time-core 0.1.9 (https://github.com/time-rs/time)
@@ -7450,7 +7451,7 @@ SOFTWARE.
 MIT License (MIT)
 
 Used by:
-  - rfd 0.17.2 (https://github.com/PolyMeilex/rfd)
+  - rfd 0.18.0 (https://github.com/PolyMeilex/rfd)
 
 MIT License
 
@@ -7506,7 +7507,7 @@ SOFTWARE.
 MIT License (MIT)
 
 Used by:
-  - rfd 0.17.2 (https://github.com/PolyMeilex/rfd)
+  - rfd 0.18.0 (https://github.com/PolyMeilex/rfd)
 
 MIT License
 
@@ -7534,7 +7535,7 @@ SOFTWARE.
 MIT License (MIT)
 
 Used by:
-  - dom_query 0.28.0 (https://github.com/niklak/dom_query)
+  - dom_query 0.30.0 (https://github.com/niklak/dom_query)
 
 MIT License
 
@@ -7654,7 +7655,7 @@ SOFTWARE.
 MIT License (MIT)
 
 Used by:
-  - cargo_metadata 0.19.2 (https://github.com/oli-obk/cargo_metadata)
+  - cargo_metadata 0.23.1 (https://github.com/oli-obk/cargo_metadata)
   - zmij 1.0.23 (https://github.com/dtolnay/zmij)
 
 Permission is hereby granted, free of charge, to any
@@ -7738,10 +7739,10 @@ SOFTWARE.
 MIT License (MIT)
 
 Used by:
-  - phf 0.13.1 (https://github.com/rust-phf/rust-phf)
-  - phf_generator 0.13.1 (https://github.com/rust-phf/rust-phf)
-  - phf_macros 0.13.1 (https://github.com/rust-phf/rust-phf)
-  - phf_shared 0.13.1 (https://github.com/rust-phf/rust-phf)
+  - phf 0.14.0 (https://github.com/rust-phf/rust-phf)
+  - phf_generator 0.14.0 (https://github.com/rust-phf/rust-phf)
+  - phf_macros 0.14.0 (https://github.com/rust-phf/rust-phf)
+  - phf_shared 0.14.0 (https://github.com/rust-phf/rust-phf)
 
 The MIT License (MIT)
 
@@ -7771,7 +7772,7 @@ Used by:
   - aho-corasick 1.1.5 (https://github.com/BurntSushi/aho-corasick)
   - byteorder 1.5.0 (https://github.com/BurntSushi/byteorder)
   - jiff-core 1.1.0 (https://github.com/BurntSushi/jiff)
-  - jiff 1.0.3 (https://github.com/BurntSushi/jiff)
+  - jiff 1.1.0 (https://github.com/BurntSushi/jiff)
   - memchr 2.8.3 (https://github.com/BurntSushi/memchr)
   - walkdir 2.5.0 (https://github.com/BurntSushi/walkdir)
 
@@ -8299,7 +8300,7 @@ Mozilla Public License 2.0 (MPL-2.0)
 
 Used by:
   - cssparser-macros 0.7.1 (https://github.com/servo/rust-cssparser)
-  - cssparser 0.37.0 (https://github.com/servo/rust-cssparser)
+  - cssparser 0.38.0 (https://github.com/servo/rust-cssparser)
 
 Mozilla Public License Version 2.0
 ==================================
@@ -8680,7 +8681,7 @@ Mozilla Public License 2.0 (MPL-2.0)
 
 Used by:
   - option-ext 0.2.0 (https://github.com/soc/option-ext.git)
-  - selectors 0.38.0 (https://github.com/servo/stylo)
+  - selectors 0.41.0 (https://github.com/servo/stylo)
 
 Mozilla Public License Version 2.0
 ==================================
@@ -9203,7 +9204,7 @@ JavaScript packages
 ===================
 
 --------------------------------------------------------------------------------
-@tauri-apps/api 2.12.5 (Apache-2.0 OR MIT)
+@tauri-apps/api 2.13.0 (Apache-2.0 OR MIT)
 git+https://github.com/tauri-apps/tauri.git
 
 
@@ -9407,7 +9408,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-@tauri-apps/plugin-dialog 2.8.4 (MIT OR Apache-2.0)
+@tauri-apps/plugin-dialog 2.9.0 (MIT OR Apache-2.0)
 https://github.com/tauri-apps/plugins-workspace
 
 
