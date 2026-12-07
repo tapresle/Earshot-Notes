@@ -56,6 +56,17 @@ These notes were once comments in the code. The code has no comments now (see [B
 - The check uses only the standard library of Node. So it does not need `npm ci`.
   Code: `- run: node scripts/upstream/check.ts > "$RUNNER_TEMP/report.md"`
 
+### `.oxlintrc.json`
+
+- Oxlint replaced ESLint in #260. `typescript-eslint` did not install with TypeScript 7, and Oxlint does not use the `typescript` package. The config turns on the same rules as the three ESLint presets that the project used before: `@eslint/js` recommended, `typescript-eslint` recommended, and `eslint-plugin-react-hooks` recommended. Each rule keeps its old severity.
+  Code: the whole file
+- Oxlint turns on its `correctness` category by default. The config turns the category off and names each rule. So a new Oxlint release cannot add rules without a change to this file.
+  Code: `"correctness": "off"`
+- Three old rules have no Oxlint rule. The parser rejects octal numbers in modules, so `no-octal` has nothing to find. `config` and `gating` check the options of the React Compiler, but Oxlint uses fixed options.
+  Code: the whole file
+- The old ESLint config set rules only for `.ts` and `.tsx` files. The JavaScript scripts got no rules. So Oxlint ignores JavaScript files.
+  Code: `"**/*.js", "**/*.mjs", "**/*.cjs"`
+
 ### `netlify.toml`
 
 - The website (#45) is a static page in `site/`. Netlify serves it as it is, with no build step.
@@ -136,7 +147,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `scripts/notices/js-notices.mjs`
 
-- This script prints the license notices for the JavaScript packages that ship in the app. The packages that ship are the production dependencies in `package-lock.json`: every package that is not marked `dev`. Dev dependencies, such as Vite, ESLint, and the test tools, run only during the build and are not bundled. The script reads the license files of each package from `node_modules`, so run `npm install` first. If a package has no license file, you can add one in `scripts/notices/npm-fallback/<package name>/`. The script fails if a package that ships has neither. It also fails if `node_modules` does not match the lockfile.
+- This script prints the license notices for the JavaScript packages that ship in the app. The packages that ship are the production dependencies in `package-lock.json`: every package that is not marked `dev`. Dev dependencies, such as Vite, Oxlint, and the test tools, run only during the build and are not bundled. The script reads the license files of each package from `node_modules`, so run `npm install` first. If a package has no license file, you can add one in `scripts/notices/npm-fallback/<package name>/`. The script fails if a package that ships has neither. It also fails if `node_modules` does not match the lockfile.
 
   ```bash
   node scripts/notices/js-notices.mjs > notices.txt
