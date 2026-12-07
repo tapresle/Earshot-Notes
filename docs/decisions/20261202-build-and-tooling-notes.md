@@ -17,6 +17,8 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `minijinja:`
 - A new llama.cpp needs more than a version change. `RUNTIME_VERSION` and the `min_runtime` of each model need an update, and the summary benchmark must run again (see the update policy in `AGENTS.md`). So Dependabot ignores it, and the upstream workflow reports new versions instead.
   Code: `- dependency-name: llama-cpp-2`
+- The Tauri CLI stops a build when `@tauri-apps/api` and the Rust `tauri` crate have a different minor version. Dependabot can update `@tauri-apps/api` alone, but a new minor version of `tauri` also needs new versions of `tauri-build` and the plugins. On 2026-12-06, `@tauri-apps/api` 2.13.0 stopped the 0.4.0 build, because the crate was still at 2.12. So `package.json` keeps `@tauri-apps/api` in the minor version of the crate with a tilde range, and Dependabot ignores its minor and major updates. When you update `tauri` to a new minor version, change the range to match.
+  Code: `- dependency-name: "@tauri-apps/api"`
 - Each action stays pinned to a commit SHA. Dependabot updates the SHA and the version comment after it.
   Code: `- package-ecosystem: github-actions`
 
