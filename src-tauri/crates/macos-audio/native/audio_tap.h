@@ -61,15 +61,6 @@ void gc_process_app_name(int32_t pid, char *name, size_t name_len);
 // returns how many it wrote, or -1 with a message in `error`.
 int32_t gc_mic_users(gc_mic_user *users, size_t max, char *error, size_t error_len);
 
-// Starts watching which processes use microphone input, calling `callback` on
-// a private queue whenever that may have changed. Returns an opaque handle,
-// or NULL with a message in `error` on failure.
-void *gc_mic_users_watch(gc_device_change_callback callback, void *context, char *error,
-                         size_t error_len);
-
-// Stops watching. When this returns, the callback will not run again.
-void gc_mic_users_unwatch(void *handle);
-
 // Asks for permission to show notifications, if it hasn't been asked before,
 // without waiting for the answer. Does nothing outside an app bundle.
 void gc_notifications_request(void);

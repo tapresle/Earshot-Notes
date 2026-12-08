@@ -33,8 +33,10 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `for since in self.holding_since.values_mut()`
 - Each question that Earshot Notes shows has an identifier: `{ids}-1`, `{ids}-2`, and so on. Give each watch an `ids` prefix that no earlier watch used. Then a new question never uses the identifier of a question that macOS still shows or remembers.
   Code: `pub fn new(detector: Detector, ids: impl Into<String>) -> Self`
-- An answer to a question does not need a new list of apps. So the loop waits until a change comes or a time limit ends.
+- An answer to a question does not need a new list of apps. So the loop waits until a recheck comes, a time limit ends, or the next read is due.
   Code: `loop`
+- The runner reads the list of apps every 2 seconds. Earlier, it waited for Core Audio to say that an app started or stopped the use of the microphone. Core Audio never said it. On macOS 27.0.1 and 27.2.1, a listener on `kAudioProcessPropertyIsRunningInput` got no callback when Zoom or Slack started or stopped the microphone (#271). Only the list of processes sent callbacks, and an app joins that list before it starts the microphone. So the app found a call only when something else made it read the list: a launch, the setting, or your own recording. Each read is small, so a read every 2 seconds costs little.
+  Code: `pub const READ_EVERY: Duration = Duration::from_secs(2);`
 - Many changes can wait at the same time. One new list of apps covers all of them.
   Code: `for signal in signals.try_iter()`
 - To stop the watch, Earshot Notes waits for its thread to finish. That thread can be in the middle of a stop of a recording.

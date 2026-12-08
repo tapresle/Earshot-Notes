@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use macos_audio::{MicUsersWatcher, NotificationAnswers};
+use macos_audio::NotificationAnswers;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
@@ -16,6 +16,7 @@ use crate::store::settings::{CALL_START, RECORD_CALLS, STOP_WHEN_CALL_ENDS};
 pub const HOLD: Duration = Duration::from_secs(3);
 pub const RELEASE: Duration = Duration::from_secs(5);
 pub const ASK_FOR: Duration = Duration::from_secs(15);
+pub const READ_EVERY: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -387,22 +388,20 @@ pub struct Runner {
 }
 
 impl Runner {
-    pub fn spawn(follow: Follow, list: ListMicUsers, calls: impl Calls) -> std::io::Result<Self> {
+    pub fn spawn(
+        follow: Follow,
+        list: ListMicUsers,
+        calls: impl Calls,
+        read_every: Duration,
+    ) -> std::io::Result<Self> {
         let (signals, received) = channel();
         let thread = thread::Builder::new()
             .name("call-detection".into())
-            .spawn(move || run(follow, list, calls, received))?;
+            .spawn(move || run(follow, list, calls, read_every, received))?;
         Ok(Self {
             signals,
             thread: Some(thread),
         })
-    }
-
-    pub fn on_change(&self) -> impl Fn() + Send + Sync + 'static {
-        let signals = self.signals.clone();
-        move || {
-            let _ = signals.send(Signal::Changed);
-        }
     }
 
     pub fn recheck(&self) {
@@ -431,24 +430,29 @@ impl Drop for Runner {
     }
 }
 
-fn run(mut follow: Follow, list: ListMicUsers, calls: impl Calls, signals: Receiver<Signal>) {
+fn run(
+    mut follow: Follow,
+    list: ListMicUsers,
+    calls: impl Calls,
+    read_every: Duration,
+    signals: Receiver<Signal>,
+) {
     loop {
         match list() {
             Ok(users) => follow.update(&users, Instant::now(), &calls),
             Err(error) => log::warn!("couldn't list the apps using the microphone: {error}"),
         }
+        let next_read = Instant::now() + read_every;
         loop {
             follow.expire(Instant::now(), &calls);
-            let wait = follow
+            let wake = follow
                 .next_deadline()
-                .map(|at| at.saturating_duration_since(Instant::now()));
-            let signal = match wait {
-                Some(wait) => match signals.recv_timeout(wait) {
-                    Ok(signal) => signal,
-                    Err(RecvTimeoutError::Timeout) => Signal::Changed,
-                    Err(RecvTimeoutError::Disconnected) => Signal::Stop,
-                },
-                None => signals.recv().unwrap_or(Signal::Stop),
+                .map_or(next_read, |at| at.min(next_read));
+            let signal = match signals.recv_timeout(wake.saturating_duration_since(Instant::now()))
+            {
+                Ok(signal) => signal,
+                Err(RecvTimeoutError::Timeout) => Signal::Changed,
+                Err(RecvTimeoutError::Disconnected) => Signal::Stop,
             };
             match signal {
                 Signal::Changed => break,
@@ -555,23 +559,21 @@ pub fn sync(app: &AppHandle) -> Result<(), String> {
         .set(|| watch_wanted(&AppCalls(app.clone())), || watch(app))
 }
 
-struct Watching<R, W, A> {
+struct Watching<R, A> {
     runner: Option<R>,
-    watcher: Option<W>,
     answers: Option<A>,
 }
 
-impl<R, W, A> Watching<R, W, A> {
-    fn new(runner: R, watcher: W, answers: A) -> Self {
+impl<R, A> Watching<R, A> {
+    fn new(runner: R, answers: A) -> Self {
         Self {
             runner: Some(runner),
-            watcher: Some(watcher),
             answers: Some(answers),
         }
     }
 }
 
-impl<W: Send, A: Send> Watch for Watching<Runner, W, A> {
+impl<A: Send> Watch for Watching<Runner, A> {
     fn recheck(&self) {
         if let Some(runner) = &self.runner {
             runner.recheck();
@@ -579,9 +581,8 @@ impl<W: Send, A: Send> Watch for Watching<Runner, W, A> {
     }
 }
 
-impl<R, W, A> Drop for Watching<R, W, A> {
+impl<R, A> Drop for Watching<R, A> {
     fn drop(&mut self) {
-        drop(self.watcher.take());
         drop(self.answers.take());
         drop(self.runner.take());
     }
@@ -597,12 +598,12 @@ pub fn watch(app: &AppHandle) -> Result<Box<dyn Watch>, String> {
         Follow::new(detector, format!("earshot-call-{started}")),
         Box::new(macos_audio::mic_users),
         AppCalls(app.clone()),
+        READ_EVERY,
     )
     .map_err(|e| e.to_string())?;
-    let watcher = MicUsersWatcher::start(runner.on_change())?;
     let answers = NotificationAnswers::start(runner.on_answer());
     macos_audio::request_notifications();
-    Ok(Box::new(Watching::new(runner, watcher, answers)))
+    Ok(Box::new(Watching::new(runner, answers)))
 }
 
 struct AppCalls(AppHandle);
@@ -1027,17 +1028,13 @@ mod tests {
     }
 
     #[test]
-    fn watching_stops_the_watcher_and_answers_before_the_runner_they_signal() {
+    fn watching_stops_the_answers_before_the_runner_they_signal() {
         let stopped = Arc::new(Mutex::new(Vec::new()));
         let part = |name| Part(name, Arc::clone(&stopped));
 
-        drop(Watching::new(
-            part("runner"),
-            part("watcher"),
-            part("answers"),
-        ));
+        drop(Watching::new(part("runner"), part("answers")));
 
-        assert_eq!(*stopped.lock().unwrap(), ["watcher", "answers", "runner"]);
+        assert_eq!(*stopped.lock().unwrap(), ["answers", "runner"]);
     }
 
     #[derive(Clone, Default)]
@@ -1637,7 +1634,11 @@ mod tests {
         );
     }
 
-    fn spawn_runner(calls: &FakeCalls, ask_for: f64) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
+    fn spawn_runner(
+        calls: &FakeCalls,
+        ask_for: f64,
+        read_every: f64,
+    ) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
         let users = Arc::new(Mutex::new(Vec::new()));
         let listed = Arc::clone(&users);
         let detector = Detector::new(OWN_PID, OWN_BUNDLE).with_timing(secs(0.03), secs(0.06));
@@ -1645,6 +1646,7 @@ mod tests {
             Follow::new(detector, "earshot-call").with_ask_for(secs(ask_for)),
             Box::new(move || Ok(listed.lock().unwrap().clone())),
             calls.clone(),
+            secs(read_every),
         )
         .unwrap();
         (users, runner)
@@ -1653,34 +1655,34 @@ mod tests {
     #[test]
     fn the_runner_asks_and_records_when_you_choose_record() {
         let calls = FakeCalls::starting_as(CallStart::Ask);
-        let (users, runner) = spawn_runner(&calls, 60.0);
+        let (users, runner) = spawn_runner(&calls, 60.0, 60.0);
         *users.lock().unwrap() = vec![zoom()];
-        runner.on_change()();
+        runner.recheck();
         calls.wait_for(&["ask earshot-call-1 Zoom"]);
 
         runner.on_answer()("earshot-call-1", true);
         calls.wait_for(&["ask earshot-call-1 Zoom", "start"]);
 
         users.lock().unwrap().clear();
-        runner.on_change()();
+        runner.recheck();
         calls.wait_for(&["ask earshot-call-1 Zoom", "start", "stop 7", "ended Zoom"]);
     }
 
     #[test]
     fn the_runner_takes_back_an_unanswered_question_on_its_own() {
         let calls = FakeCalls::starting_as(CallStart::Ask);
-        let (users, runner) = spawn_runner(&calls, 0.1);
+        let (users, runner) = spawn_runner(&calls, 0.1, 60.0);
         *users.lock().unwrap() = vec![zoom()];
-        runner.on_change()();
+        runner.recheck();
         calls.wait_for(&["ask earshot-call-1 Zoom", "withdraw earshot-call-1"]);
     }
 
     #[test]
     fn stopping_the_runner_takes_back_an_open_question() {
         let calls = FakeCalls::starting_as(CallStart::Ask);
-        let (users, runner) = spawn_runner(&calls, 60.0);
+        let (users, runner) = spawn_runner(&calls, 60.0, 60.0);
         *users.lock().unwrap() = vec![zoom()];
-        runner.on_change()();
+        runner.recheck();
         calls.wait_for(&["ask earshot-call-1 Zoom"]);
         drop(runner);
         assert_eq!(
@@ -1692,31 +1694,40 @@ mod tests {
     #[test]
     fn the_runner_records_notifies_and_stops_a_call() {
         let calls = FakeCalls::starting_as(CallStart::Record);
-        let (users, runner) = spawn_runner(&calls, 0.1);
-        let changed = runner.on_change();
-
+        let (users, runner) = spawn_runner(&calls, 0.1, 60.0);
         *users.lock().unwrap() = vec![zoom()];
-        changed();
+        runner.recheck();
         calls.wait_for(&["start", "notify Zoom"]);
 
         users.lock().unwrap().clear();
-        changed();
+        runner.recheck();
+        calls.wait_for(&["start", "notify Zoom", "stop 7", "ended Zoom"]);
+    }
+
+    #[test]
+    fn the_runner_finds_a_call_and_its_end_with_no_change_signal() {
+        let calls = FakeCalls::starting_as(CallStart::Record);
+        let (users, _runner) = spawn_runner(&calls, 0.1, 0.02);
+        thread::sleep(Duration::from_millis(50));
+
+        *users.lock().unwrap() = vec![zoom()];
+        calls.wait_for(&["start", "notify Zoom"]);
+
+        users.lock().unwrap().clear();
         calls.wait_for(&["start", "notify Zoom", "stop 7", "ended Zoom"]);
     }
 
     #[test]
     fn the_runner_stops_your_recording_when_its_call_ends_without_recording_calls() {
         let calls = FakeCalls::recording_yours(Some(9));
-        let (users, runner) = spawn_runner(&calls, 0.1);
-        let changed = runner.on_change();
-
+        let (users, runner) = spawn_runner(&calls, 0.1, 60.0);
         *users.lock().unwrap() = vec![zoom()];
-        changed();
+        runner.recheck();
         thread::sleep(Duration::from_millis(100));
         assert!(calls.events().is_empty());
 
         users.lock().unwrap().clear();
-        changed();
+        runner.recheck();
         calls.wait_for(&["stop 9", "ended Zoom"]);
     }
 
@@ -1726,14 +1737,12 @@ mod tests {
             refuse: true,
             ..FakeCalls::starting_as(CallStart::Record)
         };
-        let (users, runner) = spawn_runner(&calls, 0.1);
-        let changed = runner.on_change();
-
+        let (users, runner) = spawn_runner(&calls, 0.1, 60.0);
         *users.lock().unwrap() = vec![zoom()];
-        changed();
+        runner.recheck();
         calls.wait_for(&["start"]);
         users.lock().unwrap().clear();
-        changed();
+        runner.recheck();
         thread::sleep(Duration::from_millis(150));
         assert_eq!(calls.events(), ["start"]);
     }
@@ -1741,9 +1750,9 @@ mod tests {
     #[test]
     fn dropping_the_runner_stops_it_while_it_waits_on_a_deadline() {
         let calls = FakeCalls::starting_as(CallStart::Record);
-        let (users, runner) = spawn_runner(&calls, 0.1);
+        let (users, runner) = spawn_runner(&calls, 0.1, 60.0);
         *users.lock().unwrap() = vec![zoom()];
-        runner.on_change()();
+        runner.recheck();
         drop(runner);
         thread::sleep(Duration::from_millis(100));
         assert!(calls.events().is_empty());
