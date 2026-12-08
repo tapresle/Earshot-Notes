@@ -42,14 +42,26 @@ impl CallStart {
     }
 }
 
-const EXCLUDED_BUNDLES: &[&str] = &[
-    "com.apple.assistantd",
-    "com.apple.Siri",
-    "com.apple.corespeechd",
-    "com.apple.SpeechRecognitionCore.speechrecognitiond",
-    "com.apple.SpeechRecognitionCore.brokerd",
-    "com.apple.replayd",
+const CALL_APPS: &[(&str, &str)] = &[
+    ("us.zoom.xos", "Zoom"),
+    ("com.tinyspeck.slackmacgap", "Slack"),
+    ("com.hnc.Discord", "Discord"),
+    ("com.microsoft.teams2", "Microsoft Teams"),
+    ("com.microsoft.teams", "Microsoft Teams"),
+    ("com.apple.avconferenced", "FaceTime"),
 ];
+
+fn call_app_name(bundle_id: &str) -> Option<&'static str> {
+    CALL_APPS
+        .iter()
+        .find(|(listed, _)| {
+            bundle_id == *listed
+                || bundle_id
+                    .strip_prefix(listed)
+                    .is_some_and(|rest| rest.starts_with('.'))
+        })
+        .map(|(_, name)| *name)
+}
 
 pub use macos_audio::MicUser;
 
@@ -66,36 +78,37 @@ struct Call {
 }
 
 pub struct Detector {
-    own_pid: i32,
-    own_bundle: String,
     hold: Duration,
     release: Duration,
     holding_since: HashMap<i32, Instant>,
     call: Option<Call>,
 }
 
-impl Detector {
-    pub fn new(own_pid: i32, own_bundle: impl Into<String>) -> Self {
+impl Default for Detector {
+    fn default() -> Self {
         Self {
-            own_pid,
-            own_bundle: own_bundle.into(),
             hold: HOLD,
             release: RELEASE,
             holding_since: HashMap::new(),
             call: None,
         }
     }
+}
 
+impl Detector {
     pub fn update(&mut self, users: &[MicUser], now: Instant) -> Option<Action> {
-        let counted: Vec<&MicUser> = users.iter().filter(|u| self.counts(u)).collect();
+        let counted: Vec<(&MicUser, &'static str)> = users
+            .iter()
+            .filter_map(|u| call_app_name(&u.bundle_id).map(|name| (u, name)))
+            .collect();
         self.holding_since
-            .retain(|pid, _| counted.iter().any(|u| u.pid == *pid));
-        for user in &counted {
+            .retain(|pid, _| counted.iter().any(|(u, _)| u.pid == *pid));
+        for (user, _) in &counted {
             self.holding_since.entry(user.pid).or_insert(now);
         }
 
         if let Some(call) = &mut self.call {
-            if counted.iter().any(|u| u.pid == call.pid) {
+            if counted.iter().any(|(u, _)| u.pid == call.pid) {
                 call.released_at = None;
                 return None;
             }
@@ -110,16 +123,19 @@ impl Detector {
             return ended.map(Action::Stop);
         }
 
-        let caller = counted
+        let (caller, name) = counted
             .into_iter()
-            .filter(|u| now.duration_since(self.holding_since[&u.pid]) >= self.hold)
-            .min_by_key(|u| self.holding_since[&u.pid])?;
+            .filter(|(u, _)| now.duration_since(self.holding_since[&u.pid]) >= self.hold)
+            .min_by_key(|(u, _)| self.holding_since[&u.pid])?;
         self.call = Some(Call {
             pid: caller.pid,
             meeting: None,
             released_at: None,
         });
-        Some(Action::Start(caller.clone()))
+        Some(Action::Start(MicUser {
+            name: name.to_owned(),
+            ..caller.clone()
+        }))
     }
 
     pub fn started(&mut self, meeting: i64) {
@@ -150,9 +166,7 @@ impl Detector {
     }
 
     fn counts(&self, user: &MicUser) -> bool {
-        user.pid != self.own_pid
-            && user.bundle_id != self.own_bundle
-            && !EXCLUDED_BUNDLES.contains(&user.bundle_id.as_str())
+        call_app_name(&user.bundle_id).is_some()
     }
 
     #[cfg(test)]
@@ -589,7 +603,7 @@ impl<R, A> Drop for Watching<R, A> {
 }
 
 pub fn watch(app: &AppHandle) -> Result<Box<dyn Watch>, String> {
-    let detector = Detector::new(std::process::id() as i32, app.config().identifier.clone());
+    let detector = Detector::default();
     let started = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -727,6 +741,25 @@ mod tests {
         app(30, "com.example.browser.helper", "Example Browser")
     }
 
+    fn teams() -> MicUser {
+        app(50, "com.microsoft.teams2", "Microsoft Teams")
+    }
+
+    fn system_services() -> Vec<MicUser> {
+        [
+            "com.apple.assistantd",
+            "com.apple.Siri",
+            "com.apple.corespeechd",
+            "com.apple.SpeechRecognitionCore.speechrecognitiond",
+            "com.apple.SpeechRecognitionCore.brokerd",
+            "com.apple.replayd",
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, bundle)| app(100 + i as i32, bundle, "Service"))
+        .collect()
+    }
+
     fn secs(s: f64) -> Duration {
         Duration::from_secs_f64(s)
     }
@@ -740,7 +773,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 start: Instant::now(),
-                detector: Detector::new(OWN_PID, OWN_BUNDLE),
+                detector: Detector::default(),
             }
         }
 
@@ -773,10 +806,45 @@ mod tests {
     }
 
     #[test]
-    fn starts_for_any_app_including_a_browser() {
+    fn starts_for_each_call_app_and_its_helpers_under_the_app_s_name() {
+        for (bundle_id, process_name, call_name) in [
+            ("us.zoom.xos", "zoom.us", "Zoom"),
+            ("com.tinyspeck.slackmacgap", "Slack", "Slack"),
+            ("com.tinyspeck.slackmacgap.helper", "Slack", "Slack"),
+            ("com.hnc.Discord", "Discord", "Discord"),
+            ("com.hnc.Discord.helper.Renderer", "Discord", "Discord"),
+            ("com.microsoft.teams2", "Microsoft Teams", "Microsoft Teams"),
+            (
+                "com.microsoft.teams",
+                "Microsoft Teams classic",
+                "Microsoft Teams",
+            ),
+            ("com.apple.avconferenced", "avconferenced", "FaceTime"),
+        ] {
+            let mut clock = Clock::new();
+            let user = app(20, bundle_id, process_name);
+            clock.at(0.0, std::slice::from_ref(&user));
+            assert_eq!(
+                clock.at(3.0, &[user]),
+                Some(Action::Start(app(20, bundle_id, call_name))),
+                "{bundle_id}"
+            );
+        }
+    }
+
+    #[test]
+    fn never_starts_for_a_browser_or_another_app_that_is_not_a_call_app() {
         let mut clock = Clock::new();
-        clock.at(0.0, &[browser()]);
-        assert_eq!(clock.at(3.0, &[browser()]), Some(Action::Start(browser())));
+        let others = [
+            browser(),
+            app(31, "com.example.recorder", "Example Recorder"),
+            app(32, "us.zoom.xosfake", "Not Zoom"),
+            app(33, "com.hnc.Discordant", "Not Discord"),
+            app(34, "", "tool"),
+        ];
+        clock.at(0.0, &others);
+        assert_eq!(clock.at(60.0, &others), None);
+        assert_eq!(clock.deadline(), None);
     }
 
     #[test]
@@ -815,27 +883,22 @@ mod tests {
     }
 
     #[test]
-    fn never_starts_for_system_speech_services() {
+    fn never_starts_for_system_services() {
         let mut clock = Clock::new();
-        let speech: Vec<MicUser> = EXCLUDED_BUNDLES
-            .iter()
-            .enumerate()
-            .map(|(i, bundle)| app(100 + i as i32, bundle, "Speech"))
-            .collect();
-        clock.at(0.0, &speech);
-        assert_eq!(clock.at(60.0, &speech), None);
+        clock.at(0.0, &system_services());
+        assert_eq!(clock.at(60.0, &system_services()), None);
     }
 
     #[test]
     fn starts_once_per_call() {
         let mut clock = Clock::recording_zoom();
         assert_eq!(clock.at(10.0, &[zoom()]), None);
-        assert_eq!(clock.at(20.0, &[zoom(), browser()]), None);
+        assert_eq!(clock.at(20.0, &[zoom(), teams()]), None);
     }
 
     #[test]
     fn the_app_that_held_the_microphone_longest_starts_the_call() {
-        for later in [vec![browser(), zoom()], vec![zoom(), browser()]] {
+        for later in [vec![teams(), zoom()], vec![zoom(), teams()]] {
             let mut clock = Clock::new();
             clock.at(0.0, &[zoom()]);
             clock.at(1.0, &later);
@@ -855,10 +918,10 @@ mod tests {
     #[test]
     fn stops_after_the_app_quits_even_while_another_app_holds_the_microphone() {
         let mut clock = Clock::recording_zoom();
-        assert_eq!(clock.at(30.0, &[browser()]), None);
-        assert_eq!(clock.at(35.0, &[browser()]), Some(Action::Stop(7)));
-        assert_eq!(clock.at(37.0, &[browser()]), None);
-        assert_eq!(clock.at(38.0, &[browser()]), Some(Action::Start(browser())));
+        assert_eq!(clock.at(30.0, &[teams()]), None);
+        assert_eq!(clock.at(35.0, &[teams()]), Some(Action::Stop(7)));
+        assert_eq!(clock.at(37.0, &[teams()]), None);
+        assert_eq!(clock.at(38.0, &[teams()]), Some(Action::Start(teams())));
     }
 
     #[test]
@@ -1152,7 +1215,7 @@ mod tests {
         fn new(calls: FakeCalls) -> Self {
             Self {
                 start: Instant::now(),
-                follow: Follow::new(Detector::new(OWN_PID, OWN_BUNDLE), "earshot-call"),
+                follow: Follow::new(Detector::default(), "earshot-call"),
                 calls,
             }
         }
@@ -1291,15 +1354,15 @@ mod tests {
         let mut script = Script::asked_about_zoom();
         script.at(5.0, &[]);
         script.at(10.0, &[]);
-        script.at(20.0, &[browser()]);
-        script.at(23.0, &[browser()]);
+        script.at(20.0, &[teams()]);
+        script.at(23.0, &[teams()]);
         script.answer(24.0, "earshot-call-1", true);
         assert_eq!(
             script.calls.events(),
             [
                 "ask earshot-call-1 Zoom",
                 "withdraw earshot-call-1",
-                "ask earshot-call-2 Example Browser",
+                "ask earshot-call-2 Microsoft Teams",
             ]
         );
         script.answer(25.0, "earshot-call-2", true);
@@ -1345,10 +1408,7 @@ mod tests {
     #[test]
     fn numbers_questions_under_the_prefix_it_was_given() {
         let calls = FakeCalls::starting_as(CallStart::Ask);
-        let mut follow = Follow::new(
-            Detector::new(OWN_PID, OWN_BUNDLE),
-            "earshot-call-1764700000000",
-        );
+        let mut follow = Follow::new(Detector::default(), "earshot-call-1764700000000");
         let start = Instant::now();
         follow.update(&[zoom()], start, &calls);
         follow.update(&[zoom()], start + secs(3.0), &calls);
@@ -1357,7 +1417,7 @@ mod tests {
 
     #[test]
     fn describes_the_apps_using_the_microphone_only_when_they_change() {
-        let mut follow = Follow::new(Detector::new(OWN_PID, OWN_BUNDLE), "earshot-call");
+        let mut follow = Follow::new(Detector::default(), "earshot-call");
         let speech = app(50, "com.apple.corespeechd", "corespeechd");
         assert_eq!(follow.note(&[]), None);
         assert_eq!(
@@ -1439,15 +1499,21 @@ mod tests {
     }
 
     #[test]
-    fn earshot_and_the_excluded_system_services_never_become_the_call() {
+    fn a_browser_never_becomes_the_call_of_your_recording() {
+        let mut script = Script::recording_yours();
+        script.at(0.0, &[browser()]);
+        script.at(10.0, &[browser()]);
+        script.at(20.0, &[]);
+        script.at(30.0, &[]);
+        assert!(script.calls.events().is_empty());
+        assert_eq!(script.calls.recording(), Some(9));
+    }
+
+    #[test]
+    fn earshot_and_system_services_never_become_the_call() {
         let mut script = Script::recording_yours();
         let mut users = vec![earshot(), app(40, OWN_BUNDLE, "Earshot Notes")];
-        users.extend(
-            EXCLUDED_BUNDLES
-                .iter()
-                .enumerate()
-                .map(|(i, bundle)| app(100 + i as i32, bundle, "Speech")),
-        );
+        users.extend(system_services());
         script.at(0.0, &users);
         script.at(60.0, &users);
         script.at(70.0, &[]);
@@ -1641,7 +1707,7 @@ mod tests {
     ) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
         let users = Arc::new(Mutex::new(Vec::new()));
         let listed = Arc::clone(&users);
-        let detector = Detector::new(OWN_PID, OWN_BUNDLE).with_timing(secs(0.03), secs(0.06));
+        let detector = Detector::default().with_timing(secs(0.03), secs(0.06));
         let runner = Runner::spawn(
             Follow::new(detector, "earshot-call").with_ask_for(secs(ask_for)),
             Box::new(move || Ok(listed.lock().unwrap().clone())),

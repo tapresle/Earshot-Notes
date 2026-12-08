@@ -139,7 +139,7 @@ function RecordingSection() {
       <RecordCallsRows />
       <SwitchRow
         label="Stop recording when a call ends"
-        help="When an app such as Zoom or a browser holds the microphone for a few seconds while you record, the recording stops 5 seconds after that app lets go. This works whether or not Record calls automatically is on."
+        help="When Zoom, Slack, Discord, Microsoft Teams, or FaceTime holds the microphone for a few seconds while you record, the recording stops 5 seconds after that app lets go. This works whether or not Record calls automatically is on."
         read={api.stopWhenCallEnds}
         write={api.setStopWhenCallEnds}
       />
@@ -169,7 +169,7 @@ function RecordCallsRows() {
     <>
       <SwitchRow
         label="Record calls automatically"
-        help="Notices when another app, such as Zoom or a browser, uses the microphone for a few seconds. A recording stops 5 seconds after the app lets go."
+        help="Notices when Zoom, Slack, Discord, Microsoft Teams, or FaceTime uses the microphone for a few seconds. Calls in other apps or in a browser aren't recorded. A recording stops 5 seconds after the app lets go."
         read={read}
         write={write}
       />

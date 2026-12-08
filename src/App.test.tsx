@@ -2276,6 +2276,16 @@ describe("App", () => {
       await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
       const calls = await screen.findByRole("checkbox", { name: "Record calls automatically" });
 
+      expect(
+        screen.getByText(
+          "Notices when Zoom, Slack, Discord, Microsoft Teams, or FaceTime uses the microphone for a few seconds. Calls in other apps or in a browser aren't recorded. A recording stops 5 seconds after the app lets go.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "When Zoom, Slack, Discord, Microsoft Teams, or FaceTime holds the microphone for a few seconds while you record, the recording stops 5 seconds after that app lets go. This works whether or not Record calls automatically is on.",
+        ),
+      ).toBeInTheDocument();
       expect(calls).not.toBeChecked();
       await user.click(calls);
       await waitFor(() => expect(backend.state.recordCalls).toBe(true));
