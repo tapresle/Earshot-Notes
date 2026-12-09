@@ -45,7 +45,7 @@ Read each comment with the code around it, and put it in exactly one category:
 
 Treat adjacent line comments as one comment. When a comment is both a decision and an excuse, it's an excuse.
 
-Show the user a table of the comments by category before you change anything, and wait for their go-ahead unless their request already gave it.
+Show the user a table of the comments by category, and the `comment-excuse` issues you would file or add to, before you change anything. Wait for their go-ahead unless their request already gave it.
 
 ## 3. Act on each category
 
