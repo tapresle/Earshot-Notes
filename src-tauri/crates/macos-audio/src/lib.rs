@@ -97,27 +97,6 @@ pub fn process_app_name(pid: i32) -> String {
     imp::process_app_name(pid)
 }
 
-pub struct MicUsersWatcher {
-    handle: *mut c_void,
-    callback: *mut ChangeCallback,
-}
-
-unsafe impl Send for MicUsersWatcher {}
-
-impl MicUsersWatcher {
-    pub fn start(on_change: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
-        imp::watch_mic_users(Box::new(on_change))
-    }
-}
-
-impl Drop for MicUsersWatcher {
-    fn drop(&mut self) {
-        imp::unwatch_mic_users(self.handle);
-        // SAFETY: the native side has stopped and drained its callback queue.
-        drop(unsafe { Box::from_raw(self.callback) });
-    }
-}
-
 pub fn request_notifications() {
     imp::request_notifications()
 }
@@ -338,13 +317,6 @@ mod imp {
             error_len: usize,
         ) -> i32;
         fn gc_process_app_name(pid: i32, name: *mut c_char, name_len: usize);
-        fn gc_mic_users_watch(
-            callback: unsafe extern "C" fn(*mut c_void),
-            context: *mut c_void,
-            error: *mut c_char,
-            error_len: usize,
-        ) -> *mut c_void;
-        fn gc_mic_users_unwatch(handle: *mut c_void);
         fn gc_notifications_request();
         fn gc_notification_post(
             title: *const c_char,
@@ -502,28 +474,6 @@ mod imp {
             .collect())
     }
 
-    pub fn watch_mic_users(callback: ChangeCallback) -> Result<MicUsersWatcher, String> {
-        let callback = Box::into_raw(Box::new(callback));
-        let mut error = [0 as c_char; 512];
-        let handle = unsafe {
-            gc_mic_users_watch(
-                change_trampoline,
-                callback.cast(),
-                error.as_mut_ptr(),
-                error.len(),
-            )
-        };
-        if handle.is_null() {
-            drop(unsafe { Box::from_raw(callback) });
-            return Err(text(&error));
-        }
-        Ok(MicUsersWatcher { handle, callback })
-    }
-
-    pub fn unwatch_mic_users(handle: *mut c_void) {
-        unsafe { gc_mic_users_unwatch(handle) };
-    }
-
     pub fn request_notifications() {
         unsafe { gc_notifications_request() }
     }
@@ -668,12 +618,6 @@ mod imp {
         Err("listing the apps using the microphone isn't supported on this platform yet".into())
     }
 
-    pub fn watch_mic_users(_callback: ChangeCallback) -> Result<MicUsersWatcher, String> {
-        Err("watching the apps using the microphone isn't supported on this platform yet".into())
-    }
-
-    pub fn unwatch_mic_users(_handle: *mut c_void) {}
-
     pub fn request_notifications() {}
 
     pub fn notify(_title: &std::ffi::CStr, _body: &std::ffi::CStr) -> Result<(), NotifyError> {
@@ -764,12 +708,6 @@ mod tests {
     fn lists_the_apps_using_the_microphone_without_this_one() {
         let users = mic_users().unwrap();
         assert!(users.iter().all(|u| u.pid != std::process::id() as i32));
-    }
-
-    #[test]
-    fn watches_and_stops_watching_the_apps_using_the_microphone() {
-        let watcher = MicUsersWatcher::start(|| {}).unwrap();
-        drop(watcher);
     }
 
     #[test]

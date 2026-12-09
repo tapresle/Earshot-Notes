@@ -11,7 +11,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `src-tauri/src/call_detection.rs`
 
-- Earshot Notes finds calls by watching which apps use the microphone (#28). When another app holds the microphone for 3 seconds (`HOLD`), Earshot Notes treats it as a call. When that app quits or lets go of the microphone, Earshot Notes waits 5 seconds (`RELEASE`). Then it stops the recording that the call started. A call can start a recording at once. Or Earshot Notes can ask you first, and record only if you choose **Record** within 15 seconds (`ASK_FOR`, #207). **Stop recording when a call ends** adds one more case. If a call holds the microphone while you record, the end of that call stops your recording in the same way (#248).
+- Earshot Notes finds calls by watching which apps use the microphone (#28). When a call app holds the microphone for 3 seconds (`HOLD`), Earshot Notes treats it as a call. When that app quits or lets go of the microphone, Earshot Notes waits 5 seconds (`RELEASE`). Then it stops the recording that the call started. A call can start a recording at once. Or Earshot Notes can ask you first, and record only if you choose **Record** within 15 seconds (`ASK_FOR`, #207). **Stop recording when a call ends** adds one more case. If a call holds the microphone while you record, the end of that call stops your recording in the same way (#248).
   Code: the whole file
 - Earshot Notes links your recording to a call only while the call app holds the microphone. Suppose a call lets go of the microphone, and you start a recording in the next 5 seconds. That recording never belongs to the old call. So the end of the old call cannot stop it.
   Code: `fn follow_your_recording(&mut self, calls: &impl Calls) -> bool`
@@ -27,14 +27,18 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub const RELEASE: Duration = Duration::from_secs(5);`
 - When Earshot Notes asks if it should record a call, it waits 15 seconds for your answer. If you do not answer in that time, it does not record the call.
   Code: `pub const ASK_FOR: Duration = Duration::from_secs(15);`
-- Some macOS services hold the microphone but are not calls. These are the speech services and the screen capture service. The screen capture service opens the microphone together with a call app such as Slack.
-  Code: `const EXCLUDED_BUNDLES: &[&str] = &[`
+- Only the apps in this list can start or stop a call (#273). Before, any app counted except Earshot Notes and some macOS services. Then a browser tab or a voice recorder could start a recording that you did not expect. Calls in a browser are not recorded now. A process counts when its bundle ID is a listed ID, or starts with the ID and a dot. Slack and Discord use the microphone in helper apps, such as `com.tinyspeck.slackmacgap.helper`, and the dot rule finds them. The dot rule also stops a look-alike ID such as `us.zoom.xosfake`. New Teams and classic Teams have different IDs, so both are in the list. These two IDs are not tested on a Mac.
+  Code: `const CALL_APPS: &[(&str, &str)] = &[`
+- FaceTime uses the microphone in the system service `avconferenced`, not in `FaceTime.app`. A test with a FaceTime call showed only `com.apple.avconferenced` with input. A service has no app around it, so its own name is "avconferenced". The list gives the name "FaceTime", and the call uses the name from the list.
+  Code: `("com.apple.avconferenced", "FaceTime"),`
 - When a call ends, another app can still hold the microphone. That app must hold it for a full 3 seconds from that moment before it starts a new call.
   Code: `for since in self.holding_since.values_mut()`
 - Each question that Earshot Notes shows has an identifier: `{ids}-1`, `{ids}-2`, and so on. Give each watch an `ids` prefix that no earlier watch used. Then a new question never uses the identifier of a question that macOS still shows or remembers.
   Code: `pub fn new(detector: Detector, ids: impl Into<String>) -> Self`
-- An answer to a question does not need a new list of apps. So the loop waits until a change comes or a time limit ends.
+- An answer to a question does not need a new list of apps. So the loop waits until a recheck comes, a time limit ends, or the next read is due.
   Code: `loop`
+- The runner reads the list of apps every 2 seconds. Earlier, it waited for Core Audio to say that an app started or stopped the use of the microphone. Core Audio never said it. On macOS 27.0.1 and 27.2.1, a listener on `kAudioProcessPropertyIsRunningInput` got no callback when Zoom or Slack started or stopped the microphone (#271). Only the list of processes sent callbacks, and an app joins that list before it starts the microphone. So the app found a call only when something else made it read the list: a launch, the setting, or your own recording. Each read is small, so a read every 2 seconds costs little.
+  Code: `pub const READ_EVERY: Duration = Duration::from_secs(2);`
 - Many changes can wait at the same time. One new list of apps covers all of them.
   Code: `for signal in signals.try_iter()`
 - To stop the watch, Earshot Notes waits for its thread to finish. That thread can be in the middle of a stop of a recording.
