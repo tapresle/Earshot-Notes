@@ -27,7 +27,7 @@ impl TileOrder {
         }
         self.marks_seen |= tiles.iter().any(|tile| tile.active);
         let names: Vec<String> = tiles.iter().map(|tile| tile.name.clone()).collect();
-        let confirmed = transcript.is_some() && names.last().map(String::as_str) == transcript;
+        let confirmed = names.last().map(String::as_str) == transcript;
         let still_last = names.last() == self.names.last();
         self.speaker = if confirmed || (!still_last && moved_to_end(&self.names, &names)) {
             names.last().cloned()
@@ -198,6 +198,16 @@ mod tests {
 
         assert_eq!(confirmed.as_deref(), Some("Cy"));
         assert_eq!(order.speaker(GALLERY, &shown, None).as_deref(), Some("Cy"));
+    }
+
+    #[test]
+    fn ignores_a_transcript_that_shows_another_name() {
+        let shown = tiles(&["Ava", "Ben", "Cy"]);
+
+        assert_eq!(
+            TileOrder::default().speaker(GALLERY, &shown, Some("Ava")),
+            None
+        );
     }
 
     #[test]

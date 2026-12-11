@@ -33,7 +33,7 @@ Each note tells you why a part of the code works the way it does. The heading ab
 - A tile moved to the end only if all the other tiles kept their order, and the same number of people is in the call. So a person who joins or leaves does not become the speaker. If two tiles move between two readings, Earshot Notes gives no name until the next move.
   Code: `&& before.iter().filter(|name| *name != last).eq(rest)`
 - When one person does most of the talking, their tile never moves. But the transcript of Zoom can show the same name as the last tile. Two signals then agree, so Earshot Notes uses that name at once, without a move.
-  Code: `let confirmed = transcript.is_some() && names.last().map(String::as_str) == transcript;`
+  Code: `let confirmed = names.last().map(String::as_str) == transcript;`
 - With 2 tiles, a move to the front and a move to the end look the same. So Earshot Notes needs at least 3 tiles to see a move.
   Code: `const FEWEST_TILES: usize = 3;`
 - Zoom builds the tiles again when the view changes, for example when a screen share ends. So Earshot Notes forgets the order then.
