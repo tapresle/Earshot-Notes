@@ -40,9 +40,8 @@ impl Reader {
         let window = meeting_window(nodes).ok_or(Unreadable::NoCallWindow)?;
         let mut people = people(window)?;
         let moved = self.order.speaker(gallery_view(window), &people.tiles);
-        let marked = people.speaking();
-        let Some(name) = moved.filter(|_| marked == Speaking::Nobody) else {
-            return Ok(marked);
+        let Some(name) = moved else {
+            return Ok(people.speaking());
         };
         if transcript_speaker(window).is_some_and(|shown| shown != name) {
             return Ok(Speaking::Nobody);
@@ -204,10 +203,14 @@ pub(crate) mod tests {
         nodes
     }
 
-    pub fn gallery(tiles: &[&str]) -> Vec<AxNode> {
+    fn window_with(tiles: &[&str], role: &str, description: &str) -> Vec<AxNode> {
         let mut nodes = window(tiles);
-        nodes.push(node(1, "AXButton", "", "View options, Gallery"));
+        nodes.push(node(1, role, "", description));
         nodes
+    }
+
+    pub fn gallery(tiles: &[&str]) -> Vec<AxNode> {
+        window_with(tiles, "AXButton", "View options, Gallery")
     }
 
     fn with_transcript(mut nodes: Vec<AxNode>, rows: &[&[&str]]) -> Vec<AxNode> {
@@ -260,13 +263,50 @@ pub(crate) mod tests {
 
     #[test]
     fn ignores_the_order_outside_the_gallery_views() {
-        let mut before = window(&[AVA, BEN, CY]);
-        let mut after = window(&[AVA, CY, BEN]);
-        for nodes in [&mut before, &mut after] {
-            nodes.push(node(1, "AXButton", "", "View options, Speaker"));
-        }
+        for (role, description) in [
+            ("AXButton", "View options, Speaker"),
+            ("AXButton", "Open Gallery, Gallery"),
+            ("AXGroup", "View options, Gallery"),
+        ] {
+            let speaking = read_after(
+                window_with(&[AVA, BEN, CY], role, description),
+                window_with(&[AVA, CY, BEN], role, description),
+            );
 
-        assert_eq!(read_after(before, after), Ok(Speaking::Nobody));
+            assert_eq!(speaking, Ok(Speaking::Nobody), "{role} {description}");
+        }
+    }
+
+    #[test]
+    fn uses_the_order_during_a_screen_share() {
+        let view = "View options, Side-by-side: Gallery";
+
+        let speaking = read_after(
+            window_with(&[AVA, BEN, CY], "AXButton", view),
+            window_with(&[AVA, CY, BEN], "AXButton", view),
+        );
+
+        assert_eq!(speaking, Ok(Speaking::Other("Ben Ito".into())));
+    }
+
+    #[test]
+    fn ignores_tables_and_rows_that_show_no_transcript_speaker() {
+        let before = gallery(&[AVA, BEN, CY]);
+        let after = gallery(&[AVA, CY, BEN]);
+        let mut chat = with_transcript(after.clone(), &[&["Ava Stone", "Hi"]]);
+        for node in &mut chat {
+            if node.role == "AXTable" {
+                node.description = "Chat".into();
+            }
+        }
+        let nameless = with_transcript(after, &[&["Hi"]]);
+
+        for nodes in [chat, nameless] {
+            assert_eq!(
+                read_after(before.clone(), nodes),
+                Ok(Speaking::Other("Ben Ito".into()))
+            );
+        }
     }
 
     #[test]

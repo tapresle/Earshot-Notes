@@ -20,7 +20,6 @@ impl TileOrder {
                 ..Self::default()
             };
         }
-        view?;
         self.marks_seen |= tiles.iter().any(|tile| tile.active);
         let names: Vec<String> = tiles.iter().map(|tile| tile.name.clone()).collect();
         self.speaker = if names.last() == self.names.last() {

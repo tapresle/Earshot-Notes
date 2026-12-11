@@ -20,7 +20,7 @@ Each note tells you why a part of the code works the way it does. The heading ab
 - The same person can show in two tiles, for example in Speaker view. So Zoom tiles with the same name count as one person. But two rows with the same name in the Participants list are two people. So Earshot Notes does not use that name.
   Code: `let shared: BTreeSet<String> = counts`
 - Newer versions of Zoom can leave out the "active speaker" state. Then Earshot Notes looks at the order of the tiles. "active speaker" always comes first when Zoom gives it.
-  Code: `let Some(name) = moved.filter(|_| marked == Speaking::Nobody) else {`
+  Code: `let Some(name) = moved else {`
 - Earshot Notes uses the order only in these two views, because only these were checked. In another view, the last tile can mean nothing. Then each line would get a wrong name.
   Code: `pub const GALLERY_VIEWS: &[&str] = &["Gallery", "Side-by-side: Gallery"];`
 - When the live transcript of Zoom is open, its newest row starts with the name of a speaker. If that name is not the name from the tile order, Earshot Notes gives no name. It reads no other text from the row, and it keeps nothing. Zoom fills only the rows on the screen. So when the newest row is empty, Earshot Notes does not use the transcript.
