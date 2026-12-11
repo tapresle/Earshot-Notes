@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use macos_audio::AxNode;
 
+use super::tile_order::TileOrder;
 pub use super::tiles::{Speaking, Unreadable};
-use super::tiles::{Tile, speaking};
+use super::tiles::{Tile, speaking, subtree};
 
 pub const BUNDLE_ID: &str = "us.zoom.xos";
 pub const MEETING_WINDOW: &str = "zm.meeting.window.main";
@@ -26,9 +27,46 @@ pub const TILE_STATES: &[&str] = &[
 ];
 pub const SELF_TAG: &str = "me";
 pub const PARTICIPANT_TAGS: &[&str] = &[SELF_TAG, "Host", "Co-host", "Guest"];
+pub const GALLERY_VIEWS: &[&str] = &["Gallery", "Side-by-side: Gallery"];
+pub const TRANSCRIPT: &str = "Closed caption subtitles";
 
-pub fn read(nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
-    let window = meeting_window(nodes).ok_or(Unreadable::NoCallWindow)?;
+#[derive(Debug, Default)]
+pub struct Reader {
+    order: TileOrder,
+}
+
+impl Reader {
+    pub fn read(&mut self, nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
+        let window = meeting_window(nodes).ok_or(Unreadable::NoCallWindow)?;
+        let mut people = people(window)?;
+        let moved = self.order.speaker(gallery_view(window), &people.tiles);
+        let marked = people.speaking();
+        let Some(name) = moved.filter(|_| marked == Speaking::Nobody) else {
+            return Ok(marked);
+        };
+        if transcript_speaker(window).is_some_and(|shown| shown != name) {
+            return Ok(Speaking::Nobody);
+        }
+        for tile in &mut people.tiles {
+            tile.active = tile.name == name;
+        }
+        Ok(people.speaking())
+    }
+}
+
+struct People {
+    tiles: Vec<Tile>,
+    me: Option<String>,
+    shared: BTreeSet<String>,
+}
+
+impl People {
+    fn speaking(&self) -> Speaking {
+        speaking(&self.tiles, self.me.as_deref(), &self.shared)
+    }
+}
+
+fn people(window: &[AxNode]) -> Result<People, Unreadable> {
     let tiles: Vec<Tile> = window
         .iter()
         .filter_map(|node| tile(&node.description))
@@ -45,7 +83,7 @@ pub fn read(nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
     let me = rows
         .iter()
         .find(|(_, is_me)| *is_me)
-        .map(|(name, _)| name.as_str());
+        .map(|(name, _)| name.clone());
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
     for (name, _) in &rows {
         *counts.entry(name.as_str()).or_default() += 1;
@@ -55,7 +93,31 @@ pub fn read(nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
         .filter(|(_, count)| *count > 1)
         .map(|(name, _)| name.to_owned())
         .collect();
-    Ok(speaking(&tiles, me, &shared))
+    Ok(People { tiles, me, shared })
+}
+
+fn gallery_view(window: &[AxNode]) -> Option<&'static str> {
+    window.iter().find_map(|node| {
+        let (label, view) = node.description.rsplit_once(", ")?;
+        if node.role != "AXButton" || !label.starts_with("View ") {
+            return None;
+        }
+        GALLERY_VIEWS.iter().copied().find(|known| *known == view)
+    })
+}
+
+fn transcript_speaker(window: &[AxNode]) -> Option<String> {
+    let table = window
+        .iter()
+        .position(|node| node.role == "AXTable" && node.description == TRANSCRIPT)?;
+    let rows = subtree(window, table);
+    let newest = rows.iter().rposition(|node| node.role == "AXRow")?;
+    let mut texts = subtree(rows, newest)
+        .iter()
+        .filter(|node| node.role == "AXStaticText");
+    let name = texts.next()?;
+    texts.next()?;
+    Some(split_tags(&name.value).0)
 }
 
 pub fn meeting_window(nodes: &[AxNode]) -> Option<&[AxNode]> {
@@ -140,6 +202,117 @@ pub(crate) mod tests {
         let mut nodes = vec![node(0, "AXWindow", MEETING_WINDOW, "")];
         nodes.extend(tiles.iter().map(|d| node(1, "AXTabGroup", "", d)));
         nodes
+    }
+
+    pub fn gallery(tiles: &[&str]) -> Vec<AxNode> {
+        let mut nodes = window(tiles);
+        nodes.push(node(1, "AXButton", "", "View options, Gallery"));
+        nodes
+    }
+
+    fn with_transcript(mut nodes: Vec<AxNode>, rows: &[&[&str]]) -> Vec<AxNode> {
+        nodes.push(node(1, "AXScrollArea", "", ""));
+        nodes.push(node(2, "AXTable", "", TRANSCRIPT));
+        for row in rows {
+            nodes.push(node(3, "AXRow", "", ""));
+            if !row.is_empty() {
+                nodes.push(node(4, "AXCell", "CellView", ""));
+            }
+            for text in *row {
+                nodes.push(AxNode {
+                    value: (*text).into(),
+                    ..node(5, "AXStaticText", "", "")
+                });
+            }
+        }
+        nodes
+    }
+
+    fn read(nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
+        Reader::default().read(nodes)
+    }
+
+    fn read_after(before: Vec<AxNode>, after: Vec<AxNode>) -> Result<Speaking, Unreadable> {
+        let mut reader = Reader::default();
+        reader.read(&before)?;
+        reader.read(&after)
+    }
+
+    pub const AVA: &str = "Ava Stone, Computer audio unmuted, Video off";
+    pub const BEN: &str = "Ben Ito , Computer audio unmuted, Video off";
+    pub const CY: &str = "Cy Park, Computer audio unmuted, Video off";
+
+    #[test]
+    fn names_the_person_whose_tile_moved_to_the_end() {
+        let speaking = read_after(gallery(&[AVA, BEN, CY]), gallery(&[AVA, CY, BEN]));
+
+        assert_eq!(speaking, Ok(Speaking::Other("Ben Ito".into())));
+    }
+
+    #[test]
+    fn prefers_the_active_speaker_mark_to_the_order() {
+        let marked = "Ava Stone, Computer audio unmuted, Video off, active speaker";
+
+        let speaking = read_after(gallery(&[AVA, BEN, CY]), gallery(&[marked, CY, BEN]));
+
+        assert_eq!(speaking, Ok(Speaking::Other("Ava Stone".into())));
+    }
+
+    #[test]
+    fn ignores_the_order_outside_the_gallery_views() {
+        let mut before = window(&[AVA, BEN, CY]);
+        let mut after = window(&[AVA, CY, BEN]);
+        for nodes in [&mut before, &mut after] {
+            nodes.push(node(1, "AXButton", "", "View options, Speaker"));
+        }
+
+        assert_eq!(read_after(before, after), Ok(Speaking::Nobody));
+    }
+
+    #[test]
+    fn ignores_a_muted_tile_that_moved_to_the_end() {
+        let muted = "Ben Ito, Computer audio muted, Video off";
+
+        let speaking = read_after(gallery(&[AVA, muted, CY]), gallery(&[AVA, CY, muted]));
+
+        assert_eq!(speaking, Ok(Speaking::Nobody));
+    }
+
+    #[test]
+    fn reports_you_when_your_tile_moved_to_the_end() {
+        let me = "Dee Lam (me), Computer audio unmuted, Video off";
+
+        let speaking = read_after(gallery(&[AVA, me, CY]), gallery(&[AVA, CY, me]));
+
+        assert_eq!(speaking, Ok(Speaking::Me));
+    }
+
+    #[test]
+    fn needs_the_transcript_to_agree_when_it_is_open() {
+        let before = gallery(&[AVA, BEN, CY]);
+        let after = gallery(&[AVA, CY, BEN]);
+        let shown = |newest: &'static [&'static str]| {
+            let rows: &[&[&str]] = &[&[], &["Cy Park", "Hello"], newest];
+            read_after(before.clone(), with_transcript(after.clone(), rows))
+        };
+
+        assert_eq!(shown(&["Ava Stone", "Hi"]), Ok(Speaking::Nobody));
+        assert_eq!(
+            shown(&["Ben Ito ", "Hi"]),
+            Ok(Speaking::Other("Ben Ito".into()))
+        );
+    }
+
+    #[test]
+    fn ignores_the_transcript_while_its_newest_row_is_off_screen() {
+        let rows: &[&[&str]] = &[&["Ava Stone", "Hi"], &[]];
+
+        let speaking = read_after(
+            gallery(&[AVA, BEN, CY]),
+            with_transcript(gallery(&[AVA, CY, BEN]), rows),
+        );
+
+        assert_eq!(speaking, Ok(Speaking::Other("Ben Ito".into())));
     }
 
     #[test]
