@@ -13,7 +13,12 @@ pub struct TileOrder {
 }
 
 impl TileOrder {
-    pub fn speaker(&mut self, view: Option<&'static str>, tiles: &[Tile]) -> Option<String> {
+    pub fn speaker(
+        &mut self,
+        view: Option<&'static str>,
+        tiles: &[Tile],
+        transcript: Option<&str>,
+    ) -> Option<String> {
         if view.is_none() || view != self.view {
             *self = Self {
                 view,
@@ -22,16 +27,18 @@ impl TileOrder {
         }
         self.marks_seen |= tiles.iter().any(|tile| tile.active);
         let names: Vec<String> = tiles.iter().map(|tile| tile.name.clone()).collect();
-        self.speaker = if names.last() == self.names.last() {
-            self.speaker.take()
-        } else if moved_to_end(&self.names, &names) {
+        let confirmed = transcript.is_some() && names.last().map(String::as_str) == transcript;
+        let still_last = names.last() == self.names.last();
+        self.speaker = if confirmed || (!still_last && moved_to_end(&self.names, &names)) {
             names.last().cloned()
+        } else if still_last {
+            self.speaker.take()
         } else {
             None
         };
         self.names = names;
         let distinct: BTreeSet<&String> = self.names.iter().collect();
-        if self.marks_seen || distinct.len() < self.names.len() {
+        if view.is_none() || self.marks_seen || distinct.len() < self.names.len() {
             return None;
         }
         self.speaker.clone()
@@ -69,9 +76,9 @@ mod tests {
 
     fn after(reads: &[(Option<&'static str>, &[&str])]) -> Option<String> {
         let mut order = TileOrder::default();
-        reads
-            .iter()
-            .fold(None, |_, (view, names)| order.speaker(*view, &tiles(names)))
+        reads.iter().fold(None, |_, (view, names)| {
+            order.speaker(*view, &tiles(names), None)
+        })
     }
 
     #[test]
@@ -183,12 +190,33 @@ mod tests {
     }
 
     #[test]
+    fn keeps_a_speaker_the_transcript_confirmed_after_it_closes() {
+        let mut order = TileOrder::default();
+        let shown = tiles(&["Ava", "Ben", "Cy"]);
+
+        let confirmed = order.speaker(GALLERY, &shown, Some("Cy"));
+
+        assert_eq!(confirmed.as_deref(), Some("Cy"));
+        assert_eq!(order.speaker(GALLERY, &shown, None).as_deref(), Some("Cy"));
+    }
+
+    #[test]
+    fn needs_a_known_view_even_when_the_transcript_agrees() {
+        let shown = tiles(&["Ava", "Ben", "Cy"]);
+
+        assert_eq!(TileOrder::default().speaker(None, &shown, Some("Cy")), None);
+    }
+
+    #[test]
     fn ignores_the_order_once_zoom_marks_a_speaker() {
         let mut order = TileOrder::default();
         let mut marked = tiles(&["Ava", "Ben", "Cy"]);
         marked[0].active = true;
-        order.speaker(GALLERY, &marked);
+        order.speaker(GALLERY, &marked, None);
 
-        assert_eq!(order.speaker(GALLERY, &tiles(&["Ava", "Cy", "Ben"])), None);
+        assert_eq!(
+            order.speaker(GALLERY, &tiles(&["Ava", "Cy", "Ben"]), Some("Ben")),
+            None
+        );
     }
 }

@@ -39,11 +39,14 @@ impl Reader {
     pub fn read(&mut self, nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
         let window = meeting_window(nodes).ok_or(Unreadable::NoCallWindow)?;
         let mut people = people(window)?;
-        let moved = self.order.speaker(gallery_view(window), &people.tiles);
-        let Some(name) = moved else {
+        let transcript = transcript_speaker(window);
+        let last = self
+            .order
+            .speaker(gallery_view(window), &people.tiles, transcript.as_deref());
+        let Some(name) = last else {
             return Ok(people.speaking());
         };
-        if transcript_speaker(window).is_some_and(|shown| shown != name) {
+        if transcript.is_some_and(|shown| shown != name) {
             return Ok(Speaking::Nobody);
         }
         for tile in &mut people.tiles {
@@ -341,6 +344,22 @@ pub(crate) mod tests {
             shown(&["Ben Ito ", "Hi"]),
             Ok(Speaking::Other("Ben Ito".into()))
         );
+    }
+
+    #[test]
+    fn names_the_last_tile_at_once_when_the_transcript_shows_the_same_name() {
+        let shown = |tiles: &[&str]| {
+            read(&with_transcript(
+                gallery(tiles),
+                &[&["Ben Ito ", "Hello"], &["Ben Ito ", "Hi"]],
+            ))
+        };
+
+        assert_eq!(
+            shown(&[AVA, CY, BEN]),
+            Ok(Speaking::Other("Ben Ito".into()))
+        );
+        assert_eq!(shown(&[AVA, BEN, CY]), Ok(Speaking::Nobody));
     }
 
     #[test]
