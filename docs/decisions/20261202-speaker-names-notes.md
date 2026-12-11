@@ -19,6 +19,27 @@ Each note tells you why a part of the code works the way it does. The heading ab
   Code: `fn tile(description: &str) -> Option<Tile>`
 - The same person can show in two tiles, for example in Speaker view. So Zoom tiles with the same name count as one person. But two rows with the same name in the Participants list are two people. So Earshot Notes does not use that name.
   Code: `let shared: BTreeSet<String> = counts`
+- Newer versions of Zoom can leave out the "active speaker" state. Then Earshot Notes looks at the order of the tiles. "active speaker" always comes first when Zoom gives it.
+  Code: `let Some(name) = last else {`
+- Earshot Notes uses the order only in these two views, because only these were checked. In another view, the last tile can mean nothing. Then each line would get a wrong name.
+  Code: `pub const GALLERY_VIEWS: &[&str] = &["Gallery", "Side-by-side: Gallery"];`
+- When the live transcript of Zoom is open, its newest row starts with the name of a speaker. If that name is not the name from the tile order, Earshot Notes gives no name. It reads no other text from the row, and it keeps nothing. Zoom fills only the rows on the screen. So when the newest row is empty, Earshot Notes does not use the transcript.
+  Code: `if transcript.is_some_and(|shown| shown != name) {`
+
+### `src-tauri/src/speakers/tile_order.rs`
+
+- Zoom moves the tile of the person who speaks to the end. Zoom does not document this. It comes from one report of a real call on 2026-12-11: 8 of 8 speaker changes matched the live transcript of Zoom. A Zoom update can change it.
+  Code: `pub struct TileOrder {`
+- A tile moved to the end only if all the other tiles kept their order, and the same number of people is in the call. So a person who joins or leaves does not become the speaker. If two tiles move between two readings, Earshot Notes gives no name until the next move.
+  Code: `&& before.iter().filter(|name| *name != last).eq(rest)`
+- When one person does most of the talking, their tile never moves. But the transcript of Zoom can show the same name as the last tile. Two signals then agree, so Earshot Notes uses that name at once, without a move.
+  Code: `let confirmed = names.last().map(String::as_str) == transcript;`
+- With 2 tiles, a move to the front and a move to the end look the same. So Earshot Notes needs at least 3 tiles to see a move.
+  Code: `const FEWEST_TILES: usize = 3;`
+- Zoom builds the tiles again when the view changes, for example when a screen share ends. So Earshot Notes forgets the order then.
+  Code: `if view.is_none() || view != self.view {`
+- If Zoom gives "active speaker" one time in a view, this version of Zoom supports it. Then a reading without it means that nobody speaks. So Earshot Notes stops using the order in that view.
+  Code: `self.marks_seen |= tiles.iter().any(|tile| tile.active);`
 
 ### `src-tauri/src/speakers/tiles.rs`
 
@@ -53,7 +74,7 @@ Each note tells you why a part of the code works the way it does. The heading ab
 
 ### `src-tauri/src/speakers/timeline.rs`
 
-- Zoom marks a speaker about 1.2 seconds after they start to talk. So Earshot Notes moves each reading 1.2 seconds back, to match the audio. Nobody has measured this delay for Slack yet, so Slack uses the same value.
+- Zoom marks a speaker about 1.2 seconds after they start to talk. So Earshot Notes moves each reading 1.2 seconds back, to match the audio. Nobody has measured this delay for Slack or for the order of the Zoom tiles yet, so they use the same value.
   Code: `pub const LAG_MS: i64 = 1200;`
 - Each reading covers 1.5 seconds. Readings come one time each second. So the times that they cover overlap, and there are no gaps.
   Code: `pub const HOLD_MS: i64 = 1500;`

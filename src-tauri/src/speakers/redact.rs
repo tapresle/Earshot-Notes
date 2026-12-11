@@ -30,6 +30,8 @@ pub const INTERFACE_PHRASES: &[&str] = &[
     "View",
     "Speaker View",
     "Gallery View",
+    "Side-by-side: Gallery",
+    "Closed caption subtitles",
     "End",
     "Leave",
     "close button",

@@ -1,5 +1,6 @@
 pub mod redact;
 pub mod slack;
+pub mod tile_order;
 pub mod tiles;
 pub mod timeline;
 pub mod zoom;
@@ -68,13 +69,6 @@ impl CallApp {
 
     pub fn needs_tree(self) -> bool {
         matches!(self, CallApp::Slack)
-    }
-
-    pub fn read(self, nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
-        match self {
-            CallApp::Zoom => zoom::read(nodes),
-            CallApp::Slack => slack::read(nodes),
-        }
     }
 }
 
@@ -244,6 +238,8 @@ pub struct Poller<W: CallWindows> {
     recording: Recording,
     logged: HashSet<(i64, CallApp, String)>,
     shown: BTreeMap<CallApp, bool>,
+    zoom: zoom::Reader,
+    meeting: Option<i64>,
 }
 
 impl<W: CallWindows> Poller<W> {
@@ -254,14 +250,21 @@ impl<W: CallWindows> Poller<W> {
             recording,
             logged: HashSet::new(),
             shown: BTreeMap::new(),
+            zoom: zoom::Reader::default(),
+            meeting: None,
         }
     }
 
     pub fn tick(&mut self, names: &SpeakerNames) -> Option<String> {
         let Some((meeting_id, at_ms)) = (self.recording)() else {
             self.hide_all();
+            self.meeting = None;
             return None;
         };
+        if self.meeting != Some(meeting_id) {
+            self.meeting = Some(meeting_id);
+            self.zoom = zoom::Reader::default();
+        }
         let apps: Vec<CallApp> = CallApp::ALL
             .into_iter()
             .filter(|app| (self.enabled)(*app))
@@ -284,7 +287,7 @@ impl<W: CallWindows> Poller<W> {
             let reason = match self.windows.read(app) {
                 None => continue,
                 Some(Err(error)) => error,
-                Some(Ok(nodes)) => match app.read(&nodes) {
+                Some(Ok(nodes)) => match self.speaking(app, &nodes) {
                     Ok(speaking) => {
                         heard.push(speaking);
                         continue;
@@ -303,6 +306,13 @@ impl<W: CallWindows> Poller<W> {
             _ => names.record(meeting_id, at_ms, Speaking::Unclear),
         }
         logged
+    }
+
+    fn speaking(&mut self, app: CallApp, nodes: &[AxNode]) -> Result<Speaking, Unreadable> {
+        match app {
+            CallApp::Zoom => self.zoom.read(nodes),
+            CallApp::Slack => slack::read(nodes),
+        }
     }
 
     fn tree_ready(&mut self, app: CallApp) -> bool {
@@ -367,7 +377,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::slack::tests::{huddle, person};
-    use super::zoom::tests::window;
+    use super::zoom::tests::{AVA as AVA_TILE, BEN, CY, gallery, window};
     use super::*;
 
     #[derive(Default)]
@@ -515,6 +525,47 @@ mod tests {
 
         assert_eq!(names.name_for(7, 10_000, 15_000), Some("Ava Stone".into()));
         assert_eq!(names.name_for(8, 10_000, 15_000), None);
+    }
+
+    fn show_in_zoom(windows: &FakeWindows, tiles: &[&str]) {
+        windows
+            .state()
+            .running
+            .insert(CallApp::Zoom, gallery(tiles));
+    }
+
+    #[test]
+    fn names_segments_from_the_order_of_the_zoom_tiles() {
+        let names = SpeakerNames::default();
+        let windows = FakeWindows::allowed();
+        show_in_zoom(&windows, &[AVA_TILE, BEN, CY]);
+        let mut poller = poller(windows.clone(), &[CallApp::Zoom], Some((7, 10_200)));
+        ticks_every_second(&mut poller, &names, 1);
+
+        show_in_zoom(&windows, &[AVA_TILE, CY, BEN]);
+        poller.recording = Box::new(|| Some((7, 11_200)));
+        ticks_every_second(&mut poller, &names, 6);
+
+        assert_eq!(names.name_for(7, 10_000, 15_000), Some("Ben Ito".into()));
+    }
+
+    #[test]
+    fn forgets_the_order_of_the_tiles_between_recordings() {
+        for between in [None, Some((8, 0))] {
+            let names = SpeakerNames::default();
+            let windows = FakeWindows::allowed();
+            show_in_zoom(&windows, &[AVA_TILE, BEN, CY]);
+            let mut poller = poller(windows.clone(), &[CallApp::Zoom], Some((7, 10_200)));
+            poller.tick(&names);
+
+            show_in_zoom(&windows, &[AVA_TILE, CY, BEN]);
+            poller.recording = Box::new(move || between);
+            poller.tick(&names);
+            poller.recording = Box::new(|| Some((7, 11_200)));
+            ticks_every_second(&mut poller, &names, 6);
+
+            assert_eq!(names.name_for(7, 10_000, 15_000), None);
+        }
     }
 
     #[test]
