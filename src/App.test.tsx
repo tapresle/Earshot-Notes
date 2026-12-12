@@ -536,8 +536,13 @@ describe("App", () => {
   });
 
   it("shows an error with a retry when meetings fail to load", async () => {
-    fakeBackend([seedMeeting(1, "Recovered")]);
-    vi.mocked(invoke).mockRejectedValueOnce({ kind: "internal", message: "disk I/O error" });
+    const backend = fakeBackend([seedMeeting(1, "Recovered")]);
+    let failed = false;
+    vi.mocked(invoke).mockImplementation((command, args) => {
+      if (command !== "list_meetings" || failed) return backend.handle(command, args);
+      failed = true;
+      return Promise.reject({ kind: "internal", message: "disk I/O error" });
+    });
     const user = userEvent.setup();
     render(<App />);
 
