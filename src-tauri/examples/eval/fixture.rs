@@ -347,30 +347,36 @@ mod tests {
 
     #[test]
     fn named_lines_keep_their_speaker_through_noise() {
-        let segments: Vec<Segment> = serde_json::from_str(
-            r#"[["them", 0, "Search is the biggest complaint from customers by far this quarter.", "Marisol Ortega"], ["me", 5000, "Agreed."]]"#,
-        )
-        .unwrap();
+        let named_lines: Vec<String> = (0..12)
+            .map(|i| {
+                format!(
+                    r#"["them", {}, "Search is complaint number {i} from customers this quarter.", "Marisol Ortega"]"#,
+                    i * 5000
+                )
+            })
+            .collect();
+        let json = format!(r#"[{}, ["me", 60000, "Agreed."]]"#, named_lines.join(", "));
+        let segments: Vec<Segment> = serde_json::from_str(&json).unwrap();
 
         let lines = prepared(&segments, 0, true);
         let transcript = transcript(&lines);
 
         let named: Vec<&str> = transcript
             .iter()
-            .filter(|s| s.source == Source::Them && lines[s.id as usize].origin == Some(0))
+            .filter(|s| s.source == Source::Them && lines[s.id as usize].origin.is_some())
             .map(|s| s.speaker_label())
             .collect();
-        assert!(!named.is_empty());
+        assert!(named.len() >= 12, "{named:?}");
         assert!(
             named.iter().all(|label| *label == "Marisol Ortega"),
             "{named:?}"
         );
-        assert!(
-            transcript
-                .iter()
-                .filter(|s| lines[s.id as usize].origin == Some(1))
-                .all(|s| s.speaker.is_none())
-        );
+        let me: Vec<&TranscriptSegment> = transcript
+            .iter()
+            .filter(|s| s.source == Source::Me)
+            .collect();
+        assert!(me.len() > 1, "the noise adds at least one echo");
+        assert!(me.iter().all(|s| s.speaker.is_none()), "{me:?}");
     }
 
     #[test]
