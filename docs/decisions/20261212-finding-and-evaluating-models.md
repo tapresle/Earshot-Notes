@@ -80,7 +80,8 @@ Each meeting fixture in `src-tauri/tests/fixtures/meetings/` gets a `questions` 
 
 - `ask`: the question.
 - `expect` and `forbid`: the same format as for the notes.
-- `cite`: the segment indexes that hold the answer.
+- `cite`: the indexes of every fixture line that supports the answer.
+- `cite_notes`: text from the notes passages that support the answer.
 - `history`: optional. Earlier questions and answers, for a follow-up.
 
 Each meeting has about eight questions, one of each type:
@@ -97,8 +98,8 @@ Each meeting has about eight questions, one of each type:
 `chat_eval` scores each answer:
 
 - The `expect` entries found and the `forbid` entries found.
-- Citation precision: how many cited labels point to a segment in `cite`.
-- Citation recall: how many segments in `cite` the answer cites.
+- Citation precision: how many cited labels point to a line in `cite` or a passage in `cite_notes`.
+- Answers with a right citation: how many answers cite at least one of them. `cite` lists every line that supports the answer, so a good answer can cite only one of them.
 - For a question that the meeting can't answer: did the model refuse?
 - The time to the first text, and the length of the answer.
 

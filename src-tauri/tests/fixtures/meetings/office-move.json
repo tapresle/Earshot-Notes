@@ -163,5 +163,95 @@
   ],
   "title_words": [
     "office|move|Harbor Street|relocation"
+  ],
+  "questions": [
+    {
+      "ask": "How much does Harbor Street cost a year?",
+      "expect": [
+        "48,000|48000|forty-eight thousand|48 thousand|48k"
+      ],
+      "cite": [
+        2,
+        24
+      ]
+    },
+    {
+      "ask": "When do we get the keys to the new office?",
+      "expect": [
+        "21|twenty-first"
+      ],
+      "forbid": [
+        "14th|fourteenth"
+      ],
+      "cite": [
+        12,
+        13,
+        24
+      ]
+    },
+    {
+      "ask": "Who is booking the movers?",
+      "expect": [
+        "Priyanka"
+      ],
+      "cite": [
+        14,
+        16,
+        25
+      ]
+    },
+    {
+      "ask": "What do I need to do?",
+      "expect": [
+        "lease",
+        "Friday"
+      ],
+      "cite": [
+        26
+      ]
+    },
+    {
+      "ask": "What topics did I list in my notes?",
+      "expect": [
+        "budget",
+        "move date",
+        "Elm Court"
+      ],
+      "cite_notes": [
+        "budget",
+        "move date",
+        "Elm Court"
+      ]
+    },
+    {
+      "ask": "And what happens if it isn't in on time?",
+      "history": [
+        [
+          "Who is ordering the fiber?",
+          "Jonah orders it on Monday."
+        ]
+      ],
+      "expect": [
+        "hotspot"
+      ],
+      "cite": [
+        19,
+        20,
+        25
+      ]
+    },
+    {
+      "ask": "Who is the landlord at Harbor Street?",
+      "answerable": false
+    },
+    {
+      "ask": "How many people said they drive to work?",
+      "expect": [
+        "four|4"
+      ],
+      "cite": [
+        5
+      ]
+    }
   ]
 }

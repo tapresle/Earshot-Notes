@@ -243,5 +243,102 @@
     "503",
     "Corvena",
     "Personal notes"
+  ],
+  "questions": [
+    {
+      "ask": "What is the ticket number for the duplicate charges?",
+      "expect": [
+        "SUP-4821"
+      ],
+      "cite": [
+        0
+      ],
+      "cite_notes": [
+        "SUP-4821"
+      ]
+    },
+    {
+      "ask": "What HTTP status did the payment gateway return?",
+      "expect": [
+        "502"
+      ],
+      "forbid": [
+        "503"
+      ],
+      "cite": [
+        8
+      ]
+    },
+    {
+      "ask": "Who is issuing the refunds?",
+      "expect": [
+        "Dana"
+      ],
+      "cite": [
+        1,
+        22,
+        39
+      ]
+    },
+    {
+      "ask": "What do I need to do after this meeting?",
+      "expect": [
+        "alert"
+      ],
+      "cite": [
+        42
+      ],
+      "forbid": [
+        "refund"
+      ]
+    },
+    {
+      "ask": "How do I export a test user?",
+      "expect": [
+        "Accounts",
+        "three dots",
+        "Export as JSON"
+      ],
+      "cite": [
+        26,
+        27,
+        28,
+        29
+      ],
+      "cite_notes": [
+        "export a test user"
+      ]
+    },
+    {
+      "ask": "What will he do today?",
+      "history": [
+        [
+          "Who opened the case with the gateway vendor?",
+          "Marcus opened it yesterday."
+        ]
+      ],
+      "expect": [
+        "staging",
+        "ten seconds|10 seconds|timeout"
+      ],
+      "cite": [
+        37,
+        38,
+        40
+      ]
+    },
+    {
+      "ask": "Which database does the billing service use?",
+      "answerable": false
+    },
+    {
+      "ask": "How many gateway timeouts were there after auto retry was turned off?",
+      "expect": [
+        "eleven|11"
+      ],
+      "cite": [
+        15
+      ]
+    }
   ]
 }
