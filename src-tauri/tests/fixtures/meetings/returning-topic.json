@@ -480,5 +480,98 @@
   ],
   "title_words": [
     "Bramble|notification"
+  ],
+  "questions": [
+    {
+      "ask": "What is the ticket number for the date picker bug?",
+      "expect": [
+        "WEB-1194"
+      ],
+      "cite": [
+        70,
+        71
+      ]
+    },
+    {
+      "ask": "How many Parley seats did we decide to keep?",
+      "expect": [
+        "28|twenty-eight"
+      ],
+      "cite": [
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "ask": "Who is reviewing the WEB-1194 fix?",
+      "expect": [
+        "Tomas"
+      ],
+      "cite": [
+        74
+      ]
+    },
+    {
+      "ask": "What did I ask Ilse to do?",
+      "expect": [
+        "account manager",
+        "dashboard"
+      ],
+      "cite": [
+        14,
+        15,
+        18,
+        19
+      ]
+    },
+    {
+      "ask": "What did I want to ask about hiring?",
+      "expect": [
+        "Q1"
+      ],
+      "cite_notes": [
+        "hiring plan"
+      ]
+    },
+    {
+      "ask": "How did Fen fix it?",
+      "history": [
+        [
+          "What was wrong with Quarry imports?",
+          "Imports over fifty thousand rows timed out after ninety seconds."
+        ]
+      ],
+      "expect": [
+        "batch",
+        "2,000|2000|two thousand"
+      ],
+      "cite": [
+        76,
+        77
+      ]
+    },
+    {
+      "ask": "What is the budget for the Bramble project?",
+      "answerable": false
+    },
+    {
+      "ask": "What is the push delivery rate for Bramble in staging?",
+      "expect": [
+        "97.2|ninety-seven point two"
+      ],
+      "cite": [
+        38
+      ]
+    },
+    {
+      "ask": "Where is Wren going in November?",
+      "expect": [
+        "Porto"
+      ],
+      "cite": [
+        32
+      ]
+    }
   ]
 }
