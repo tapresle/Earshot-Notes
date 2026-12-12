@@ -2409,6 +2409,21 @@ describe("App", () => {
       await waitFor(() => expect(backend.state.summarizeOnStop).toBe(false));
     });
 
+    it("turns color coding of speakers on and off", async () => {
+      const backend = fakeBackend();
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      const colors = await screen.findByRole("checkbox", { name: "Color code speakers in the transcript" });
+
+      expect(colors).not.toBeChecked();
+      await user.click(colors);
+      await waitFor(() => expect(backend.state.colorSpeakers).toBe(true));
+      expect(colors).toBeChecked();
+      await user.click(colors);
+      await waitFor(() => expect(backend.state.colorSpeakers).toBe(false));
+    });
+
     it("explains a setting that couldn't be saved", async () => {
       const backend = fakeBackend();
       const user = userEvent.setup();

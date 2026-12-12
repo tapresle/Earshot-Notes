@@ -182,6 +182,8 @@ pub fn run() {
             commands::speakers::speaker_naming,
             commands::speakers::set_speaker_naming,
             commands::speakers::call_window_details,
+            commands::settings::color_speakers,
+            commands::settings::set_color_speakers,
             commands::settings::summarize_on_stop,
             commands::settings::set_summarize_on_stop,
             commands::settings::summary_instructions,

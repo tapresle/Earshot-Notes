@@ -13,7 +13,7 @@ use crate::llm::resident::KeepLoaded;
 use crate::llm::worker::ModelWorker;
 use crate::models::{self, RemoveError};
 use crate::store::settings::{
-    CALL_START, INPUT_DEVICE, KEEP_MODEL_LOADED, RECORD_CALLS, RECORD_NEW_MEETINGS,
+    CALL_START, COLOR_SPEAKERS, INPUT_DEVICE, KEEP_MODEL_LOADED, RECORD_CALLS, RECORD_NEW_MEETINGS,
     STOP_WHEN_CALL_ENDS, SUMMARIZE_ON_STOP, sensitivity_key,
 };
 use crate::store::{ModelRecord, Source, Store, StoreError};
@@ -308,6 +308,18 @@ pub async fn set_summarize_on_stop(
 ) -> CommandResult<()> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.set_switch(SUMMARIZE_ON_STOP, enabled)?)).await
+}
+
+#[tauri::command]
+pub async fn color_speakers(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
+    let store = Arc::clone(&store);
+    blocking(move || Ok(store.switch(COLOR_SPEAKERS)?)).await
+}
+
+#[tauri::command]
+pub async fn set_color_speakers(store: State<'_, Arc<Store>>, enabled: bool) -> CommandResult<()> {
+    let store = Arc::clone(&store);
+    blocking(move || Ok(store.set_switch(COLOR_SPEAKERS, enabled)?)).await
 }
 
 fn keep_model_loaded_in(store: &Store) -> CommandResult<KeepLoaded> {

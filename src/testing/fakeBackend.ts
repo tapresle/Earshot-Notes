@@ -82,6 +82,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     accessibilityAsked: 0,
     windowDetails: { zoom: null, slack: null } as Record<CallApp, string | null>,
     summarizeOnStop: false,
+    colorSpeakers: false,
     keepModelLoaded: "fiveMinutes" as string,
     launchAtLogin: { enabled: false, needsApproval: false, available: true },
     launchAtLoginError: null as unknown,
@@ -366,6 +367,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     summarize_on_stop: () => state.summarizeOnStop,
     set_summarize_on_stop: ({ enabled }) => {
       state.summarizeOnStop = Boolean(enabled);
+    },
+    color_speakers: () => state.colorSpeakers,
+    set_color_speakers: ({ enabled }) => {
+      state.colorSpeakers = Boolean(enabled);
     },
     keep_audio: () => state.keepAudio,
     set_keep_audio: ({ enabled }) => {
