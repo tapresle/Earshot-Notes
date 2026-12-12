@@ -153,6 +153,18 @@ test("named speakers", async ({ page }) => {
   await expect(page).toHaveScreenshot("named-speakers.png");
 });
 
+test("speaker colors", async ({ page }) => {
+  await open(page, "speaker-colors");
+  await openMeeting(page, "Team review");
+  const transcript = page.getByRole("complementary", { name: "Transcript" });
+  await expect(transcript.locator(".speaker", { hasText: "Ava Stone" })).toHaveClass(/speaker-color-1\b/);
+  await expect(transcript.locator(".speaker", { hasText: "Jae Park" })).toHaveClass(/speaker-color-10\b/);
+  const eleventh = transcript.locator(".speaker", { hasText: "Kit Moreno" });
+  await expect(eleventh).toHaveClass(/speaker-color-1\b/);
+  await expect(eleventh).toBeInViewport();
+  await expect(page).toHaveScreenshot("speaker-colors.png");
+});
+
 test("speaker names setting", async ({ page }) => {
   await open(page, "speaker-names");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();
