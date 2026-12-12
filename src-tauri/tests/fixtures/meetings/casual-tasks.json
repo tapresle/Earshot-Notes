@@ -1,0 +1,260 @@
+{
+  "about": "Synthetic product meeting for evaluating summaries and chat (#287). Every name, product, and number is invented. Its tasks are said casually, the way people say them in real meetings: \"I also need to send her the updated ones\", \"someone should update that\" followed by \"I'll take it\", and \"remind me to book the usability lab\". It also plants a moved date, a figure from last month, and a suggestion that the meeting turns down. Each expect entry lists accepted spellings separated by |.",
+  "title": "Lanternfish onboarding review",
+  "notes": "- drop-off at permissions\n- welcome screens\n- beta date?",
+  "segments": [
+    [
+      "me",
+      0,
+      "Okay, so this is the Lanternfish onboarding review. I mostly want to look at the drop-off numbers and the new welcome screens."
+    ],
+    [
+      "them",
+      7000,
+      "Sunniva here. So the drop-off is still at the permissions step. About thirty-eight percent of new users quit there."
+    ],
+    [
+      "me",
+      15000,
+      "Thirty-eight. That's up from last month, right?"
+    ],
+    [
+      "them",
+      18000,
+      "Yeah, it was thirty-one in September. The new consent text is longer, and I think that's what's doing it."
+    ],
+    [
+      "them",
+      26000,
+      "Kofi. The consent text came from legal though, so we can't just cut it."
+    ],
+    [
+      "me",
+      32000,
+      "Right. Can we at least split it across two screens?"
+    ],
+    [
+      "them",
+      36000,
+      "Kofi. Maybe. I should probably ping legal about whether that's allowed. I'll do it after this."
+    ],
+    [
+      "me",
+      43000,
+      "Cool. On the welcome screens, I think Rafaela still has the old mockups."
+    ],
+    [
+      "me",
+      48000,
+      "I also need to send her the updated ones. I'll do that tonight."
+    ],
+    [
+      "them",
+      53000,
+      "Sunniva. Do the new ones have the dark mode variants?"
+    ],
+    [
+      "me",
+      57000,
+      "They do, all six screens."
+    ],
+    [
+      "them",
+      61000,
+      "Kofi. And the beta, are we still on November second?"
+    ],
+    [
+      "me",
+      66000,
+      "Honestly no. Let's just move the beta to November ninth, the permissions thing has to be fixed first."
+    ],
+    [
+      "them",
+      73000,
+      "Sunniva. Fine by me. That also gives the support team a week with the help articles."
+    ],
+    [
+      "them",
+      80000,
+      "Kofi. One thing nobody owns is the onboarding checklist in the wiki. It still shows the old flow."
+    ],
+    [
+      "me",
+      87000,
+      "Ugh, yeah. Someone should update that."
+    ],
+    [
+      "them",
+      90000,
+      "Kofi. I'll take it, it's like twenty minutes."
+    ],
+    [
+      "me",
+      94000,
+      "Thanks. Sunniva, the analytics question. Do we know how many people finish onboarding on tablets?"
+    ],
+    [
+      "them",
+      100000,
+      "Sunniva. Not off the top of my head. I can grab the tablet numbers before Thursday."
+    ],
+    [
+      "me",
+      106000,
+      "That'd be great. Oh, and remind me to book the usability lab for the week of the sixteenth."
+    ],
+    [
+      "them",
+      112000,
+      "Kofi. Noted. The lab fills up fast in November."
+    ],
+    [
+      "me",
+      116000,
+      "I wonder if we should rename the Settings tab to Preferences while we're at it."
+    ],
+    [
+      "them",
+      121000,
+      "Sunniva. I'd leave that, it changes every help article. Not now."
+    ],
+    [
+      "me",
+      126000,
+      "Fair enough, let's not."
+    ],
+    [
+      "me",
+      130000,
+      "Okay. I think that's it. Thanks both."
+    ],
+    [
+      "them",
+      134000,
+      "Kofi. Bye."
+    ]
+  ],
+  "expect": [
+    "Lanternfish",
+    "38|thirty-eight",
+    "31|thirty-one",
+    "legal",
+    "two screens",
+    "Rafaela",
+    "mockups",
+    "November ninth|November 9|Nov 9|9th",
+    "checklist",
+    "tablet",
+    "Thursday",
+    "usability lab",
+    "16|sixteenth",
+    "Preferences",
+    "Kofi",
+    "Sunniva"
+  ],
+  "forbid": [
+    "Personal notes"
+  ],
+  "together": [
+    {
+      "heading": "Next steps",
+      "expect": [
+        "Rafaela|mockups",
+        "legal",
+        "checklist",
+        "tablet",
+        "usability lab"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "ask": "What share of new users quit at the permissions step?",
+      "expect": [
+        "38|thirty-eight"
+      ],
+      "cite": [
+        1,
+        2
+      ]
+    },
+    {
+      "ask": "When is the beta now?",
+      "expect": [
+        "ninth|9"
+      ],
+      "cite": [
+        12,
+        13
+      ]
+    },
+    {
+      "ask": "Who is updating the onboarding checklist?",
+      "expect": [
+        "Kofi"
+      ],
+      "cite": [
+        14,
+        16
+      ]
+    },
+    {
+      "ask": "What do I need to do?",
+      "expect": [
+        "mockups|Rafaela",
+        "usability lab"
+      ],
+      "forbid": [
+        "checklist",
+        "tablet"
+      ],
+      "cite": [
+        7,
+        8,
+        19
+      ]
+    },
+    {
+      "ask": "What did I want to cover, according to my notes?",
+      "expect": [
+        "drop-off",
+        "welcome screens",
+        "beta"
+      ],
+      "cite_notes": [
+        "drop-off",
+        "welcome screens",
+        "beta"
+      ]
+    },
+    {
+      "ask": "What is he asking them?",
+      "history": [
+        [
+          "Who is asking legal about the consent text?",
+          "Kofi is."
+        ]
+      ],
+      "expect": [
+        "two screens|split"
+      ],
+      "cite": [
+        5,
+        6
+      ]
+    },
+    {
+      "ask": "How much does the usability lab cost?",
+      "answerable": false
+    },
+    {
+      "ask": "What was the drop-off in September?",
+      "expect": [
+        "31|thirty-one"
+      ],
+      "cite": [
+        3
+      ]
+    }
+  ]
+}

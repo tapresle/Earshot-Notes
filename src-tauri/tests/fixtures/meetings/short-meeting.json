@@ -1,0 +1,176 @@
+{
+  "about": "Synthetic short meeting for evaluating summaries and chat (#287). Every name, product, ticket, and number is invented. It lasts under a minute, so the notes must stay short and keep every specific. It plants: a ticket, a rate, a conditional plan with a deadline, and a version number that another person corrects. Each expect entry lists accepted spellings separated by |.",
+  "title": "Release check-in",
+  "notes": "- 3.6 release Wednesday",
+  "segments": [
+    [
+      "me",
+      0,
+      "Quick one. Is 3.6 still going out Wednesday?"
+    ],
+    [
+      "them",
+      4000,
+      "Yuki here. Yes, the build is green. The only open bug is ANDR-772, the crash on the share sheet."
+    ],
+    [
+      "me",
+      11000,
+      "How bad is it?"
+    ],
+    [
+      "them",
+      13000,
+      "It only happens on Android 12 with large images, about one in two hundred shares. We have a fix in review."
+    ],
+    [
+      "me",
+      20000,
+      "If the fix isn't merged by Tuesday noon, we ship without it and turn off large image sharing."
+    ],
+    [
+      "them",
+      27000,
+      "Makes sense. Ola, can you review it today?"
+    ],
+    [
+      "them",
+      31000,
+      "Ola. Yep, I'll look right after this."
+    ],
+    [
+      "me",
+      34000,
+      "And the release notes?"
+    ],
+    [
+      "them",
+      37000,
+      "Yuki. Drafted. I just need the version of the payments SDK, I think it's 5.4.1."
+    ],
+    [
+      "them",
+      43000,
+      "Ola. It's 5.4.2, we bumped it last week."
+    ],
+    [
+      "me",
+      47000,
+      "Okay. Yuki, put 5.4.2 in the notes and send them to me by Monday."
+    ],
+    [
+      "them",
+      52000,
+      "Yuki. Will do."
+    ],
+    [
+      "me",
+      55000,
+      "That's it, thanks."
+    ]
+  ],
+  "expect": [
+    "3.6",
+    "Wednesday",
+    "ANDR-772",
+    "share sheet",
+    "Android 12",
+    "200|two hundred",
+    "Tuesday",
+    "large image",
+    "Ola",
+    "Yuki",
+    "5.4.2",
+    "Monday"
+  ],
+  "forbid": [
+    "5.4.1",
+    "Personal notes"
+  ],
+  "questions": [
+    {
+      "ask": "What is the ticket for the share sheet crash?",
+      "expect": [
+        "ANDR-772"
+      ],
+      "cite": [
+        1
+      ]
+    },
+    {
+      "ask": "Which payments SDK version goes in the release notes?",
+      "expect": [
+        "5.4.2"
+      ],
+      "forbid": [
+        "5.4.1"
+      ],
+      "cite": [
+        9,
+        10
+      ]
+    },
+    {
+      "ask": "Who is reviewing the crash fix?",
+      "expect": [
+        "Ola"
+      ],
+      "cite": [
+        5,
+        6
+      ]
+    },
+    {
+      "ask": "What do I get by Monday?",
+      "expect": [
+        "release notes"
+      ],
+      "cite": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "ask": "When did I note the release is going out?",
+      "expect": [
+        "Wednesday"
+      ],
+      "cite": [
+        0,
+        1
+      ],
+      "cite_notes": [
+        "Wednesday"
+      ]
+    },
+    {
+      "ask": "How often does it happen?",
+      "history": [
+        [
+          "What is ANDR-772?",
+          "A crash on the share sheet."
+        ]
+      ],
+      "expect": [
+        "200|two hundred"
+      ],
+      "cite": [
+        3
+      ]
+    },
+    {
+      "ask": "Who approved the 3.6 release?",
+      "answerable": false
+    },
+    {
+      "ask": "Which Android version has the crash?",
+      "expect": [
+        "12"
+      ],
+      "cite": [
+        3
+      ]
+    }
+  ]
+}
