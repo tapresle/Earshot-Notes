@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage, type CallApp, type SpeakerNaming } from "../../lib/api";
+import { SwitchRow } from "./SwitchRow";
 
 const APPS: CallApp[] = ["zoom", "slack"];
 
@@ -109,6 +110,12 @@ export function SpeakerNamesSection() {
           {error}
         </p>
       )}
+      <SwitchRow
+        label="Color code speakers in the transcript"
+        help="Gives each speaker name in the transcript a different color, in the order in which they first speak. Me and Meeting Participants keep their colors."
+        read={api.colorSpeakers}
+        write={api.setColorSpeakers}
+      />
     </section>
   );
 }

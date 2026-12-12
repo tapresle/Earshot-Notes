@@ -17,6 +17,16 @@
   --warning: #854f0b;
   --shadow: rgba(0, 0, 0, 0.18);
   --backdrop: rgba(0, 0, 0, 0.25);
+  --speaker-1: #0f766e;
+  --speaker-2: #6941c6;
+  --speaker-3: #8a5a00;
+  --speaker-4: #2e7d32;
+  --speaker-5: #c11574;
+  --speaker-6: #0e7490;
+  --speaker-7: #b54708;
+  --speaker-8: #9c27b0;
+  --speaker-9: #5f6b00;
+  --speaker-10: #7a1f2e;
 
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
@@ -46,6 +56,16 @@
     --warning: #fac775;
     --shadow: rgba(0, 0, 0, 0.5);
     --backdrop: rgba(0, 0, 0, 0.5);
+    --speaker-1: #2ed3b7;
+    --speaker-2: #b692f6;
+    --speaker-3: #f5b83d;
+    --speaker-4: #73c991;
+    --speaker-5: #f670c7;
+    --speaker-6: #67d4f0;
+    --speaker-7: #fd853a;
+    --speaker-8: #df9cf2;
+    --speaker-9: #bccf4a;
+    --speaker-10: #d98a94;
   }
 }
 
@@ -575,6 +595,46 @@ body {
 
 .speaker-them {
   color: var(--text-secondary);
+}
+
+.speaker-color-1 {
+  color: var(--speaker-1);
+}
+
+.speaker-color-2 {
+  color: var(--speaker-2);
+}
+
+.speaker-color-3 {
+  color: var(--speaker-3);
+}
+
+.speaker-color-4 {
+  color: var(--speaker-4);
+}
+
+.speaker-color-5 {
+  color: var(--speaker-5);
+}
+
+.speaker-color-6 {
+  color: var(--speaker-6);
+}
+
+.speaker-color-7 {
+  color: var(--speaker-7);
+}
+
+.speaker-color-8 {
+  color: var(--speaker-8);
+}
+
+.speaker-color-9 {
+  color: var(--speaker-9);
+}
+
+.speaker-color-10 {
+  color: var(--speaker-10);
 }
 
 .segment-time {

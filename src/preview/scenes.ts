@@ -96,6 +96,47 @@ function namedTranscript(): TranscriptSegment[] {
   );
 }
 
+const TEAM_SPEAKERS = [
+  "Ava Stone",
+  "Ben Ito",
+  "Cara Diaz",
+  "Dev Patel",
+  "Eli Moss",
+  "Fay Lund",
+  "Gus Ortiz",
+  "Hana Kim",
+  "Ivo Brandt",
+  "Jae Park",
+  "Kit Moreno",
+];
+
+const TEAM_LINES = [
+  "The import is ready to test.",
+  "I can run it this afternoon.",
+  "The glossary loads fine.",
+  "Timestamps line up.",
+  "Two files failed to parse.",
+  "Both have empty headers.",
+  "I'll add a check for that.",
+  "Docs need one more screenshot.",
+  "Release notes are drafted.",
+  "QA signs off tomorrow.",
+  "Then we ship on Friday.",
+];
+
+function teamCall(): MeetingDetail[] {
+  return [meeting(8, "Team review", 30, 20)];
+}
+
+function teamTranscript(): TranscriptSegment[] {
+  const lines: [number, "me" | "them", string][] = [
+    [1_000, "me", "Let's go around the room."],
+    ...TEAM_LINES.map((text, i): [number, "me" | "them", string] => [4_000 + i * 4_000, "them", text]),
+    [50_000, "them", "Sounds good to everyone here."],
+  ];
+  return transcript(8, lines, 300).map((line, i) => ({ ...line, speaker: TEAM_SPEAKERS[i - 1] ?? null }));
+}
+
 const ZOOM_DETAILS = `Zoom 7.1.9
 AXWindow /AXStandardWindow #zm.meeting.window.main title="Text 1"
   AXGroup
@@ -207,6 +248,12 @@ export const scenes: Record<string, () => FakeBackend> = {
     const backend = withHistory(namedCall(), namedTranscript());
     backend.state.speakerNaming = { zoom: true, slack: true };
     backend.state.accessibilityAllowed = false;
+    return backend;
+  },
+
+  "speaker-colors": () => {
+    const backend = withHistory(teamCall(), teamTranscript());
+    backend.state.colorSpeakers = true;
     return backend;
   },
 

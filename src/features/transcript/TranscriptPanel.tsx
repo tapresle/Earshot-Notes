@@ -3,6 +3,7 @@ import { api, errorMessage, type Source, type TranscriptPreview, type Transcript
 import { formatOffset } from "./formatOffset";
 import { isNearBottom } from "./nearBottom";
 import { segmentElementId } from "./showSegment";
+import { speakerName, withSpeakers, type SpeakerColors } from "./speakerColors";
 
 const speakerLabel: Record<TranscriptSegment["source"], string> = {
   me: "Me",
@@ -10,8 +11,13 @@ const speakerLabel: Record<TranscriptSegment["source"], string> = {
 };
 
 function segmentLabel(segment: TranscriptSegment): string {
-  const name = segment.source === "them" ? segment.speaker?.trim() : "";
-  return name || speakerLabel[segment.source];
+  return speakerName(segment) ?? speakerLabel[segment.source];
+}
+
+function labelClass(segment: TranscriptSegment, colors: SpeakerColors | null): string {
+  const name = speakerName(segment);
+  const color = name && colors?.get(name);
+  return `speaker speaker-${segment.source}${color ? ` speaker-color-${color}` : ""}`;
 }
 
 interface TranscriptPanelProps {
@@ -23,6 +29,13 @@ type LoadState = { kind: "loading" } | { kind: "error"; message: string } | { ki
 
 type Previews = Partial<Record<Source, TranscriptPreview>>;
 
+interface Transcript {
+  segments: TranscriptSegment[];
+  colors: SpeakerColors;
+}
+
+const EMPTY: Transcript = { segments: [], colors: new Map() };
+
 function withPreview(current: Previews, preview: TranscriptPreview): Previews {
   const next = { ...current };
   if (preview.text) next[preview.source] = preview;
@@ -30,27 +43,39 @@ function withPreview(current: Previews, preview: TranscriptPreview): Previews {
   return next;
 }
 
-function merge(
-  current: TranscriptSegment[],
-  incoming: TranscriptSegment[],
-  removed: ReadonlySet<number>,
-): TranscriptSegment[] {
-  const byId = new Map(current.map((s) => [s.id, s]));
+function merge(current: Transcript, incoming: TranscriptSegment[], removed: ReadonlySet<number>): Transcript {
+  const byId = new Map(current.segments.map((s) => [s.id, s]));
   for (const segment of incoming) byId.set(segment.id, segment);
-  return [...byId.values()]
+  const segments = [...byId.values()]
     .filter((s) => !removed.has(s.id))
     .sort((a, b) => a.startMs - b.startMs || a.id - b.id);
+  return { segments, colors: withSpeakers(current.colors, segments) };
 }
 
 export function TranscriptPanel({ meetingId, recording }: TranscriptPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
+  const [colorSpeakers, setColorSpeakers] = useState(false);
+
+  useEffect(() => {
+    api
+      .colorSpeakers()
+      .then(setColorSpeakers)
+      .catch(() => setColorSpeakers(false));
+  }, []);
+
   return (
     <aside ref={panelRef} className="transcript-panel" aria-label="Transcript">
       <h2 className="pane-heading">Transcript</h2>
       {meetingId === null ? (
         <p className="empty-hint">Open a meeting to see its transcript.</p>
       ) : (
-        <MeetingTranscript key={meetingId} meetingId={meetingId} recording={recording} panelRef={panelRef} />
+        <MeetingTranscript
+          key={meetingId}
+          meetingId={meetingId}
+          recording={recording}
+          colorSpeakers={colorSpeakers}
+          panelRef={panelRef}
+        />
       )}
     </aside>
   );
@@ -59,13 +84,15 @@ export function TranscriptPanel({ meetingId, recording }: TranscriptPanelProps) 
 function MeetingTranscript({
   meetingId,
   recording,
+  colorSpeakers,
   panelRef,
 }: {
   meetingId: number;
   recording: boolean;
+  colorSpeakers: boolean;
   panelRef: RefObject<HTMLElement | null>;
 }) {
-  const [segments, setSegments] = useState<TranscriptSegment[]>([]);
+  const [{ segments, colors }, setTranscript] = useState<Transcript>(EMPTY);
   const [previews, setPreviews] = useState<Previews>({});
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -80,7 +107,7 @@ function MeetingTranscript({
 
     Promise.all([
       api.onTranscriptSegment((segment) => {
-        if (!cancelled && segment.meetingId === meetingId) setSegments((s) => merge(s, [segment], removed));
+        if (!cancelled && segment.meetingId === meetingId) setTranscript((s) => merge(s, [segment], removed));
       }),
       api.onTranscriptPreview((preview) => {
         if (!cancelled && preview.meetingId === meetingId) setPreviews((p) => withPreview(p, preview));
@@ -88,14 +115,14 @@ function MeetingTranscript({
       api.onTranscriptRemoved((event) => {
         if (cancelled || event.meetingId !== meetingId) return;
         event.ids.forEach((id) => removed.add(id));
-        setSegments((s) => merge(s, [], removed));
+        setTranscript((s) => merge(s, [], removed));
       }),
     ])
       .then((unlisten) => (cancelled ? unlisten.forEach((stop) => stop()) : stops.push(...unlisten)))
       .then(() => api.listTranscript(meetingId))
       .then((loaded) => {
         if (cancelled) return;
-        setSegments((s) => merge(s, loaded ?? [], removed));
+        setTranscript((s) => merge(s, loaded ?? [], removed));
         setState({ kind: "ready" });
       })
       .catch((error) => !cancelled && setState({ kind: "error", message: errorMessage(error) }));
@@ -166,7 +193,7 @@ function MeetingTranscript({
             tabIndex={-1}
             className="transcript-segment"
           >
-            <span className={`speaker speaker-${segment.source}`}>
+            <span className={labelClass(segment, colorSpeakers ? colors : null)}>
               {segmentLabel(segment)}{" "}
               <time className="segment-time">{formatOffset(segment.startMs)}</time>
             </span>
