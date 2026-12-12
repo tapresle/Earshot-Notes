@@ -10,7 +10,7 @@ use earshot_lib::chat::passages::passages;
 use earshot_lib::llm::generator::{GenerateError, Generator};
 use earshot_lib::llm::llama::LlamaGenerator;
 use earshot_lib::llm::template::Message;
-use earshot_lib::store::{ChatMessage, ChatRole, Citation, DEFAULT_TITLE, Source};
+use earshot_lib::store::{ChatMessage, ChatRole, Citation, DEFAULT_TITLE};
 use fixture::{Line, contains_any};
 use serde::{Deserialize, Serialize};
 
@@ -20,7 +20,7 @@ const REFUSAL: &str = "doesn't seem to cover|does not seem to cover";
 struct Meeting {
     title: Option<String>,
     notes: String,
-    segments: Vec<(Source, i64, String)>,
+    segments: Vec<fixture::Segment>,
     #[serde(default)]
     questions: Vec<Question>,
 }
@@ -404,12 +404,14 @@ fn options() -> Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use earshot_lib::store::Source;
 
     fn line(text: &str, origin: Option<usize>) -> Line {
         Line {
             source: Source::Them,
             start_ms: 0,
             text: text.into(),
+            speaker: None,
             origin,
         }
     }
