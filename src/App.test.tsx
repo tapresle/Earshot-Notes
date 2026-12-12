@@ -785,6 +785,80 @@ describe("App", () => {
     ]);
   });
 
+  describe("speaker colors", () => {
+    const named = () => [
+      segment(1, 1, "them", 1_000, "Ship it Friday.", "Ava Stone"),
+      segment(2, 1, "them", 2_000, "Friday works.", "Ben Ito"),
+      segment(3, 1, "them", 3_000, "Sounds good.", null),
+      segment(4, 1, "me", 4_000, "Agreed.", null),
+      segment(5, 1, "them", 5_000, "Then it's set.", "Ava Stone"),
+    ];
+
+    async function openTranscript(title: string) {
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: new RegExp(title) }));
+      return { user, transcript: screen.getByRole("complementary", { name: "Transcript" }) };
+    }
+
+    function labels(transcript: HTMLElement) {
+      return within(transcript)
+        .getAllByRole("listitem")
+        .map((item) => {
+          const label = item.querySelector(".speaker")!;
+          const color = [...label.classList].find((name) => name.startsWith("speaker-color-")) ?? null;
+          return [label.textContent, color];
+        });
+    }
+
+    it("gives each named speaker a color with their name when color coding is on", async () => {
+      const backend = fakeBackend([seedMeeting(1, "Design sync")], named());
+      backend.state.colorSpeakers = true;
+      const { transcript } = await openTranscript("Design sync");
+      await within(transcript).findByText("Then it's set.");
+
+      expect(labels(transcript)).toEqual([
+        ["Ava Stone 0:01", "speaker-color-1"],
+        ["Ben Ito 0:02", "speaker-color-2"],
+        [`${speakerLabels.them} 0:03`, null],
+        [`${speakerLabels.me} 0:04`, null],
+        ["Ava Stone 0:05", "speaker-color-1"],
+      ]);
+    });
+
+    it("keeps the labels as before when color coding is off", async () => {
+      fakeBackend([seedMeeting(1, "Design sync")], named());
+      const { transcript } = await openTranscript("Design sync");
+      await within(transcript).findByText("Then it's set.");
+
+      expect(labels(transcript).map(([, color]) => color)).toEqual([null, null, null, null, null]);
+    });
+
+    it("keeps each color while lines arrive late and are removed during a recording", async () => {
+      const backend = fakeBackend([seedMeeting(1, "Open")]);
+      backend.state.colorSpeakers = true;
+      const { user, transcript } = await openTranscript("Open");
+      await user.click(await screen.findByRole("button", { name: "Start recording" }));
+      await within(transcript).findByText(/Listening/);
+
+      emit("transcript:segment", segment(10, 1, "them", 5_000, "First.", "Ava Stone"));
+      emit("transcript:segment", segment(11, 1, "them", 9_000, "Second.", "Ben Ito"));
+      await within(transcript).findByText("Second.");
+      emit("transcript:segment", segment(12, 1, "them", 1_000, "Late.", "Cara Diaz"));
+      await within(transcript).findByText("Late.");
+      emit("transcript:removed", { meetingId: 1, ids: [10] });
+      await waitFor(() => expect(within(transcript).queryByText("First.")).not.toBeInTheDocument());
+      emit("transcript:segment", segment(13, 1, "them", 12_000, "Fourth.", "Dan Wu"));
+      await within(transcript).findByText("Fourth.");
+
+      expect(labels(transcript)).toEqual([
+        ["Cara Diaz 0:01", "speaker-color-3"],
+        ["Ben Ito 0:09", "speaker-color-2"],
+        ["Dan Wu 0:12", "speaker-color-4"],
+      ]);
+    });
+  });
+
   it("adds live segments for the open meeting only", async () => {
     fakeBackend([seedMeeting(1, "Open"), seedMeeting(2, "Other")]);
     const user = userEvent.setup();
