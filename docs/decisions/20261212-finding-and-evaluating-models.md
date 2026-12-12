@@ -1,6 +1,6 @@
 # Find, evaluate, and add new local AI models
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context
