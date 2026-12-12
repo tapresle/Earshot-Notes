@@ -34,6 +34,27 @@ export interface Run {
   peak_footprint_bytes: number;
 }
 
+export interface ChatRun {
+  kind: "chat";
+  model: string;
+  fixture: string;
+  question: string;
+  pad_minutes: number;
+  context_size: number;
+  sources_total: number;
+  sources_sent: number;
+  first_text_seconds: number | null;
+  total_seconds: number;
+  answerable: boolean;
+  refused: boolean;
+  found: number;
+  expected: number;
+  forbidden: string[];
+  cited: number;
+  cited_right: number;
+  machine: Machine;
+}
+
 export function parseTimeFigure(timeOutput: string, label: string): number {
   const line = timeOutput.split("\n").find((l) => l.trim().endsWith(label));
   const value = line ? Number(line.trim().split(/\s+/)[0]) : NaN;
@@ -71,24 +92,47 @@ export function fitMemory(runs: Run[]): MemoryFit | null {
 const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 const seconds = (value: number | null) => (value === null ? "" : `${value.toFixed(1)} s`);
 
-export function renderReport(runs: Run[]): string {
-  const out: string[] = [];
-  const machines = new Map<string, Run[]>();
-  for (const run of runs) {
-    const key = `${run.machine.chip}, ${gb(run.machine.memoryBytes)}, macOS ${run.machine.macos}`;
-    machines.set(key, [...(machines.get(key) ?? []), run]);
+const machineName = (machine: Machine) => `${machine.chip}, ${gb(machine.memoryBytes)}, macOS ${machine.macos}`;
+
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
   }
-  for (const [machine, machineRuns] of machines) {
+  return groups;
+}
+
+const sum = <T>(items: T[], value: (item: T) => number) => items.reduce((total, item) => total + value(item), 0);
+
+export function renderChat(chats: ChatRun[]): string[] {
+  const out = [
+    "| Model | Facts found | Forbidden text | Right citations | Answers with a right citation | Refused when it can't answer | Refused when it could answer | First text (2 h) |",
+    "|---|---|---|---|---|---|---|---|",
+  ];
+  for (const [model, runs] of groupBy(chats, (chat) => chat.model)) {
+    const answerable = runs.filter((run) => run.answerable);
+    const unanswerable = runs.filter((run) => !run.answerable);
+    const longest = runs.filter((run) => run.pad_minutes === Math.max(...PAD_MINUTES));
+    const firstText = longest.length
+      ? seconds(sum(longest, (run) => run.first_text_seconds ?? run.total_seconds) / longest.length)
+      : "";
+    out.push(
+      `| ${model} | ${sum(answerable, (run) => run.found)} of ${sum(answerable, (run) => run.expected)} | ${sum(runs, (run) => run.forbidden.length)} | ${sum(runs, (run) => run.cited_right)} of ${sum(runs, (run) => run.cited)} | ${answerable.filter((run) => run.cited_right > 0).length} of ${answerable.length} | ${unanswerable.filter((run) => run.refused).length} of ${unanswerable.length} | ${answerable.filter((run) => run.refused).length} of ${answerable.length} | ${firstText} |`,
+    );
+  }
+  return out;
+}
+
+export function renderReport(runs: Run[], chats: ChatRun[] = []): string {
+  const out: string[] = [];
+  const chatsByMachine = groupBy(chats, (chat) => machineName(chat.machine));
+  for (const [machine, machineRuns] of groupBy(runs, (run) => machineName(run.machine))) {
     out.push(`## ${machine}`, "");
     out.push(
       "| Model | Context limit | Peak memory (short / 1 h / 2 h) | Per 1K tokens of context | Peak at the limit (estimated) | Within 10 GB | Writing speed | First text (2 h) | Specifics kept |",
       "|---|---|---|---|---|---|---|---|---|",
     );
-    const models = new Map<string, Run[]>();
-    for (const run of machineRuns) {
-      models.set(run.model, [...(models.get(run.model) ?? []), run]);
-    }
-    for (const [model, modelRuns] of models) {
+    for (const [model, modelRuns] of groupBy(machineRuns, (run) => run.model)) {
       const limit = modelRuns[0].context_size;
       const peaks = PAD_MINUTES.map((pad) => {
         const atPad = modelRuns.filter((run) => run.pad_minutes === pad);
@@ -110,6 +154,10 @@ export function renderReport(runs: Run[]): string {
       );
     }
     out.push("");
+    const machineChats = chatsByMachine.get(machine);
+    if (machineChats) {
+      out.push("### Chat", "", ...renderChat(machineChats), "");
+    }
   }
   return out.join("\n");
 }
@@ -130,11 +178,20 @@ function machine(): Machine {
   };
 }
 
-function readRuns(path: string): Run[] {
-  return readFileSync(path, "utf8")
+export function readRuns(text: string): { runs: Run[]; chats: ChatRun[] } {
+  const lines = text
     .split("\n")
     .filter((line) => line.trim())
-    .map((line) => JSON.parse(line) as Run);
+    .map((line) => JSON.parse(line) as Run | ChatRun);
+  return {
+    runs: lines.filter((line): line is Run => !("kind" in line)),
+    chats: lines.filter((line): line is ChatRun => "kind" in line && line.kind === "chat"),
+  };
+}
+
+function report(path: string): string {
+  const { runs, chats } = readRuns(readFileSync(path, "utf8"));
+  return renderReport(runs, chats);
 }
 
 function main() {
@@ -145,13 +202,13 @@ function main() {
     const at = args.indexOf(name);
     return at === -1 ? undefined : args.splice(at, 2)[1];
   };
-  const report = option("--report");
-  if (report) {
-    process.stdout.write(renderReport(readRuns(report)));
+  const reportPath = option("--report");
+  if (reportPath) {
+    process.stdout.write(report(reportPath));
     return;
   }
   const today = new Date().toISOString().slice(0, 10).replaceAll("-", "");
-  const out = option("--out") ?? join(root, `docs/benchmarks/${today}-summary-models.jsonl`);
+  const out = option("--out") ?? join(root, `docs/benchmarks/${today}-models.jsonl`);
   const modelsDir = join(tauri, "tests/models");
   const models = args.length
     ? args
@@ -165,8 +222,18 @@ function main() {
     .sort()
     .map((name) => join(fixturesDir, name));
 
-  sh("cargo", ["build", "--release", "--example", "summary_eval", "--manifest-path", join(tauri, "Cargo.toml")]);
+  sh("cargo", [
+    "build",
+    "--release",
+    "--example",
+    "summary_eval",
+    "--example",
+    "chat_eval",
+    "--manifest-path",
+    join(tauri, "Cargo.toml"),
+  ]);
   const binary = join(tauri, "target/release/examples/summary_eval");
+  const chatBinary = join(tauri, "target/release/examples/chat_eval");
   const thisMachine = machine();
   for (const model of models) {
     for (const pad of PAD_MINUTES) {
@@ -190,10 +257,26 @@ function main() {
           peak_footprint_bytes: parseTimeFigure(result.stderr, "peak memory footprint"),
         };
         appendFileSync(out, `${JSON.stringify(run)}\n`);
+        const chat = spawnSync(
+          chatBinary,
+          ["--json", "--noisy", "--pad", String(pad), "--model", model, fixture],
+          { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+        );
+        if (chat.status !== 0) {
+          throw new Error(`chat_eval failed: ${chat.stderr}`);
+        }
+        for (const line of chat.stdout.trim().split("\n")) {
+          const answer: ChatRun = {
+            ...(JSON.parse(line) as Omit<ChatRun, "kind" | "machine">),
+            kind: "chat",
+            machine: thisMachine,
+          };
+          appendFileSync(out, `${JSON.stringify(answer)}\n`);
+        }
       }
     }
   }
-  process.stdout.write(renderReport(readRuns(out)));
+  process.stdout.write(report(out));
 }
 
 if (import.meta.main) {

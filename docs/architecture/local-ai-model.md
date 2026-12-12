@@ -187,4 +187,4 @@ flowchart TB
 | Chat templates | `src-tauri/src/llm/template.rs` |
 | Summary prompts, condensing, titles, "you" for "Me" | `src-tauri/src/summarize/` |
 | Chat retrieval, prompt, citations, saving | `src-tauri/src/chat/`, `src-tauri/src/store/chat.rs` |
-| Measuring summary quality | `src-tauri/examples/summary_eval.rs`, `scripts/benchmark/run.ts` |
+| Measuring summary and chat quality | `src-tauri/examples/summary_eval.rs`, `src-tauri/examples/chat_eval.rs`, `src-tauri/examples/eval/fixture.rs`, `scripts/benchmark/run.ts` |
