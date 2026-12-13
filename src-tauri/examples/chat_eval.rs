@@ -289,7 +289,7 @@ fn score(question: &Question, reply: &Answer, lines: &[Line]) -> Outcome {
         total_seconds: 0.0,
         output_tokens: 0,
         answerable: question.answerable,
-        refused: contains_any(text, REFUSAL),
+        refused: contains_any(&text.replace('’', "'"), REFUSAL),
         found: question.expect.len() - missing.len(),
         expected: question.expect.len(),
         missing,
@@ -486,6 +486,22 @@ mod tests {
 
         assert!(unanswerable.correct_refusal() && !unanswerable.wrong_refusal());
         assert!(answerable.wrong_refusal() && !answerable.correct_refusal());
+    }
+
+    #[test]
+    fn counts_a_refusal_with_a_curly_apostrophe() {
+        let refusal = Answer {
+            markdown: "The meeting doesn\u{2019}t seem to cover that.".into(),
+            sources: Vec::new(),
+        };
+
+        let outcome = score(
+            &question(r#"{"ask": "Budget?", "answerable": false}"#),
+            &refusal,
+            &[],
+        );
+
+        assert!(outcome.correct_refusal());
     }
 
     #[test]
