@@ -6,7 +6,10 @@ pub mod chat;
 pub mod chunker;
 pub mod commands;
 #[cfg(test)]
+mod contract;
+#[cfg(test)]
 mod deployment_target;
+mod events;
 pub mod export;
 pub mod llm;
 pub mod models;
@@ -122,84 +125,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::meetings::create_meeting,
-            commands::meetings::list_meetings,
-            commands::meetings::get_meeting,
-            commands::meetings::rename_meeting,
-            commands::meetings::update_notes,
-            commands::meetings::delete_meeting,
-            commands::recording::start_recording,
-            commands::recording::stop_recording,
-            commands::recording::active_recording,
-            commands::recordings::keep_audio,
-            commands::recordings::set_keep_audio,
-            commands::recordings::recordings_size,
-            commands::recordings::delete_all_recordings,
-            commands::recordings::show_recordings,
-            commands::recording::list_transcript,
-            commands::summaries::summarize_meeting,
-            commands::summaries::cancel_summary,
-            commands::summaries::active_summary,
-            commands::summaries::latest_summary,
-            commands::models::selected_model,
-            commands::models::import_model,
-            commands::chat::ask_meeting,
-            commands::chat::cancel_chat,
-            commands::chat::active_chat,
-            commands::chat::chat_messages,
-            commands::models::available_models,
-            commands::models::download_model,
-            commands::models::cancel_download,
-            commands::export::export_meeting,
-            commands::export::export_meetings,
-            commands::transcription::transcription_models,
-            commands::transcription::select_transcription_model,
-            commands::transcription::download_transcription_model,
-            commands::transcription::remove_transcription_model,
-            commands::settings::input_devices,
-            commands::settings::input_device,
-            commands::settings::set_input_device,
-            commands::settings::launch_at_login,
-            commands::settings::set_launch_at_login,
-            commands::settings::speech_sensitivity,
-            commands::settings::set_speech_sensitivity,
-            commands::settings::installed_models,
-            commands::settings::select_model,
-            commands::settings::remove_model,
-            commands::settings::keep_model_loaded,
-            commands::settings::set_keep_model_loaded,
-            commands::settings::record_new_meetings,
-            commands::settings::set_record_new_meetings,
-            commands::settings::record_calls,
-            commands::settings::set_record_calls,
-            commands::settings::stop_when_call_ends,
-            commands::settings::set_stop_when_call_ends,
-            commands::settings::call_start,
-            commands::settings::set_call_start,
-            commands::settings::notification_permission,
-            commands::speakers::speaker_naming,
-            commands::speakers::set_speaker_naming,
-            commands::speakers::call_window_details,
-            commands::settings::color_speakers,
-            commands::settings::set_color_speakers,
-            commands::settings::summarize_on_stop,
-            commands::settings::set_summarize_on_stop,
-            commands::settings::summary_instructions,
-            commands::settings::set_summary_instructions,
-            commands::models::open_model_page,
-            commands::setup::mic_permission,
-            commands::setup::request_mic_permission,
-            commands::setup::system_audio_permission,
-            commands::setup::request_system_audio_permission,
-            commands::setup::open_privacy_settings,
-            commands::setup::setup_complete,
-            commands::setup::set_setup_complete,
-            commands::updates::check_for_update,
-            commands::updates::open_release_page,
-            commands::vocabulary::vocabulary,
-            commands::vocabulary::set_vocabulary,
-        ])
+        .invoke_handler(invoke_handler())
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
@@ -220,6 +146,96 @@ pub fn run() {
             }
         });
 }
+
+macro_rules! registered_commands {
+    ($($module:ident::$command:ident),* $(,)?) => {
+        #[cfg(test)]
+        const COMMANDS: &[(&str, &str)] = &[$((stringify!($module), stringify!($command))),*];
+
+        fn invoke_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+            tauri::generate_handler![$(commands::$module::$command),*]
+        }
+    };
+}
+
+registered_commands![
+    meetings::create_meeting,
+    meetings::list_meetings,
+    meetings::get_meeting,
+    meetings::rename_meeting,
+    meetings::update_notes,
+    meetings::delete_meeting,
+    recording::start_recording,
+    recording::stop_recording,
+    recording::active_recording,
+    recordings::keep_audio,
+    recordings::set_keep_audio,
+    recordings::recordings_size,
+    recordings::delete_all_recordings,
+    recordings::show_recordings,
+    recording::list_transcript,
+    summaries::summarize_meeting,
+    summaries::cancel_summary,
+    summaries::active_summary,
+    summaries::latest_summary,
+    models::selected_model,
+    models::import_model,
+    chat::ask_meeting,
+    chat::cancel_chat,
+    chat::active_chat,
+    chat::chat_messages,
+    models::available_models,
+    models::download_model,
+    models::cancel_download,
+    export::export_meeting,
+    export::export_meetings,
+    transcription::transcription_models,
+    transcription::select_transcription_model,
+    transcription::download_transcription_model,
+    transcription::remove_transcription_model,
+    settings::input_devices,
+    settings::input_device,
+    settings::set_input_device,
+    settings::launch_at_login,
+    settings::set_launch_at_login,
+    settings::speech_sensitivity,
+    settings::set_speech_sensitivity,
+    settings::installed_models,
+    settings::select_model,
+    settings::remove_model,
+    settings::keep_model_loaded,
+    settings::set_keep_model_loaded,
+    settings::record_new_meetings,
+    settings::set_record_new_meetings,
+    settings::record_calls,
+    settings::set_record_calls,
+    settings::stop_when_call_ends,
+    settings::set_stop_when_call_ends,
+    settings::call_start,
+    settings::set_call_start,
+    settings::notification_permission,
+    speakers::speaker_naming,
+    speakers::set_speaker_naming,
+    speakers::call_window_details,
+    settings::color_speakers,
+    settings::set_color_speakers,
+    settings::summarize_on_stop,
+    settings::set_summarize_on_stop,
+    settings::summary_instructions,
+    settings::set_summary_instructions,
+    models::open_model_page,
+    setup::mic_permission,
+    setup::request_mic_permission,
+    setup::system_audio_permission,
+    setup::request_system_audio_permission,
+    setup::open_privacy_settings,
+    setup::setup_complete,
+    setup::set_setup_complete,
+    updates::check_for_update,
+    updates::open_release_page,
+    vocabulary::vocabulary,
+    vocabulary::set_vocabulary,
+];
 
 fn watch_calls_if_on(app: &tauri::AppHandle) {
     if let Err(error) = call_detection::sync(app) {
@@ -284,14 +300,14 @@ fn spawn_transcription(
             match saved {
                 Ok(saved) => {
                     for segment in saved.segment.iter().chain(&saved.updated) {
-                        if let Err(error) = handle.emit("transcript:segment", segment) {
+                        if let Err(error) = handle.emit(events::TRANSCRIPT_SEGMENT, segment) {
                             log::warn!("couldn't send a transcript segment to the UI: {error}");
                         }
                     }
                     if !saved.removed.is_empty() {
                         let removed =
                             serde_json::json!({ "meetingId": meeting_id, "ids": saved.removed });
-                        if let Err(error) = handle.emit("transcript:removed", removed) {
+                        if let Err(error) = handle.emit(events::TRANSCRIPT_REMOVED, removed) {
                             log::warn!("couldn't tell the UI about removed echoes: {error}");
                         }
                     }
@@ -308,7 +324,7 @@ fn spawn_transcription(
                 Ok(vocabulary) => preview.text = vocabulary.apply(&preview.text).into_owned(),
                 Err(error) => log::warn!("couldn't read the vocabulary for a preview: {error}"),
             }
-            if let Err(error) = preview_handle.emit("transcript:preview", preview) {
+            if let Err(error) = preview_handle.emit(events::TRANSCRIPT_PREVIEW, preview) {
                 log::warn!("couldn't send a transcript preview to the UI: {error}");
             }
         },
@@ -338,10 +354,10 @@ fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
             SummaryEvent::Progress { meeting_id, stage } => {
                 let mut payload = serde_json::to_value(stage).unwrap_or_default();
                 payload["meetingId"] = json!(meeting_id);
-                ("summary:progress", payload)
+                (events::SUMMARY_PROGRESS, payload)
             }
             SummaryEvent::Text { meeting_id, text } => (
-                "summary:text",
+                events::SUMMARY_TEXT,
                 json!({ "meetingId": meeting_id, "text": text }),
             ),
             SummaryEvent::Done {
@@ -349,7 +365,7 @@ fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
                 summary,
                 title,
             } => (
-                "summary:done",
+                events::SUMMARY_DONE,
                 json!({ "meetingId": meeting_id, "summary": summary, "title": title }),
             ),
             SummaryEvent::Failed {
@@ -357,7 +373,7 @@ fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
                 message,
                 cancelled,
             } => (
-                "summary:failed",
+                events::SUMMARY_FAILED,
                 json!({ "meetingId": meeting_id, "message": message, "cancelled": cancelled }),
             ),
         };
@@ -370,10 +386,10 @@ fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
             ChatEvent::Progress { meeting_id, stage } => {
                 let mut payload = serde_json::to_value(stage).unwrap_or_default();
                 payload["meetingId"] = json!(meeting_id);
-                ("chat:progress", payload)
+                (events::CHAT_PROGRESS, payload)
             }
             ChatEvent::Text { meeting_id, text } => (
-                "chat:text",
+                events::CHAT_TEXT,
                 json!({ "meetingId": meeting_id, "text": text }),
             ),
             ChatEvent::Done {
@@ -381,7 +397,7 @@ fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
                 question,
                 answer,
             } => (
-                "chat:done",
+                events::CHAT_DONE,
                 json!({ "meetingId": meeting_id, "question": question, "answer": answer }),
             ),
             ChatEvent::Failed {
@@ -389,7 +405,7 @@ fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
                 message,
                 cancelled,
             } => (
-                "chat:failed",
+                events::CHAT_FAILED,
                 json!({ "meetingId": meeting_id, "message": message, "cancelled": cancelled }),
             ),
         };

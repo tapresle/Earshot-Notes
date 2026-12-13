@@ -150,7 +150,7 @@ pub fn download_transcription_model(
         }),
         event_sink(
             &app,
-            "transcription",
+            crate::events::TRANSCRIPTION_DOWNLOAD,
             |_| json!({ "modelId": WHISPER_TURBO.id }),
         ),
     )?;

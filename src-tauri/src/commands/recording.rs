@@ -37,7 +37,7 @@ pub(crate) fn start(app: &AppHandle, meeting_id: i64) -> CommandResult<StartRepo
     let issues = app.clone();
     let on_issue: IssueSink = Arc::new(move |meeting_id, problem| {
         if let Err(error) = issues.emit(
-            "recording:issue",
+            crate::events::RECORDING_ISSUE,
             RecordingIssue {
                 meeting_id,
                 problem,
@@ -149,7 +149,10 @@ fn summarize_when_transcribed(app: &AppHandle, store: &Store, meeting_id: i64) {
 }
 
 fn announce(app: &AppHandle, meeting_id: Option<i64>, status: tray::Status) {
-    if let Err(error) = app.emit("recording:changed", RecordingChanged { meeting_id }) {
+    if let Err(error) = app.emit(
+        crate::events::RECORDING_CHANGED,
+        RecordingChanged { meeting_id },
+    ) {
         log::warn!("couldn't send the recording state to the UI: {error}");
     }
     tray::show_status(app, status);

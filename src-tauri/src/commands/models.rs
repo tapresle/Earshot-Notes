@@ -7,6 +7,7 @@ use tauri::{AppHandle, Emitter, Manager, State, Window};
 
 use super::pick::{Dialog, Picker};
 use super::{CommandError, CommandResult, ErrorKind, blocking, open_with_system};
+use crate::events::DownloadEvents;
 use crate::models::download::{HttpFetch, Phase, download, partial_path};
 use crate::models::manager::{DownloadEvent, Downloads, EventSink, StartError};
 use crate::models::{self, ImportError, KNOWN_MODELS, KnownModel, QWEN_3_5_4B};
@@ -136,14 +137,18 @@ pub fn download_model(
     downloads.start(
         model,
         Box::new(move |cancel, progress| download(model, &dir, &store, &fetch, cancel, progress)),
-        event_sink(&app, "model", |model| json!({ "model": model })),
+        event_sink(
+            &app,
+            crate::events::MODEL_DOWNLOAD,
+            |model| json!({ "model": model }),
+        ),
     )?;
     Ok(())
 }
 
 pub(super) fn event_sink<T: 'static>(
     app: &AppHandle,
-    prefix: &'static str,
+    events: DownloadEvents,
     done: fn(T) -> serde_json::Value,
 ) -> EventSink<T> {
     let handle = app.clone();
@@ -152,20 +157,19 @@ pub(super) fn event_sink<T: 'static>(
             DownloadEvent::Progress { model_id, phase } => {
                 let mut payload = serde_json::to_value(phase).unwrap_or_default();
                 payload["modelId"] = json!(model_id);
-                ("download-progress", payload)
+                (events.progress, payload)
             }
-            DownloadEvent::Done(result) => ("download-done", done(result)),
+            DownloadEvent::Done(result) => (events.done, done(result)),
             DownloadEvent::Failed {
                 model_id,
                 message,
                 cancelled,
             } => (
-                "download-failed",
+                events.failed,
                 json!({ "modelId": model_id, "message": message, "cancelled": cancelled }),
             ),
         };
-        let name = format!("{prefix}:{name}");
-        if let Err(error) = handle.emit(&name, payload) {
+        if let Err(error) = handle.emit(name, payload) {
             log::warn!("couldn't send {name} to the UI: {error}");
         }
     })
