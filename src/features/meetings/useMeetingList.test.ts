@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Meeting, MeetingPage } from "../../lib/api";
+import { nth } from "../../testing/nth";
 import { appendPage, useMeetingList } from "./useMeetingList";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -46,8 +47,8 @@ describe("useMeetingList", () => {
     rerender({ query: "ab" });
     await waitFor(() => expect(calls).toHaveLength(2));
 
-    await calls[1].answer({ meetings: [meeting(2)], next: null });
-    await calls[0].answer({ meetings: [meeting(1)], next: null });
+    await nth(calls, 1).answer({ meetings: [meeting(2)], next: null });
+    await nth(calls, 0).answer({ meetings: [meeting(1)], next: null });
 
     expect(result.current.list).toMatchObject({ kind: "ready", meetings: [meeting(2)] });
   });
@@ -56,14 +57,14 @@ describe("useMeetingList", () => {
     const calls = pendingPages();
     const { result, rerender } = renderHook(({ query }) => useMeetingList(query), { initialProps: { query: "" } });
     await waitFor(() => expect(calls).toHaveLength(1));
-    await calls[0].answer({ meetings: [meeting(1)], next: { createdAt: 999, id: 1 } });
+    await nth(calls, 0).answer({ meetings: [meeting(1)], next: { createdAt: 999, id: 1 } });
 
     rerender({ query: "budget" });
     await waitFor(() => expect(calls).toHaveLength(2));
     act(() => result.current.loadMore());
 
     expect(calls).toHaveLength(2);
-    await calls[1].answer({ meetings: [meeting(5)], next: null });
+    await nth(calls, 1).answer({ meetings: [meeting(5)], next: null });
     expect(result.current.list).toMatchObject({ kind: "ready", meetings: [meeting(5)], next: null });
   });
 
@@ -71,14 +72,14 @@ describe("useMeetingList", () => {
     const calls = pendingPages();
     const { result } = renderHook(() => useMeetingList("budget"));
     await waitFor(() => expect(calls).toHaveLength(1));
-    await calls[0].answer({ meetings: [meeting(1)], next: { createdAt: 999, id: 1 } });
+    await nth(calls, 0).answer({ meetings: [meeting(1)], next: { createdAt: 999, id: 1 } });
 
     act(() => result.current.loadMore());
     act(() => result.current.loadMore());
 
     expect(calls).toHaveLength(2);
-    expect(calls[1].args).toEqual({ query: "budget", after: { createdAt: 999, id: 1 }, limit: 50 });
-    await calls[1].answer({ meetings: [meeting(2)], next: null });
+    expect(nth(calls, 1).args).toEqual({ query: "budget", after: { createdAt: 999, id: 1 }, limit: 50 });
+    await nth(calls, 1).answer({ meetings: [meeting(2)], next: null });
     expect(result.current.list).toMatchObject({ kind: "ready", meetings: [meeting(1), meeting(2)], next: null });
   });
 });

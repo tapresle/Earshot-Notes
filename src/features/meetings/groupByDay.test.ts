@@ -25,13 +25,13 @@ describe("groupByDay", () => {
   it("labels older days in the current year without the year", () => {
     const groups = groupByDay([meeting(1, new Date(2026, 8, 28, 12))], now, "en-US");
 
-    expect(groups[0].label).toBe("Mon, Sep 28");
+    expect(groups[0]?.label).toBe("Mon, Sep 28");
   });
 
   it("includes the year for earlier years", () => {
     const groups = groupByDay([meeting(1, new Date(2025, 11, 31, 12))], now, "en-US");
 
-    expect(groups[0].label).toBe("Wed, Dec 31, 2025");
+    expect(groups[0]?.label).toBe("Wed, Dec 31, 2025");
   });
 
   it("returns no groups for no meetings", () => {

@@ -28,7 +28,7 @@ export function SpeakerNamesSection() {
   useEffect(() => {
     let current = true;
     const check = () => {
-      Promise.all(APPS.map((app) => api.speakerNaming(app)))
+      Promise.all([api.speakerNaming("zoom"), api.speakerNaming("slack")])
         .then(([zoom, slack]) => {
           if (current) setState({ zoom, slack });
         })
@@ -69,6 +69,7 @@ export function SpeakerNamesSection() {
   }
 
   const waiting = state ? APPS.filter((app) => state[app].enabled && !state[app].allowed) : [];
+  const [firstWaiting] = waiting;
 
   return (
     <section className="settings-section" aria-labelledby="speaker-names-heading">
@@ -89,14 +90,14 @@ export function SpeakerNamesSection() {
             {state[app].enabled && <WindowDetails app={app} />}
           </div>
         ))}
-      {waiting.length > 0 && (
+      {firstWaiting !== undefined && (
         <>
           <p className="field-warning">
             Earshot Notes isn't allowed to read {waiting.map((app) => CALLS[app].name).join(" or ")} yet, so lines keep
             Meeting Participants. Allow it in System Settings &gt; Privacy &amp; Security &gt; Accessibility.
           </p>
           <div className="settings-row settings-actions">
-            <button type="button" className="button" onClick={() => void choose(waiting[0], true)}>
+            <button type="button" className="button" onClick={() => void choose(firstWaiting, true)}>
               Allow
             </button>
             <button type="button" className="link-button" onClick={() => void openSettings()}>

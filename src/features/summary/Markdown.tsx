@@ -23,27 +23,28 @@ function parse(lines: string[]): Block[] {
   const blocks: Block[] = [];
   let i = 0;
   while (i < lines.length) {
-    const line = lines[i];
+    const line = lineAt(lines, i);
     if (!line.trim()) {
       i++;
       continue;
     }
     const heading = /^(#{1,6})\s+(.*)$/.exec(line.trim());
     if (heading) {
-      blocks.push({ kind: "heading", level: heading[1].length, text: heading[2] });
+      const [, hashes = "", text = ""] = heading;
+      blocks.push({ kind: "heading", level: hashes.length, text });
       i++;
       continue;
     }
     const marker = listMarker.exec(line);
     if (marker) {
-      const [list, next] = parseList(lines, i, marker[1].length);
+      const [list, next] = parseList(lines, i, marker);
       blocks.push(list);
       i = next;
       continue;
     }
     const paragraph: string[] = [];
-    while (i < lines.length && lines[i].trim() && !listMarker.test(lines[i]) && !/^#{1,6}\s/.test(lines[i].trim())) {
-      paragraph.push(lines[i].trim());
+    while (i < lines.length && isParagraphLine(lineAt(lines, i))) {
+      paragraph.push(lineAt(lines, i).trim());
       i++;
     }
     blocks.push({ kind: "paragraph", text: paragraph.join(" ") });
@@ -51,24 +52,37 @@ function parse(lines: string[]): Block[] {
   return blocks;
 }
 
-function parseList(lines: string[], start: number, indent: number): [Block, number] {
-  const ordered = /\d/.test(listMarker.exec(lines[start])![2]);
+function lineAt(lines: string[], i: number): string {
+  return lines[i] ?? "";
+}
+
+function isParagraphLine(line: string): boolean {
+  return line.trim() !== "" && !listMarker.test(line) && !/^#{1,6}\s/.test(line.trim());
+}
+
+function parseList(lines: string[], start: number, first: RegExpExecArray): [Block, number] {
+  const [, indent = "", bullet = ""] = first;
+  const ordered = /\d/.test(bullet);
   const items: ListItem[] = [];
   let i = start;
   while (i < lines.length) {
-    const marker = listMarker.exec(lines[i]);
-    if (!lines[i].trim()) {
+    const line = lineAt(lines, i);
+    const marker = listMarker.exec(line);
+    if (!line.trim()) {
       i++;
       continue;
     }
-    if (!marker || marker[1].length < indent) break;
-    if (marker[1].length > indent && items.length > 0) {
-      const [child, next] = parseList(lines, i, marker[1].length);
-      items[items.length - 1].children.push(child);
+    if (!marker) break;
+    const [, markerIndent = "", , text = ""] = marker;
+    if (markerIndent.length < indent.length) break;
+    const parent = items.at(-1);
+    if (markerIndent.length > indent.length && parent) {
+      const [child, next] = parseList(lines, i, marker);
+      parent.children.push(child);
       i = next;
       continue;
     }
-    items.push({ text: marker[3], children: [] });
+    items.push({ text, children: [] });
     i++;
   }
   return [{ kind: "list", ordered, items }, i];
@@ -131,8 +145,9 @@ function inline(text: string, citation?: RenderCitation): ReactNode {
   let i = 0;
   while (i < text.length) {
     const rest = text.slice(i);
-    if (rest[0] === "\\" && rest.length > 1 && ESCAPABLE.test(rest[1])) {
-      plain += rest[1];
+    const escaped = rest[1];
+    if (rest[0] === "\\" && escaped !== undefined && ESCAPABLE.test(escaped)) {
+      plain += escaped;
       i += 2;
       continue;
     }
@@ -157,9 +172,10 @@ function inline(text: string, citation?: RenderCitation): ReactNode {
     }
     const bold = /^\*\*((?:\\.|[^*\\])+)\*\*/.exec(rest);
     if (bold) {
+      const [whole, inner = ""] = bold;
       flush();
-      nodes.push(<strong key={nodes.length}>{inline(bold[1], citation)}</strong>);
-      i += bold[0].length;
+      nodes.push(<strong key={nodes.length}>{inline(inner, citation)}</strong>);
+      i += whole.length;
       continue;
     }
     plain += rest[0];
