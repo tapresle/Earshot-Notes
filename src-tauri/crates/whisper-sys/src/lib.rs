@@ -50,10 +50,18 @@ impl Library {
     pub fn open(path: &Path) -> Result<Self, String> {
         let path_c = CString::new(path.as_os_str().as_bytes())
             .map_err(|_| format!("{} contains a NUL byte", path.display()))?;
+        // SAFETY: `path_c` is a NUL-terminated string that outlives the call. dlopen
+        // copies the path and returns NULL on failure, which is checked below.
         let handle = unsafe { dlopen(path_c.as_ptr(), RTLD_NOW | RTLD_LOCAL) };
         if handle.is_null() {
             return Err(dl_error());
         }
+        // SAFETY: `handle` is a live handle from dlopen above, and it is never passed
+        // to dlclose, so the library and its function pointers stay valid for the
+        // life of the process. `symbol` returns only non-NULL pointers. Each pointer
+        // is cast to the signature that `earshot_whisper.h` declares for that name,
+        // and the test `loads_every_function_the_header_declares_with_its_signature`
+        // fails when a type here differs from the header.
         unsafe {
             Ok(Self {
                 load: std::mem::transmute::<*mut c_void, LoadFn>(symbol(handle, LOAD)?),
@@ -70,6 +78,8 @@ impl Library {
 }
 
 unsafe fn symbol(handle: *mut c_void, name: &CStr) -> Result<*mut c_void, String> {
+    // SAFETY: the caller passes a live handle from dlopen, and `name` is a
+    // NUL-terminated string that outlives the call.
     let ptr = unsafe { dlsym(handle, name.as_ptr()) };
     if ptr.is_null() {
         return Err(dl_error());
@@ -78,10 +88,14 @@ unsafe fn symbol(handle: *mut c_void, name: &CStr) -> Result<*mut c_void, String
 }
 
 fn dl_error() -> String {
+    // SAFETY: dlerror takes no arguments and returns NULL or a pointer to a
+    // thread-local message.
     let ptr = unsafe { dlerror() };
     if ptr.is_null() {
         return "unknown dynamic loader error".into();
     }
+    // SAFETY: `ptr` is not NULL, and dlerror returns a NUL-terminated string that
+    // stays valid until the next dl call on this thread. It is copied before that.
     unsafe { CStr::from_ptr(ptr) }
         .to_string_lossy()
         .into_owned()
