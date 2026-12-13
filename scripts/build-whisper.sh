@@ -25,15 +25,11 @@ if [[ -f "$OUT" && -f "$OUT.stamp" && "$(cat "$OUT.stamp")" == "$stamp" ]]; then
 fi
 
 if [[ "$(git -C "$SRC" rev-parse HEAD 2>/dev/null || true)" != "$WHISPER_COMMIT" ]]; then
-  echo "fetching whisper.cpp $WHISPER_TAG"
+  echo "fetching whisper.cpp $WHISPER_TAG at $WHISPER_COMMIT"
   rm -rf "$SRC"
-  git clone --quiet --depth 1 --branch "$WHISPER_TAG" "$WHISPER_REPO" "$SRC"
-  actual="$(git -C "$SRC" rev-parse HEAD)"
-  if [[ "$actual" != "$WHISPER_COMMIT" ]]; then
-    rm -rf "$SRC"
-    echo "whisper.cpp $WHISPER_TAG is commit $actual, expected $WHISPER_COMMIT" >&2
-    exit 1
-  fi
+  git init --quiet "$SRC"
+  git -C "$SRC" fetch --quiet --depth 1 "$WHISPER_REPO" "$WHISPER_COMMIT"
+  git -C "$SRC" checkout --quiet --detach FETCH_HEAD
 fi
 
 echo "building whisper.cpp $WHISPER_TAG"
