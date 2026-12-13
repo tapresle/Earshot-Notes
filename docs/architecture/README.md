@@ -40,7 +40,7 @@ flowchart LR
     app --> exportdir
     app -. "permission checks" .-> tcc
     app -. "download a model<br/>(you start it)" .-> hf
-    app -. "Check for updates<br/>(you press it; off until public)" .-> gh
+    app -. "Check for updates<br/>(you press it)" .-> gh
 ```
 
 ## Containers
@@ -114,6 +114,8 @@ Each long job has one thread that owns it. So the window never waits for audio, 
 | `transcription` | `TranscriptionWorker::spawn` | Whistle, and Whisper when chosen | `Store::insert_transcribed_segment`, `transcript:*` events |
 | `model-worker` | `ModelWorker::spawn` | the loaded llama.cpp model (`llm::resident::Resident`) | `summary:*` and `chat:*` events, `Store` |
 | `model-download`, plus a body reader | `models::manager::Downloads::start` | one download at a time, of either kind | `model:download-*` or `transcription:download-*` events |
+| `call-detection` | `call_detection::watch`, through `call_detection::sync`, while **Record calls automatically** is on or a recording can stop when its call ends | the list of apps that use the microphone, read every 2 seconds | `commands::recording`, to start and stop recordings; notifications through `macos_audio` |
+| `speaker-names` | `speakers::Poller::spawn`, through `watch_speakers` in `lib.rs`, at app start | the windows of Zoom and Slack, read once a second through Accessibility while a recording runs and a speaker setting is on | `SpeakerNames`, which the transcription callback reads to name **Them** lines |
 
 The threads that capture audio never wait. If the queue to the next step is full, they drop that piece of audio (`try_send`).
 

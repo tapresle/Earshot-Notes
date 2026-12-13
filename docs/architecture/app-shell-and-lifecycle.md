@@ -131,7 +131,7 @@ flowchart TB
     end
     subgraph rust["Rust core (ureq)"]
         dl["models::download<br/>only pinned registry URLs,<br/>started by you"]
-        upd["updates::check<br/>GitHub latest release,<br/>when you press the button;<br/>refused while updates::ENABLED is false"]
+        upd["updates::check<br/>GitHub latest release,<br/>when you press the button"]
     end
     open["Opened in your browser,<br/>not fetched by the app:<br/>a model's Hugging Face page,<br/>a release page built from the version"]
     page -. "blocked" .-> internet(["Internet"])
