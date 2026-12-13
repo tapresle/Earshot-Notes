@@ -432,6 +432,29 @@ mod worker {
     }
 
     #[test]
+    fn clears_the_pending_flag_before_it_sends_the_preview() {
+        let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
+        let (request, pending) = preview(speech_job(Source::Them, 3000));
+        let seen = pending.clone();
+        let (pending_tx, pending_at_event) = mpsc::channel();
+        let (worker, _) = TranscriptionWorker::spawn(
+            vec![PathBuf::from(MODEL)],
+            |_, _| {},
+            move |_: Preview| pending_tx.send(seen.load(Ordering::Acquire)).unwrap(),
+        )
+        .unwrap();
+
+        worker.send(request).unwrap();
+
+        assert_eq!(
+            pending_at_event.recv_timeout(Duration::from_secs(10)),
+            Ok(false),
+            "a listener that gets the preview can send the next one"
+        );
+        worker.shutdown(Duration::from_secs(10));
+    }
+
+    #[test]
     fn previews_an_open_segment_without_saving_it_then_clears_it() {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
         let (worker, events) = worker_with_events();

@@ -172,12 +172,13 @@ impl TranscriptionWorker {
                             return;
                         }
                         Next::Preview(job, pending) => {
-                            if let Some(preview) = engines.preview(job)
+                            let preview = engines.preview(job);
+                            pending.store(false, Ordering::Release);
+                            if let Some(preview) = preview
                                 && !queue.closes(preview.source)
                             {
                                 on_preview(preview);
                             }
-                            pending.store(false, Ordering::Release);
                             continue;
                         }
                         Next::Stopped => return,
