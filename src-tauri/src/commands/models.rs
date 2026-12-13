@@ -1,10 +1,11 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::json;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, Window};
 
+use super::pick::{Dialog, Picker};
 use super::{CommandError, CommandResult, ErrorKind, blocking, open_with_system};
 use crate::models::download::{HttpFetch, Phase, download, partial_path};
 use crate::models::manager::{DownloadEvent, Downloads, EventSink, StartError};
@@ -206,26 +207,78 @@ pub async fn selected_model(store: State<'_, Arc<Store>>) -> CommandResult<Optio
 #[tauri::command]
 pub async fn import_model(
     app: AppHandle,
+    window: Window,
     store: State<'_, Arc<Store>>,
-    path: String,
-) -> CommandResult<ModelRecord> {
+) -> CommandResult<Option<ModelRecord>> {
     let store = Arc::clone(&store);
     let models_dir = models_dir(&app)?;
-    blocking(move || {
-        Ok(models::import(
-            PathBuf::from(path).as_path(),
-            &models_dir,
-            &store,
-            KNOWN_MODELS,
-        )?)
-    })
-    .await
+    blocking(move || import_picked(&Dialog(window), &models_dir, &store)).await
+}
+
+fn import_picked(
+    picker: &impl Picker,
+    models_dir: &Path,
+    store: &Store,
+) -> CommandResult<Option<ModelRecord>> {
+    let Some(source) = picker.model_file()? else {
+        return Ok(None);
+    };
+    Ok(Some(models::import(
+        &source,
+        models_dir,
+        store,
+        KNOWN_MODELS,
+    )?))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::pick::fake::FakePicker;
     use crate::models::WHISPER_TURBO;
+
+    #[test]
+    fn imports_the_model_file_the_dialog_points_to() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let models_dir = tempfile::tempdir().unwrap();
+        let source = source_dir.path().join("tiny.gguf");
+        std::fs::write(&source, b"GGUFtiny model").unwrap();
+        let store = Store::open_in_memory().unwrap();
+        let picker = FakePicker::choosing(&source);
+
+        let model = import_picked(&picker, models_dir.path(), &store)
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(store.selected_model().unwrap(), Some(model.clone()));
+        assert!(std::path::Path::new(&model.file_path).starts_with(models_dir.path()));
+        assert_eq!(*picker.asked.borrow(), ["model file"]);
+    }
+
+    #[test]
+    fn imports_nothing_when_the_file_dialog_is_cancelled() {
+        let models_dir = tempfile::tempdir().unwrap();
+        let store = Store::open_in_memory().unwrap();
+
+        let model = import_picked(&FakePicker::cancelling(), models_dir.path(), &store).unwrap();
+
+        assert_eq!(model, None);
+        assert_eq!(store.selected_model().unwrap(), None);
+    }
+
+    #[test]
+    fn refuses_a_chosen_file_that_is_not_a_model() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let models_dir = tempfile::tempdir().unwrap();
+        let source = source_dir.path().join("notes.gguf");
+        std::fs::write(&source, b"plain text").unwrap();
+        let store = Store::open_in_memory().unwrap();
+
+        let error =
+            import_picked(&FakePicker::choosing(&source), models_dir.path(), &store).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Invalid);
+    }
 
     #[test]
     fn names_the_variant_in_a_repository_of_several_models() {

@@ -2,6 +2,7 @@ pub mod chat;
 pub mod export;
 pub mod meetings;
 pub mod models;
+pub mod pick;
 pub mod recording;
 pub mod recordings;
 pub mod settings;
