@@ -148,7 +148,7 @@ Logs stay on the Mac. They never hold the text of transcripts, notes, or summari
 flowchart LR
     subgraph sources["Inputs"]
         fetch["scripts/fetch-native.sh<br/>pinned libcactus.a, whistle.cact,<br/>test models"]
-        buildW["scripts/build-whisper.sh<br/>whisper.cpp at a pinned tag,<br/>own ggml, only earshot_whisper_*<br/>exported"]
+        buildW["scripts/build-whisper.sh<br/>whisper.cpp at a pinned commit,<br/>own ggml, only earshot_whisper_*<br/>exported"]
         cargo["cargo: Rust core,<br/>llama.cpp (Metal) via llama-cpp-2,<br/>macos-audio (Objective-C)"]
         vite["vite build: index.html only"]
         notices["scripts/generate-notices.sh"]
