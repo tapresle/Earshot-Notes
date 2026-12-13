@@ -3,11 +3,6 @@ name: Rust
 on:
   pull_request:
     branches: [main]
-    paths:
-      - "src-tauri/**"
-      - "scripts/fetch-native.sh"
-      - "scripts/build-whisper.sh"
-      - ".github/workflows/rust.yml"
   push:
     branches: [main]
     paths:
@@ -37,7 +32,26 @@ jobs:
         working-directory: src-tauri
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Check whether the pull request changes Rust files
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if grep -qE '^(src-tauri/|scripts/fetch-native\.sh$|scripts/build-whisper\.sh$|\.github/workflows/rust\.yml$)' <<< "$changed"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The pull request changes no Rust files, so the Rust checks are skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install the stable Rust toolchain
+        if: steps.changes.outputs.run == 'true'
         id: toolchain
         run: |
           rustup update stable --no-self-update
@@ -45,9 +59,11 @@ jobs:
           rustup component add clippy rustfmt
           echo "rustc=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       - name: Read the runner image version
+        if: steps.changes.outputs.run == 'true'
         id: image
         run: echo "version=${ImageVersion:?The runner does not set ImageVersion}" >> "$GITHUB_OUTPUT"
       - name: Cache native engines and models
+        if: steps.changes.outputs.run == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -57,8 +73,10 @@ jobs:
             src-tauri/tests/models
           key: native-${{ hashFiles('scripts/fetch-native.sh', 'scripts/build-whisper.sh', 'src-tauri/.cargo/config.toml', 'src-tauri/crates/whisper-sys/native/**') }}
       - name: Fetch native engines and models, and build whisper.cpp
+        if: steps.changes.outputs.run == 'true'
         run: ../scripts/fetch-native.sh
       - name: Cache cargo registry and build
+        if: steps.changes.outputs.run == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -70,7 +88,10 @@ jobs:
           restore-keys: |
             cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name }}-${{ steps.toolchain.outputs.rustc }}-
       - run: cargo fmt --check
+        if: steps.changes.outputs.run == 'true'
       - run: cargo clippy --workspace --all-targets -- -D warnings
+        if: steps.changes.outputs.run == 'true'
       - run: cargo test --workspace
+        if: steps.changes.outputs.run == 'true'
         env:
           EARSHOT_TEST_CPU: "1"
