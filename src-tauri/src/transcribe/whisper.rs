@@ -30,6 +30,12 @@ pub struct Whisper {
     model: NonNull<EarshotWhisper>,
 }
 
+// SAFETY: a whisper.cpp context has no thread affinity. `whisper.h` says its
+// interface is thread-safe as long as one context is not used by two threads at
+// the same time. `Whisper` owns its context, and every call through it
+// takes `&mut self` or runs in `drop`, so only one thread can use it at a time.
+// `Whisper` is not `Sync`, because `NonNull` is not. `Library` holds only
+// function pointers into a library that is never closed.
 unsafe impl Send for Whisper {}
 
 impl Whisper {
@@ -37,6 +43,8 @@ impl Whisper {
         let library = library()?;
         let path = CString::new(model.as_os_str().as_bytes())
             .map_err(|_| WhisperError::Load("the model path contains a NUL byte".into()))?;
+        // SAFETY: `path` is a NUL-terminated string that outlives the call, and the
+        // load function returns NULL on failure, which `NonNull::new` checks.
         let ptr = unsafe { (library.load)(path.as_ptr(), c_int::from(use_gpu)) };
         let model = NonNull::new(ptr).ok_or_else(|| WhisperError::Load(last_error(&library)))?;
         Ok(Self { library, model })
@@ -49,6 +57,10 @@ impl Whisper {
         let mut capacity = INITIAL_OUTPUT_CAPACITY;
         loop {
             let mut out = vec![0u8; capacity];
+            // SAFETY: `self.model` is a live context from `load` that only `drop`
+            // frees. `pcm` holds `pcm.len()` floats, at most `MAX_SAMPLES`, so the
+            // length fits in a `c_int`. `out` holds `capacity` bytes, at most
+            // `MAX_OUTPUT_CAPACITY`, and the C side writes at most that many.
             let len = unsafe {
                 (self.library.transcribe)(
                     self.model.as_ptr(),
@@ -75,6 +87,8 @@ impl Whisper {
 
 impl Drop for Whisper {
     fn drop(&mut self) {
+        // SAFETY: `self.model` is a live context from `load`, and `drop` runs once,
+        // so it is freed only once and never used after.
         unsafe { (self.library.free)(self.model.as_ptr()) };
     }
 }
@@ -119,10 +133,15 @@ fn library_candidates(exe: Option<&Path>) -> Vec<PathBuf> {
 }
 
 fn last_error(library: &Library) -> String {
+    // SAFETY: the function takes no arguments and returns NULL or a pointer to a
+    // thread-local buffer in the C side.
     let ptr = unsafe { (library.last_error)() };
     if ptr.is_null() {
         return "unknown engine error".into();
     }
+    // SAFETY: `ptr` is not NULL, and it points to the C side's thread-local
+    // buffer, which always ends with a NUL. The text is copied before another
+    // call on this thread can change it.
     unsafe { CStr::from_ptr(ptr) }
         .to_string_lossy()
         .into_owned()

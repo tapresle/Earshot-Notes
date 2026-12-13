@@ -41,6 +41,10 @@ pub struct SystemAudioTap {
     callback: *mut Callback,
 }
 
+// SAFETY: the raw pointers are used only in `drop`. `callback` points to a boxed
+// `Callback`, which is `Send`. `handle` is the native tap, and
+// gc_system_audio_stop has no thread affinity: it stops the Core Audio device and
+// waits on the tap's own serial queue, so any thread can call it.
 unsafe impl Send for SystemAudioTap {}
 
 impl SystemAudioTap {
@@ -54,7 +58,10 @@ impl SystemAudioTap {
 impl Drop for SystemAudioTap {
     fn drop(&mut self) {
         imp::stop(self.handle);
-        // SAFETY: the native side has stopped and drained its callback queue.
+        // SAFETY: `self.callback` came from `Box::into_raw` in `imp::start` and is
+        // freed only here. `imp::stop` has returned, and `audio_tap.h` promises that
+        // the callback does not run after gc_system_audio_stop returns: it waits for
+        // the tap's queue to drain with dispatch_sync.
         drop(unsafe { Box::from_raw(self.callback) });
     }
 }
@@ -66,6 +73,10 @@ pub struct OutputDeviceWatcher {
     callback: *mut ChangeCallback,
 }
 
+// SAFETY: the raw pointers are used only in `drop`. `callback` points to a boxed
+// `ChangeCallback`, which is `Send` and `Sync`. `handle` is the native watcher,
+// and gc_output_device_unwatch has no thread affinity: it removes the listener
+// and waits on the watcher's own serial queue, so any thread can call it.
 unsafe impl Send for OutputDeviceWatcher {}
 
 impl OutputDeviceWatcher {
@@ -77,7 +88,10 @@ impl OutputDeviceWatcher {
 impl Drop for OutputDeviceWatcher {
     fn drop(&mut self) {
         imp::unwatch(self.handle);
-        // SAFETY: the native side has stopped and drained its callback queue.
+        // SAFETY: `self.callback` came from `Box::into_raw` in `imp::watch` and is
+        // freed only here. `imp::unwatch` has returned, and `audio_tap.h` promises
+        // that the callback does not run after gc_output_device_unwatch returns: it
+        // waits for the watcher's queue to drain with dispatch_sync.
         drop(unsafe { Box::from_raw(self.callback) });
     }
 }
@@ -357,10 +371,13 @@ mod imp {
         if samples.is_null() || frames == 0 {
             return;
         }
-        // SAFETY: `context` is the `*mut Callback` passed to start, alive until stop
-        // returns, and the native side never calls this concurrently. `samples` holds
-        // `frames * channels` floats for the duration of the call.
+        // SAFETY: `context` is the `*mut Callback` that `start` passed to
+        // gc_system_audio_start, and `SystemAudioTap::drop` frees it only after the
+        // tap stops. The native side calls this only from the tap's serial queue, so
+        // this `&mut` is the only reference to the callback while it lives.
         let callback = unsafe { &mut *(context as *mut Callback) };
+        // SAFETY: `samples` is not NULL, checked above, and `audio_tap.h` says it
+        // holds `frames * channels` interleaved floats for the duration of the call.
         let samples =
             unsafe { std::slice::from_raw_parts(samples, frames as usize * channels as usize) };
         callback(samples, sample_rate.round() as u32);
@@ -375,6 +392,10 @@ mod imp {
             device_name: [0; 128],
         };
         let mut error = [0u8; 512];
+        // SAFETY: `trampoline` has the `gc_audio_callback` signature, and `callback`
+        // stays allocated until the tap stops (see `SystemAudioTap::drop`). `format`
+        // and `error` are live, writable buffers, and `error.len()` is the size of
+        // `error`.
         let handle = unsafe {
             gc_system_audio_start(
                 trampoline,
@@ -385,6 +406,8 @@ mod imp {
             )
         };
         if handle.is_null() {
+            // SAFETY: `callback` came from `Box::into_raw` above, and the start failed,
+            // so no tap exists to call it.
             drop(unsafe { Box::from_raw(callback) });
             return Err(text(&error));
         }
@@ -400,12 +423,16 @@ mod imp {
     }
 
     pub fn stop(handle: *mut c_void) {
+        // SAFETY: `handle` is the tap from gc_system_audio_start, and only
+        // `SystemAudioTap::drop` calls this, once.
         unsafe { gc_system_audio_stop(handle) };
     }
 
     unsafe extern "C" fn change_trampoline(context: *mut c_void) {
-        // SAFETY: `context` is the `*mut ChangeCallback` passed to watch, alive until
-        // unwatch returns, and the native side never calls this concurrently.
+        // SAFETY: `context` is the `*mut ChangeCallback` that `watch` passed to
+        // gc_output_device_watch, and `OutputDeviceWatcher::drop` frees it only
+        // after the watcher stops. The reference is shared, and the callback is
+        // `Sync`.
         let callback = unsafe { &*(context as *const ChangeCallback) };
         callback();
     }
@@ -413,6 +440,10 @@ mod imp {
     pub fn watch(callback: ChangeCallback) -> Result<OutputDeviceWatcher, String> {
         let callback = Box::into_raw(Box::new(callback));
         let mut error = [0u8; 512];
+        // SAFETY: `change_trampoline` has the `gc_device_change_callback` signature,
+        // and `callback` stays allocated until the watcher stops (see
+        // `OutputDeviceWatcher::drop`). `error` is a live, writable buffer of
+        // `error.len()` bytes.
         let handle = unsafe {
             gc_output_device_watch(
                 change_trampoline,
@@ -422,6 +453,8 @@ mod imp {
             )
         };
         if handle.is_null() {
+            // SAFETY: `callback` came from `Box::into_raw` above, and the watch failed,
+            // so no watcher exists to call it.
             drop(unsafe { Box::from_raw(callback) });
             return Err(text(&error));
         }
@@ -429,6 +462,8 @@ mod imp {
     }
 
     pub fn unwatch(handle: *mut c_void) {
+        // SAFETY: `handle` is the watcher from gc_output_device_watch, and only
+        // `OutputDeviceWatcher::drop` calls this, once.
         unsafe { gc_output_device_unwatch(handle) };
     }
 
@@ -446,6 +481,7 @@ mod imp {
 
     pub fn process_app_name(pid: i32) -> String {
         let mut name = [0u8; 128];
+        // SAFETY: `name` is a live, writable buffer of `name.len()` bytes.
         unsafe { gc_process_app_name(pid, name.as_mut_ptr().cast(), name.len()) };
         text(&name)
     }
@@ -458,6 +494,9 @@ mod imp {
         };
         let mut raw = vec![empty; MAX_MIC_USERS];
         let mut error = [0u8; 512];
+        // SAFETY: `raw` holds `raw.len()` entries and `error` holds `error.len()`
+        // bytes, both live and writable. The returned count is clamped to `raw` by
+        // `written`.
         let count = unsafe {
             gc_mic_users(
                 raw.as_mut_ptr(),
@@ -480,11 +519,14 @@ mod imp {
     }
 
     pub fn request_notifications() {
+        // SAFETY: the function takes no arguments and does not wait for an answer.
         unsafe { gc_notifications_request() }
     }
 
     pub fn notify(title: &std::ffi::CStr, body: &std::ffi::CStr) -> Result<(), NotifyError> {
         let mut error = [0u8; 512];
+        // SAFETY: `title` and `body` are NUL-terminated strings that outlive the call,
+        // and `error` is a live, writable buffer of `error.len()` bytes.
         let code = unsafe {
             gc_notification_post(
                 title.as_ptr(),
@@ -498,6 +540,8 @@ mod imp {
 
     pub fn notification_settings() -> Option<String> {
         let mut description = [0u8; 512];
+        // SAFETY: `description` is a live, writable buffer of `description.len()`
+        // bytes.
         let code = unsafe {
             gc_notifications_describe(description.as_mut_ptr().cast(), description.len())
         };
@@ -508,13 +552,17 @@ mod imp {
         if identifier.is_null() {
             return;
         }
-        // SAFETY: the native side passes a NUL-terminated string that lives for the call.
+        // SAFETY: `identifier` is not NULL, checked above. The native side passes the
+        // `UTF8String` of the notification's identifier, a NUL-terminated string that
+        // lives for the call, and the text is copied before the call returns.
         let id = unsafe { std::ffi::CStr::from_ptr(identifier) }.to_string_lossy();
         answered(&id, record == 1);
     }
 
     pub fn receive_answers() {
         static REGISTERED: std::sync::Once = std::sync::Once::new();
+        // SAFETY: `answer_trampoline` has the `gc_notification_answer_callback`
+        // signature, and it is a plain function that lives for the whole process.
         REGISTERED.call_once(|| unsafe { gc_notifications_on_answer(answer_trampoline) });
     }
 
@@ -524,6 +572,8 @@ mod imp {
         body: &std::ffi::CStr,
     ) -> Result<(), NotifyError> {
         let mut error = [0u8; 512];
+        // SAFETY: `id`, `title`, and `body` are NUL-terminated strings that outlive the
+        // call, and `error` is a live, writable buffer of `error.len()` bytes.
         let code = unsafe {
             gc_notification_ask(
                 id.as_ptr(),
@@ -537,22 +587,30 @@ mod imp {
     }
 
     pub fn remove_notification(id: &std::ffi::CStr) {
+        // SAFETY: `id` is a NUL-terminated string that outlives the call.
         unsafe { gc_notification_remove(id.as_ptr()) }
     }
 
     pub fn notification_status() -> i32 {
+        // SAFETY: the function takes no arguments and returns a status code.
         unsafe { gc_notifications_status() }
     }
 
     pub fn hide_dock_icon() {
+        // SAFETY: the function takes no arguments. Its rule to run on the main
+        // thread is an AppKit rule, not a memory rule, and `window.rs` meets it.
         unsafe { gc_hide_dock_icon() }
     }
 
     pub fn show_dock_icon() {
+        // SAFETY: the function takes no arguments. Its rule to run on the main
+        // thread is an AppKit rule, not a memory rule, and `window.rs` meets it.
         unsafe { gc_show_dock_icon() }
     }
 
     pub fn set_app_icon(image: &[u8]) -> Result<(), String> {
+        // SAFETY: `image` holds `image.len()` bytes for the call, and the native side
+        // copies them into an `NSData` before it returns.
         match unsafe { gc_set_app_icon(image.as_ptr(), image.len()) } {
             1 => Ok(()),
             _ => Err("the icon isn't a readable image".into()),
@@ -560,11 +618,13 @@ mod imp {
     }
 
     pub fn login_item() -> LoginItem {
+        // SAFETY: the function takes no arguments and returns a status code.
         LoginItem::from_code(unsafe { gc_login_item_status() })
     }
 
     pub fn set_login_item(enabled: bool) -> Result<(), String> {
         let mut error = [0u8; 512];
+        // SAFETY: `error` is a live, writable buffer of `error.len()` bytes.
         if unsafe { gc_login_item_set(enabled.into(), error.as_mut_ptr().cast(), error.len()) } == 1
         {
             return Ok(());
@@ -573,18 +633,22 @@ mod imp {
     }
 
     pub fn launched_as_login_item() -> bool {
+        // SAFETY: the function takes no arguments and returns a status code.
         unsafe { gc_launched_as_login_item() == 1 }
     }
 
     pub fn mic_permission() -> Permission {
+        // SAFETY: the function takes no arguments and returns a status code.
         Permission::from_code(unsafe { gc_mic_authorization_status() })
     }
 
     pub fn request_mic_access() -> bool {
+        // SAFETY: the function takes no arguments and returns a status code.
         unsafe { gc_mic_request_access() == 1 }
     }
 
     pub fn system_audio_permission() -> Option<Permission> {
+        // SAFETY: the function takes no arguments and returns a status code.
         match unsafe { gc_system_audio_authorization_status() } {
             -1 => None,
             code => Some(Permission::from_code(code)),
@@ -592,6 +656,7 @@ mod imp {
     }
 
     pub fn request_system_audio_access() -> Option<bool> {
+        // SAFETY: the function takes no arguments and returns a status code.
         match unsafe { gc_system_audio_request_access() } {
             -1 => None,
             granted => Some(granted == 1),

@@ -8,4 +8,7 @@ publish = false
 links = "cactus"
 build = "build.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
