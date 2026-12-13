@@ -43,6 +43,11 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub origin: Option<usize>,`
 - As in the app, a known model runs with the limit from the list of models. The tool finds the model by its file name, so it does not need to hash the model on every run.
   Code: `let limit = context.unwrap_or_else(|| {`
+- An entry such as an `expect` entry matches only a whole word, in any case (#286). Before, it matched any part of a word, so "train" matched "Constraints". Three rules keep real matches:
+  - A word can end in "s" or "es", so "hotspot" matches "hotspots".
+  - A number can end in "st", "nd", "rd", or "th", so "21" matches "21st".
+  - Digits joined by a comma or a point stay together, so "500" does not match "4,500".
+  Code: `fn contains_word(text: &str, word: &str) -> bool {`
 - This counts "Me" written as a word with a capital M. Notes have no reason to use it, because the notes must call the person who took them "you".
   Code: `fn me_as_name(notes: &str) -> usize`
 - This is a small random number generator that always starts from the same seed. So the noisy transcripts are the same on every run.
