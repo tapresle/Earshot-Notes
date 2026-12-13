@@ -69,7 +69,10 @@ function AppShell() {
     api
       .activeRecording()
       .then((id) => setRecordingMeetingId(id ?? null))
-      .catch(() => setRecordingMeetingId(null));
+      .catch((error) => {
+        console.error("couldn't read the active recording", error);
+        setRecordingMeetingId(null);
+      });
   }, []);
 
   const meetings = list.kind === "ready" ? list.meetings : [];
