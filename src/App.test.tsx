@@ -244,6 +244,24 @@ describe("App", () => {
     });
   });
 
+  it("logs a failed check for an active recording and shows no recording", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Design sync")]);
+    backend.state.recording = 1;
+    const failure = { kind: "internal", message: "the recorder is busy" };
+    vi.mocked(invoke).mockImplementation((command, args) =>
+      command === "active_recording" ? Promise.reject(failure) : backend.handle(command, args),
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = userEvent.setup();
+    render(<App />);
+
+    await waitFor(() => expect(logged).toHaveBeenCalledWith("couldn't read the active recording", failure));
+    await user.click(await within(sidebar()).findByRole("button", { name: /Design sync/ }));
+    expect(await screen.findByLabelText("Meeting title")).toHaveValue("Design sync");
+    expect(screen.queryByRole("button", { name: "Stop recording" })).not.toBeInTheDocument();
+    logged.mockRestore();
+  });
+
   describe("stopping from the menu bar", () => {
     function stopFromMenuBar(meetingId: number) {
       emit("recording:changed", { meetingId: null });
