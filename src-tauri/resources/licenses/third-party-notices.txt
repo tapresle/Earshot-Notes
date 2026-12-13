@@ -3805,7 +3805,7 @@ Used by:
   - fastrand 2.5.0 (https://github.com/smol-rs/fastrand)
   - flate2 1.1.10 (https://github.com/rust-lang/flate2-rs)
   - fnv 1.0.7 (https://github.com/servo/rust-fnv)
-  - form_urlencoded 1.2.2 (https://github.com/servo/rust-url)
+  - form_urlencoded 1.2.3 (https://github.com/servo/rust-url)
   - glob 0.3.4 (https://github.com/rust-lang/glob)
   - hashbrown 0.17.1 (https://github.com/rust-lang/hashbrown)
   - heck 0.5.0 (https://github.com/withoutboats/heck)
@@ -3843,7 +3843,7 @@ Used by:
   - string_cache 0.11.0 (https://github.com/servo/string-cache)
   - tendril 0.5.1 (https://github.com/servo/html5ever)
   - tray-icon 0.27.0 (https://github.com/tauri-apps/tray-icon)
-  - url 2.5.8 (https://github.com/servo/rust-url)
+  - url 2.5.9 (https://github.com/servo/rust-url)
   - uuid 1.27.0 (https://github.com/uuid-rs/uuid)
   - web_atoms 0.3.0 (https://github.com/servo/html5ever)
   - window-vibrancy 0.8.1 (https://github.com/tauri-apps/tauri-plugin-vibrancy)
@@ -5908,16 +5908,16 @@ Used by:
   - objc2-quartz-core 0.3.2 (https://github.com/madsmtm/objc2)
   - objc2-uniform-type-identifiers 0.3.2 (https://github.com/madsmtm/objc2)
   - objc2-web-kit 0.3.2 (https://github.com/madsmtm/objc2)
-  - pin-project-lite 0.2.17 (https://github.com/taiki-e/pin-project-lite)
+  - pin-project-lite 0.2.19 (https://github.com/taiki-e/pin-project-lite)
   - proc-macro2 1.0.107 (https://github.com/dtolnay/proc-macro2)
   - quote 1.0.47 (https://github.com/dtolnay/quote)
   - raw-window-handle 0.6.2 (https://github.com/rust-windowing/raw-window-handle)
   - rustc-hash 2.1.3 (https://github.com/rust-lang/rustc-hash)
   - semver 1.0.28 (https://github.com/dtolnay/semver)
   - serde-untagged 0.1.9 (https://github.com/dtolnay/serde-untagged)
-  - serde 1.0.229 (https://github.com/serde-rs/serde)
-  - serde_core 1.0.229 (https://github.com/serde-rs/serde)
-  - serde_derive 1.0.229 (https://github.com/serde-rs/serde)
+  - serde 1.0.230 (https://github.com/serde-rs/serde)
+  - serde_core 1.0.230 (https://github.com/serde-rs/serde)
+  - serde_derive 1.0.230 (https://github.com/serde-rs/serde)
   - serde_derive_internals 0.29.1 (https://github.com/serde-rs/serde)
   - serde_json 1.0.157 (https://github.com/serde-rs/json)
   - serde_repr 0.1.21 (https://github.com/dtolnay/serde-repr)
@@ -6182,7 +6182,7 @@ Used by:
 ISC License (ISC)
 
 Used by:
-  - rustls-webpki 0.103.15 (https://github.com/rustls/webpki)
+  - rustls-webpki 0.103.17 (https://github.com/rustls/webpki)
 
 Except as otherwise noted, this project is licensed under the following
 (ISC-style) terms:
