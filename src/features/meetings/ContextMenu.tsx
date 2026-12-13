@@ -59,9 +59,10 @@ export function ContextMenu({ label, items, x, y, onClose }: ContextMenuProps) {
       Home: 0,
       End: last,
     };
-    if (event.key in next) {
+    const target = next[event.key];
+    if (target !== undefined) {
       event.preventDefault();
-      buttons[next[event.key]]?.focus();
+      buttons[target]?.focus();
     } else if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
       onClose(true);

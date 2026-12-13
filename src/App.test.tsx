@@ -21,6 +21,7 @@ import {
   testModel,
 } from "./testing/fakeBackend";
 import { emit, fakeBackend, listenerCount, resetTauriMocks, sidebar } from "./testing/appSetup";
+import { nth } from "./testing/nth";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -61,7 +62,7 @@ describe("App", () => {
       const backend = fakeBackend(seed);
       const user = userEvent.setup();
       render(<App />);
-      await within(sidebar()).findByRole("button", { name: new RegExp(`^${seed[0].title},`) });
+      await within(sidebar()).findByRole("button", { name: new RegExp(`^${nth(seed, 0).title},`) });
       return { backend, user };
     }
 
@@ -136,7 +137,7 @@ describe("App", () => {
       expect(menuItems()).toEqual(["Export 2 meetings"]);
       await user.click(screen.getByRole("menuitem", { name: "Export 2 meetings" }));
       expect(await within(sidebar()).findByText(/Exported 2 meetings/)).toBeInTheDocument();
-      expect(backend.state.exports[0].ids).toEqual([1, 3]);
+      expect(backend.state.exports[0]?.ids).toEqual([1, 3]);
     });
 
     it("acts on one meeting when you right-click outside the selection", async () => {
@@ -934,7 +935,7 @@ describe("App", () => {
       "Meeting Participants 0:04We moved the invoices (still listening)",
     ]);
     expect(items[1]).toHaveClass("is-tentative");
-    expect(items[1].closest("[aria-live]")).toBeNull();
+    expect(nth(items, 1).closest("[aria-live]")).toBeNull();
     expect(within(transcript).queryByText(/Listening/)).not.toBeInTheDocument();
     expect(within(transcript).queryByText(/Not for this meeting/)).not.toBeInTheDocument();
 
@@ -1933,7 +1934,7 @@ describe("App", () => {
       expect(within(sidebar()).getByRole("button", { name: /^Two, [^,]*$/ })).toBeInTheDocument();
       await user.click(within(sidebar()).getByRole("button", { name: "Export selected" }));
       expect(await within(sidebar()).findByText(/Exported 2 meetings/)).toBeInTheDocument();
-      expect(backend.state.exports[0].ids).toEqual([1, 3]);
+      expect(backend.state.exports[0]?.ids).toEqual([1, 3]);
       expect(screen.getByLabelText("Meeting title")).toHaveValue("One");
     });
 

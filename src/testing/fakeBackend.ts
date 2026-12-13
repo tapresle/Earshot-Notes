@@ -141,10 +141,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
         .sort((a, b) => b.createdAt - a.createdAt || b.id - a.id)
         .filter((m) => !cursor || m.createdAt < cursor.createdAt || (m.createdAt === cursor.createdAt && m.id < cursor.id));
       const page = newestFirst.slice(0, limit as number);
-      const last = page[page.length - 1];
+      const last = page.at(-1);
       return {
         meetings: page.map(({ id, title, createdAt, startedAt, endedAt }) => ({ id, title, createdAt, startedAt, endedAt })),
-        next: newestFirst.length > page.length ? { createdAt: last.createdAt, id: last.id } : null,
+        next: last && newestFirst.length > page.length ? { createdAt: last.createdAt, id: last.id } : null,
       };
     },
     create_meeting: () => {

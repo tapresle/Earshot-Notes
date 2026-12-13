@@ -30,13 +30,15 @@ function dayLabel(dayStart: number, now: number, locale?: string): string {
 export function groupByDay(meetings: Meeting[], now: number, locale?: string): DayGroup[] {
   const groups: DayGroup[] = [];
   let currentDay: number | null = null;
+  let current: DayGroup | undefined;
   for (const meeting of meetings) {
     const day = startOfDay(meeting.createdAt);
-    if (day !== currentDay) {
-      groups.push({ label: dayLabel(day, now, locale), meetings: [] });
+    if (current === undefined || day !== currentDay) {
+      current = { label: dayLabel(day, now, locale), meetings: [] };
+      groups.push(current);
       currentDay = day;
     }
-    groups[groups.length - 1].meetings.push(meeting);
+    current.meetings.push(meeting);
   }
   return groups;
 }
