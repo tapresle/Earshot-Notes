@@ -18,7 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      TITLE: Upstream updates available
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,15 +26,19 @@ jobs:
           node-version: 26
       - run: node scripts/upstream/check.ts > "$RUNNER_TEMP/report.md"
       - name: Update the tracking issue
-        run: |
-          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
-            --jq '.[] | select(.title == env.TITLE) | .number' | head -n 1)
-          if [[ -s "$RUNNER_TEMP/report.md" ]]; then
-            if [[ -n "$number" ]]; then
-              gh issue edit "$number" --body-file "$RUNNER_TEMP/report.md"
-            else
-              gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/report.md"
-            fi
-          elif [[ -n "$number" ]]; then
-            gh issue close "$number" --comment "Everything Earshot pins is current."
-          fi
+        run: scripts/upstream/update-issue.sh "Upstream updates available" "$RUNNER_TEMP/report.md" "Everything Earshot pins is current."
+
+  models:
+    name: Check for new model candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: node scripts/upstream/models.ts > "$RUNNER_TEMP/models.md"
+      - name: Update the tracking issue
+        run: scripts/upstream/update-issue.sh "New model candidates" "$RUNNER_TEMP/models.md" "No new model candidates."

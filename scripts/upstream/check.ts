@@ -36,9 +36,19 @@ export interface Reviewed {
   files: { repo: string; path: string; sha256: string; reason: string; date: string }[];
   crates: { name: string; version: string; reason: string; date: string }[];
   releases: { repo: string; tag: string; reason: string; date: string }[];
+  models: ReviewedModel[];
 }
 
-export const NOTHING_REVIEWED: Reviewed = { files: [], crates: [], releases: [] };
+export const MODEL_OUTCOMES = ["benchmarked", "rejected", "waiting for the runtime"] as const;
+
+export interface ReviewedModel {
+  repo: string;
+  outcome: (typeof MODEL_OUTCOMES)[number];
+  reason: string;
+  date: string;
+}
+
+export const NOTHING_REVIEWED: Reviewed = { files: [], crates: [], releases: [], models: [] };
 
 export type FetchJson = (url: string, body?: unknown) => Promise<unknown>;
 
@@ -291,10 +301,12 @@ function short(revision: string): string {
   return revision.slice(0, 7);
 }
 
-const fetchJson: FetchJson = async (url, body) => {
+export const USER_AGENT = "Earshot upstream check (github.com/tapresle/Earshot-Notes)";
+
+export const fetchJson: FetchJson = async (url, body) => {
   const response = await fetch(url, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "User-Agent": "Earshot upstream check (github.com/tapresle/Earshot-Notes)", "Content-Type": "application/json" },
+    headers: { "User-Agent": USER_AGENT, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`${url} returned ${response.status}`);

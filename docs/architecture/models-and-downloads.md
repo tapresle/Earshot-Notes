@@ -127,3 +127,4 @@ The next recording reads `transcription_model` when it starts. A recording that 
 | Whistle and Whisper selection | `src-tauri/src/models/transcription.rs`, `src-tauri/src/commands/transcription.rs` |
 | Download panel and model lists | `src/features/models/`, `src/features/settings/` |
 | Checking for newer pins upstream | `scripts/upstream/check.ts` |
+| Finding new candidate models | `scripts/upstream/models.ts`, `scripts/upstream/gguf.ts` |

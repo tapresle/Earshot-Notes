@@ -53,10 +53,12 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `.github/workflows/upstream.yml`
 
-- The workflow can read the repository. It can write only the issue that tracks updates.
+- The workflow can read the repository. It can write only issues: the one that tracks updates and the one that lists new model candidates.
   Code: `permissions:`
 - The check uses only the standard library of Node. So it does not need `npm ci`.
   Code: `- run: node scripts/upstream/check.ts > "$RUNNER_TEMP/report.md"`
+- The model check runs in its own job. So a failure in the pin check does not stop it, and the reverse.
+  Code: `models:`
 
 ### `.oxlintrc.json`
 
@@ -190,7 +192,54 @@ These notes were once comments in the code. The code has no comments now (see [B
 - This checks every pin, one request at a time. There are only a few pins.
   Code: `export async function checkAll(`
 - crates.io and GitHub refuse a request that has no user agent.
-  Code: `headers: { "User-Agent": "Earshot upstream check (github.com/tapresle/Earshot-Notes)", ...`
+  Code: `export const USER_AGENT =`
+
+### `scripts/upstream/gguf.ts`
+
+- This reads the layer and head counts from the start of a GGUF file. The model check needs them to estimate the key-value cache, and it downloads only the first part of the file. The tokenizer keys come after these counts and hold the whole vocabulary. So the reader stops at the first `tokenizer.` key.
+  Code: `if (key.startsWith("tokenizer.")) break;`
+- The estimate is for full attention in every layer, with a 16-bit cache. Some models use less: Qwen3.5 has linear attention in most layers, and Gemma 4 has a sliding window. So the estimate is an upper limit. Part 2 of `docs/decisions/20261212-finding-and-evaluating-models.md` says the benchmark decides for a model near the budget.
+  Code: `export function kvCacheBytes(`
+
+### `scripts/upstream/models.test.ts`
+
+- In a test: the listings and the header values are from the Hugging Face API and the GGUF header of `unsloth/Qwen3.5-4B-GGUF`, read on 2026-12-12. The model names that are not real models are invented. Only the fields that the check reads are kept.
+  Code: `const QWEN35_HEADER:`
+
+### `scripts/upstream/models.ts`
+
+- This script finds new models for notes and chat, as part 1 and part 2 of `docs/decisions/20261212-finding-and-evaluating-models.md` say. It prints a Markdown report for the issue "New model candidates". When nothing new passes the filters, it prints nothing, and the workflow closes the issue. Run it like this:
+
+  ```bash
+  node scripts/upstream/models.ts
+  ```
+
+  Code: the whole file
+- The check looks only at GGUF repositories. The app can run only a GGUF file, and a model with no GGUF yet can't be benchmarked.
+  Code: `&filter=gguf`
+- The check looks at repositories created since `MODELS_SINCE`, not only in the last week. So a candidate stays in the issue until someone adds it to the `models` list in `reviewed.json`. If a source gets more new repositories than one page holds, the check fails. Then raise `LIST_LIMIT`, or move `MODELS_SINCE` after you review the older candidates.
+  Code: `export const MODELS_SINCE =`
+- The size limits are a little wider than 2B to 10B, because the record says "about". Gemma 4 E4B counts 7.5B parameters, with its per-layer embeddings.
+  Code: `export const MIN_PARAMETERS =`
+- A repository passes the original weights filter only when it is a quantization of a model from a listed vendor. A fine-tune, a merge, or an adapter is not the model that the vendor measured. A vendor's own GGUF repository often has no `base_model` tag. Then the base model is its name without `-GGUF`.
+  Code: `export function checkOriginalWeights(`
+- A model in `KNOWN_MODELS` doesn't come back from another publisher. For example, `ggml-org/Qwen3.5-4B-GGUF` has the same weights and quantization as the listed Qwen3.5 4B. A QAT file has its own base model, so it still comes back.
+  Code: `const listedBases = new Set<string>();`
+- An estimate up to 20% over the budget passes, with a note. The estimate is an upper limit, so only the benchmark can say that such a model doesn't fit.
+  Code: `export const NEAR_BUDGET_BYTES =`
+- The chat template filter only checks that the model has a template. Rendering it needs minijinja, which is Rust, so the benchmark renders it.
+  Code: `export function checkChatTemplate(`
+- The supported architectures come from `llama-arch.cpp` at the llama.cpp commit that the locked `llama-cpp-2` bundles. So the list moves with the pin, and nobody has to update it.
+  Code: `export async function readRuntime(`
+- GitHub refuses an issue body longer than 65,536 characters. The rejected list grows each week, so the report shows only the newest ones.
+  Code: `export const REJECTED_SHOWN =`
+- The range request must get a partial answer. A full answer would download a file of several GB.
+  Code: `if (response.status !== 206) {`
+
+### `scripts/upstream/update-issue.sh`
+
+- Both jobs in the upstream workflow keep one issue current in the same way. The script edits the open issue with that title, or makes one. When the report is empty, it closes the issue.
+  Code: the whole file
 
 ### `site/styles.css`
 

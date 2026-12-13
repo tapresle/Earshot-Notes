@@ -342,6 +342,7 @@ describe("reviewed versions", () => {
     files: [{ repo: NEEDLE.repo, path: NEEDLE.path, sha256, reason: "no gain on the fixtures", date: "2026-10-08" }],
     crates: [{ name: "llama-cpp-2", version, reason: "waiting for a model that needs it", date: "2026-10-08" }],
     releases: [],
+    models: [],
   });
 
   it("doesn't report a file version that was reviewed and declined", async () => {
