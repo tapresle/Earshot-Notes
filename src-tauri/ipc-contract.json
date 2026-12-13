@@ -1,0 +1,189 @@
+{
+  "commands": {
+    "active_chat": [],
+    "active_recording": [],
+    "active_summary": [],
+    "ask_meeting": [
+      "meetingId",
+      "question"
+    ],
+    "available_models": [],
+    "call_start": [],
+    "call_window_details": [
+      "app"
+    ],
+    "cancel_chat": [],
+    "cancel_download": [],
+    "cancel_summary": [],
+    "chat_messages": [
+      "meetingId"
+    ],
+    "check_for_update": [],
+    "color_speakers": [],
+    "create_meeting": [
+      "title"
+    ],
+    "delete_all_recordings": [],
+    "delete_meeting": [
+      "id"
+    ],
+    "download_model": [
+      "modelId"
+    ],
+    "download_transcription_model": [
+      "modelId"
+    ],
+    "export_meeting": [
+      "meetingId"
+    ],
+    "export_meetings": [
+      "meetingIds"
+    ],
+    "get_meeting": [
+      "id"
+    ],
+    "import_model": [],
+    "input_device": [],
+    "input_devices": [],
+    "installed_models": [],
+    "keep_audio": [],
+    "keep_model_loaded": [],
+    "latest_summary": [
+      "meetingId"
+    ],
+    "launch_at_login": [],
+    "list_meetings": [
+      "query",
+      "after",
+      "limit"
+    ],
+    "list_transcript": [
+      "meetingId"
+    ],
+    "mic_permission": [],
+    "notification_permission": [],
+    "open_model_page": [
+      "modelId"
+    ],
+    "open_privacy_settings": [
+      "pane"
+    ],
+    "open_release_page": [
+      "version"
+    ],
+    "record_calls": [],
+    "record_new_meetings": [],
+    "recordings_size": [],
+    "remove_model": [
+      "modelId"
+    ],
+    "remove_transcription_model": [
+      "modelId"
+    ],
+    "rename_meeting": [
+      "id",
+      "title"
+    ],
+    "request_mic_permission": [],
+    "request_system_audio_permission": [],
+    "select_model": [
+      "modelId"
+    ],
+    "select_transcription_model": [
+      "modelId"
+    ],
+    "selected_model": [],
+    "set_call_start": [
+      "start"
+    ],
+    "set_color_speakers": [
+      "enabled"
+    ],
+    "set_input_device": [
+      "deviceId"
+    ],
+    "set_keep_audio": [
+      "enabled"
+    ],
+    "set_keep_model_loaded": [
+      "keep"
+    ],
+    "set_launch_at_login": [
+      "enabled"
+    ],
+    "set_record_calls": [
+      "enabled"
+    ],
+    "set_record_new_meetings": [
+      "enabled"
+    ],
+    "set_setup_complete": [
+      "complete"
+    ],
+    "set_speaker_naming": [
+      "app",
+      "enabled"
+    ],
+    "set_speech_sensitivity": [
+      "source",
+      "level"
+    ],
+    "set_stop_when_call_ends": [
+      "enabled"
+    ],
+    "set_summarize_on_stop": [
+      "enabled"
+    ],
+    "set_summary_instructions": [
+      "text"
+    ],
+    "set_vocabulary": [
+      "terms"
+    ],
+    "setup_complete": [],
+    "show_recordings": [],
+    "speaker_naming": [
+      "app"
+    ],
+    "speech_sensitivity": [],
+    "start_recording": [
+      "meetingId"
+    ],
+    "stop_recording": [],
+    "stop_when_call_ends": [],
+    "summarize_meeting": [
+      "meetingId"
+    ],
+    "summarize_on_stop": [],
+    "summary_instructions": [],
+    "system_audio_permission": [],
+    "transcription_models": [],
+    "update_notes": [
+      "id",
+      "bodyMarkdown"
+    ],
+    "vocabulary": []
+  },
+  "events": [
+    "chat:done",
+    "chat:failed",
+    "chat:progress",
+    "chat:text",
+    "meeting:open",
+    "model:download-done",
+    "model:download-failed",
+    "model:download-progress",
+    "recording:changed",
+    "recording:issue",
+    "summary:done",
+    "summary:failed",
+    "summary:progress",
+    "summary:text",
+    "transcript:preview",
+    "transcript:removed",
+    "transcript:segment",
+    "transcription:download-done",
+    "transcription:download-failed",
+    "transcription:download-progress"
+  ]
+}

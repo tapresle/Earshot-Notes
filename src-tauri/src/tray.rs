@@ -209,7 +209,7 @@ fn open_stopped_meeting(app: &AppHandle, stopped: Option<i64>) {
         return;
     };
     window::show(app);
-    if let Err(error) = app.emit("meeting:open", MeetingOpen { meeting_id }) {
+    if let Err(error) = app.emit(crate::events::MEETING_OPEN, MeetingOpen { meeting_id }) {
         log::warn!("couldn't tell the UI to open meeting {meeting_id}: {error}");
     }
 }
