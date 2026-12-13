@@ -156,7 +156,7 @@ flowchart TB
     history["recent_turns: the latest questions<br/>and answers that fit an eighth<br/>of the context, without citations"]
     label["Label every source:<br/>transcript lines S1, S2, ...<br/>notes passages N1, N2, ...<br/>(chat::passages: paragraphs,<br/>list items, headings)"]
     fitsAll{"Whole meeting fits?"}
-    retrieve["chat::retrieve::select<br/>score segments and passages against<br/>the question in memory (stop words,<br/>simple stemming, rarer words weigh more),<br/>keep the best within the budget,<br/>add the segment on either side"]
+    retrieve["chat::retrieve::select<br/>score segments and passages against<br/>the question in memory (stop words,<br/>simple stemming, rarer words weigh more,<br/>a notes passage also matches the word notes),<br/>keep the best within the budget,<br/>add the segment on either side"]
     empty{"Anything selected?"}
     notCovered["NOT_COVERED, without<br/>calling the model"]
     prompt["chat::prompt::messages<br/>sources are data, cite labels<br/>in brackets, such as [S2, N1]"]
