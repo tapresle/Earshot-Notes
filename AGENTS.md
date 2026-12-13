@@ -49,7 +49,7 @@ Run all commands from the repository root unless noted.
 
 Before you hand off work, run the lint, typecheck, test, format, and screenshot check commands. All of them must pass.
 
-**A new git worktree:** git ignores the native engine, the Whistle model, whisper.cpp, and the test models, so a new worktree doesn't have them, and the Rust build and tests fail. Copy them from the main checkout. `cp -c` makes APFS clones, which use no extra disk space. Run these from the root of the new worktree, with `MAIN` set to the path of the main checkout:
+**A new git worktree:** git ignores the native engine, the Whistle model, whisper.cpp, and the test models, so a new worktree doesn't have them, and the Rust build and tests fail. Copy them from the main checkout. `cp -c` makes APFS clones, which use no extra disk space when both checkouts are on the same volume. Run these from the root of the new worktree, with `MAIN` set to the path of the main checkout:
 
 ```sh
 mkdir -p src-tauri/resources/models src-tauri/tests/models
@@ -59,7 +59,7 @@ cp -c "$MAIN"/src-tauri/resources/models/*.cact src-tauri/resources/models/
 cp -c "$MAIN"/src-tauri/tests/models/* src-tauri/tests/models/
 ```
 
-Without a main checkout, run `./scripts/fetch-native.sh` instead. It downloads the same files again and builds whisper.cpp, which takes longer.
+Without a main checkout, run `./scripts/fetch-native.sh` instead. It downloads the same files again and builds whisper.cpp from source.
 
 **Screenshots after every UI change:** whenever a change can alter what the app draws, run `npm run screenshots` and commit the updated images in the same change. That includes components, CSS, UI text, the preview scenes in `src/preview/`, and updates to Playwright, which bring a new Chromium, even in a Dependabot pull request. Render them on macOS 27, the version CI checks them on (see **Continuous integration**), so text edges match exactly. Run `npm run screenshots:check` before you start, as part of your baseline, so a mismatch already on `main` isn't mistaken for yours.
 
