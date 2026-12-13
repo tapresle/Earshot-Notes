@@ -2,6 +2,8 @@
 
 Earshot Notes is a macOS app that lives in the menu bar. It records both sides of a meeting: your voice and the voices of the other people. It turns both into text on your Mac. Then a local AI model can summarize the meeting and answer your questions about it. Nothing leaves your Mac, with three exceptions that you start yourself: the two model downloads and the check for updates.
 
+For a plain-language version with diagrams, for readers who do not write code, see the [architecture overview](overview.md).
+
 This page shows the big picture. Each part of the app has its own page:
 
 | Page | Covers |

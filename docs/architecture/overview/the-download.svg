@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 240" width="760" height="240" role="img" aria-label="Three inputs are built into the app: the Rust engine with the window, the separate Whisper library, and pinned model files. Apple signs and checks the app, and it ships as a disk image.">
+<title>Three inputs are built into the app: the Rust engine with the window, the separate Whisper library, and pinned model files. Apple signs and checks the app, and it ships as a disk image.</title>
+<style>
+svg{--bg:#fbfaf8;--ink:#1f1e1c;--muted:#5f5e5a;--card:#ffffff;--edge:rgba(0,0,0,.24);--line:#6b6a65;--zone:rgba(0,0,0,.025);--zedge:rgba(0,0,0,.18);--accent:#185fa5;--me:#185fa5;--me-bg:#e6f0fa;--them:#a3561a;--them-bg:#fbeee2;--ai:#6b3fa0;--ai-bg:#f2ecfa;--db:#6b5a45;--db-bg:#f4efe7;--out:#a32d2d;--out-bg:#fcebeb}
+@media (prefers-color-scheme: dark){svg{--bg:#181716;--ink:#ecebe8;--muted:#b4b2a9;--card:#24231f;--edge:rgba(255,255,255,.26);--line:#a3a199;--zone:rgba(255,255,255,.035);--zedge:rgba(255,255,255,.2);--accent:#85b7eb;--me:#85b7eb;--me-bg:#18293b;--them:#f0a868;--them-bg:#37261a;--ai:#c4b5fd;--ai-bg:#2a2338;--db:#cdbb9f;--db-bg:#2d2820;--out:#f09595;--out-bg:#3a1c1c}}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.bg{fill:var(--bg)}
+.n rect{fill:var(--card);stroke:var(--edge);stroke-width:1.2}
+.n.ui rect,.n.me rect{fill:var(--me-bg);stroke:var(--me)}
+.n.them rect{fill:var(--them-bg);stroke:var(--them)}
+.n.ai rect{fill:var(--ai-bg);stroke:var(--ai)}
+.n.db rect{fill:var(--db-bg);stroke:var(--db)}
+.n.out rect{fill:var(--out-bg);stroke:var(--out)}
+.n.app rect{fill:var(--card);stroke:var(--accent);stroke-width:2.4}
+.n rect.chip{fill:var(--zone);stroke:var(--zedge);stroke-width:1}
+.t{font-size:14px;font-weight:600;fill:var(--ink)}
+.s{font-size:12px;fill:var(--muted)}
+.z rect{fill:var(--zone);stroke:var(--zedge);stroke-dasharray:5 4}
+.z text{font-size:12.5px;font-weight:600;fill:var(--muted)}
+.z.me text{fill:var(--me)}.z.them text{fill:var(--them)}.z.ai text{fill:var(--ai)}.z.db text{fill:var(--db)}.z.out text{fill:var(--out)}.z.ui text,.z.app text{fill:var(--accent)}
+.z.out rect{stroke:var(--out)}
+.a{fill:none;stroke:var(--line);stroke-width:1.6}
+.a.me{stroke:var(--me)}.a.them{stroke:var(--them)}.a.x{stroke:var(--out)}
+.a.d{stroke-dasharray:6 5}
+.ah{fill:var(--line)}.ah.me{fill:var(--me)}.ah.them{fill:var(--them)}.ah.x{fill:var(--out)}
+.al{font-size:12px;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.row{font-size:13px;font-weight:600;fill:var(--ink)}
+</style>
+<defs><marker id="n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah n" d="M0,0 L10,5 L0,10 z"/></marker><marker id="x" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah x" d="M0,0 L10,5 L0,10 z"/></marker><marker id="me" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah me" d="M0,0 L10,5 L0,10 z"/></marker><marker id="them" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah them" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" width="760" height="240" rx="12"/>
+<g class="n "><rect x="20" y="40" width="220" height="52" rx="10"/><text class="t" x="130" y="62" text-anchor="middle">Rust engine + window</text><text class="s" x="130" y="81" text-anchor="middle">plus llama.cpp and Whistle engine</text></g><g class="n "><rect x="20" y="104" width="220" height="52" rx="10"/><text class="t" x="130" y="126" text-anchor="middle">whisper.cpp</text><text class="s" x="130" y="145" text-anchor="middle">built from a pinned commit</text></g><g class="n "><rect x="20" y="168" width="220" height="52" rx="10"/><text class="t" x="130" y="190" text-anchor="middle">Pinned model files</text><text class="s" x="130" y="209" text-anchor="middle">Whistle, checked by SHA-256</text></g><g class="z app"><rect x="270" y="10" width="280" height="222" rx="14"/><text x="284" y="29">Earshot Notes.app</text></g><g class="n app"><rect x="285" y="40" width="250" height="52" rx="10"/><text class="t" x="410" y="62" text-anchor="middle">App program</text><text class="s" x="410" y="81" text-anchor="middle">the engine, the window, llama.cpp</text></g><g class="n app"><rect x="285" y="104" width="250" height="52" rx="10"/><text class="t" x="410" y="126" text-anchor="middle">Whisper library</text><text class="s" x="410" y="145" text-anchor="middle">a separate file (see below)</text></g><g class="n app"><rect x="285" y="168" width="250" height="52" rx="10"/><text class="t" x="410" y="190" text-anchor="middle">Resources</text><text class="s" x="410" y="209" text-anchor="middle">Whistle model, licenses</text></g><polyline class="a " points="240,66 285,66" marker-end="url(#n)"/><polyline class="a " points="240,130 285,130" marker-end="url(#n)"/><polyline class="a " points="240,194 285,194" marker-end="url(#n)"/><g class="n "><rect x="590" y="50" width="150" height="64" rx="10"/><text class="t" x="665" y="78" text-anchor="middle">Sign and notarize</text><text class="s" x="665" y="97" text-anchor="middle">Apple checks it</text></g><g class="n me"><rect x="590" y="150" width="150" height="64" rx="10"/><text class="t" x="665" y="178" text-anchor="middle">Disk image</text><text class="s" x="665" y="197" text-anchor="middle">what you install</text></g><polyline class="a " points="550,82 590,82" marker-end="url(#n)"/><polyline class="a " points="665,114 665,150" marker-end="url(#n)"/>
+</svg>

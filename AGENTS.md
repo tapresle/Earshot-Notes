@@ -44,6 +44,7 @@ Run all commands from the repository root unless noted.
 | Evaluate chat answers on the same meetings with a real model (in `src-tauri/`; see **Summary tests**) | `cargo run --release --example chat_eval -- --model <gguf> tests/fixtures/meetings/*.json` |
 | Test the eval tools (in `src-tauri/`; `cargo test --workspace` builds them but doesn't run their tests) | `cargo test --example summary_eval --example chat_eval` |
 | Rebuild the website's images from the app icon and `docs/screenshots/` (after `npm run screenshots` or an icon change) | `./scripts/site-images.sh` |
+| Regenerate the plain-language architecture overview, `docs/architecture/overview.md` and its diagrams, after you change `scripts/architecture/diagrams.ts` | `node scripts/architecture/diagrams.ts` |
 | Benchmark each local AI model's memory, speed, specifics kept, and chat answers (every GGUF in `src-tauri/tests/models/`; about 40 minutes on an M5 Max, longer on smaller Macs; see **Summary tests**) | `npm run benchmark` |
 | Make the highlight video from this checkout (needs ffmpeg; about 15 minutes; see `video/README.md`) | `node video/make.mjs` |
 
@@ -145,9 +146,10 @@ Each release has notes in `docs/releases/vX.Y.Z.md`. To make a release:
 1. Set the version in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`. They must match. Update the version shown in `site/index.html` too.
 2. Run `./scripts/generate-notices.sh` to regenerate `src-tauri/resources/licenses/third-party-notices.txt`, and commit the result.
 3. Write the release notes. The first release, `v0.1.0`, describes everything in the app. Later releases describe what changed since the previous one, grouped as new, improved, and fixed, and keep a known limitations section current. Use absolute links, such as `https://github.com/tapresle/Earshot-Notes/blob/main/LICENSE`, because the notes also become the GitHub release description, where relative links break.
-4. Build with `scripts/build-macos.sh`, signed with Developer ID and with notarization credentials set, so it ends with "Notarized and stapled". Don't release a build that isn't notarized. The disk image is `src-tauri/target/release/bundle/dmg/Earshot Notes_X.Y.Z_aarch64.dmg`.
-5. After the release branch is merged, tag the merge on `main` as `vX.Y.Z` with an annotated tag.
-6. Push `main` and the tag to `origin`, then publish a GitHub release for the tag with the disk image attached. Use the release notes without their title line as the description, and add a **Download** section with the disk image's SHA-256. For example:
+4. Review `docs/architecture/overview.md` against the changes since the previous release (`git log vPREVIOUS..HEAD`). Update its text and diagrams in `scripts/architecture/diagrams.ts` wherever the app now works differently, then run `node scripts/architecture/diagrams.ts` and commit the result. Keep the developer pages in `docs/architecture/` current in the same way.
+5. Build with `scripts/build-macos.sh`, signed with Developer ID and with notarization credentials set, so it ends with "Notarized and stapled". Don't release a build that isn't notarized. The disk image is `src-tauri/target/release/bundle/dmg/Earshot Notes_X.Y.Z_aarch64.dmg`.
+6. After the release branch is merged, tag the merge on `main` as `vX.Y.Z` with an annotated tag.
+7. Push `main` and the tag to `origin`, then publish a GitHub release for the tag with the disk image attached. Use the release notes without their title line as the description, and add a **Download** section with the disk image's SHA-256. For example:
 
    ```bash
    gh release create vX.Y.Z <copy>/Earshot-Notes_X.Y.Z_aarch64.dmg --title "Earshot Notes X.Y.Z" --notes-file <notes> --verify-tag
