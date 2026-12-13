@@ -15,12 +15,11 @@ export function useFolderExport() {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   async function exportTo(ids: number[] | null) {
+    const previous = status;
+    setStatus({ kind: "exporting" });
     try {
-      const folder = await api.pickFolder();
-      if (!folder) return;
-      setStatus({ kind: "exporting" });
-      const report = await api.exportMeetings(ids, folder);
-      setStatus({ kind: "done", report, folder });
+      const report = await api.exportMeetings(ids);
+      setStatus(report ? { kind: "done", report, folder: report.folder } : previous);
     } catch (e) {
       setStatus({ kind: "error", message: errorMessage(e) });
     }
@@ -119,9 +118,8 @@ export function useMeetingExport() {
 
   async function exportMeeting(meetingId: number) {
     try {
-      const path = await api.pickSavePath(await api.exportFileName(meetingId));
-      if (!path) return;
-      setStatus({ kind: "done", path: await api.exportMeeting(meetingId, path) });
+      const path = await api.exportMeeting(meetingId);
+      if (path) setStatus({ kind: "done", path });
     } catch (e) {
       setStatus({ kind: "error", message: errorMessage(e) });
     }

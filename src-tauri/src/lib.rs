@@ -151,7 +151,6 @@ pub fn run() {
             commands::models::available_models,
             commands::models::download_model,
             commands::models::cancel_download,
-            commands::export::export_file_name,
             commands::export::export_meeting,
             commands::export::export_meetings,
             commands::transcription::transcription_models,

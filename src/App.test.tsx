@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { open, save } from "@tauri-apps/plugin-dialog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { CONSENT_NOTICE } from "./features/recording/consent";
@@ -25,7 +24,6 @@ import { emit, fakeBackend, listenerCount, resetTauriMocks, sidebar } from "./te
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
 async function settleBackendCalls() {
   await act(() => Promise.allSettled(vi.mocked(invoke).mock.results.map((result) => result.value)));
@@ -84,12 +82,12 @@ describe("App", () => {
 
     it("exports a meeting to the file you pick, as its Export button does", async () => {
       const { backend, user } = await start([seedMeeting(1, "Design sync")]);
-      vi.mocked(save).mockResolvedValue("/Users/me/Documents/design.md");
+      backend.state.pick = "/Users/me/Documents/design.md";
       await rightClick(user, item("Design sync"));
 
       await user.click(screen.getByRole("menuitem", { name: "Export" }));
 
-      expect(vi.mocked(save)).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: "2026-10-03-meeting-1.md" }));
+      expect(backend.state.dialogs).toEqual(["save 2026-10-03-meeting-1.md"]);
       expect(await within(sidebar()).findByText("/Users/me/Documents/design.md")).toBeInTheDocument();
       expect(backend.state.savedTo).toBe("/Users/me/Documents/design.md");
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -126,7 +124,7 @@ describe("App", () => {
 
     it("only exports a multi-selection, to the folder you pick", async () => {
       const { backend, user } = await start([seedMeeting(1, "One"), seedMeeting(2, "Two"), seedMeeting(3, "Three")]);
-      vi.mocked(open).mockResolvedValue("/tmp/out");
+      backend.state.pick = "/tmp/out";
       await user.click(item("One"));
       await user.keyboard("{Meta>}");
       await user.click(item("Three"));
@@ -1260,7 +1258,7 @@ describe("App", () => {
 
     it("explains how to add a model and imports one", async () => {
       const backend = fakeBackend([seedMeeting(1, "Sync")]);
-      vi.mocked(open).mockResolvedValue("/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf");
+      backend.state.pick = "/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf";
       const user = await openMeeting("Sync");
 
       await user.click(screen.getByRole("tab", { name: "Summary" }));
@@ -1272,13 +1270,16 @@ describe("App", () => {
     });
 
     it("leaves things unchanged when the file picker is cancelled", async () => {
-      fakeBackend([seedMeeting(1, "Sync")]);
-      vi.mocked(open).mockResolvedValue(null);
+      const backend = fakeBackend([seedMeeting(1, "Sync")]);
+      backend.state.pick = null;
       const user = await openMeeting("Sync");
       await user.click(screen.getByRole("tab", { name: "Summary" }));
 
       await user.click(await screen.findByRole("button", { name: "Import model file" }));
 
+      await waitFor(() => expect(screen.getByRole("button", { name: "Import model file" })).toBeEnabled());
+      expect(backend.state.dialogs).toEqual(["model file"]);
+      expect(backend.state.model).toBeNull();
       expect(screen.getByRole("heading", { name: "Add a local AI model" })).toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
@@ -1286,7 +1287,7 @@ describe("App", () => {
     it("explains a file that isn't a model", async () => {
       const backend = fakeBackend([seedMeeting(1, "Sync")]);
       backend.state.importError = { kind: "invalid", message: "that file isn't a GGUF model" };
-      vi.mocked(open).mockResolvedValue("/tmp/notes.gguf");
+      backend.state.pick = "/tmp/notes.gguf";
       const user = await openMeeting("Sync");
       await user.click(screen.getByRole("tab", { name: "Summary" }));
 
@@ -1756,14 +1757,14 @@ describe("App", () => {
     });
 
     it("offers the model setup in the Chat tab", async () => {
-      const { user } = await openChat(undefined, false);
+      const { backend, user } = await openChat(undefined, false);
 
       expect(await screen.findByRole("heading", { name: "Add a local AI model" })).toBeInTheDocument();
       expect(screen.queryByLabelText("Ask about this meeting")).not.toBeInTheDocument();
       await user.click(screen.getByRole("tab", { name: "Summary" }));
       expect(await screen.findByRole("heading", { name: "Add a local AI model" })).toBeInTheDocument();
 
-      vi.mocked(open).mockResolvedValue("/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf");
+      backend.state.pick = "/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf";
       await user.click(await screen.findByRole("button", { name: "Import model file" }));
       expect(await screen.findByText(/No summary yet/)).toBeInTheDocument();
       await user.click(screen.getByRole("tab", { name: "Chat" }));
@@ -1860,34 +1861,36 @@ describe("App", () => {
   describe("export", () => {
     it("exports one meeting to the file the user picks", async () => {
       const backend = fakeBackend([seedMeeting(1, "Design sync")]);
-      vi.mocked(save).mockResolvedValue("/Users/me/Documents/design.md");
+      backend.state.pick = "/Users/me/Documents/design.md";
       const user = userEvent.setup();
       render(<App />);
       await user.click(await within(sidebar()).findByRole("button", { name: /Design sync/ }));
 
       await user.click(await screen.findByRole("button", { name: "Export" }));
 
-      expect(vi.mocked(save)).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: "2026-10-03-meeting-1.md" }));
+      expect(backend.state.dialogs).toEqual(["save 2026-10-03-meeting-1.md"]);
       expect(await screen.findByText("/Users/me/Documents/design.md")).toBeInTheDocument();
       expect(backend.state.savedTo).toBe("/Users/me/Documents/design.md");
     });
 
     it("does nothing when the save dialog is cancelled", async () => {
       const backend = fakeBackend([seedMeeting(1, "Design sync")]);
-      vi.mocked(save).mockResolvedValue(null);
+      backend.state.pick = null;
       const user = userEvent.setup();
       render(<App />);
       await user.click(await within(sidebar()).findByRole("button", { name: /Design sync/ }));
 
       await user.click(await screen.findByRole("button", { name: "Export" }));
 
+      await waitFor(() => expect(backend.state.dialogs).toEqual(["save 2026-10-03-meeting-1.md"]));
       expect(backend.state.savedTo).toBeNull();
       expect(screen.queryByText(/Saved to/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("exports all meetings from Settings", async () => {
       const backend = fakeBackend([seedMeeting(1, "One"), seedMeeting(2, "Two")]);
-      vi.mocked(open).mockResolvedValue("/Users/me/Exports");
+      backend.state.pick = "/Users/me/Exports";
       const user = userEvent.setup();
       render(<App />);
       await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
@@ -1900,7 +1903,7 @@ describe("App", () => {
 
     it("exports every meeting from Settings while a search filters the sidebar", async () => {
       const backend = fakeBackend([seedMeeting(1, "One"), seedMeeting(2, "Two")]);
-      vi.mocked(open).mockResolvedValue("/out");
+      backend.state.pick = "/out";
       const user = userEvent.setup();
       render(<App />);
       await user.type(await screen.findByRole("searchbox", { name: "Search meetings" }), "nothing matches this");
@@ -1916,7 +1919,7 @@ describe("App", () => {
 
     it("selects meetings with Cmd-click and exports the selection", async () => {
       const backend = fakeBackend([seedMeeting(1, "One"), seedMeeting(2, "Two"), seedMeeting(3, "Three")]);
-      vi.mocked(open).mockResolvedValue("/tmp/out");
+      backend.state.pick = "/tmp/out";
       const user = userEvent.setup();
       render(<App />);
       await user.click(await within(sidebar()).findByRole("button", { name: /One/ }));
@@ -1952,7 +1955,7 @@ describe("App", () => {
     it("lists meetings that failed to export", async () => {
       const backend = fakeBackend([seedMeeting(1, "One"), seedMeeting(2, "Two")]);
       backend.state.exportFailures = [{ title: "Two", message: "permission denied" }];
-      vi.mocked(open).mockResolvedValue("/locked");
+      backend.state.pick = "/locked";
       const user = userEvent.setup();
       render(<App />);
       await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
@@ -1965,8 +1968,8 @@ describe("App", () => {
     });
 
     it("says when there are no meetings to export", async () => {
-      fakeBackend();
-      vi.mocked(open).mockResolvedValue("/out");
+      const backend = fakeBackend();
+      backend.state.pick = "/out";
       const user = userEvent.setup();
       render(<App />);
       await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
@@ -1974,6 +1977,38 @@ describe("App", () => {
       await user.click(await screen.findByRole("button", { name: "Export all meetings" }));
 
       expect(await screen.findByText("There are no meetings to export yet.")).toBeInTheDocument();
+    });
+
+    it("exports nothing when the folder dialog is cancelled", async () => {
+      const backend = fakeBackend([seedMeeting(1, "One"), seedMeeting(2, "Two")]);
+      backend.state.pick = null;
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+
+      await user.click(await screen.findByRole("button", { name: "Export all meetings" }));
+
+      await waitFor(() => expect(screen.getByRole("button", { name: "Export all meetings" })).toBeEnabled());
+      expect(backend.state.dialogs).toEqual(["folder"]);
+      expect(backend.state.exports).toEqual([]);
+      expect(screen.queryByText(/Exported/)).not.toBeInTheDocument();
+    });
+
+    it("keeps the last export's result when a later folder dialog is cancelled", async () => {
+      const backend = fakeBackend([seedMeeting(1, "One"), seedMeeting(2, "Two")]);
+      backend.state.pick = "/out";
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      await user.click(await screen.findByRole("button", { name: "Export all meetings" }));
+      expect(await screen.findByText(/Exported 2 meetings to/)).toBeInTheDocument();
+
+      backend.state.pick = null;
+      await user.click(screen.getByRole("button", { name: "Export all meetings" }));
+
+      await waitFor(() => expect(backend.state.dialogs).toEqual(["folder", "folder"]));
+      expect(await screen.findByText(/Exported 2 meetings to/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Export all meetings" })).toBeEnabled();
     });
   });
 
@@ -2770,7 +2805,7 @@ describe("App", () => {
 
     it("shows an imported model as installed", async () => {
       const backend = fakeBackend([seedMeeting(1, "Sync")]);
-      vi.mocked(open).mockResolvedValue("/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf");
+      backend.state.pick = "/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf";
       const user = userEvent.setup();
       render(<App />);
       await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
