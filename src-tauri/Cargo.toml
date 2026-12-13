@@ -13,6 +13,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [workspace]
 members = ["crates/needle-sys", "crates/whisper-sys", "crates/macos-audio"]
 
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[lints]
+workspace = true
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

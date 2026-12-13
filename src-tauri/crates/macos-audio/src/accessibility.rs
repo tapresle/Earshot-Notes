@@ -111,6 +111,7 @@ mod imp {
     }
 
     pub fn manual_accessibility(pid: i32) -> Option<bool> {
+        // SAFETY: the function takes a process ID by value and returns a status code.
         match unsafe { gc_ax_manual_accessibility(pid) } {
             1 => Some(true),
             0 => Some(false),
@@ -119,19 +120,23 @@ mod imp {
     }
 
     pub fn set_manual_accessibility(pid: i32, enabled: bool) -> bool {
+        // SAFETY: the function takes a process ID by value and returns a status code.
         unsafe { gc_ax_set_manual_accessibility(pid, enabled.into()) == 1 }
     }
 
     pub fn trusted() -> bool {
+        // SAFETY: the function takes no arguments and returns a status code.
         unsafe { gc_ax_trusted() == 1 }
     }
 
     pub fn request() -> bool {
+        // SAFETY: the function takes no arguments and returns a status code.
         unsafe { gc_ax_request() == 1 }
     }
 
     pub fn running_app_pid(bundle_id: &str) -> Option<i32> {
         let bundle_id = CString::new(bundle_id).ok()?;
+        // SAFETY: `bundle_id` is a NUL-terminated string that outlives the call.
         match unsafe { gc_running_app_pid(bundle_id.as_ptr()) } {
             0 => None,
             pid => Some(pid),
@@ -140,8 +145,11 @@ mod imp {
 
     pub fn app_version(pid: i32) -> String {
         let mut version = [0 as c_char; 64];
+        // SAFETY: `version` is a live, writable buffer of `version.len()` bytes.
         unsafe { gc_app_version(pid, version.as_mut_ptr(), version.len()) };
-        // SAFETY: the native side writes a NUL-terminated string into the zeroed buffer.
+        // SAFETY: `version` starts zeroed, and the native side writes into it only
+        // with strlcpy and `version.len()`, which always ends the text with a NUL
+        // inside the buffer.
         unsafe { CStr::from_ptr(version.as_ptr()) }
             .to_string_lossy()
             .into_owned()
@@ -149,6 +157,8 @@ mod imp {
 
     pub fn window_tree(pid: i32, limits: TreeLimits) -> Result<String, String> {
         let mut error = [0 as c_char; 256];
+        // SAFETY: `error` is a live, writable buffer of `error.len()` bytes. The
+        // other arguments are passed by value.
         let text = unsafe {
             gc_ax_windows(
                 pid,
@@ -161,14 +171,19 @@ mod imp {
             )
         };
         if text.is_null() {
-            // SAFETY: the native side writes a NUL-terminated message into the zeroed buffer.
+            // SAFETY: `error` starts zeroed, and the native side writes into it only
+            // with strlcpy and `error.len()`, which always ends the text with a NUL
+            // inside the buffer.
             let message = unsafe { CStr::from_ptr(error.as_ptr()) };
             return Err(message.to_string_lossy().into_owned());
         }
-        // SAFETY: `text` is a NUL-terminated string from `strdup`, freed only below.
+        // SAFETY: `text` is not NULL, checked above. It is a NUL-terminated string
+        // from `strdup` in the native side, and it is freed only below.
         let owned = unsafe { CStr::from_ptr(text) }
             .to_string_lossy()
             .into_owned();
+        // SAFETY: `text` came from gc_ax_windows, is freed only here, and is not used
+        // after.
         unsafe { gc_ax_free(text) };
         Ok(owned)
     }

@@ -55,10 +55,16 @@ impl Whistle {
         };
 
         let cact = std::fs::read(path)?;
+        // SAFETY: `cact` holds `cact.len()` bytes for the whole call. The engine takes
+        // the model as bytes and copies what it keeps, so `cact` can be freed after.
+        // `LOADED` makes this the only `Whistle`, so no other engine call runs at the
+        // same time.
         let code = unsafe { needle_sys::cactus_load(cact.as_ptr(), cact.len() as u64) };
         if code < 0 {
             return Err(WhistleError::Load(last_error()));
         }
+        // SAFETY: the function takes no arguments, and `guard` is the only `Whistle`,
+        // so no other engine call runs at the same time.
         if unsafe { needle_sys::cactus_models() } & needle_sys::CACTUS_SPEECH == 0 {
             return Err(WhistleError::Load(
                 "the file doesn't contain a speech model".into(),
@@ -92,6 +98,12 @@ impl Whistle {
         let mut capacity = initial_capacity;
         loop {
             let mut out = vec![0u8; capacity];
+            // SAFETY: `pcm` holds `pcm.len()` floats, at most `MAX_SAMPLES`, so the
+            // length fits in a `c_int`. `LANGUAGE` and `keywords` are NUL-terminated
+            // strings that outlive the call. `out` holds `capacity` bytes, at most
+            // `MAX_OUTPUT_CAPACITY`, and the engine writes at most that many. The
+            // engine is not thread-safe: `&mut self` on the only `Whistle`, which is
+            // not `Sync`, keeps calls on one thread at a time.
             let code = unsafe {
                 needle_sys::cactus_transcribe(
                     pcm.as_ptr(),
@@ -136,10 +148,15 @@ impl Drop for Whistle {
 }
 
 fn last_error() -> String {
+    // SAFETY: the function takes no arguments and returns NULL or a pointer to the
+    // engine's last error. It is called only right after a failed engine call, on
+    // the thread that made it.
     let ptr = unsafe { needle_sys::cactus_last_error() };
     if ptr.is_null() {
         return "unknown engine error".into();
     }
+    // SAFETY: `ptr` is not NULL and points to a NUL-terminated message that stays
+    // valid until the next engine call. It is copied before that.
     unsafe { CStr::from_ptr(ptr) }
         .to_string_lossy()
         .into_owned()
