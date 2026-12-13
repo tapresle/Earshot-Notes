@@ -279,15 +279,15 @@ mod imp {
         sample_rate: f64,
         tap_sample_rate: f64,
         channels: u32,
-        device_name: [c_char; 128],
+        device_name: [u8; 128],
     }
 
     #[repr(C)]
     #[derive(Clone, Copy)]
     struct RawMicUser {
         pid: i32,
-        bundle_id: [c_char; 256],
-        name: [c_char; 128],
+        bundle_id: [u8; 256],
+        name: [u8; 128],
     }
 
     const MAX_MIC_USERS: usize = 64;
@@ -374,20 +374,19 @@ mod imp {
             channels: 0,
             device_name: [0; 128],
         };
-        let mut error = [0 as c_char; 512];
+        let mut error = [0u8; 512];
         let handle = unsafe {
             gc_system_audio_start(
                 trampoline,
                 callback.cast(),
                 &mut format,
-                error.as_mut_ptr(),
+                error.as_mut_ptr().cast(),
                 error.len(),
             )
         };
         if handle.is_null() {
             drop(unsafe { Box::from_raw(callback) });
-            let message = unsafe { std::ffi::CStr::from_ptr(error.as_ptr()) };
-            return Err(message.to_string_lossy().into_owned());
+            return Err(text(&error));
         }
         Ok((
             SystemAudioTap { handle, callback },
@@ -395,11 +394,7 @@ mod imp {
                 sample_rate: format.sample_rate.round() as u32,
                 tap_sample_rate: format.tap_sample_rate.round() as u32,
                 channels: format.channels as u16,
-                // SAFETY: the native side writes a NUL-terminated string, and the
-                // buffer starts zeroed in case it writes nothing.
-                device_name: unsafe { std::ffi::CStr::from_ptr(format.device_name.as_ptr()) }
-                    .to_string_lossy()
-                    .into_owned(),
+                device_name: text(&format.device_name),
             },
         ))
     }
@@ -417,19 +412,18 @@ mod imp {
 
     pub fn watch(callback: ChangeCallback) -> Result<OutputDeviceWatcher, String> {
         let callback = Box::into_raw(Box::new(callback));
-        let mut error = [0 as c_char; 512];
+        let mut error = [0u8; 512];
         let handle = unsafe {
             gc_output_device_watch(
                 change_trampoline,
                 callback.cast(),
-                error.as_mut_ptr(),
+                error.as_mut_ptr().cast(),
                 error.len(),
             )
         };
         if handle.is_null() {
             drop(unsafe { Box::from_raw(callback) });
-            let message = unsafe { std::ffi::CStr::from_ptr(error.as_ptr()) };
-            return Err(message.to_string_lossy().into_owned());
+            return Err(text(&error));
         }
         Ok(OutputDeviceWatcher { handle, callback })
     }
@@ -438,16 +432,21 @@ mod imp {
         unsafe { gc_output_device_unwatch(handle) };
     }
 
-    fn text(raw: &[c_char]) -> String {
-        // SAFETY: the native side writes NUL-terminated strings with strlcpy.
-        unsafe { std::ffi::CStr::from_ptr(raw.as_ptr()) }
-            .to_string_lossy()
-            .into_owned()
+    pub(super) fn text(buffer: &[u8]) -> String {
+        match std::ffi::CStr::from_bytes_until_nul(buffer) {
+            Ok(text) => text.to_string_lossy().into_owned(),
+            Err(_) => String::from_utf8_lossy(buffer).into_owned(),
+        }
+    }
+
+    pub(super) fn written<T>(buffer: &[T], count: i32) -> &[T] {
+        let count = usize::try_from(count).unwrap_or(0);
+        &buffer[..count.min(buffer.len())]
     }
 
     pub fn process_app_name(pid: i32) -> String {
-        let mut name = [0 as c_char; 128];
-        unsafe { gc_process_app_name(pid, name.as_mut_ptr(), name.len()) };
+        let mut name = [0u8; 128];
+        unsafe { gc_process_app_name(pid, name.as_mut_ptr().cast(), name.len()) };
         text(&name)
     }
 
@@ -458,13 +457,19 @@ mod imp {
             name: [0; 128],
         };
         let mut raw = vec![empty; MAX_MIC_USERS];
-        let mut error = [0 as c_char; 512];
-        let count =
-            unsafe { gc_mic_users(raw.as_mut_ptr(), raw.len(), error.as_mut_ptr(), error.len()) };
+        let mut error = [0u8; 512];
+        let count = unsafe {
+            gc_mic_users(
+                raw.as_mut_ptr(),
+                raw.len(),
+                error.as_mut_ptr().cast(),
+                error.len(),
+            )
+        };
         if count < 0 {
             return Err(text(&error));
         }
-        Ok(raw[..count as usize]
+        Ok(written(&raw, count)
             .iter()
             .map(|user| MicUser {
                 pid: user.pid,
@@ -479,12 +484,12 @@ mod imp {
     }
 
     pub fn notify(title: &std::ffi::CStr, body: &std::ffi::CStr) -> Result<(), NotifyError> {
-        let mut error = [0 as c_char; 512];
+        let mut error = [0u8; 512];
         let code = unsafe {
             gc_notification_post(
                 title.as_ptr(),
                 body.as_ptr(),
-                error.as_mut_ptr(),
+                error.as_mut_ptr().cast(),
                 error.len(),
             )
         };
@@ -492,9 +497,10 @@ mod imp {
     }
 
     pub fn notification_settings() -> Option<String> {
-        let mut description = [0 as c_char; 512];
-        let code =
-            unsafe { gc_notifications_describe(description.as_mut_ptr(), description.len()) };
+        let mut description = [0u8; 512];
+        let code = unsafe {
+            gc_notifications_describe(description.as_mut_ptr().cast(), description.len())
+        };
         (code == 1).then(|| text(&description))
     }
 
@@ -517,13 +523,13 @@ mod imp {
         title: &std::ffi::CStr,
         body: &std::ffi::CStr,
     ) -> Result<(), NotifyError> {
-        let mut error = [0 as c_char; 512];
+        let mut error = [0u8; 512];
         let code = unsafe {
             gc_notification_ask(
                 id.as_ptr(),
                 title.as_ptr(),
                 body.as_ptr(),
-                error.as_mut_ptr(),
+                error.as_mut_ptr().cast(),
                 error.len(),
             )
         };
@@ -558,13 +564,12 @@ mod imp {
     }
 
     pub fn set_login_item(enabled: bool) -> Result<(), String> {
-        let mut error = [0 as c_char; 512];
-        if unsafe { gc_login_item_set(enabled.into(), error.as_mut_ptr(), error.len()) } == 1 {
+        let mut error = [0u8; 512];
+        if unsafe { gc_login_item_set(enabled.into(), error.as_mut_ptr().cast(), error.len()) } == 1
+        {
             return Ok(());
         }
-        // SAFETY: the native side writes a NUL-terminated message into the zeroed buffer.
-        let message = unsafe { std::ffi::CStr::from_ptr(error.as_ptr()) };
-        Err(message.to_string_lossy().into_owned())
+        Err(text(&error))
     }
 
     pub fn launched_as_login_item() -> bool {
@@ -852,6 +857,26 @@ mod tests {
                 "second call-3 true"
             ]
         );
+    }
+
+    #[test]
+    fn reads_a_c_string_up_to_its_nul() {
+        assert_eq!(imp::text(b"Zoom\0stale"), "Zoom");
+        assert_eq!(imp::text(&[0; 8]), "");
+    }
+
+    #[test]
+    fn reads_a_full_buffer_without_a_nul_instead_of_reading_past_it() {
+        assert_eq!(imp::text(b"Zoom"), "Zoom");
+    }
+
+    #[test]
+    fn keeps_only_the_entries_that_fit_the_buffer() {
+        let buffer = [1, 2, 3];
+        assert_eq!(imp::written(&buffer, 2), [1, 2]);
+        assert_eq!(imp::written(&buffer, 3), [1, 2, 3]);
+        assert_eq!(imp::written(&buffer, 64), [1, 2, 3]);
+        assert_eq!(imp::written(&buffer, -1), [0; 0]);
     }
 
     #[test]
