@@ -106,7 +106,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 - Earshot Notes shows this before a recording and in the setup checklist. It is a plain reminder, not legal advice.
   Code: the whole file
 
-### `src/features/settings/SettingsView.tsx`
+### `src/features/settings/RecordingSection.tsx`
 
 - Earshot Notes reads this again when the window comes back, for example after you change it in System Settings.
   Code: `useEffect(() =>`
