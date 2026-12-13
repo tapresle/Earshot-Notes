@@ -108,7 +108,7 @@ Tests, the preview page, and the screenshots all show the real app with a fake b
 ```mermaid
 flowchart LR
     fake["src/testing/fakeBackend.ts<br/>in-memory commands and events"]
-    tests["App.test.tsx and feature tests<br/>(Vitest, Testing Library)"]
+    tests["App tests and feature tests<br/>(Vitest, Testing Library)"]
     preview["preview.html + src/preview/main.tsx<br/>mockIPC answered by the fake backend"]
     scenes["src/preview/scenes.ts<br/>synthetic scenes"]
     shots["screenshots/scenes.spec.ts<br/>(Playwright: light and dark)"]

@@ -9,17 +9,6 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ## Decisions
 
-### `src/App.test.tsx`
-
-- In a test: each new registration of a listener leaves a moment with no listener. An event that comes in that moment is lost. So the listener must register only one time.
-  Code: `expect(vi.mocked(listen).mock.calls.filter(([event]) => event === "meeting:open")).toHa...`
-- In a test: a stop from the window only announces the change. Only a stop from the menu bar also sends `meeting:open`.
-  Code: `emit("recording:changed", { meetingId: null });`
-- In a test: this item is outside the live region. So a screen reader does not read it again at each change.
-  Code: `expect(items[1].closest("[aria-live]")).toBeNull();`
-- In a test: jsdom does not lay out the page. So the test makes up the scroll values of the pane. Then it sends a scroll event, as the browser would after the change.
-  Code: `function scrollPane(position: "bottom" | "top")`
-
 ### `src/App.tsx`
 
 - This is what the window shows, for the event listeners of the menu bar. The listeners register one time and read this value. If they registered again at each change, an event that came between two registrations would be lost.
@@ -101,12 +90,19 @@ These notes were once comments in the code. The code has no comments now (see [B
 - If a save fails, this keeps the value, unless a newer edit replaced it. Then the next save tries it again.
   Code: `pending.current ??= value;`
 
+### `src/features/recording/App.recording.test.tsx`
+
+- In a test: each new registration of a listener leaves a moment with no listener. An event that comes in that moment is lost. So the listener must register only one time.
+  Code: `expect(vi.mocked(listen).mock.calls.filter(([event]) => event === "meeting:open")).toHa...`
+- In a test: a stop from the window only announces the change. Only a stop from the menu bar also sends `meeting:open`.
+  Code: `emit("recording:changed", { meetingId: null });`
+
 ### `src/features/recording/consent.ts`
 
 - Earshot Notes shows this before a recording and in the setup checklist. It is a plain reminder, not legal advice.
   Code: the whole file
 
-### `src/features/settings/SettingsView.tsx`
+### `src/features/settings/RecordingSection.tsx`
 
 - Earshot Notes reads this again when the window comes back, for example after you change it in System Settings.
   Code: `useEffect(() =>`
@@ -135,6 +131,13 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `export function useSummary(meetingId: number, onStartedElsewhere: () => void): SummaryS...`
 - **Summarize** marks its own run as running before the backend reports on it. So if progress or a failure comes while this view is idle, the run started somewhere else.
   Code: `const noticeElsewhere = useEffectEvent(() =>`
+
+### `src/features/transcript/App.transcript.test.tsx`
+
+- In a test: this item is outside the live region. So a screen reader does not read it again at each change.
+  Code: `expect(nth(items, 1).closest("[aria-live]")).toBeNull();`
+- In a test: jsdom does not lay out the page. So the test makes up the scroll values of the pane. Then it sends a scroll event, as the browser would after the change.
+  Code: `function scrollPane(position: "bottom" | "top")`
 
 ### `src/features/transcript/TranscriptPanel.tsx`
 
