@@ -111,7 +111,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `src-tauri/src/transcribe/worker.rs`
 
-- This shows a preview of the text for the segment that is still open in `job` (#169). It runs only when no segment waits. If its segment closes first, the worker drops it. The worker clears `pending` after it shows or drops the preview. So each pipeline sends only one preview at a time.
+- This shows a preview of the text for the segment that is still open in `job` (#169). It runs only when no segment waits. If its segment closes first, the worker drops it. The worker clears `pending` when it finishes the preview or drops it. It clears the flag before it sends the preview, so a listener that gets the preview can always send the next one (#295). So each pipeline sends only one preview at a time.
   Code: `Preview { job: Job, pending: Arc<AtomicBool> },`
 - This tells if Whisper runs on the GPU. Tests on CI turn it off.
   Code: `pub use_gpu: bool,`
