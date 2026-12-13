@@ -721,6 +721,7 @@ impl Calls for AppCalls {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Condvar;
 
     const OWN_PID: i32 = 1;
     const OWN_BUNDLE: &str = "com.example.notes";
@@ -1100,9 +1101,17 @@ mod tests {
         assert_eq!(*stopped.lock().unwrap(), ["answers", "runner"]);
     }
 
+    const WAIT_LIMIT: Duration = Duration::from_secs(30);
+
+    #[derive(Clone, Default)]
+    struct Log {
+        events: Vec<String>,
+        recording_reads: usize,
+    }
+
     #[derive(Clone, Default)]
     struct FakeCalls {
-        events: Arc<Mutex<Vec<String>>>,
+        log: Arc<(Mutex<Log>, Condvar)>,
         refuse: bool,
         cannot_ask: bool,
         start_as: Arc<Mutex<CallStart>>,
@@ -1137,20 +1146,39 @@ mod tests {
             *self.stop_when_call_ends.lock().unwrap() = on;
         }
 
+        fn write(&self, change: impl FnOnce(&mut Log)) {
+            let (log, changed) = &*self.log;
+            change(&mut log.lock().unwrap());
+            changed.notify_all();
+        }
+
         fn push(&self, event: String) {
-            self.events.lock().unwrap().push(event);
+            self.write(|log| log.events.push(event));
         }
 
         fn events(&self) -> Vec<String> {
-            self.events.lock().unwrap().clone()
+            self.log.0.lock().unwrap().events.clone()
+        }
+
+        fn wait_until(&self, done: impl Fn(&Log) -> bool) -> Log {
+            let (log, changed) = &*self.log;
+            let (log, _) = changed
+                .wait_timeout_while(log.lock().unwrap(), WAIT_LIMIT, |log| !done(log))
+                .unwrap();
+            log.clone()
         }
 
         fn wait_for(&self, expected: &[&str]) {
-            let deadline = Instant::now() + Duration::from_secs(2);
-            while self.events() != expected && Instant::now() < deadline {
-                thread::sleep(Duration::from_millis(5));
-            }
-            assert_eq!(self.events(), expected);
+            let log = self.wait_until(|log| log.events == expected);
+            assert_eq!(log.events, expected);
+        }
+
+        fn wait_for_recording_read(&self) {
+            let log = self.wait_until(|log| log.recording_reads > 0);
+            assert!(
+                log.recording_reads > 0,
+                "the runner never read your recording"
+            );
         }
     }
 
@@ -1172,6 +1200,7 @@ mod tests {
         }
 
         fn recording(&self) -> Option<i64> {
+            self.write(|log| log.recording_reads += 1);
             *self.recording.lock().unwrap()
         }
 
@@ -1789,7 +1818,7 @@ mod tests {
         let (users, runner) = spawn_runner(&calls, 0.1, 60.0);
         *users.lock().unwrap() = vec![zoom()];
         runner.recheck();
-        thread::sleep(Duration::from_millis(100));
+        calls.wait_for_recording_read();
         assert!(calls.events().is_empty());
 
         users.lock().unwrap().clear();
