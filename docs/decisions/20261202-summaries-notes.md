@@ -23,8 +23,8 @@ These notes were once comments in the code. The code has no comments now (see [B
 
   - `--json` prints one JSON object for each meeting, not Markdown. Each object has the load time, the time to the first text, the speed of writing, and counts of tokens. The model benchmark uses it (`npm run benchmark`, #8).
   - A known model runs with the context limit from the list of models, as in the app. `--context` sets a different limit. A small value makes the tool condense the meeting in parts, as for a long meeting. That is how to measure the "chunked" approach.
-  - `--noisy` makes each transcript look like real output of speech recognition (see `noisy`). It does not change the planted specifics. Set `SHOW_TRANSCRIPT=1` to print the transcript that each summary came from.
-  - `--pad MINUTES` spreads the meeting across that many minutes of status updates about other things (see `padded`). This tests if the specifics survive a long meeting.
+  - `--noisy` makes each transcript look like real output of speech recognition (see `noisier` in `eval/fixture.rs`). It does not change the planted specifics. Set `SHOW_TRANSCRIPT=1` to print the transcript that each summary came from.
+  - `--pad MINUTES` spreads the meeting across that many minutes of status updates about other things (see `padded` in `eval/fixture.rs`). This tests if the specifics survive a long meeting.
   - For each meeting, the tool also reports the heading that each specific went under. It can require that groups of specifics share a heading (`together`, #162).
   - A fixture with no `title` has no title. The tool summarizes it under the default title of the app, and then names it with the title code of the app. It then checks the title against `title_words`.
   - The examples in the prompt are forbidden in every meeting that does not contain them. If one is in the notes, the model copied it.
@@ -32,10 +32,17 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: the whole file
 - These are the examples that the summary prompts give, and the examples they gave before #162. If the notes for a meeting have one that the meeting does not, the model copied it from the prompt.
   Code: `const PROMPT_EXAMPLES: &[&str] = &[`
-- As in the app, a known model runs with the limit from the list of models. The tool finds the model by its file name, so it does not need to hash the model on every run.
-  Code: `let limit = options.context.unwrap_or_else(||`
 - This sends every call on to the model, and keeps each reply. So the tool can check the condensed parts as well as the final notes.
   Code: `struct Recorder<'a>`
+
+### `src-tauri/examples/eval/fixture.rs`
+
+- `summary_eval` and `chat_eval` both use this file, so the two tools read the same transcripts. It holds the padding, the noise, and the loading of the model.
+  Code: the whole file
+- Each transcript line keeps the index of the fixture line that it came from (`origin`). A line of padding or an aside has no origin. A line that the noise splits in two, or repeats as an echo, keeps the origin of its fixture line. So `chat_eval` can check a citation against the fixture, after padding and noise.
+  Code: `pub origin: Option<usize>,`
+- As in the app, a known model runs with the limit from the list of models. The tool finds the model by its file name, so it does not need to hash the model on every run.
+  Code: `let limit = context.unwrap_or_else(|| {`
 - This counts "Me" written as a word with a capital M. Notes have no reason to use it, because the notes must call the person who took them "you".
   Code: `fn me_as_name(notes: &str) -> usize`
 - This is a small random number generator that always starts from the same seed. So the noisy transcripts are the same on every run.

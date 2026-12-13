@@ -95,11 +95,11 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `scripts/benchmark/run.ts`
 
-- This script measures the summary models (#8). It summarizes the synthetic meetings in `src-tauri/tests/fixtures/meetings/` with each model. It uses the summary code of the app (the `summary_eval` example), at three lengths. It measures the highest memory use of each run.
+- This script measures the local AI models (#8, #285). It summarizes the synthetic meetings in `src-tauri/tests/fixtures/meetings/` with each model, and asks their chat questions. It uses the summary and chat code of the app (the `summary_eval` and `chat_eval` examples), at three lengths. It measures the highest memory use of each summary run.
   - Each run is its own process under `/usr/bin/time -l`. Its maximum resident set size counts the weights of the model, which are mapped from the file, and the buffers of Metal. The peak memory footprint does not count the mapped weights. So the script records the footprint, but does not compare it with the budget.
   - With no models given, it runs every GGUF in `src-tauri/tests/models/`, except the test model.
-  - Results go to `docs/benchmarks/YYYYMMDD-summary-models.jsonl` by default. Each run adds one line, with the details of the machine. So runs from many Macs can share one file.
-  - At the end, it prints a Markdown report. With `--report`, it prints the report for a file that is there already.
+  - Results go to `docs/benchmarks/YYYYMMDD-models.jsonl` by default. Each summary run adds one line, and each chat answer adds one line with `"kind": "chat"`. Each line has the details of the machine. So runs from many Macs can share one file.
+  - At the end, it prints a Markdown report, with a chat table when the file has chat answers. With `--report`, it prints the report for a file that is there already. Files from before #285 have no chat answers, and their report has no chat table.
 
   ```bash
   npm run benchmark -- [--out results.jsonl] [model.gguf ...]
