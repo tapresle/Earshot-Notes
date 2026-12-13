@@ -64,8 +64,10 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - Oxlint replaced ESLint in #260. `typescript-eslint` did not install with TypeScript 7, and Oxlint does not use the `typescript` package. The config turns on the same rules as the three ESLint presets that the project used before: `@eslint/js` recommended, `typescript-eslint` recommended, and `eslint-plugin-react-hooks` recommended. Each rule keeps its old severity.
   Code: the whole file
-- Oxlint turns on its `correctness` category by default. The config turns the category off and names each rule. So a new Oxlint release cannot add rules without a change to this file.
-  Code: `"correctness": "off"`
+- The config turns on Oxlint's whole `correctness` category (#303). A new Oxlint release can add rules to it. If a new rule finds something, `npm run lint` fails, and you fix the code or add the rule here as an exception. The `rules` list names only the rules from other categories that the old presets used, and the exceptions below.
+  Code: `"correctness": "error"`
+- Two correctness rules are exceptions. `react/exhaustive-deps` and `react/incompatible-library` are warnings, not errors, as in the old `eslint-plugin-react-hooks` preset. Their advice can be wrong for one effect or one library. The code has no comments, so you cannot turn a rule off for one line. A warning shows in the output but does not stop the lint.
+  Code: `"react/exhaustive-deps": "warn"`
 - Three old rules have no Oxlint rule. The parser rejects octal numbers in modules, so `no-octal` has nothing to find. `config` and `gating` check the options of the React Compiler, but Oxlint uses fixed options.
   Code: the whole file
 - The old ESLint config set rules only for `.ts` and `.tsx` files. The JavaScript scripts got no rules. So Oxlint ignores JavaScript files.
