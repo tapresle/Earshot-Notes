@@ -63,5 +63,7 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: the whole file
 - A rare word counts for more than a common word.
   Code: `let mut frequency: HashMap<&str, usize> = HashMap::new();`
+- Each passage from your notes also counts as having the word "notes". So a question such as "What topics did I list in my notes?" gets your notes, even when no passage has a word of the question. Before this, the notes never reached the model in a long meeting.
+  Code: `words.insert(stem("notes"));`
 - The highest score comes first. When two scores are the same, the part from earlier in the meeting comes first.
   Code: `scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));`

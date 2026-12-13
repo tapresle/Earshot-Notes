@@ -65,7 +65,11 @@ pub fn select(
     let docs: Vec<(Doc, HashSet<String>)> = passages
         .iter()
         .enumerate()
-        .map(|(i, text)| (Doc::Passage(i), terms(text)))
+        .map(|(i, text)| {
+            let mut words = terms(text);
+            words.insert(stem("notes"));
+            (Doc::Passage(i), words)
+        })
         .chain(
             segments
                 .iter()
@@ -185,6 +189,28 @@ mod tests {
 
         assert_eq!(chosen.passages, [1]);
         assert!(chosen.segments.is_empty());
+    }
+
+    #[test]
+    fn picks_every_note_passage_for_a_question_about_the_notes() {
+        let passages = ["- budget", "- move date", "- Harbor Street vs Elm Court"];
+        let segments = [
+            "Morning everyone.",
+            "The list of rooms is on the wiki.",
+            "Filler about nothing.",
+            "Filler again here.",
+            "Lunch is at noon.",
+        ];
+
+        let chosen = pick(
+            "What topics did I list in my notes?",
+            &passages,
+            &segments,
+            100,
+        );
+
+        assert_eq!(chosen.passages, [0, 1, 2]);
+        assert_eq!(chosen.segments, [0, 1, 2]);
     }
 
     #[test]
