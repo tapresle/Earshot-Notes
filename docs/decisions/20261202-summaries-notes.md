@@ -39,6 +39,8 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - `summary_eval` and `chat_eval` both use this file, so the two tools read the same transcripts. It holds the padding, the noise, and the loading of the model.
   Code: the whole file
+- A fixture line is `[source, start in ms, text]`, or `[source, start in ms, text, speaker]` for a participant that Zoom or Slack names (#287). The transcript then shows the name in place of "Meeting Participants", as in the app. A line that the noise adds as an echo is a "Me" line, so it has no name.
+  Code: `pub enum Segment {`
 - Each transcript line keeps the index of the fixture line that it came from (`origin`). A line of padding or an aside has no origin. A line that the noise splits in two, or repeats as an echo, keeps the origin of its fixture line. So `chat_eval` can check a citation against the fixture, after padding and noise.
   Code: `pub origin: Option<usize>,`
 - As in the app, a known model runs with the limit from the list of models. The tool finds the model by its file name, so it does not need to hash the model on every run.

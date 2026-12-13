@@ -1,0 +1,285 @@
+{
+  "about": "Synthetic planning meeting for evaluating summaries and chat (#287). Every name, product, and number is invented. It has five participants, and four of them are named the way Zoom and Slack give names: each of their lines has the speaker as a fourth element, so the transcript shows the name in place of Meeting Participants. One participant joins late and has no name. It has no title. It plants: a score that changed since last quarter, a count, a cost, a choice of three projects, a reason to wait and a reason not to, an open question, and a task for each named person. Each expect entry lists accepted spellings separated by |.",
+  "notes": "- top 3 projects\n- contractor budget",
+  "segments": [
+    [
+      "me",
+      0,
+      "Thanks for joining. This is the support portal planning for next quarter. We need to pick the top three projects."
+    ],
+    [
+      "them",
+      6000,
+      "I'll start. Search in the help center is the biggest complaint. Customers say it can't find articles by error code.",
+      "Marisol Ortega"
+    ],
+    [
+      "them",
+      15000,
+      "Agreed. And our satisfaction score dropped to eighty-two percent, mostly from people who couldn't find an answer.",
+      "Bram Visser"
+    ],
+    [
+      "me",
+      23000,
+      "What was it last quarter?"
+    ],
+    [
+      "them",
+      26000,
+      "Eighty-seven. So five points in one quarter.",
+      "Bram Visser"
+    ],
+    [
+      "them",
+      31000,
+      "My vote is the chat handoff. Right now when the bot gives up, the customer has to start over with a person.",
+      "Chidi Okeke"
+    ],
+    [
+      "them",
+      40000,
+      "How often does that happen?",
+      "Hana Sato"
+    ],
+    [
+      "them",
+      43000,
+      "About nineteen hundred times a month.",
+      "Chidi Okeke"
+    ],
+    [
+      "them",
+      48000,
+      "That's a lot. I'd put search first and handoff second.",
+      "Marisol Ortega"
+    ],
+    [
+      "me",
+      53000,
+      "Bram, what's your third?"
+    ],
+    [
+      "them",
+      56000,
+      "The response time promise. We say twenty-four hours for the first reply. Enterprise customers want eight.",
+      "Bram Visser"
+    ],
+    [
+      "them",
+      64000,
+      "We can't do eight hours with the current team. We'd need two more agents on the evening shift.",
+      "Hana Sato"
+    ],
+    [
+      "me",
+      71000,
+      "What would two contractors cost?"
+    ],
+    [
+      "them",
+      75000,
+      "About eighteen thousand dollars a quarter for both, through the agency we used in the spring.",
+      "Hana Sato"
+    ],
+    [
+      "them",
+      83000,
+      "Sorry, I joined late, are we talking about the evening shift?"
+    ],
+    [
+      "me",
+      88000,
+      "Yes, we'll catch you up after."
+    ],
+    [
+      "them",
+      91000,
+      "If we fix the handoff, some of that load goes away. I'd rather not hire before we see that.",
+      "Chidi Okeke"
+    ],
+    [
+      "them",
+      98000,
+      "That's fair, but enterprise renewals are in February. If we wait, we miss them.",
+      "Hana Sato"
+    ],
+    [
+      "me",
+      104000,
+      "Okay. So search, handoff, and the eight hour promise for enterprise only. Hana, can you get the contractor quote in writing?"
+    ],
+    [
+      "them",
+      112000,
+      "Yes, I'll ask the agency this week.",
+      "Hana Sato"
+    ],
+    [
+      "them",
+      116000,
+      "I'll write up the search requirements. I want error codes and article tags indexed.",
+      "Marisol Ortega"
+    ],
+    [
+      "them",
+      123000,
+      "And I'll pull the handoff logs so we know where the bot gives up.",
+      "Chidi Okeke"
+    ],
+    [
+      "me",
+      129000,
+      "Bram, can you check which enterprise customers actually asked for eight hours?"
+    ],
+    [
+      "them",
+      134000,
+      "Sure. I think it's four, but I'll confirm by Tuesday.",
+      "Bram Visser"
+    ],
+    [
+      "me",
+      139000,
+      "Great. One open question is whether the eight hours covers weekends. Let's leave that for the next meeting."
+    ],
+    [
+      "them",
+      146000,
+      "Works for me.",
+      "Marisol Ortega"
+    ],
+    [
+      "me",
+      149000,
+      "Thanks everyone."
+    ]
+  ],
+  "expect": [
+    "search",
+    "error code",
+    "82|eighty-two",
+    "87|eighty-seven",
+    "handoff|hand-off|hand off",
+    "1,900|1900|nineteen hundred",
+    "24 hours|twenty-four hours|24-hour",
+    "8 hours|eight hours|8-hour|eight-hour",
+    "18,000|18000|eighteen thousand|18k",
+    "February",
+    "weekends|weekend coverage|weekend hours|weekend support",
+    "Marisol",
+    "Bram",
+    "Chidi",
+    "Hana",
+    "Tuesday"
+  ],
+  "forbid": [
+    "Personal notes",
+    "Meeting Participants"
+  ],
+  "together": [
+    {
+      "heading": "Next steps",
+      "expect": [
+        "Hana",
+        "Marisol",
+        "Chidi",
+        "Bram"
+      ]
+    }
+  ],
+  "title_words": [
+    "support|portal|planning|priorities|roadmap"
+  ],
+  "questions": [
+    {
+      "ask": "How many times a month does the bot hand a customer off to a person?",
+      "expect": [
+        "1,900|1900|nineteen hundred"
+      ],
+      "cite": [
+        7
+      ]
+    },
+    {
+      "ask": "What did the satisfaction score drop to?",
+      "expect": [
+        "82|eighty-two"
+      ],
+      "cite": [
+        2,
+        4
+      ]
+    },
+    {
+      "ask": "Who is getting the contractor quote?",
+      "expect": [
+        "Hana"
+      ],
+      "cite": [
+        18,
+        19
+      ]
+    },
+    {
+      "ask": "Who did I ask to check the enterprise customers?",
+      "expect": [
+        "Bram"
+      ],
+      "cite": [
+        22,
+        23
+      ]
+    },
+    {
+      "ask": "What did I note about the budget?",
+      "expect": [
+        "contractor"
+      ],
+      "cite": [
+        12,
+        13
+      ],
+      "cite_notes": [
+        "contractor budget"
+      ]
+    },
+    {
+      "ask": "Why doesn't he want to hire yet?",
+      "history": [
+        [
+          "Who wants to fix the chat handoff first?",
+          "Chidi Okeke does."
+        ]
+      ],
+      "expect": [
+        "handoff|hand-off|hand off"
+      ],
+      "cite": [
+        16
+      ]
+    },
+    {
+      "ask": "What is the name of the contractor agency?",
+      "answerable": false
+    },
+    {
+      "ask": "When are the enterprise renewals?",
+      "expect": [
+        "February"
+      ],
+      "cite": [
+        17
+      ]
+    },
+    {
+      "ask": "Who said search is the biggest complaint?",
+      "expect": [
+        "Marisol"
+      ],
+      "cite": [
+        1
+      ]
+    }
+  ]
+}

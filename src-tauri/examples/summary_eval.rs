@@ -8,7 +8,7 @@ use std::time::Instant;
 use earshot_lib::llm::generator::{GenerateError, Generator};
 use earshot_lib::llm::llama::{LlamaGenerator, Sampling};
 use earshot_lib::llm::template::Message;
-use earshot_lib::store::{DEFAULT_TITLE, Source};
+use earshot_lib::store::DEFAULT_TITLE;
 use earshot_lib::summarize::prompt::{self, DEFAULT_INSTRUCTIONS, transcript_line};
 use earshot_lib::summarize::run::{Progress, Request, summarize};
 use earshot_lib::summarize::title::suggest_title;
@@ -30,7 +30,7 @@ const PROMPT_EXAMPLES: &[&str] = &[
 struct Meeting {
     title: Option<String>,
     notes: String,
-    segments: Vec<(Source, i64, String)>,
+    segments: Vec<fixture::Segment>,
     expect: Vec<String>,
     forbid: Vec<String>,
     #[serde(default)]

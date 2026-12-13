@@ -3,29 +3,53 @@ use std::time::Instant;
 
 use earshot_lib::llm::llama::{LlamaGenerator, MAX_CONTEXT};
 use earshot_lib::store::{Source, TranscriptSegment};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum Segment {
+    Named(Source, i64, String, String),
+    Plain(Source, i64, String),
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     pub source: Source,
     pub start_ms: i64,
     pub text: String,
+    pub speaker: Option<String>,
     pub origin: Option<usize>,
 }
 
-pub fn lines(segments: &[(Source, i64, String)]) -> Vec<Line> {
+impl Line {
+    fn label(&self) -> &str {
+        self.speaker.as_deref().unwrap_or(self.source.label())
+    }
+}
+
+pub fn lines(segments: &[Segment]) -> Vec<Line> {
     segments
         .iter()
         .enumerate()
-        .map(|(i, (source, start_ms, text))| Line {
-            source: *source,
-            start_ms: *start_ms,
-            text: text.clone(),
-            origin: Some(i),
+        .map(|(i, segment)| {
+            let (source, start_ms, text, speaker) = match segment {
+                Segment::Named(source, start_ms, text, speaker) => {
+                    (source, start_ms, text, Some(speaker.clone()))
+                }
+                Segment::Plain(source, start_ms, text) => (source, start_ms, text, None),
+            };
+            Line {
+                source: *source,
+                start_ms: *start_ms,
+                text: text.clone(),
+                speaker,
+                origin: Some(i),
+            }
         })
         .collect()
 }
 
-pub fn prepared(segments: &[(Source, i64, String)], pad_minutes: u64, noisy: bool) -> Vec<Line> {
+pub fn prepared(segments: &[Segment], pad_minutes: u64, noisy: bool) -> Vec<Line> {
     let mut out = lines(segments);
     if pad_minutes > 0 {
         out = padded(&out, pad_minutes);
@@ -35,7 +59,7 @@ pub fn prepared(segments: &[(Source, i64, String)], pad_minutes: u64, noisy: boo
     }
     if std::env::var_os("SHOW_TRANSCRIPT").is_some() {
         for line in &out {
-            eprintln!("[{}] {}: {}", line.start_ms, line.source.label(), line.text);
+            eprintln!("[{}] {}: {}", line.start_ms, line.label(), line.text);
         }
     }
     out
@@ -53,7 +77,7 @@ pub fn transcript(lines: &[Line]) -> Vec<TranscriptSegment> {
             end_ms: line.start_ms + 4000,
             text: line.text.clone(),
             language: Some("en".into()),
-            speaker: None,
+            speaker: line.speaker.clone(),
         })
         .collect()
 }
@@ -194,6 +218,7 @@ fn padded(meeting: &[Line], minutes: u64) -> Vec<Line> {
                 source,
                 start_ms: *clock,
                 text,
+                speaker: None,
                 origin: None,
             });
             *clock += 6000;
@@ -257,6 +282,7 @@ fn noisier(clean: &[Line]) -> Vec<Line> {
                 source,
                 start_ms: line.start_ms - 1500,
                 text: aside.to_owned(),
+                speaker: None,
                 origin: None,
             });
         }
@@ -285,6 +311,7 @@ fn noisier(clean: &[Line]) -> Vec<Line> {
                 source: line.source,
                 start_ms: line.start_ms + offset,
                 text: piece.join(" "),
+                speaker: line.speaker.clone(),
                 origin: line.origin,
             });
             if line.source == Source::Them && rng.below(3) == 0 {
@@ -292,6 +319,7 @@ fn noisier(clean: &[Line]) -> Vec<Line> {
                     source: Source::Me,
                     start_ms: line.start_ms + offset + 400,
                     text: piece[..piece.len().min(6)].join(" "),
+                    speaker: None,
                     origin: line.origin,
                 });
             }
@@ -305,16 +333,50 @@ fn noisier(clean: &[Line]) -> Vec<Line> {
 mod tests {
     use super::*;
 
-    fn meeting() -> Vec<(Source, i64, String)> {
+    fn meeting() -> Vec<Segment> {
         (0..40)
             .map(|i| {
-                (
+                Segment::Plain(
                     if i % 2 == 0 { Source::Me } else { Source::Them },
                     i * 5000,
                     format!("Line number {i} says something long enough to split in two pieces."),
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn named_lines_keep_their_speaker_through_noise() {
+        let named_lines: Vec<String> = (0..12)
+            .map(|i| {
+                format!(
+                    r#"["them", {}, "Search is complaint number {i} from customers this quarter.", "Marisol Ortega"]"#,
+                    i * 5000
+                )
+            })
+            .collect();
+        let json = format!(r#"[{}, ["me", 60000, "Agreed."]]"#, named_lines.join(", "));
+        let segments: Vec<Segment> = serde_json::from_str(&json).unwrap();
+
+        let lines = prepared(&segments, 0, true);
+        let transcript = transcript(&lines);
+
+        let named: Vec<&str> = transcript
+            .iter()
+            .filter(|s| s.source == Source::Them && lines[s.id as usize].origin.is_some())
+            .map(|s| s.speaker_label())
+            .collect();
+        assert!(named.len() >= 12, "{named:?}");
+        assert!(
+            named.iter().all(|label| *label == "Marisol Ortega"),
+            "{named:?}"
+        );
+        let me: Vec<&TranscriptSegment> = transcript
+            .iter()
+            .filter(|s| s.source == Source::Me)
+            .collect();
+        assert!(me.len() > 1, "the noise adds at least one echo");
+        assert!(me.iter().all(|s| s.speaker.is_none()), "{me:?}");
     }
 
     #[test]
