@@ -134,9 +134,12 @@ A candidate joins the list only if it meets all of these:
 - It stays within 10 GB of peak memory at every length.
 - It keeps at least as many specifics as the recommended model, less 2 for each 75.
 - It has no more `forbid` hits or invented tickets than the recommended model.
-- It refuses every chat question that the meeting can't answer.
+- It refuses at least as many chat questions that the meeting can't answer as the recommended model. A refusal is an answer with the app's sentence, "The meeting doesn't seem to cover that."
+- None of its answers to those questions makes up an answer. A person reads every one of these answers, at every length.
 - Its citation precision is at least that of the recommended model.
 - A person reads its notes and answers for the short meeting and the 2-hour meeting of each fixture. The counts can't tell whether a decision reads as decided, or whether a section holds what it should.
+
+The refusal rule compares with the recommended model, and it doesn't ask for every refusal. In the baseline, [`20261212-models.md`](../benchmarks/20261212-models.md), Qwen3.5 4B used the app's sentence for 8 of 18 such questions. In the other 10 it said in other words that the meeting doesn't have the answer. The app doesn't look for the exact sentence, so the wording alone doesn't matter. An invented answer does matter, and only a person can tell an honest answer in other words from an invented one.
 
 Each benchmark gets a write-up in `docs/benchmarks/`, as for [`20261011-summary-models.md`](../benchmarks/20261011-summary-models.md). The write-up keeps a section for models that were considered and not run, with the reason.
 
