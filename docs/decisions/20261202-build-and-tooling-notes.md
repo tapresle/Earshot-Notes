@@ -192,7 +192,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 - This checks every pin, one request at a time. There are only a few pins.
   Code: `export async function checkAll(`
 - crates.io and GitHub refuse a request that has no user agent.
-  Code: `headers: { "User-Agent": "Earshot upstream check (github.com/tapresle/Earshot-Notes)", ...`
+  Code: `export const USER_AGENT =`
 
 ### `scripts/upstream/gguf.ts`
 

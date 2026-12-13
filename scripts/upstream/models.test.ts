@@ -120,11 +120,11 @@ describe("reading the GGUF header", () => {
         ["toy.block_count", u32(3)],
         ["toy.embedding_length", u32(1024)],
         ["toy.attention.head_count", u32(8)],
-        ["toy.attention.head_count_kv", { type: "u32s", value: [2, 0, 4] }],
+        ["toy.attention.head_count_kv", { type: "u32s", value: [2, 0, 6] }],
       ]),
     );
 
-    expect(kvCacheBytes(shape, 10)).toBe((2 + 0 + 4) * (128 + 128) * 2 * 10);
+    expect(kvCacheBytes(shape, 10)).toBe((2 + 0 + 6) * (128 + 128) * 2 * 10);
   });
 });
 

@@ -301,10 +301,12 @@ function short(revision: string): string {
   return revision.slice(0, 7);
 }
 
-const fetchJson: FetchJson = async (url, body) => {
+export const USER_AGENT = "Earshot upstream check (github.com/tapresle/Earshot-Notes)";
+
+export const fetchJson: FetchJson = async (url, body) => {
   const response = await fetch(url, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "User-Agent": "Earshot upstream check (github.com/tapresle/Earshot-Notes)", "Content-Type": "application/json" },
+    headers: { "User-Agent": USER_AGENT, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`${url} returned ${response.status}`);

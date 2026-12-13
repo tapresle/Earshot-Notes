@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { BUDGET_BYTES } from "../benchmark/run.ts";
-import { type FetchJson, readCratePin, readModelPins, type Reviewed } from "./check.ts";
+import { type FetchJson, fetchJson, readCratePin, readModelPins, type Reviewed, USER_AGENT } from "./check.ts";
 import { kvCacheBytes, readAttentionShape, TruncatedHeader } from "./gguf.ts";
 
 export const VENDORS = ["Qwen", "google", "mistralai", "ibm-granite", "microsoft", "CohereLabs"];
@@ -365,14 +365,6 @@ export function renderModelReport(check: ModelCheck, runtime: Runtime): string {
   }
   return lines.join("\n");
 }
-
-const USER_AGENT = "Earshot upstream check (github.com/tapresle/Earshot-Notes)";
-
-const fetchJson: FetchJson = async (url) => {
-  const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
-  if (!response.ok) throw new Error(`${url} returned ${response.status}`);
-  return response.json();
-};
 
 const fetchBytes: FetchBytes = async (url, length) => {
   const response = await fetch(url, { headers: { "User-Agent": USER_AGENT, Range: `bytes=0-${length - 1}` } });
