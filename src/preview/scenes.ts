@@ -184,8 +184,9 @@ function history(): MeetingDetail[] {
 function withHistory(extra: MeetingDetail[] = [], segments: TranscriptSegment[] = []): FakeBackend {
   const backend = createFakeBackend([...extra, ...history()], [...transcript(1, DESIGN_TRANSCRIPT, 1), ...segments]);
   const model = testModel("/Users/you/Library/Application Support/com.tedpresley.earshot/models/Qwen3.5-4B-Q4_K_M.gguf");
-  backend.state.installed = [{ ...model, source: "download" }];
-  backend.state.model = backend.state.installed[0];
+  const installed = { ...model, source: "download" as const };
+  backend.state.installed = [installed];
+  backend.state.model = installed;
   backend.state.summaries.set(1, { ...savedSummary(1, DESIGN_SUMMARY), uptoMs: 42 * MINUTE });
   backend.state.whisperInstalled = true;
   backend.state.transcriptionModel = "whisper-large-v3-turbo-q5_0";

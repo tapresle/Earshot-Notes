@@ -18,7 +18,7 @@ function topLevelParts(text: string): string[] {
   let depth = 0;
   let start = 0;
   for (let i = 0; i < text.length; i++) {
-    const char = text[i];
+    const char = text.charAt(i);
     if ("([{".includes(char)) depth++;
     else if (")]}".includes(char)) depth--;
     else if (char === "," && depth === 0) {
@@ -32,7 +32,8 @@ function topLevelParts(text: string): string[] {
 
 function argumentNames(object: string): string[] {
   return topLevelParts(object).map((part) => {
-    const name = part.split(":")[0].trim();
+    const [label = ""] = part.split(":");
+    const name = label.trim();
     if (!IDENTIFIER.test(name)) throw new Error(`can't read the argument "${part}" in api.ts`);
     return name;
   });
@@ -48,7 +49,7 @@ function calls(name: "invoke" | "listen", pattern: RegExp): RegExpMatchArray[] {
 }
 
 const invoked = new Map<string, string[]>(
-  calls("invoke", /\binvoke(?:<[^(]*>)?\(\s*"([^"]+)"\s*(?:,\s*\{([^}]*)\}\s*)?\)/g).map(([, command, object]) => [
+  calls("invoke", /\binvoke(?:<[^(]*>)?\(\s*"([^"]+)"\s*(?:,\s*\{([^}]*)\}\s*)?\)/g).map(([, command = "", object]) => [
     command,
     object === undefined ? [] : argumentNames(object),
   ]),
@@ -64,7 +65,7 @@ describe("the command contract with the Rust backend", () => {
 
   it.each([...invoked])("registers %s with the arguments api.ts sends", (command, args) => {
     expect(contract.commands, `Rust registers no command named ${command}`).toHaveProperty([command]);
-    expect([...args].sort()).toEqual([...contract.commands[command]].sort());
+    expect([...args].sort()).toEqual([...(contract.commands[command] ?? [])].sort());
   });
 
   it("calls every command Rust registers", () => {

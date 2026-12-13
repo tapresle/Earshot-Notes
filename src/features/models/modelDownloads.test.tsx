@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AvailableModel } from "../../lib/api";
+import { nth } from "../../testing/nth";
 import { ModelDownloadsProvider, useModelDownloads } from "./modelDownloads";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -59,8 +60,8 @@ describe("ModelDownloadsProvider", () => {
     act(() => result.current.refresh());
     await waitFor(() => expect(calls).toHaveLength(2));
 
-    await calls[1].answer({ list: [model(true)] });
-    await calls[0].answer({ list: [model(false)] });
+    await nth(calls, 1).answer({ list: [model(true)] });
+    await nth(calls, 0).answer({ list: [model(false)] });
 
     expect(result.current.models).toEqual([model(true)]);
   });
@@ -72,8 +73,8 @@ describe("ModelDownloadsProvider", () => {
     act(() => result.current.refresh());
     await waitFor(() => expect(calls).toHaveLength(2));
 
-    await calls[1].answer({ list: [model(true)] });
-    await calls[0].answer({ error: unreadable });
+    await nth(calls, 1).answer({ list: [model(true)] });
+    await nth(calls, 0).answer({ error: unreadable });
 
     expect(result.current.loadError).toBeNull();
     expect(result.current.models).toEqual([model(true)]);
@@ -86,8 +87,8 @@ describe("ModelDownloadsProvider", () => {
     act(() => result.current.refresh());
     await waitFor(() => expect(calls).toHaveLength(2));
 
-    await calls[0].answer({ list: [model(false)] });
-    await calls[1].answer({ error: unreadable });
+    await nth(calls, 0).answer({ list: [model(false)] });
+    await nth(calls, 1).answer({ error: unreadable });
 
     expect(result.current.loadError).toBe("The models folder can't be read.");
   });
@@ -96,13 +97,13 @@ describe("ModelDownloadsProvider", () => {
     const { result } = renderDownloads();
     act(() => result.current.refresh());
     await waitFor(() => expect(calls).toHaveLength(1));
-    await calls[0].answer({ list: [model(false)] });
+    await nth(calls, 0).answer({ list: [model(false)] });
 
     act(() => result.current.refresh());
     await waitFor(() => expect(calls).toHaveLength(2));
     await act(() => result.current.download(model(false)));
-    await calls[1].answer({ list: [model(false)] });
+    await nth(calls, 1).answer({ list: [model(false)] });
 
-    expect(result.current.models?.[0].download).toEqual({ phase: "downloading", received: 0, total: 1000 });
+    expect(result.current.models?.[0]?.download).toEqual({ phase: "downloading", received: 0, total: 1000 });
   });
 });

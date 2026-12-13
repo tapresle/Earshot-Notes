@@ -189,7 +189,10 @@ function AppShell() {
             setView("meetings");
           }
         }}
-        onExport={(ids) => void (ids.length === 1 ? meetingExport.exportMeeting(ids[0]) : folderExport.exportTo(ids))}
+        onExport={(ids) => {
+          const [first, ...others] = ids;
+          void (first !== undefined && others.length === 0 ? meetingExport.exportMeeting(first) : folderExport.exportTo(ids));
+        }}
         onDelete={confirmDelete}
         onCreate={() => void createMeeting()}
         creating={creating}
