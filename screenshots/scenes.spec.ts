@@ -22,6 +22,13 @@ test("empty", async ({ page }) => {
   await expect(page).toHaveScreenshot("empty.png");
 });
 
+test("crash", async ({ page }) => {
+  await open(page, "crash");
+  await expect(page.getByRole("heading", { name: "Earshot Notes ran into a problem" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reload" })).toBeFocused();
+  await expect(page).toHaveScreenshot("crash.png");
+});
+
 test("setup", async ({ page }) => {
   await open(page, "setup");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
