@@ -99,7 +99,7 @@ sequenceDiagram
 | `model:download-progress`, `model:download-done`, `model:download-failed` | `models::manager` | `ModelSetup` (Summary tab, Chat tab, Settings) |
 | `transcription:download-progress`, `transcription:download-done`, `transcription:download-failed` | `models::manager` | `TranscriptionSection` |
 
-The file pickers (`pickModelFile`, `pickSavePath`, `pickFolder`) use the Tauri dialog plugin from `api.ts`. Then the path that you chose goes to a command, such as `import_model` or `export_meeting`.
+The window never sends a file path to the core. `import_model`, `export_meeting`, and `export_meetings` open their own dialogs from Rust through the `Picker` trait in `commands/pick.rs`. Each command returns null when you cancel. The window has no dialog permissions.
 
 ## Tests, previews, and screenshots
 

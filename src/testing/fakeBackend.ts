@@ -64,6 +64,8 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     exports: [] as { ids: number[] | null; folder: string }[],
     exportFailures: [] as { title: string; message: string }[],
     savedTo: null as string | null,
+    pick: null as string | null,
+    dialogs: [] as string[],
     devices: [
       { id: "builtin", name: "MacBook Pro Microphone", isDefault: true },
       { id: "usb", name: "USB Podcast Mic", isDefault: false },
@@ -117,6 +119,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     maxChars: MAX_INSTRUCTION_CHARS,
   });
 
+  const pick = (dialog: string): string | null => {
+    state.dialogs.push(dialog);
+    return state.pick;
+  };
   const handlers: Record<string, (args: Args) => unknown> = {
     list_meetings: ({ query, after, limit }) => {
       if (state.listError) throw state.listError;
@@ -223,16 +229,19 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.downloading = true;
       state.downloadedId = String(modelId);
     },
-    export_file_name: ({ meetingId }) => `2026-10-03-meeting-${meetingId}.md`,
-    export_meeting: ({ path }) => {
-      state.savedTo = String(path);
-      return String(path);
+    export_meeting: ({ meetingId }) => {
+      const path = pick(`save 2026-10-03-meeting-${meetingId}.md`);
+      if (path === null) return null;
+      state.savedTo = path.toLowerCase().endsWith(".md") ? path : `${path}.md`;
+      return state.savedTo;
     },
-    export_meetings: ({ meetingIds, folder }) => {
+    export_meetings: ({ meetingIds }) => {
+      const folder = pick("folder");
+      if (folder === null) return null;
       const ids = (meetingIds as number[] | null) ?? [...meetings.keys()];
-      state.exports.push({ ids: meetingIds as number[] | null, folder: String(folder) });
+      state.exports.push({ ids: meetingIds as number[] | null, folder });
       const failed = state.exportFailures;
-      return { written: ids.slice(failed.length).map((id) => `${folder}/${id}.md`), failed };
+      return { folder, written: ids.slice(failed.length).map((id) => `${folder}/${id}.md`), failed };
     },
     transcription_models: () => {
       if (state.transcriptionModelsError) throw state.transcriptionModelsError;
@@ -435,9 +444,11 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.downloadCancelled = true;
       return true;
     },
-    import_model: ({ path }) => {
+    import_model: () => {
+      const path = pick("model file");
+      if (path === null) return null;
       if (state.importError) throw state.importError;
-      state.model = testModel(String(path));
+      state.model = testModel(path);
       return state.model;
     },
     latest_summary: ({ meetingId }) => state.summaries.get(meetingId as number) ?? null,

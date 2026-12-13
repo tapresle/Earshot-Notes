@@ -30,10 +30,10 @@ export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void 
   async function importFile() {
     setError(null);
     try {
-      const path = await api.pickModelFile();
-      if (!path) return;
       setImporting(true);
-      onReady(await api.importModel(path));
+      const model = await api.importModel();
+      if (!model) return;
+      onReady(model);
       refresh();
     } catch (e) {
       setError(errorMessage(e));

@@ -81,8 +81,8 @@ You can also add a GGUF file that you already have. The app checks that it is a 
 
 ```mermaid
 flowchart TB
-    pick["You choose a file<br/>(the dialog plugin, in the window)"]
-    cmd["import_model(path)"]
+    cmd["import_model()"]
+    pick["You choose a file<br/>(the dialog plugin, opened by Rust)"]
     header{"Starts with the GGUF magic?"}
     hash["SHA-256 of the file"]
     already{"Already installed?"}
@@ -91,7 +91,8 @@ flowchart TB
     asLocal["id local-&lt;hash prefix&gt;,<br/>name from the file name,<br/>32K context"]
     copy["Copy into models/<br/>(unique name)"]
     row["Add the models row;<br/>selected only if it's the first model"]
-    pick --> cmd --> header
+    cmd --> pick --> header
+    pick -- "cancel" --> none["Returns null"]
     header -- "no" --> notModel["ImportError::NotAModel"]
     header -- "yes" --> hash --> already
     already -- "yes" --> existing["Return the existing row"]

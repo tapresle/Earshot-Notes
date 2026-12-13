@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { open, save } from "@tauri-apps/plugin-dialog";
 import { sentence } from "./sentence";
 
 export interface Meeting {
@@ -231,6 +230,10 @@ export interface ExportReport {
   failed: { title: string; message: string }[];
 }
 
+export interface FolderExport extends ExportReport {
+  folder: string;
+}
+
 export interface TranscriptionOption {
   id: string;
   displayName: string;
@@ -351,21 +354,9 @@ export const api = {
     listen<{ model: ModelRecord }>("model:download-done", (event) => handler(event.payload)),
   onDownloadFailed: (handler: (event: DownloadFailed) => void): Promise<UnlistenFn> =>
     listen<DownloadFailed>("model:download-failed", (event) => handler(event.payload)),
-  importModel: (path: string) => invoke<ModelRecord>("import_model", { path }),
-  pickModelFile: async (): Promise<string | null> => {
-    const path = await open({ multiple: false, directory: false, filters: [{ name: "GGUF model", extensions: ["gguf"] }] });
-    return typeof path === "string" ? path : null;
-  },
-  exportFileName: (meetingId: number) => invoke<string>("export_file_name", { meetingId }),
-  exportMeeting: (meetingId: number, path: string) => invoke<string>("export_meeting", { meetingId, path }),
-  exportMeetings: (meetingIds: number[] | null, folder: string) =>
-    invoke<ExportReport>("export_meetings", { meetingIds, folder }),
-  pickSavePath: async (defaultName: string): Promise<string | null> =>
-    (await save({ defaultPath: defaultName, filters: [{ name: "Markdown", extensions: ["md"] }] })) ?? null,
-  pickFolder: async (): Promise<string | null> => {
-    const path = await open({ directory: true, multiple: false });
-    return typeof path === "string" ? path : null;
-  },
+  importModel: () => invoke<ModelRecord | null>("import_model"),
+  exportMeeting: (meetingId: number) => invoke<string | null>("export_meeting", { meetingId }),
+  exportMeetings: (meetingIds: number[] | null) => invoke<FolderExport | null>("export_meetings", { meetingIds }),
   transcriptionModels: () => invoke<TranscriptionModels>("transcription_models"),
   selectTranscriptionModel: (modelId: string) => invoke<void>("select_transcription_model", { modelId }),
   downloadTranscriptionModel: (modelId: string) => invoke<void>("download_transcription_model", { modelId }),

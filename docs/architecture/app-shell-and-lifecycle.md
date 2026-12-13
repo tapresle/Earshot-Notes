@@ -106,16 +106,15 @@ A quit calls `recording::stop_recording` directly, not `commands::recording::sto
 
 ## Exporting
 
-You can export one meeting, the selected meetings, or all meetings. All three use the same code to write the Markdown. An export to a folder never writes over a file.
+You can export one meeting, the selected meetings, or all meetings. All three use the same code to write the Markdown. Each command opens its own dialog from Rust and returns null when you cancel. An export to a folder never writes over a file.
 
 ```mermaid
 flowchart LR
-    one["Export one meeting<br/>(MeetingView)"] --> savePath["pickSavePath<br/>(suggested: export_file_name)"] --> exportOne["export_meeting"]
-    many["Export selected<br/>(sidebar)"] --> folder["pickFolder"] --> exportMany["export_meetings(ids)"]
-    all["Export all<br/>(Settings)"] --> folder2["pickFolder"] --> exportAll["export_meetings(null)"]
-    exportOne --> render
-    exportMany --> render
-    exportAll --> render
+    one["Export one meeting<br/>(MeetingView)"] --> exportOne["export_meeting"] --> savePath["Save dialog<br/>(suggested: export::file_name)"]
+    many["Export selected<br/>(sidebar)"] --> exportMany["export_meetings(ids)"] --> folder["Folder dialog"]
+    all["Export all<br/>(Settings)"] --> exportAll["export_meetings(null)"] --> folder
+    savePath --> render
+    folder --> render
     render["export::render_meeting<br/>YAML front matter, then Title,<br/>Summary, My notes, Chat, Transcript;<br/>headings moved down a level;<br/>citations as [hh:mm:ss] or [My notes];<br/>times in the system time zone"]
     render --> write["Folder exports never overwrite:<br/>a numeric suffix is added"]
 ```
