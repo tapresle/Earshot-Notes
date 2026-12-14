@@ -2,7 +2,7 @@
 
 Measured December 13, 2026, for [#282](https://github.com/tapresle/Earshot-Notes/issues/282), on an Apple M5 Max with 128 GB of memory and macOS 27.2.1.
 
-**Result:** On noisy call audio, Cohere Transcribe 2 Nano makes about 40% fewer word errors than Whisper large-v3-turbo. It is also a smaller download, uses less memory, and is about 16 to 18 times faster on the CPU only. On clean audio, Turbo, Nano, and the 2B model are equal. Earshot can't use Nano yet. The `llama-cpp-2` crate that Earshot pins doesn't have the support for it. See [Proposal](#proposal), which isn't agreed yet.
+**Result:** On noisy call audio, Cohere Transcribe 2 Nano makes about 40% fewer word errors than Whisper large-v3-turbo. It is also a smaller download, uses less memory, and is about 16 to 18 times faster on the CPU only. On clean audio, Turbo, Nano, and the 2B model are equal. Earshot can't use Nano yet. The `llama-cpp-2` crate that Earshot pins doesn't have the support for it. See [Decision](#decision): Nano comes as a beta engine, and Whisper stays for now.
 
 ## What was compared
 
@@ -109,15 +109,19 @@ The Nano result on digital silence is a loop, not a short phrase. The phantom fi
 - **Word timestamps.** The GGUF files leave out the parts of the model that time the words. The original model times words at 10 ms. This run didn't measure whether that would help the phantom filter or diarization ([#27](https://github.com/tapresle/Earshot-Notes/issues/27)).
 - **Other languages.** Earshot transcribes English only, so this run tested English only.
 
-## Proposal
+## Decision
 
-This proposal is for discussion in #282. It isn't agreed yet.
+Agreed on December 14, 2026, in #282:
 
-- **Nano replaces Whisper large-v3-turbo.** It doesn't come as a third engine. Nano is more accurate on bad call audio, a smaller download, lighter in memory, and much faster on the CPU only. Whistle stays the bundled default.
-- **Nano runs on the llama.cpp that the app already links.** When Whisper goes, Earshot no longer needs the separate whisper.cpp library, `whisper-sys`, or `scripts/build-whisper.sh`.
-- **The 2B model doesn't earn its place.** It is a little more accurate than Nano, but it is a 2.27 GB download and uses 2.45 GB of memory.
+- **Nano comes as a third engine, marked Beta.** Whistle stays the bundled default. Whisper large-v3-turbo stays as it is.
+- **Whisper stays for now.** The final choice between Whisper and Nano comes before version 1.0, and before any work on Windows or Linux ([#135](https://github.com/tapresle/Earshot-Notes/issues/135) and [#136](https://github.com/tapresle/Earshot-Notes/issues/136)). Each platform would need its own build of whisper.cpp, so the choice changes how much work those ports are.
+- **The beta period gives the data for that choice.** It must include Nano on real calls, which this run didn't test.
+
+Still open, for the work on the engine:
+
 - **The work waits for a `llama-cpp-2` release that includes llama.cpp `7bc9394`.** The update follows the llama.cpp update policy in `AGENTS.md`: the summary tests and `npm run benchmark` must show no regression.
-- **Before the engine is built, test Nano on a real call.**
+- **The engine needs a guard for the loop on digital silence**, with a test.
+- **The 2B model doesn't earn its place.** It is a little more accurate than Nano, but it is a 2.27 GB download and uses 2.45 GB of memory.
 
 ## Reproducing
 
