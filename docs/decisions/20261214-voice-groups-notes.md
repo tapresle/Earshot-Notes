@@ -13,12 +13,44 @@ Each note tells you why a part of the code works the way it does. The heading ab
 
 ### `src-tauri/src/voices/mod.rs`
 
-- Each transcript line is one turn. Earshot Notes makes one voice embedding for each line. It does not use the pyannote model to find turns. The Rust API of sherpa-onnx can run pyannote only on the whole meeting at once, and that uses memory for the whole meeting. One line is at most 28 seconds, so memory stays small. On a real 50 minute call, the peak was 236 MB. The built-in diarizer used 2.7 GB.
-  Code: `let samples = reader.read(line.start_ms - offset_ms, line.end_ms - offset_ms)?;`
 - The default threshold comes from one real Zoom call with 4 known speakers. From 0.45 to 0.50, each speaker had a group of its own. At 0.40, two speakers became one group. Above 0.50, one speaker split into many groups. 0.45 is the low end of the good range, so it gives the fewest extra groups.
   Code: `pub const DEFAULT_THRESHOLD: f32 = 0.45;`
-- A line starts in the part of the recording that holds its start. When a recording is stopped and started again, the parts can overlap. Then the later part wins, because it holds the newer audio.
-  Code: `spans.iter().rposition(|(offset_ms, duration_ms)| {`
+
+### `src-tauri/src/voices/live.rs`
+
+- Each transcript line is one turn. Earshot Notes makes one voice embedding for each line. It does not use the pyannote model to find turns. The Rust API of sherpa-onnx can run pyannote only on the whole meeting at once, and that uses memory for the whole meeting. One line is at most 28 seconds, so memory stays small. On a real 50 minute call, the peak was 236 MB. The built-in diarizer used 2.7 GB.
+  Code: `match model.embed(samples) {`
+- The worker makes the embedding while the meeting records, from the audio that it already has for the transcript. So Earshot Notes never writes audio to disk for voice groups, and **Keep audio recordings** can stay off.
+  Code: `voices.on_line(&store, segment.id, &job.samples);`
+- The model loads the first time that a line needs it, not when the app starts. Most people never turn on voice groups, so they never pay for the model in memory.
+  Code: `if self.model.is_none() && self.model_path.is_file() {`
+
+### `src-tauri/src/voices/job.rs`
+
+- Voice groups can be on only while Zoom or Slack names speakers. A group gets a real name only from a call app. Without one, every group is only `Speaker N`, and you can't tell which is which. The job checks this again, so a stale setting can't run it.
+  Code: `if enabled && !names_on(store)? {`
+- The job runs only on a meeting where Zoom or Slack named at least one line. A meeting with no names can't put a name on a group.
+  Code: `if !store.has_call_names(meeting_id)? {`
+- Each stop groups all the lines of the meeting again, not only the new ones. So a meeting that you stop for a break and start again gets one set of groups. The embeddings are stored, so the job needs no audio from before the break.
+  Code: `let lines = store.voice_lines(meeting_id)?;`
+- The embeddings stay for one day after the meeting starts, then the job deletes them. They are a print of each voice. One day is enough to stop and start again after a break. The app also deletes them when it starts, in case it was closed for a long time.
+  Code: `pub const EMBEDDINGS_KEPT_MS: i64 = 24 * 60 * 60 * 1000;`
+- Turning the setting off deletes every embedding at once. Turning off both call apps also turns the setting off.
+  Code: `let deleted = store.delete_all_voice_embeddings()?;`
+
+### `src-tauri/src/voices/labels.rs`
+
+- A group takes a name when it has at least 2 named lines and more than half of them have that name. One name can be wrong when two people talk at once. Two names that agree are much less likely to be wrong.
+  Code: `(named >= MIN_NAMED_LINES && count * 2 > named).then_some(*name)`
+- A name from Zoom or Slack is never changed. The job changes only lines that it labeled before, or lines with no name.
+  Code: `.filter(|(line, _)| !named_by_call_app(line))`
+- A name that you type on a group counts as a vote the next time the job runs. A `Speaker N` label does not count, because the numbers can change when the job runs again.
+  Code: `.filter(|name| named_by_call_app(line) || !is_automatic(name))`
+
+### `src-tauri/src/commands/recording.rs`
+
+- The job runs after the last line of a stop is transcribed and before the summary is queued. The summary copies the transcript when it is queued, so it must see the groups. The summary runs after a failed job too.
+  Code: `group_by_voice(app, meeting_id);`
 
 ### `src-tauri/src/voices/cluster.rs`
 
