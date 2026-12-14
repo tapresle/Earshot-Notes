@@ -53,7 +53,6 @@ fn named_by_call_app(line: &VoiceLine) -> bool {
 fn name_of(line: &VoiceLine) -> Option<&str> {
     line.speaker
         .as_deref()
-        .filter(|name| !name.trim().is_empty())
         .filter(|name| named_by_call_app(line) || !is_automatic(name))
 }
 
@@ -158,8 +157,8 @@ mod tests {
             line(1, Some("Cy Park"), Some(0)),
             line(2, Some("Cy Park"), Some(0)),
             line(3, None, None),
-            line(4, Some("Speaker 1"), Some(1)),
-            line(5, Some("Speaker 1"), Some(1)),
+            line(4, Some("Speaker 2"), Some(1)),
+            line(5, Some("Speaker 2"), Some(1)),
             line(6, None, None),
         ];
         assert_eq!(
