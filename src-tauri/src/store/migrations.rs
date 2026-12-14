@@ -11,6 +11,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0006_transcript_heard_text.sql"),
     include_str!("../../migrations/0007_chat.sql"),
     include_str!("../../migrations/0008_transcript_speaker.sql"),
+    include_str!("../../migrations/0009_voice_groups.sql"),
 ];
 
 pub fn apply(conn: &mut Connection) -> Result<(), StoreError> {
