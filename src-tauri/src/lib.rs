@@ -100,7 +100,9 @@ pub fn run() {
             let bundled_whistle = app.path().resource_dir()?.join(WHISTLE_FILE);
             let candidates = vec![data_dir.join(WHISTLE_FILE), bundled_whistle];
             let names = Arc::new(SpeakerNames::default());
-            let worker = spawn_transcription(app, store.clone(), names.clone(), candidates);
+            let voice_model = models::voices::voice_model_path(&data_dir.join("models"));
+            let worker =
+                spawn_transcription(app, store.clone(), names.clone(), candidates, voice_model);
             if let Ok(worker) = &worker {
                 match models::transcription::selected_engine(&store, &data_dir.join("models")) {
                     Ok(engine) => worker.preload(&engine),
@@ -283,16 +285,12 @@ fn spawn_transcription(
     store: Arc<Store>,
     names: Arc<SpeakerNames>,
     candidates: Vec<PathBuf>,
+    voice_model: PathBuf,
 ) -> Result<TranscriptionWorker, String> {
     let handle = app.handle().clone();
     let preview_handle = handle.clone();
     let preview_store = store.clone();
-    let models_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?
-        .join("models");
-    let mut voices = LineEmbedder::new(models::voices::voice_model_path(&models_dir));
+    let mut voices = LineEmbedder::new(voice_model);
     TranscriptionWorker::spawn(
         candidates,
         move |job, transcription| {

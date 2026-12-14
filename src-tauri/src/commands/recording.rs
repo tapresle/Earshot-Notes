@@ -160,9 +160,11 @@ fn group_by_voice(app: &AppHandle, meeting_id: i64) {
     let installed = models_dir(app).is_ok_and(|dir| voice_model_installed(&dir));
     let now_ms = jiff::Timestamp::now().as_millisecond();
     let error = match group_after_stop(&store, installed, meeting_id, now_ms) {
-        Ok(changed) if changed.is_empty() => None,
-        Ok(changed) => {
-            send_segments(app, &store, meeting_id, &changed);
+        Ok(None) => return,
+        Ok(Some(changed)) => {
+            if !changed.is_empty() {
+                send_segments(app, &store, meeting_id, &changed);
+            }
             None
         }
         Err(error) => Some(error.to_string()),

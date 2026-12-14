@@ -97,7 +97,7 @@ pub fn group_after_stop(
     model_installed: bool,
     meeting_id: i64,
     now_ms: i64,
-) -> Result<Vec<i64>, GroupError> {
+) -> Result<Option<Vec<i64>>, GroupError> {
     let result = group_meeting(store, model_installed, meeting_id);
     let stored = match &result {
         Ok(Outcome::Grouped(_)) => store.set_voice_groups_error(meeting_id, None),
@@ -112,8 +112,8 @@ pub fn group_after_stop(
     }
     delete_expired(store, now_ms);
     match result? {
-        Outcome::Grouped(changed) => Ok(changed),
-        Outcome::Off | Outcome::NoCallNames => Ok(Vec::new()),
+        Outcome::Grouped(changed) => Ok(Some(changed)),
+        Outcome::Off | Outcome::NoCallNames => Ok(None),
     }
 }
 
@@ -353,5 +353,24 @@ mod tests {
         assert_eq!(embeddings(&store), 1);
         group_after_stop(&store, true, meeting.id, started + EMBEDDINGS_KEPT_MS + 1).unwrap();
         assert_eq!(embeddings(&store), 0);
+    }
+
+    #[test]
+    fn reports_no_result_for_a_stop_it_skips() {
+        let store = store_with_names();
+        let meeting = store.create_meeting("Sync").unwrap();
+        line(&store, meeting.id, 0, Some("Ava Stone"), None);
+        assert_eq!(
+            group_after_stop(&store, false, meeting.id, 0).unwrap(),
+            None
+        );
+        set_grouping(&store, true).unwrap();
+        let other = store.create_meeting("Retro").unwrap();
+        line(&store, other.id, 0, None, Some(VOICE_A));
+        assert_eq!(group_after_stop(&store, false, other.id, 0).unwrap(), None);
+        assert_eq!(
+            store.get_meeting(other.id).unwrap().voice_groups_error,
+            None
+        );
     }
 }
