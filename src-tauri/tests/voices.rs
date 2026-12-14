@@ -3,9 +3,10 @@ use std::path::{Path, PathBuf};
 
 use earshot_lib::store::settings::NAME_ZOOM_SPEAKERS;
 use earshot_lib::store::{NewSegment, Source, Store};
-use earshot_lib::voices::job::set_grouping;
+use earshot_lib::voices::cluster::average_linkage;
+use earshot_lib::voices::job::{Outcome, group_meeting, set_grouping};
 use earshot_lib::voices::live::LineEmbedder;
-use earshot_lib::voices::{DEFAULT_THRESHOLD, Line, Part, VoiceModel, group_lines};
+use earshot_lib::voices::{DEFAULT_THRESHOLD, VoiceModel};
 use serde::Deserialize;
 
 const MODEL: &str = "tests/models/campplus-en-voxceleb-16k.onnx";
@@ -24,30 +25,33 @@ fn turns() -> Vec<Turn> {
     serde_json::from_str(&std::fs::read_to_string(TURNS).unwrap()).unwrap()
 }
 
-fn lines(turns: &[Turn]) -> Vec<Line> {
-    turns
-        .iter()
-        .map(|turn| Line {
-            start_ms: turn.start_ms,
-            end_ms: turn.end_ms,
-        })
-        .collect()
+fn meeting_samples() -> (Vec<f32>, i64) {
+    let mut reader = hound::WavReader::open(MEETING).unwrap();
+    let rate = i64::from(reader.spec().sample_rate);
+    let samples = reader
+        .samples::<i16>()
+        .map(|s| f32::from(s.unwrap()) / 32768.0)
+        .collect();
+    (samples, rate)
+}
+
+fn slice<'a>(samples: &'a [f32], rate: i64, turn: &Turn) -> &'a [f32] {
+    let at = |ms: i64| ((ms * rate / 1000) as usize).min(samples.len());
+    &samples[at(turn.start_ms)..at(turn.end_ms)]
 }
 
 fn model() -> VoiceModel {
     VoiceModel::load(Path::new(MODEL)).unwrap()
 }
 
-fn correct_turns(turns: &[Turn], groups: &[Option<usize>]) -> usize {
+fn correct_turns(turns: &[Turn], groups: &[usize]) -> usize {
     let mut votes: HashMap<&str, HashMap<usize, usize>> = HashMap::new();
     for (turn, group) in turns.iter().zip(groups) {
-        if let Some(group) = group {
-            *votes
-                .entry(&turn.speaker)
-                .or_default()
-                .entry(*group)
-                .or_default() += 1;
-        }
+        *votes
+            .entry(&turn.speaker)
+            .or_default()
+            .entry(*group)
+            .or_default() += 1;
     }
     let mut pairs: Vec<(usize, &str, usize)> = votes
         .iter()
@@ -73,11 +77,13 @@ fn correct_turns(turns: &[Turn], groups: &[Option<usize>]) -> usize {
 #[test]
 fn groups_a_synthetic_meeting_of_four_voices() {
     let turns = turns();
-    let parts = [Part {
-        offset_ms: 0,
-        path: PathBuf::from(MEETING),
-    }];
-    let groups = group_lines(&model(), &parts, &lines(&turns), DEFAULT_THRESHOLD).unwrap();
+    let (samples, rate) = meeting_samples();
+    let model = model();
+    let embeddings: Vec<Vec<f32>> = turns
+        .iter()
+        .map(|turn| model.embed(slice(&samples, rate, turn)).unwrap().unwrap())
+        .collect();
+    let groups = average_linkage(&embeddings, DEFAULT_THRESHOLD);
     let correct = correct_turns(&turns, &groups);
     assert!(
         correct >= MIN_CORRECT_TURNS,
@@ -87,76 +93,63 @@ fn groups_a_synthetic_meeting_of_four_voices() {
 }
 
 #[test]
-fn reads_a_meeting_split_into_parts_at_their_offsets() {
+fn names_a_voice_from_the_call_app_after_a_stop() {
     let turns = turns();
-    let whole = [Part {
-        offset_ms: 0,
-        path: PathBuf::from(MEETING),
-    }];
-    let dir = tempfile::tempdir().unwrap();
-    let split_ms = turns[20].start_ms;
-    let later = dir.path().join(format!("{split_ms}-them.wav"));
-    copy_from(Path::new(MEETING), &later, split_ms);
-    let split = [
-        Part {
-            offset_ms: 0,
-            path: PathBuf::from(MEETING),
-        },
-        Part {
-            offset_ms: split_ms,
-            path: later,
-        },
-    ];
-    let model = model();
-    let lines = lines(&turns);
-    assert_eq!(
-        group_lines(&model, &split, &lines, DEFAULT_THRESHOLD).unwrap(),
-        group_lines(&model, &whole, &lines, DEFAULT_THRESHOLD).unwrap()
-    );
-}
-
-#[test]
-fn leaves_lines_outside_every_part_ungrouped() {
-    let turns = turns();
-    let parts = [Part {
-        offset_ms: 0,
-        path: PathBuf::from(MEETING),
-    }];
-    let mut lines = lines(&turns[..2]);
-    lines.push(Line {
-        start_ms: 600_000,
-        end_ms: 603_000,
-    });
-    let groups = group_lines(&model(), &parts, &lines, DEFAULT_THRESHOLD).unwrap();
-    assert!(groups[0].is_some() && groups[1].is_some());
-    assert_eq!(groups[2], None);
-}
-
-#[test]
-fn leaves_a_line_too_short_to_embed_ungrouped() {
-    let turns = turns();
-    let parts = [Part {
-        offset_ms: 0,
-        path: PathBuf::from(MEETING),
-    }];
-    let mut lines = lines(&turns[..2]);
-    lines.push(Line {
-        start_ms: turns[2].start_ms,
-        end_ms: turns[2].start_ms,
-    });
-    let groups = group_lines(&model(), &parts, &lines, DEFAULT_THRESHOLD).unwrap();
-    assert_eq!(groups[2], None);
-}
-
-fn copy_from(source: &Path, target: &Path, from_ms: i64) {
-    let mut reader = hound::WavReader::open(source).unwrap();
-    let spec = reader.spec();
-    let skip = (from_ms * i64::from(spec.sample_rate) / 1000) as usize;
-    let mut writer = hound::WavWriter::create(target, spec).unwrap();
-    for sample in reader.samples::<i16>().skip(skip) {
-        writer.write_sample(sample.unwrap()).unwrap();
+    let (samples, rate) = meeting_samples();
+    let store = store_grouping_voices();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let named = &turns[0].speaker;
+    let mut zoom_names = 0;
+    let mut embedder = LineEmbedder::new(PathBuf::from(MODEL));
+    let mut ids = Vec::new();
+    for turn in &turns {
+        let speaker = (turn.speaker == *named && zoom_names < 2).then(|| {
+            zoom_names += 1;
+            "Ava Stone".to_owned()
+        });
+        let id = store
+            .insert_segment(NewSegment {
+                meeting_id: meeting.id,
+                source: Source::Them,
+                start_ms: turn.start_ms,
+                end_ms: turn.end_ms,
+                text: "Good morning, everyone.".into(),
+                language: None,
+                speaker,
+            })
+            .unwrap()
+            .id;
+        embedder.on_line(&store, id, slice(&samples, rate, turn));
+        ids.push(id);
     }
-    writer.finalize().unwrap();
+    assert!(matches!(
+        group_meeting(&store, true, meeting.id).unwrap(),
+        Outcome::Grouped(_)
+    ));
+    let speakers: HashMap<i64, Option<String>> = store
+        .list_segments(meeting.id)
+        .unwrap()
+        .into_iter()
+        .map(|s| (s.id, s.speaker))
+        .collect();
+    let (theirs, others): (Vec<_>, Vec<_>) = turns
+        .iter()
+        .zip(&ids)
+        .partition(|(turn, _)| turn.speaker == *named);
+    let named_lines = theirs
+        .iter()
+        .filter(|(_, id)| speakers[id].as_deref() == Some("Ava Stone"))
+        .count();
+    assert!(
+        named_lines * 2 > theirs.len(),
+        "{named_lines} of {} lines named",
+        theirs.len()
+    );
+    assert!(others.iter().all(|(_, id)| {
+        speakers[id]
+            .as_deref()
+            .is_some_and(|label| label.starts_with("Speaker "))
+    }));
 }
 
 fn store_grouping_voices() -> Store {
@@ -168,15 +161,8 @@ fn store_grouping_voices() -> Store {
 
 fn first_turn_samples() -> (Vec<f32>, i64) {
     let turns = turns();
-    let mut reader = hound::WavReader::open(MEETING).unwrap();
-    let rate = i64::from(reader.spec().sample_rate);
-    let samples: Vec<f32> = reader
-        .samples::<i16>()
-        .skip((turns[0].start_ms * rate / 1000) as usize)
-        .take(((turns[0].end_ms - turns[0].start_ms) * rate / 1000) as usize)
-        .map(|s| f32::from(s.unwrap()) / 32768.0)
-        .collect();
-    (samples, turns[0].start_ms)
+    let (samples, rate) = meeting_samples();
+    (slice(&samples, rate, &turns[0]).to_vec(), turns[0].start_ms)
 }
 
 fn them_line(store: &Store, start_ms: i64) -> (i64, i64) {
@@ -224,5 +210,14 @@ fn embeds_nothing_before_the_model_is_downloaded() {
     let dir = tempfile::tempdir().unwrap();
     let mut embedder = LineEmbedder::new(dir.path().join("missing.onnx"));
     embedder.on_line(&store, segment_id, &samples);
+    assert!(store.voice_lines(meeting_id).unwrap().is_empty());
+}
+
+#[test]
+fn embeds_nothing_for_a_line_too_short_to_embed() {
+    let store = store_grouping_voices();
+    let (meeting_id, segment_id) = them_line(&store, 0);
+    let mut embedder = LineEmbedder::new(PathBuf::from(MODEL));
+    embedder.on_line(&store, segment_id, &[]);
     assert!(store.voice_lines(meeting_id).unwrap().is_empty());
 }
