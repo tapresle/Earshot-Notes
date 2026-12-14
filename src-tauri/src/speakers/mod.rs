@@ -380,6 +380,7 @@ mod tests {
     use super::slack::tests::{huddle, person};
     use super::zoom::tests::{AVA as AVA_TILE, BEN, CY, gallery, window};
     use super::*;
+    use crate::store::settings::GROUP_SPEAKERS;
 
     #[derive(Default)]
     struct State {
@@ -836,6 +837,19 @@ mod tests {
         assert_eq!(windows.state().asked, 0);
         assert!(!store.switch(NAME_ZOOM_SPEAKERS).unwrap());
         assert!(!store.switch(NAME_SLACK_SPEAKERS).unwrap());
+    }
+
+    #[test]
+    fn turning_off_the_last_call_app_turns_off_voice_groups() {
+        let store = store_with(&CallApp::ALL);
+        let windows = FakeWindows::allowed();
+        crate::voices::job::set_grouping(&store, true).unwrap();
+
+        set_naming(&store, &windows, CallApp::Zoom, false).unwrap();
+        assert!(crate::voices::job::grouping(&store).unwrap().enabled);
+
+        set_naming(&store, &windows, CallApp::Slack, false).unwrap();
+        assert!(!store.switch(GROUP_SPEAKERS).unwrap());
     }
 
     #[test]
