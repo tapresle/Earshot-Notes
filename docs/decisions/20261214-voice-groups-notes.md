@@ -42,10 +42,19 @@ Each note tells you why a part of the code works the way it does. The heading ab
 
 - A group takes a name when it has at least 2 named lines and more than half of them have that name. One name can be wrong when two people talk at once. Two names that agree are much less likely to be wrong.
   Code: `(named >= MIN_NAMED_LINES && count * 2 > named).then_some(*name)`
-- A name from Zoom or Slack is never changed. The job changes only lines that it labeled before, or lines with no name.
-  Code: `.filter(|(line, _)| !named_by_call_app(line))`
-- A name that you type on a group counts as a vote the next time the job runs. A `Speaker N` label does not count, because the numbers can change when the job runs again.
-  Code: `.filter(|name| named_by_call_app(line) || !is_automatic(name))`
+- A name from Zoom or Slack, or a name that you gave, is a fixed name. The job never changes it. The job changes only lines that it labeled before, or lines with no name.
+  Code: `.filter(|(line, _)| !has_fixed_name(line))`
+- Fixed names count as votes, even when one looks like `Speaker 2`. A label that the job wrote does not count, because the numbers can change when the job runs again.
+  Code: `.filter(|name| has_fixed_name(line) || !is_automatic(name))`
+- A number that is already a fixed name is skipped. Without this, a merge into `Speaker 1` can leave two groups with the name `Speaker 1`. Only a group with a line to label gets a number, so the numbers have no gaps.
+  Code: `if !taken.contains(label.as_str()) {`
+
+### `src-tauri/src/store/voices.rs`
+
+- A rename changes every participant line with that name in one meeting. So a rename to a name that is already in the meeting merges the two speakers, and no other code is needed for a merge.
+  Code: `WHERE meeting_id = ?1 AND source = 'them' AND speaker = ?2`
+- A rename clears the voice group of each line. Then the line has a fixed name, the same as a name from Zoom. A rename or a merge stays after a break, when the job groups the meeting again.
+  Code: `"UPDATE transcript_segments SET speaker = ?3, voice_group = NULL`
 
 ### `src-tauri/src/commands/recording.rs`
 
