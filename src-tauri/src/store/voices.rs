@@ -114,6 +114,15 @@ impl Store {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub fn voice_embedding_count(&self) -> i64 {
+        self.conn()
+            .query_row("SELECT COUNT(*) FROM voice_embeddings", [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    }
+
     pub fn delete_all_voice_embeddings(&self) -> Result<usize, StoreError> {
         Ok(self.conn().execute("DELETE FROM voice_embeddings", [])?)
     }
