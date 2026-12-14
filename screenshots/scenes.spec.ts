@@ -183,6 +183,25 @@ test("speaker names setting", async ({ page }) => {
   await expect(page).toHaveScreenshot("speaker-names-setting.png");
 });
 
+test("voice groups setting", async ({ page }) => {
+  await open(page, "voice-groups");
+  await sidebar(page).getByRole("button", { name: "Settings" }).click();
+  const section = page.getByRole("region", { name: "Speaker names" });
+  await expect(section.getByRole("checkbox", { name: "Group speakers by voice Beta" })).toBeChecked();
+  await expect(section.getByRole("progressbar", { name: "Downloading the voice model" })).toBeVisible();
+  await section
+    .getByRole("checkbox", { name: "Group speakers by voice Beta" })
+    .evaluate((box) => box.scrollIntoView({ block: "center" }));
+  await expect(page).toHaveScreenshot("voice-groups-setting.png");
+});
+
+test("voice groups failure", async ({ page }) => {
+  await open(page, "voice-groups-failed");
+  await openMeeting(page, "Partner call");
+  await expect(page.getByText(/weren't grouped by voice/)).toBeVisible();
+  await expect(page).toHaveScreenshot("voice-groups-failed.png");
+});
+
 test("zoom window details", async ({ page }) => {
   await open(page, "zoom-details");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage, type CallApp, type SpeakerNaming } from "../../lib/api";
 import { SwitchRow } from "./SwitchRow";
+import { VoiceGroupsRow } from "./VoiceGroupsRow";
 
 const APPS: CallApp[] = ["zoom", "slack"];
 
@@ -111,6 +112,7 @@ export function SpeakerNamesSection() {
           {error}
         </p>
       )}
+      {state && <VoiceGroupsRow key={String(state.zoom.enabled || state.slack.enabled)} />}
       <SwitchRow
         label="Color code speakers in the transcript"
         help="Gives each speaker name in the transcript a different color, in the order in which they first speak. Me and Meeting Participants keep their colors."

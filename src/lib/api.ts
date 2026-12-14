@@ -25,6 +25,7 @@ export const MEETING_PAGE_SIZE = 50;
 export interface MeetingDetail extends Meeting {
   notesMarkdown: string;
   notesUpdatedAt: number;
+  voiceGroupsError: string | null;
 }
 
 export interface TranscriptSegment {
@@ -162,6 +163,23 @@ export interface AvailableModel {
 }
 
 export type DownloadProgress = DownloadPhase & { modelId: string };
+
+export interface VoiceGrouping {
+  enabled: boolean;
+  available: boolean;
+}
+
+export interface VoiceModelStatus {
+  sizeBytes: number;
+  installed: boolean;
+  partialBytes: number;
+  download: DownloadPhase | null;
+}
+
+export interface VoiceGroups {
+  meetingId: number;
+  error: string | null;
+}
 
 export interface DownloadFailed {
   modelId: string;
@@ -367,6 +385,18 @@ export const api = {
     listen<{ modelId: string }>("transcription:download-done", (event) => handler(event.payload)),
   onTranscriptionDownloadFailed: (handler: (event: DownloadFailed) => void): Promise<UnlistenFn> =>
     listen<DownloadFailed>("transcription:download-failed", (event) => handler(event.payload)),
+  groupSpeakers: () => invoke<VoiceGrouping>("group_speakers"),
+  setGroupSpeakers: (enabled: boolean) => invoke<VoiceGrouping>("set_group_speakers", { enabled }),
+  voiceModelStatus: () => invoke<VoiceModelStatus>("voice_model_status"),
+  downloadVoiceModel: () => invoke<void>("download_voice_model"),
+  onVoiceDownloadProgress: (handler: (event: DownloadProgress) => void): Promise<UnlistenFn> =>
+    listen<DownloadProgress>("voice:download-progress", (event) => handler(event.payload)),
+  onVoiceDownloadDone: (handler: (event: { modelId: string }) => void): Promise<UnlistenFn> =>
+    listen<{ modelId: string }>("voice:download-done", (event) => handler(event.payload)),
+  onVoiceDownloadFailed: (handler: (event: DownloadFailed) => void): Promise<UnlistenFn> =>
+    listen<DownloadFailed>("voice:download-failed", (event) => handler(event.payload)),
+  onVoiceGroups: (handler: (event: VoiceGroups) => void): Promise<UnlistenFn> =>
+    listen<VoiceGroups>("voice:groups", (event) => handler(event.payload)),
   inputDevices: () => invoke<InputDevice[]>("input_devices"),
   inputDevice: () => invoke<string | null>("input_device"),
   setInputDevice: (deviceId: string | null) => invoke<void>("set_input_device", { deviceId }),

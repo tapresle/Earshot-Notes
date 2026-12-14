@@ -21,6 +21,7 @@ function meeting(id: number, title: string, minutesAgo: number, lengthMinutes: n
     endedAt: lengthMinutes === null ? null : startedAt + lengthMinutes * MINUTE,
     notesMarkdown,
     notesUpdatedAt: startedAt,
+    voiceGroupsError: null,
   };
 }
 
@@ -251,6 +252,22 @@ export const scenes: Record<string, () => FakeBackend> = {
     backend.state.accessibilityAllowed = false;
     return backend;
   },
+
+  "voice-groups": () => {
+    const backend = withHistory(namedCall(), namedTranscript());
+    backend.state.speakerNaming.zoom = true;
+    backend.state.accessibilityAllowed = true;
+    backend.state.groupSpeakers = true;
+    backend.state.voiceModelDownloading = true;
+    backend.state.voiceModelReceived = 12_400_000;
+    return backend;
+  },
+
+  "voice-groups-failed": () =>
+    withHistory(
+      [{ ...meeting(7, "Partner call", 30, 20), voiceGroupsError: "the voice model isn't downloaded" }],
+      namedTranscript(),
+    ),
 
   "speaker-colors": () => {
     const backend = withHistory(teamCall(), teamTranscript());

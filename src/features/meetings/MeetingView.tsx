@@ -9,6 +9,7 @@ import { RecordingControls } from "../recording/RecordingControls";
 import type { StartOutcome } from "../recording/startRecording";
 import { SummarizeButton, SummaryPanel } from "../summary/SummaryPanel";
 import { useSummary } from "../summary/useSummary";
+import { VoiceGroupsNote } from "./VoiceGroupsNote";
 
 interface MeetingViewProps {
   meetingId: number;
@@ -123,6 +124,7 @@ function LoadedMeeting({
           Delete
         </button>
       </header>
+      <VoiceGroupsNote meetingId={meeting.id} initialError={meeting.voiceGroupsError} />
       <div role="tablist" aria-label="Meeting views" className="tabs">
         {tabButton("notes", "My notes")}
         {tabButton("summary", "Summary")}

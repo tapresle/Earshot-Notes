@@ -1087,6 +1087,10 @@ body {
   color: var(--text-secondary);
 }
 
+.settings-download {
+  margin: 0 0 12px;
+}
+
 .settings-row {
   display: flex;
   align-items: center;
