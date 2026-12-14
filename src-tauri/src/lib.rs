@@ -22,6 +22,7 @@ pub mod transcribe;
 pub mod tray;
 pub mod updates;
 pub mod vocabulary;
+pub mod voices;
 pub mod window;
 
 use std::path::PathBuf;

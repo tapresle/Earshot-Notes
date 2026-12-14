@@ -10,6 +10,9 @@
 /vendor/cactus/*/libcactus.a
 # whisper.cpp, built by scripts/build-whisper.sh
 /vendor/whisper/
+# sherpa-onnx and onnxruntime, fetched by scripts/fetch-native.sh
+/vendor/sherpa-onnx/
 /resources/models/*.cact
 /tests/models/*.gguf
 /tests/models/*.bin
+/tests/models/*.onnx
