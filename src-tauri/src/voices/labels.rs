@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::store::{VoiceLabel, VoiceLine};
 
@@ -19,23 +19,34 @@ pub fn label_groups(lines: &[VoiceLine], groups: &[usize]) -> Vec<VoiceLabel> {
             *votes[group].entry(name).or_default() += 1;
         }
     }
+    let names: Vec<Option<&str>> = votes.iter().map(majority).collect();
+    let taken: HashSet<&str> = lines
+        .iter()
+        .filter(|line| has_fixed_name(line))
+        .filter_map(|line| line.speaker.as_deref())
+        .chain(names.iter().flatten().copied())
+        .collect();
     let mut group_labels: Vec<Option<String>> = vec![None; group_count];
-    let mut next = 1;
-    for &group in groups {
-        if group_labels[group].is_none() {
-            group_labels[group] = Some(match majority(&votes[group]) {
-                Some(name) => name.to_owned(),
-                None => {
-                    next += 1;
-                    format!("{AUTOMATIC_PREFIX}{}", next - 1)
-                }
-            });
+    let mut next = 0;
+    for (line, &group) in lines.iter().zip(groups) {
+        if has_fixed_name(line) || group_labels[group].is_some() {
+            continue;
         }
+        group_labels[group] = Some(match names[group] {
+            Some(name) => name.to_owned(),
+            None => loop {
+                next += 1;
+                let label = format!("{AUTOMATIC_PREFIX}{next}");
+                if !taken.contains(label.as_str()) {
+                    break label;
+                }
+            },
+        });
     }
     lines
         .iter()
         .zip(groups)
-        .filter(|(line, _)| !named_by_call_app(line))
+        .filter(|(line, _)| !has_fixed_name(line))
         .filter_map(|(line, &group)| {
             Some(VoiceLabel {
                 segment_id: line.segment_id,
@@ -46,14 +57,14 @@ pub fn label_groups(lines: &[VoiceLine], groups: &[usize]) -> Vec<VoiceLabel> {
         .collect()
 }
 
-fn named_by_call_app(line: &VoiceLine) -> bool {
+fn has_fixed_name(line: &VoiceLine) -> bool {
     line.voice_group.is_none() && line.speaker.is_some()
 }
 
 fn name_of(line: &VoiceLine) -> Option<&str> {
     line.speaker
         .as_deref()
-        .filter(|name| named_by_call_app(line) || !is_automatic(name))
+        .filter(|name| has_fixed_name(line) || !is_automatic(name))
 }
 
 fn majority<'a>(votes: &HashMap<&'a str, usize>) -> Option<&'a str> {
@@ -182,5 +193,18 @@ mod tests {
             line(3, None, None),
         ];
         assert_eq!(labels(&lines, &[0, 0, 0]), vec![(3, "Speaker 4".into())]);
+    }
+
+    #[test]
+    fn skips_numbers_that_are_names_already() {
+        let lines = [
+            line(1, Some("Speaker 1"), None),
+            line(2, None, None),
+            line(3, None, None),
+        ];
+        assert_eq!(
+            labels(&lines, &[0, 1, 2]),
+            vec![(2, "Speaker 2".into()), (3, "Speaker 3".into())]
+        );
     }
 }

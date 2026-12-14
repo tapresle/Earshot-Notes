@@ -3,6 +3,7 @@ pub mod embed;
 pub mod job;
 pub mod labels;
 pub mod live;
+pub mod rename;
 
 pub use embed::VoiceModel;
 

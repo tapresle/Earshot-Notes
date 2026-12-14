@@ -99,6 +99,24 @@ impl Store {
         Ok(changed)
     }
 
+    pub fn rename_speaker(
+        &self,
+        meeting_id: i64,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<i64>, StoreError> {
+        let conn = self.conn();
+        let mut rename = conn.prepare(
+            "UPDATE transcript_segments SET speaker = ?3, voice_group = NULL
+             WHERE meeting_id = ?1 AND source = 'them' AND speaker = ?2
+             RETURNING id",
+        )?;
+        let ids = rename
+            .query_map(params![meeting_id, from, to], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(ids)
+    }
+
     pub fn set_voice_groups_error(
         &self,
         meeting_id: i64,
@@ -362,5 +380,72 @@ mod tests {
             store.set_voice_groups_error(9_999, None),
             Err(StoreError::MeetingNotFound(9_999))
         ));
+    }
+
+    #[test]
+    fn renames_every_participant_line_with_the_name_in_one_meeting() {
+        let store = Store::open_in_memory().unwrap();
+        let meeting = store.create_meeting("Sync").unwrap();
+        let other = store.create_meeting("Retro").unwrap();
+        let grouped = segment(&store, meeting.id, Source::Them, 0, None);
+        let named = segment(&store, meeting.id, Source::Them, 1_000, Some("Speaker 2"));
+        let mine = segment(&store, meeting.id, Source::Me, 2_000, Some("Speaker 2"));
+        let elsewhere = segment(&store, other.id, Source::Them, 0, Some("Speaker 2"));
+        let kept = segment(&store, meeting.id, Source::Them, 3_000, Some("Speaker 1"));
+        store
+            .apply_voice_labels(meeting.id, &[label(grouped, 1, "Speaker 2")])
+            .unwrap();
+
+        let mut renamed = store
+            .rename_speaker(meeting.id, "Speaker 2", "Cy Park")
+            .unwrap();
+        renamed.sort();
+
+        assert_eq!(renamed, vec![grouped, named]);
+        let speakers: Vec<(i64, Option<String>)> = store
+            .list_segments(meeting.id)
+            .unwrap()
+            .into_iter()
+            .map(|s| (s.id, s.speaker))
+            .collect();
+        assert_eq!(
+            speakers,
+            vec![
+                (grouped, Some("Cy Park".into())),
+                (named, Some("Cy Park".into())),
+                (mine, Some("Speaker 2".into())),
+                (kept, Some("Speaker 1".into()))
+            ]
+        );
+        assert_eq!(
+            store.list_segments(other.id).unwrap()[0].speaker.as_deref(),
+            Some("Speaker 2")
+        );
+        assert_eq!(elsewhere, store.list_segments(other.id).unwrap()[0].id);
+    }
+
+    #[test]
+    fn a_renamed_line_is_never_relabeled_by_the_job() {
+        let store = Store::open_in_memory().unwrap();
+        let meeting = store.create_meeting("Sync").unwrap();
+        let line = segment(&store, meeting.id, Source::Them, 0, None);
+        store
+            .apply_voice_labels(meeting.id, &[label(line, 0, "Speaker 1")])
+            .unwrap();
+        store
+            .rename_speaker(meeting.id, "Speaker 1", "Cy Park")
+            .unwrap();
+
+        let changed = store
+            .apply_voice_labels(meeting.id, &[label(line, 3, "Speaker 4")])
+            .unwrap();
+
+        assert!(changed.is_empty());
+        assert_eq!(
+            store.list_segments(meeting.id).unwrap()[0]
+                .speaker
+                .as_deref(),
+            Some("Cy Park")
+        );
     }
 }

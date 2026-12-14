@@ -201,6 +201,7 @@ registered_commands![
     voices::download_voice_model,
     voices::group_speakers,
     voices::set_group_speakers,
+    voices::rename_speaker,
     transcription::remove_transcription_model,
     settings::input_devices,
     settings::input_device,

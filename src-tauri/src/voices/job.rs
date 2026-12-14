@@ -132,6 +132,7 @@ mod tests {
 
     const VOICE_A: [f32; 3] = [1.0, 0.1, 0.0];
     const VOICE_B: [f32; 3] = [0.0, 0.1, 1.0];
+    const VOICE_C: [f32; 3] = [0.0, 1.0, 0.1];
 
     fn store_with_names() -> Store {
         let store = Store::open_in_memory().unwrap();
@@ -371,6 +372,44 @@ mod tests {
         assert_eq!(
             store.get_meeting(other.id).unwrap().voice_groups_error,
             None
+        );
+    }
+
+    #[test]
+    fn keeps_a_rename_and_a_merge_after_a_break() {
+        let store = store_with_names();
+        set_grouping(&store, true).unwrap();
+        let meeting = store.create_meeting("Sync").unwrap();
+        line(&store, meeting.id, 0, Some("Ava Stone"), Some(VOICE_A));
+        line(&store, meeting.id, 1_000, None, Some(VOICE_B));
+        line(&store, meeting.id, 2_000, None, Some(VOICE_B));
+        line(&store, meeting.id, 3_000, None, Some(VOICE_C));
+        line(&store, meeting.id, 4_000, None, Some(VOICE_C));
+        group_meeting(&store, true, meeting.id).unwrap();
+        assert_eq!(
+            speakers(&store, meeting.id)[1..],
+            [
+                Some("Speaker 1".into()),
+                Some("Speaker 1".into()),
+                Some("Speaker 2".into()),
+                Some("Speaker 2".into())
+            ]
+        );
+        store
+            .rename_speaker(meeting.id, "Speaker 1", "Cy Park")
+            .unwrap();
+        store
+            .rename_speaker(meeting.id, "Speaker 2", "Cy Park")
+            .unwrap();
+
+        line(&store, meeting.id, 60_000, None, Some(VOICE_B));
+        line(&store, meeting.id, 61_000, None, Some(VOICE_C));
+        group_meeting(&store, true, meeting.id).unwrap();
+
+        assert!(
+            speakers(&store, meeting.id)[1..]
+                .iter()
+                .all(|speaker| speaker.as_deref() == Some("Cy Park"))
         );
     }
 }

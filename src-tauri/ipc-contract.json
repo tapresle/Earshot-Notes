@@ -86,6 +86,11 @@
       "id",
       "title"
     ],
+    "rename_speaker": [
+      "meetingId",
+      "from",
+      "to"
+    ],
     "request_mic_permission": [],
     "request_system_audio_permission": [],
     "select_model": [

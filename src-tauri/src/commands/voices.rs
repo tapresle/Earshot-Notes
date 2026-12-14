@@ -10,8 +10,9 @@ use crate::models::VOICE_CAMPPLUS;
 use crate::models::download::{HttpFetch, Phase, fetch_verified};
 use crate::models::manager::Downloads;
 use crate::models::voices::{voice_model_installed, voice_model_partial_bytes};
-use crate::store::Store;
+use crate::store::{Store, TranscriptSegment};
 use crate::voices::job::{self, GroupError, GroupingSetting};
+use crate::voices::rename::{self, RenameError};
 
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -75,6 +76,29 @@ impl From<GroupError> for CommandError {
             },
         }
     }
+}
+
+impl From<RenameError> for CommandError {
+    fn from(error: RenameError) -> Self {
+        match error {
+            RenameError::Store(store) => store.into(),
+            RenameError::Empty | RenameError::TooLong => Self {
+                kind: ErrorKind::Invalid,
+                message: error.to_string(),
+            },
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn rename_speaker(
+    store: State<'_, Arc<Store>>,
+    meeting_id: i64,
+    from: String,
+    to: String,
+) -> CommandResult<Vec<TranscriptSegment>> {
+    let store = Arc::clone(&store);
+    blocking(move || Ok(rename::rename_speaker(&store, meeting_id, &from, &to)?)).await
 }
 
 #[tauri::command]
