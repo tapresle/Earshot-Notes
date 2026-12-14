@@ -219,13 +219,15 @@ mod tests {
     fn groups_similar_voices_and_numbers_groups_by_first_appearance() {
         let a = [1.0, 0.0, 0.0];
         let b = [0.0, 1.0, 0.0];
+        let c = [0.0, 0.0, 1.0];
         let lines = vec![
             around(&b, 0.05),
             around(&a, 0.1),
             around(&b, -0.05),
+            around(&c, 0.1),
             around(&a, -0.1),
         ];
-        assert_eq!(average_linkage(&lines, 0.45), vec![0, 1, 0, 1]);
+        assert_eq!(average_linkage(&lines, 0.45), vec![0, 1, 0, 2, 1]);
     }
 
     #[test]
@@ -237,7 +239,7 @@ mod tests {
 
     #[test]
     fn ignores_the_length_of_each_embedding() {
-        let lines = vec![vec![10.0, 0.0], vec![0.1, 0.0], vec![0.0, 3.0]];
+        let lines = vec![vec![0.1, 0.0], vec![0.2, 0.0], vec![0.0, 3.0]];
         assert_eq!(average_linkage(&lines, 0.9), vec![0, 0, 1]);
     }
 

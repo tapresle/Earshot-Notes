@@ -19,9 +19,6 @@ impl VoiceModel {
         let model = path
             .to_str()
             .ok_or_else(|| VoiceError::Model(format!("{} is not a UTF-8 path", path.display())))?;
-        if !path.is_file() {
-            return Err(VoiceError::Model(format!("{} is missing", path.display())));
-        }
         let config = SpeakerEmbeddingExtractorConfig {
             model: Some(model.to_owned()),
             num_threads: THREADS,
@@ -163,14 +160,29 @@ mod tests {
     }
 
     #[test]
-    fn refuses_audio_that_is_not_16_khz_mono() {
+    fn refuses_audio_that_is_not_16_khz_mono_16_bit() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("0-them.wav");
-        write_wav(&path, 44_100, 2, &[0; 100]);
-        assert!(matches!(
-            PartReader::open(&path),
-            Err(VoiceError::Format(_))
-        ));
+        let wrong_rate = dir.path().join("rate.wav");
+        write_wav(&wrong_rate, 44_100, 1, &[0; 100]);
+        let wrong_channels = dir.path().join("channels.wav");
+        write_wav(&wrong_channels, SAMPLE_RATE, 2, &[0; 100]);
+        let wrong_bits = dir.path().join("bits.wav");
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: SAMPLE_RATE,
+            bits_per_sample: 24,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut writer = hound::WavWriter::create(&wrong_bits, spec).unwrap();
+        writer.write_sample(0i32).unwrap();
+        writer.finalize().unwrap();
+        for path in [wrong_rate, wrong_channels, wrong_bits] {
+            assert!(
+                matches!(PartReader::open(&path), Err(VoiceError::Format(_))),
+                "{}",
+                path.display()
+            );
+        }
     }
 
     #[test]
