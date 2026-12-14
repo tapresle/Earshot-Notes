@@ -1,0 +1,576 @@
+{"engine":"whistle","device":"metal","audio":"clean","clip":"01","text":"The patch end point returns a 400 error when the request body is null."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"02","text":"We should make that field nullible and add a migration before Friday."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"03","text":"Can you check the query pyrams on the search API and send me the payload?"}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"04","text":"The wed book retrees three times and then writes the event to the dead letter Q."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"06","text":"The deployter staging failed because the cuban eats pod ran out of memory."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"07","text":"I pushed the fix to GitHub and opened a pool request for review."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"09","text":"We rotated the OOF token, so the integration needs to sign in again."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"10","text":"Turn on the feature flag full 10% of users on Monday morning."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"11","text":"The Cranjob runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"12","text":"Add a reject to street the dushes from the phone number before we save it."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"14","text":"The middleway logs every request, which is why the disc filled up."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"16","text":"We can cush the response for five minutes to cut the latency in health."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"17","text":"The type script build fails because the anime value isn't exported."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"18","text":"Run the linker locally before you push, it saves a round of review."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"19","text":"The SQL query is slow because it scans the whole order's table."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"20","text":"I write the runbook and share it in the channel this afternoon."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"21","text":"Thanks everyone. Let's pick this backup on Thursday of 10."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"24","text":"Prea will own the Vender contract uncended to legal by Wednesday."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"26","text":"We moved the F site from March to April because of the weather."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"whistle","device":"metal","audio":"clean","clip":"30","text":"Let's keep this short, we only have 15 minutes left."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"04","text":"The wedhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"10","text":"Turn on the feature flag for 10% of users on Monday morning."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"11","text":"The Cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"12","text":"Ada rejects to strip the dashes from the phone number before we save it."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"21","text":"Thanks everyone. Let's pick this back up on Thursday at 10."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"26","text":"We moved the F site from March to April because of the weather."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"clean","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"04","text":"The wedhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"10","text":"Turn on the feature flagged for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"21","text":"Thanks everyone, let's pick this back up on Thursday at 10."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"26","text":"We moved the IF site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"clean","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"04","text":"The webhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"10","text":"Turn on the feature flagged for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"21","text":"Thanks everyone, let's pick this back up on Thursday at 10."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"26","text":"We moved the F site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"clean","clip":"30","text":"Let's keep this short, we only have 15 minutes left."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"04","text":"The wedhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"10","text":"Turn on the feature flag for 10% of users on Monday morning."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"11","text":"The Cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"12","text":"Ada rejects to strip the dashes from the phone number before we save it."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"21","text":"Thanks everyone. Let's pick this back up on Thursday at 10."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"26","text":"We moved the F site from March to April because of the weather."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"clean","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"04","text":"The wedhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"10","text":"Turn on the feature flagged for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"21","text":"Thanks everyone, let's pick this back up on Thursday at 10."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"26","text":"We moved the IF site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"clean","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"04","text":"The webhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"10","text":"Turn on the feature flagged for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"21","text":"Thanks everyone, let's pick this back up on Thursday at 10."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"26","text":"We moved the F site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"clean","clip":"30","text":"Let's keep this short, we only have 15 minutes left."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"01","text":"The patch end point returns a 400-error when the request body is known."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"02","text":"We should make that field nullible and add a migration before Friday."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"03","text":"Can you check the query pyrams on the search API and send me the payload?"}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"04","text":"The wedlock retrees three times and then writes the event to the dead letter Q."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"06","text":"The deployed estaging failed because the Cuban eats pod ran out of memory."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"09","text":"We rotated the OOF token, so the integration needs to sign in again."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"10","text":"Turn on the feature flag full 10% of users on Monday morning."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"11","text":"The Crown Job runs at two in the morning and exports yesterday's invoices."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"12","text":"Add a reject to street the dashes from the phone number before we save it."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"14","text":"the middleway logs every request, which is why the disc filled up."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"16","text":"We can cash the response for five minutes to cut the latency in health."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"17","text":"The type script build fails because the NM value isn't exported."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"18","text":"Run the link to locally before you cush, it saves a round of review."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"19","text":"The SQL query is slow because its scans the whole order is table."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"20","text":"I write the runbook and share it in the channel this afternoon."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"21","text":"Thanks everyone, let's pick this backup on Thursday of 10."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"24","text":"Prea will own the vendor contract uncended to legal by Wednesday."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"26","text":"We moved BF site from March to April because of the weather."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"27","text":"The customer asked whether they can export their daughter as a spreadsheet."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"whistle","device":"metal","audio":"phone","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"04","text":"The wedhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"10","text":"Turn on the feature flag for 10% of users on Monday morning."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"11","text":"The Cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"12","text":"Ada rejects to strip the dashes from the phone number before we save it."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"16","text":"We can cache the response for five minutes to cut the latency in half."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"17","text":"The TypeScript build fails because the NM value isn't exported."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"21","text":"Thanks everyone. Let's pick this back up on Thursday at 10."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"26","text":"We moved the F site from March to April because of the weather."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"phone","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"04","text":"The wedhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"10","text":"Turn on the feature flagged for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"21","text":"Thanks everyone, let's pick this back up on Thursday at 10."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"26","text":"We moved the IF site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"phone","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"04","text":"The webhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"10","text":"Turn on the feature flagged for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"21","text":"Thanks everyone, let's pick this back up on Thursday at 10."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"26","text":"We moved the IF site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"phone","clip":"30","text":"Let's keep this short, we only have 15 minutes left."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"04","text":"The wedhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"10","text":"Turn on the feature flag for 10% of users on Monday morning."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"11","text":"The Cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"12","text":"Ada rejects to strip the dashes from the phone number before we save it."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"16","text":"We can cache the response for five minutes to cut the latency in half."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"17","text":"The TypeScript build fails because the NM value isn't exported."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"21","text":"Thanks everyone. Let's pick this back up on Thursday at 10."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"26","text":"We moved the F site from March to April because of the weather."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"cpu","audio":"phone","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"04","text":"The wedhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"10","text":"Turn on the feature flagged for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"21","text":"Thanks everyone, let's pick this back up on Thursday at 10."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"26","text":"We moved the IF site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"cpu","audio":"phone","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"04","text":"The webhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"10","text":"Turn on the feature flagged for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"21","text":"Thanks everyone, let's pick this back up on Thursday at 10."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"24","text":"Priya will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"26","text":"We moved the IF site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"27","text":"The customer asked whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"cpu","audio":"phone","clip":"30","text":"Let's keep this short, we only have 15 minutes left."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"01","text":"The patch end point returns the 400 error when the request body is known."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"02","text":"We should make that field nullible and add a migration before Friday."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"03","text":"Can you check the cleary parents on the search API and send me the palo?"}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"04","text":"The web will retrieve three times and then write the event to the dead letter cue."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"05","text":"Let's reactor the asping transverse over the weights the database calls."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"06","text":"The deployed estaging failed because the few beneaths caught ran out of memory."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"07","text":"I push the pick to behave and open the full request for review."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"08","text":"The JSLN schema says the amount is an integer, but the client sends the string."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"09","text":"We rotated the O.O. token, though the integration needs to sign in again."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"10","text":"Turn on the feature flag for 10% of users on Monday morning."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"11","text":"The current job runs the two in the morning and exports yesterday's invoices."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"12","text":"How to reject to street the gushes from the phone number before we save us."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"14","text":"The middleway logs have re-requests, which is why the disc pilled up."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"15","text":"Low vector relief is the error rate goes above 1%."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"16","text":"We can cush the response for five minutes to cut the lasian piano."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"17","text":"The type script still sales because the NM value isn't exported."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"18","text":"Run the lintel locally before you cough. It saves a round of review."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"19","text":"The FQL query is flowed across its hands to Hull Order's table."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"20","text":"I write the rumble can share it in the channel this afternoon."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"21","text":"Thanks everyone. Let's pick this backup on Thursday of 10."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"22","text":"Sorry, you talked out for a second, but you repeat the last pass."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"23","text":"The budget for the next quarter is $48,000."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"24","text":"Free it will own the vendor contract unfended to legal by Wednesday."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"26","text":"We moved BF's sight from March to April because of the weather."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"27","text":"The customer asks whether they can export their data as a spreadsheet."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"29","text":"Marcus is out next week, though Dana will cover the support youth."}
+{"engine":"whistle","device":"metal","audio":"hard","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"01","text":"The patch endpoint returns the 400 error when the request body is null."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"04","text":"The wedge hook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"07","text":"I push the fix to GitHub and open the pull request for review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"10","text":"Turn on the feature flag for 10% of users on Monday morning."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"12","text":"ADA rejects to strip the dashes from the phone number before we save it."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"16","text":"We can cache the response for five minutes to cut the latency in half."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"17","text":"The type script still fails because the NM value isn't exported."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"18","text":"Run the linter locally before you push. It saves a round of review."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"19","text":"The SQL query is low because it spans the whole orders table."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"21","text":"Thanks everyone. Let's pick this back up on Thursday of 10."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last pass?"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"24","text":"CREA will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"26","text":"We moved the up site from March to April because of the weather."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"27","text":"The customer asks whether they can export their data as a spreadsheet."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"hard","clip":"30","text":"Let's keep this short. We only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"04","text":"The wedhook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"10","text":"Turn on the feature flag for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"16","text":"We can curse the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"18","text":"Run the linter locally before you push, it saves a round of review."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"19","text":"The SQL query is slow because it spans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"21","text":"Thanks everyone. Let's pick this back up on Thursday of 10."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"24","text":"Kria will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"26","text":"We moved the Earth site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"27","text":"The customer asks whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"29","text":"Marcus is out next week, so Dana will cover the support cube."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"hard","clip":"30","text":"Let's keep this short, we only have 15 minutes left."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"01","text":"The patch endpoint returns a 400 error when the request body is null."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"02","text":"We should make that field nullable and add a migration before Friday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"03","text":"Can you check the query params on the search API and send me the payload?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"04","text":"The wedge hook retrieves three times and then writes the event to the dead letter Q."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"05","text":"Let's refactor the async handler so it awaits the database call."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"06","text":"The deploy to staging failed because the Kubernetes pod ran out of memory."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"07","text":"I pushed the fix to GitHub and opened a pull request for review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"08","text":"The JSON schema says the amount is an integer, but the client sends a string."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"09","text":"We rotated the OAuth token, so the integration needs to sign in again."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"10","text":"Turn on the feature flag for 10% of users on Monday morning."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"11","text":"The cron job runs at 2 in the morning and exports yesterday's invoices."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"12","text":"Add a rejects to strip the dashes from the phone number before we save it."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"13","text":"Our test coverage dropped to 72% after the last merge."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"14","text":"The middle way logs every request, which is why the disk filled up."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"15","text":"Roll back the release if the error rate goes above 1%."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"16","text":"We can cache the response for 5 minutes to cut the latency in half."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"17","text":"The TypeScript build fails because the enum value isn't exported."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"18","text":"Run the linter locally before you push, it saves a round of review."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"19","text":"The SQL query is slow because it scans the whole orders table."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"20","text":"I'll write the runbook and share it in the channel this afternoon."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"21","text":"Thanks everyone. Let's pick this back up on Thursday of 10."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"22","text":"Sorry, you cut out for a second. Could you repeat the last part?"}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"23","text":"The budget for next quarter is $48,000."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"24","text":"Kria will own the vendor contract and send it to legal by Wednesday."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"25","text":"I think the second option is cheaper, but the first one is faster."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"26","text":"We moved the Earth site from March to April because of the weather."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"27","text":"The customer asks whether they can export their data as a spreadsheet."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"28","text":"Please send the slides before the meeting so people can read ahead."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"29","text":"Marcus is out next week, so Dana will cover the support queue."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"hard","clip":"30","text":"Let's keep this short, we only have 15 minutes left."}
+{"engine":"whistle","device":"metal","audio":"noise","clip":"n1-silence","text":""}
+{"engine":"whistle","device":"metal","audio":"noise","clip":"n2-white50","text":""}
+{"engine":"whistle","device":"metal","audio":"noise","clip":"n3-white40","text":""}
+{"engine":"whistle","device":"metal","audio":"noise","clip":"n4-pink40","text":""}
+{"engine":"whistle","device":"metal","audio":"noise","clip":"n5-brown30","text":"Thank you."}
+{"engine":"whistle","device":"metal","audio":"noise","clip":"n6-hum","text":""}
+{"engine":"whistle","device":"metal","audio":"noise","clip":"n7-pinkphone","text":""}
+{"engine":"whistle","device":"metal","audio":"noise","clip":"n8-clicks","text":"Thank you."}
+{"engine":"whistle","device":"metal","audio":"vocabulary","clip":"speech-vocabulary","text":"We moved the quarterly invoices over to Bluef in leisure yesterday, and Corvina approved the export."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"noise","clip":"n1-silence","text":"you"}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"noise","clip":"n2-white50","text":"."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"noise","clip":"n3-white40","text":"."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"noise","clip":"n4-pink40","text":"."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"noise","clip":"n5-brown30","text":"."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"noise","clip":"n6-hum","text":"."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"noise","clip":"n7-pinkphone","text":"."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"noise","clip":"n8-clicks","text":"Thank you."}
+{"engine":"whisper-large-v3-turbo-q5_0","device":"metal","audio":"vocabulary","clip":"speech-vocabulary","text":"We moved the quarterly invoices over to Bluefin ledger yesterday, and Corvina approved the export."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"noise","clip":"n1-silence","text":"And then we have the, the, the, the, the, the, the, the, the, the."}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"noise","clip":"n2-white50","text":""}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"noise","clip":"n3-white40","text":""}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"noise","clip":"n4-pink40","text":""}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"noise","clip":"n5-brown30","text":""}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"noise","clip":"n6-hum","text":""}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"noise","clip":"n7-pinkphone","text":""}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"noise","clip":"n8-clicks","text":""}
+{"engine":"cohere-transcribe-2.0-nano-q8_0","device":"metal","audio":"vocabulary","clip":"speech-vocabulary","text":"We moved the quarterly invoices over to Bluefin Ledger yesterday, and Corvina approved the export."}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"noise","clip":"n1-silence","text":""}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"noise","clip":"n2-white50","text":""}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"noise","clip":"n3-white40","text":""}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"noise","clip":"n4-pink40","text":""}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"noise","clip":"n5-brown30","text":""}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"noise","clip":"n6-hum","text":""}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"noise","clip":"n7-pinkphone","text":""}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"noise","clip":"n8-clicks","text":""}
+{"engine":"cohere-transcribe-2.0-q8_0","device":"metal","audio":"vocabulary","clip":"speech-vocabulary","text":"We moved the quarterly invoices over to Bluefin Ledger yesterday, and Corvina approved the export."}
