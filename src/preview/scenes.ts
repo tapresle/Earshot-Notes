@@ -263,6 +263,8 @@ export const scenes: Record<string, () => FakeBackend> = {
     return backend;
   },
 
+  "rename-speaker": () => withHistory(namedCall(), namedTranscript()),
+
   "voice-groups-failed": () =>
     withHistory(
       [{ ...meeting(7, "Partner call", 30, 20), voiceGroupsError: "the voice model isn't downloaded" }],

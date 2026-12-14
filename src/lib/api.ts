@@ -385,6 +385,8 @@ export const api = {
     listen<{ modelId: string }>("transcription:download-done", (event) => handler(event.payload)),
   onTranscriptionDownloadFailed: (handler: (event: DownloadFailed) => void): Promise<UnlistenFn> =>
     listen<DownloadFailed>("transcription:download-failed", (event) => handler(event.payload)),
+  renameSpeaker: (meetingId: number, from: string, to: string) =>
+    invoke<TranscriptSegment[]>("rename_speaker", { meetingId, from, to }),
   groupSpeakers: () => invoke<VoiceGrouping>("group_speakers"),
   setGroupSpeakers: (enabled: boolean) => invoke<VoiceGrouping>("set_group_speakers", { enabled }),
   voiceModelStatus: () => invoke<VoiceModelStatus>("voice_model_status"),

@@ -200,6 +200,14 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       return stopped;
     },
     list_transcript: ({ meetingId }) => segments.filter((s) => s.meetingId === meetingId),
+    rename_speaker: ({ meetingId, from, to }) => {
+      const name = String(to).trim();
+      if (!name) throw { kind: "invalid", message: "type a name" };
+      if (name === from) return [];
+      const renamed = segments.filter((s) => s.meetingId === meetingId && s.source === "them" && s.speaker === from);
+      for (const segment of renamed) segment.speaker = name;
+      return renamed.map((segment) => ({ ...segment }));
+    },
     selected_model: () => state.model,
     available_models: () => [
       {

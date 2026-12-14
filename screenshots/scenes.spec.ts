@@ -195,6 +195,16 @@ test("voice groups setting", async ({ page }) => {
   await expect(page).toHaveScreenshot("voice-groups-setting.png");
 });
 
+test("rename speaker", async ({ page }) => {
+  await open(page, "rename-speaker");
+  await openMeeting(page, "Partner call");
+  await page.getByRole("button", { name: "Rename Ben Ito" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Rename Ben Ito" });
+  await dialog.getByRole("combobox", { name: "Name" }).fill("Ava Stone");
+  await expect(dialog.getByRole("button", { name: "Merge" })).toBeVisible();
+  await expect(page).toHaveScreenshot("rename-speaker.png");
+});
+
 test("voice groups failure", async ({ page }) => {
   await open(page, "voice-groups-failed");
   await openMeeting(page, "Partner call");
