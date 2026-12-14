@@ -37,6 +37,8 @@ Each note tells you why a part of the code works the way it does. The heading ab
   Code: `pub const EMBEDDINGS_KEPT_MS: i64 = 24 * 60 * 60 * 1000;`
 - Turning the setting off deletes every embedding at once. Turning off both call apps also turns the setting off.
   Code: `let deleted = store.delete_all_voice_embeddings()?;`
+- The job runs after the last line of a stop is transcribed and before the summary is queued. The summary copies the transcript when it is queued, so it must see the groups. The summary runs after a failed job too, because the job gives its result to the report and never stops the summary.
+  Code: `report(group_after_stop(store, model_installed, meeting_id, now_ms));`
 
 ### `src-tauri/src/voices/labels.rs`
 
@@ -55,11 +57,6 @@ Each note tells you why a part of the code works the way it does. The heading ab
   Code: `WHERE meeting_id = ?1 AND source = 'them' AND speaker = ?2`
 - A rename clears the voice group of each line. Then the line has a fixed name, the same as a name from Zoom. A rename or a merge stays after a break, when the job groups the meeting again.
   Code: `"UPDATE transcript_segments SET speaker = ?3, voice_group = NULL`
-
-### `src-tauri/src/commands/recording.rs`
-
-- The job runs after the last line of a stop is transcribed and before the summary is queued. The summary copies the transcript when it is queued, so it must see the groups. The summary runs after a failed job too.
-  Code: `group_by_voice(app, meeting_id);`
 
 ### `src-tauri/src/voices/cluster.rs`
 

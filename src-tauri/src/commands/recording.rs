@@ -16,7 +16,7 @@ use crate::store::settings::{INPUT_DEVICE, SUMMARIZE_ON_STOP};
 use crate::store::{Source, Store, TranscriptSegment};
 use crate::transcribe::worker::TranscriptionWorker;
 use crate::tray;
-use crate::voices::job::group_after_stop;
+use crate::voices::job::{GroupError, group_before_summary};
 
 pub struct Transcription(pub Result<TranscriptionWorker, String>);
 
@@ -148,22 +148,34 @@ fn after_transcription(app: &AppHandle, store: &Store, meeting_id: i64) {
 }
 
 fn group_then_summarize(app: &AppHandle, meeting_id: i64, summarize: bool) {
-    group_by_voice(app, meeting_id);
-    if summarize {
-        app.state::<Arc<ModelWorker>>()
-            .summarize_stopped(meeting_id);
-    }
-}
-
-fn group_by_voice(app: &AppHandle, meeting_id: i64) {
     let store = app.state::<Arc<Store>>();
     let installed = models_dir(app).is_ok_and(|dir| voice_model_installed(&dir));
     let now_ms = jiff::Timestamp::now().as_millisecond();
-    let error = match group_after_stop(&store, installed, meeting_id, now_ms) {
+    group_before_summary(
+        &store,
+        installed,
+        meeting_id,
+        now_ms,
+        summarize,
+        |result| report_groups(app, &store, meeting_id, result),
+        || {
+            app.state::<Arc<ModelWorker>>()
+                .summarize_stopped(meeting_id)
+        },
+    );
+}
+
+fn report_groups(
+    app: &AppHandle,
+    store: &Store,
+    meeting_id: i64,
+    result: Result<Option<Vec<i64>>, GroupError>,
+) {
+    let error = match result {
         Ok(None) => return,
         Ok(Some(changed)) => {
             if !changed.is_empty() {
-                send_segments(app, &store, meeting_id, &changed);
+                send_segments(app, store, meeting_id, &changed);
             }
             None
         }

@@ -117,6 +117,21 @@ pub fn group_after_stop(
     }
 }
 
+pub fn group_before_summary(
+    store: &Store,
+    model_installed: bool,
+    meeting_id: i64,
+    now_ms: i64,
+    summarize: bool,
+    report: impl FnOnce(Result<Option<Vec<i64>>, GroupError>),
+    queue_summary: impl FnOnce(),
+) {
+    report(group_after_stop(store, model_installed, meeting_id, now_ms));
+    if summarize {
+        queue_summary();
+    }
+}
+
 pub fn delete_expired(store: &Store, now_ms: i64) {
     match store.delete_voice_embeddings_started_before(now_ms - EMBEDDINGS_KEPT_MS) {
         Ok(0) => {}
@@ -307,6 +322,71 @@ mod tests {
                 Some("Speaker 1".into()),
                 Some("Ava Stone".into())
             ]
+        );
+    }
+
+    fn steps_before_summary(
+        store: &Store,
+        installed: bool,
+        meeting_id: i64,
+        summarize: bool,
+    ) -> Vec<String> {
+        let steps = std::cell::RefCell::new(Vec::new());
+        group_before_summary(
+            store,
+            installed,
+            meeting_id,
+            0,
+            summarize,
+            |result| {
+                let step = if result.is_ok() { "grouped" } else { "failed" };
+                steps.borrow_mut().push(step.to_owned());
+            },
+            || {
+                let labels = speakers(store, meeting_id).into_iter().flatten();
+                steps.borrow_mut().push(format!(
+                    "summary sees {}",
+                    labels.collect::<Vec<_>>().join(", ")
+                ));
+            },
+        );
+        steps.into_inner()
+    }
+
+    #[test]
+    fn queues_the_summary_after_the_groups_are_saved() {
+        let store = store_with_names();
+        set_grouping(&store, true).unwrap();
+        let meeting = store.create_meeting("Sync").unwrap();
+        line(&store, meeting.id, 0, Some("Ava Stone"), Some(VOICE_A));
+        line(&store, meeting.id, 1_000, None, Some(VOICE_B));
+        assert_eq!(
+            steps_before_summary(&store, true, meeting.id, true),
+            vec!["grouped", "summary sees Ava Stone, Speaker 1"]
+        );
+    }
+
+    #[test]
+    fn queues_the_summary_when_the_grouping_fails() {
+        let store = store_with_names();
+        set_grouping(&store, true).unwrap();
+        let meeting = store.create_meeting("Sync").unwrap();
+        line(&store, meeting.id, 0, Some("Ava Stone"), None);
+        assert_eq!(
+            steps_before_summary(&store, false, meeting.id, true),
+            vec!["failed", "summary sees Ava Stone"]
+        );
+    }
+
+    #[test]
+    fn queues_no_summary_when_summaries_on_stop_are_off() {
+        let store = store_with_names();
+        set_grouping(&store, true).unwrap();
+        let meeting = store.create_meeting("Sync").unwrap();
+        line(&store, meeting.id, 0, Some("Ava Stone"), Some(VOICE_A));
+        assert_eq!(
+            steps_before_summary(&store, true, meeting.id, false),
+            vec!["grouped"]
         );
     }
 
