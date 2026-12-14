@@ -12,6 +12,7 @@ pub mod summaries;
 pub mod transcription;
 pub mod updates;
 pub mod vocabulary;
+pub mod voices;
 
 use serde::Serialize;
 

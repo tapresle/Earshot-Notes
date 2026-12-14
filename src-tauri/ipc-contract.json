@@ -33,6 +33,7 @@
     "download_transcription_model": [
       "modelId"
     ],
+    "download_voice_model": [],
     "export_meeting": [
       "meetingId"
     ],
@@ -162,7 +163,8 @@
       "id",
       "bodyMarkdown"
     ],
-    "vocabulary": []
+    "vocabulary": [],
+    "voice_model_status": []
   },
   "events": [
     "chat:done",
@@ -184,6 +186,9 @@
     "transcript:segment",
     "transcription:download-done",
     "transcription:download-failed",
-    "transcription:download-progress"
+    "transcription:download-progress",
+    "voice:download-done",
+    "voice:download-failed",
+    "voice:download-progress"
   ]
 }

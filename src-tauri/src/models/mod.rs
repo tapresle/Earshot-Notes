@@ -1,6 +1,7 @@
 pub mod download;
 pub mod manager;
 pub mod transcription;
+pub mod voices;
 
 use std::fs::File;
 use std::io::{self, Read};
@@ -114,6 +115,21 @@ pub const WHISPER_TURBO: KnownModel = KnownModel {
     version: "ggml-large-v3-turbo-q5_0 (ggerganov/whisper.cpp 98aa99a)",
     min_runtime: "whisper.cpp 1.9.5",
     description: "More accurate, especially for the other side of calls and technical terms. Heavier: it stays loaded while the app is open, using about 1 GB of memory.",
+    context_limit: 0,
+};
+
+pub const VOICE_CAMPPLUS: KnownModel = KnownModel {
+    id: "campplus-en-voxceleb-16k",
+    display_name: "Voice model",
+    file_name: "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
+    quantization: "FP32",
+    repo: "csukuangfj/speaker-embedding-models",
+    revision: "3b5eb92b942ace929e479b6987108d291438547f",
+    sha256: "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5",
+    size_bytes: 29_596_979,
+    version: "CAM++ English VoxCeleb (csukuangfj/speaker-embedding-models 3b5eb92)",
+    min_runtime: "sherpa-onnx 2.0.4",
+    description: "Groups the other people on a call by the sound of their voices.",
     context_limit: 0,
 };
 

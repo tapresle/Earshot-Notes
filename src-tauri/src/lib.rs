@@ -193,6 +193,8 @@ registered_commands![
     transcription::transcription_models,
     transcription::select_transcription_model,
     transcription::download_transcription_model,
+    voices::voice_model_status,
+    voices::download_voice_model,
     transcription::remove_transcription_model,
     settings::input_devices,
     settings::input_device,
