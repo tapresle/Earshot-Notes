@@ -110,14 +110,18 @@ pub fn group_after_stop(
     if let Err(error) = stored {
         log::error!("couldn't save the voice grouping result of meeting {meeting_id}: {error}");
     }
+    delete_expired(store, now_ms);
+    match result? {
+        Outcome::Grouped(changed) => Ok(changed),
+        Outcome::Off | Outcome::NoCallNames => Ok(Vec::new()),
+    }
+}
+
+pub fn delete_expired(store: &Store, now_ms: i64) {
     match store.delete_voice_embeddings_started_before(now_ms - EMBEDDINGS_KEPT_MS) {
         Ok(0) => {}
         Ok(deleted) => log::info!("deleted {deleted} voice embeddings older than a day"),
         Err(error) => log::error!("couldn't delete old voice embeddings: {error}"),
-    }
-    match result? {
-        Outcome::Grouped(changed) => Ok(changed),
-        Outcome::Off | Outcome::NoCallNames => Ok(Vec::new()),
     }
 }
 

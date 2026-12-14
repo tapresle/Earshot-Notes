@@ -181,6 +181,7 @@ pub fn set_naming(
     enabled: bool,
 ) -> Result<SpeakerNaming, StoreError> {
     store.set_switch(app.setting(), enabled)?;
+    crate::voices::job::names_changed(store)?;
     let allowed = if enabled {
         windows.trusted() || windows.request()
     } else {

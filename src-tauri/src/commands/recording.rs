@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -8,12 +9,14 @@ use crate::audio::{Capture, mic, system};
 use crate::call_detection;
 use crate::llm::worker::ModelWorker;
 use crate::models::transcription;
+use crate::models::voices::voice_model_installed;
 use crate::recording::{self, CaptureStarter, IssueSink, Recorder, SourceProblem, StartReport};
 use crate::recordings::Recordings;
 use crate::store::settings::{INPUT_DEVICE, SUMMARIZE_ON_STOP};
 use crate::store::{Source, Store, TranscriptSegment};
 use crate::transcribe::worker::TranscriptionWorker;
 use crate::tray;
+use crate::voices::job::group_after_stop;
 
 pub struct Transcription(pub Result<TranscriptionWorker, String>);
 
@@ -112,7 +115,7 @@ fn stopped_recording(app: &AppHandle, store: &Store, stopped: Option<i64>) {
     if let Some(meeting_id) = stopped {
         announce(app, None, tray::Status::Idle);
         watch_calls_for_recording(app);
-        summarize_when_transcribed(app, store, meeting_id);
+        after_transcription(app, store, meeting_id);
     }
 }
 
@@ -125,27 +128,72 @@ fn watch_calls_for_recording(app: &AppHandle) {
     });
 }
 
-fn summarize_when_transcribed(app: &AppHandle, store: &Store, meeting_id: i64) {
-    match store.switch(SUMMARIZE_ON_STOP) {
-        Ok(true) => {}
-        Ok(false) => return,
-        Err(error) => {
-            log::error!("couldn't read whether to summarize meeting {meeting_id} on stop: {error}");
-            return;
-        }
-    }
-    let worker = Arc::clone(&app.state::<Arc<ModelWorker>>());
-    let summarize = {
-        let worker = Arc::clone(&worker);
-        move || worker.summarize_stopped(meeting_id)
-    };
+fn after_transcription(app: &AppHandle, store: &Store, meeting_id: i64) {
+    let summarize = store.switch(SUMMARIZE_ON_STOP).unwrap_or_else(|error| {
+        log::error!("couldn't read whether to summarize meeting {meeting_id} on stop: {error}");
+        false
+    });
     let queued = match &app.state::<Arc<Transcription>>().0 {
-        Ok(transcription) => transcription.after_queued(summarize).is_ok(),
+        Ok(transcription) => {
+            let app = app.clone();
+            transcription
+                .after_queued(move || group_then_summarize(&app, meeting_id, summarize))
+                .is_ok()
+        }
         Err(_) => false,
     };
     if !queued {
-        worker.summarize_stopped(meeting_id);
+        group_then_summarize(app, meeting_id, summarize);
     }
+}
+
+fn group_then_summarize(app: &AppHandle, meeting_id: i64, summarize: bool) {
+    group_by_voice(app, meeting_id);
+    if summarize {
+        app.state::<Arc<ModelWorker>>()
+            .summarize_stopped(meeting_id);
+    }
+}
+
+fn group_by_voice(app: &AppHandle, meeting_id: i64) {
+    let store = app.state::<Arc<Store>>();
+    let installed = models_dir(app).is_ok_and(|dir| voice_model_installed(&dir));
+    let now_ms = jiff::Timestamp::now().as_millisecond();
+    let error = match group_after_stop(&store, installed, meeting_id, now_ms) {
+        Ok(changed) if changed.is_empty() => None,
+        Ok(changed) => {
+            send_segments(app, &store, meeting_id, &changed);
+            None
+        }
+        Err(error) => Some(error.to_string()),
+    };
+    let payload = VoiceGroups { meeting_id, error };
+    if let Err(error) = app.emit(crate::events::VOICE_GROUPS, payload) {
+        log::warn!("couldn't send the voice groups result to the UI: {error}");
+    }
+}
+
+fn send_segments(app: &AppHandle, store: &Store, meeting_id: i64, ids: &[i64]) {
+    let segments = match store.list_segments(meeting_id) {
+        Ok(segments) => segments,
+        Err(error) => {
+            log::error!("couldn't read the grouped lines of meeting {meeting_id}: {error}");
+            return;
+        }
+    };
+    let ids: HashSet<i64> = ids.iter().copied().collect();
+    for segment in segments.iter().filter(|segment| ids.contains(&segment.id)) {
+        if let Err(error) = app.emit(crate::events::TRANSCRIPT_SEGMENT, segment) {
+            log::warn!("couldn't send a grouped transcript segment to the UI: {error}");
+        }
+    }
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VoiceGroups {
+    meeting_id: i64,
+    error: Option<String>,
 }
 
 fn announce(app: &AppHandle, meeting_id: Option<i64>, status: tray::Status) {

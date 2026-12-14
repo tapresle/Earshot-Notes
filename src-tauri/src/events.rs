@@ -31,6 +31,7 @@ events! {
     VOICE_DOWNLOAD_PROGRESS = "voice:download-progress",
     VOICE_DOWNLOAD_DONE = "voice:download-done",
     VOICE_DOWNLOAD_FAILED = "voice:download-failed",
+    VOICE_GROUPS = "voice:groups",
 }
 
 #[derive(Clone, Copy)]

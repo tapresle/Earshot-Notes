@@ -2,6 +2,7 @@ pub mod cluster;
 pub mod embed;
 pub mod job;
 pub mod labels;
+pub mod live;
 
 use std::path::PathBuf;
 

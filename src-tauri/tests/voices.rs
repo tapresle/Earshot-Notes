@@ -1,6 +1,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use earshot_lib::store::settings::NAME_ZOOM_SPEAKERS;
+use earshot_lib::store::{NewSegment, Source, Store};
+use earshot_lib::voices::job::set_grouping;
+use earshot_lib::voices::live::LineEmbedder;
 use earshot_lib::voices::{DEFAULT_THRESHOLD, Line, Part, VoiceModel, group_lines};
 use serde::Deserialize;
 
@@ -153,4 +157,72 @@ fn copy_from(source: &Path, target: &Path, from_ms: i64) {
         writer.write_sample(sample.unwrap()).unwrap();
     }
     writer.finalize().unwrap();
+}
+
+fn store_grouping_voices() -> Store {
+    let store = Store::open_in_memory().unwrap();
+    store.set_switch(NAME_ZOOM_SPEAKERS, true).unwrap();
+    set_grouping(&store, true).unwrap();
+    store
+}
+
+fn first_turn_samples() -> (Vec<f32>, i64) {
+    let turns = turns();
+    let mut reader = hound::WavReader::open(MEETING).unwrap();
+    let rate = i64::from(reader.spec().sample_rate);
+    let samples: Vec<f32> = reader
+        .samples::<i16>()
+        .skip((turns[0].start_ms * rate / 1000) as usize)
+        .take(((turns[0].end_ms - turns[0].start_ms) * rate / 1000) as usize)
+        .map(|s| f32::from(s.unwrap()) / 32768.0)
+        .collect();
+    (samples, turns[0].start_ms)
+}
+
+fn them_line(store: &Store, start_ms: i64) -> (i64, i64) {
+    let meeting = store.create_meeting("Sync").unwrap();
+    let id = store
+        .insert_segment(NewSegment {
+            meeting_id: meeting.id,
+            source: Source::Them,
+            start_ms,
+            end_ms: start_ms + 4_000,
+            text: "Good morning, everyone.".into(),
+            language: None,
+            speaker: None,
+        })
+        .unwrap()
+        .id;
+    (meeting.id, id)
+}
+
+#[test]
+fn embeds_each_line_while_grouping_is_on() {
+    let store = store_grouping_voices();
+    let (samples, start_ms) = first_turn_samples();
+    let (meeting_id, segment_id) = them_line(&store, start_ms);
+    let mut embedder = LineEmbedder::new(PathBuf::from(MODEL));
+    embedder.on_line(&store, segment_id, &samples);
+    assert_eq!(store.voice_lines(meeting_id).unwrap().len(), 1);
+}
+
+#[test]
+fn embeds_nothing_while_grouping_is_off() {
+    let store = Store::open_in_memory().unwrap();
+    let (samples, start_ms) = first_turn_samples();
+    let (meeting_id, segment_id) = them_line(&store, start_ms);
+    let mut embedder = LineEmbedder::new(PathBuf::from(MODEL));
+    embedder.on_line(&store, segment_id, &samples);
+    assert!(store.voice_lines(meeting_id).unwrap().is_empty());
+}
+
+#[test]
+fn embeds_nothing_before_the_model_is_downloaded() {
+    let store = store_grouping_voices();
+    let (samples, start_ms) = first_turn_samples();
+    let (meeting_id, segment_id) = them_line(&store, start_ms);
+    let dir = tempfile::tempdir().unwrap();
+    let mut embedder = LineEmbedder::new(dir.path().join("missing.onnx"));
+    embedder.on_line(&store, segment_id, &samples);
+    assert!(store.voice_lines(meeting_id).unwrap().is_empty());
 }

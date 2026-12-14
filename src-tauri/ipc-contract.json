@@ -43,6 +43,7 @@
     "get_meeting": [
       "id"
     ],
+    "group_speakers": [],
     "import_model": [],
     "input_device": [],
     "input_devices": [],
@@ -98,6 +99,9 @@
       "start"
     ],
     "set_color_speakers": [
+      "enabled"
+    ],
+    "set_group_speakers": [
       "enabled"
     ],
     "set_input_device": [
@@ -189,6 +193,7 @@
     "transcription:download-progress",
     "voice:download-done",
     "voice:download-failed",
-    "voice:download-progress"
+    "voice:download-progress",
+    "voice:groups"
   ]
 }
