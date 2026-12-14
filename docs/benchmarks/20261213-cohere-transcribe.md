@@ -1,8 +1,8 @@
 # Transcription models: Cohere Transcribe 2
 
-Measured December 13, 2026, for [#282](https://github.com/tapresle/Earshot-Notes/issues/282), on an Apple M5 Max with 128 GB of memory and macOS 27.2.1.
+Measured December 13, 2026, for [#282](https://github.com/tapresle/Earshot-Notes/issues/282), on an Apple M5 Max with 128 GB of memory and macOS 27.2.1. The real call was measured December 14, 2026, on the same Mac.
 
-**Result:** On noisy call audio, Cohere Transcribe 2 Nano makes about 40% fewer word errors than Whisper large-v3-turbo. It is also a smaller download, uses less memory, and is about 16 to 18 times faster on the CPU only. On clean audio, Turbo, Nano, and the 2B model are equal. Earshot can't use Nano yet. The `llama-cpp-2` crate that Earshot pins doesn't have the support for it. See [Decision](#decision): Nano comes as a beta engine, and Whisper stays for now.
+**Result:** On noisy call audio, Cohere Transcribe 2 Nano makes about 40% fewer word errors than Whisper large-v3-turbo. It is also a smaller download, uses less memory, and is about 16 to 18 times faster on the CPU only. On clean audio, Turbo, Nano, and the 2B model are equal. Earshot can't use Nano yet. The `llama-cpp-2` crate that Earshot pins doesn't have the support for it. On a real Zoom call, a blind listener chose Nano over Turbo in 16 of 20 clips where they disagree. See [Decision](#decision): Nano comes as a beta engine, and Whisper stays for now.
 
 ## What was compared
 
@@ -97,14 +97,61 @@ The Nano result on digital silence is a loop, not a short phrase. The phantom fi
 - Metal times are the median of three runs. CPU-only times are one run. All times include loading the model once.
 - Whisper and Whistle times are the run time of the process. Cohere times are the server's load time plus the time of each request on the local server. The request times include a small cost for HTTP.
 - Memory is the process's peak memory footprint, as in the October comparison.
-- On Metal, Nano runs at about 30 to 45 times real time, and each clip takes about 0.1 seconds. That is fast enough for the live preview and for recording.
+- On Metal, Nano runs at about 30 to 45 times real time on these short clips, and each clip takes about 0.1 seconds. That is fast enough for the live preview and for recording. On the longer clips of a real call, Nano is a little slower than Turbo. See [Speed and memory on the call](#speed-and-memory-on-the-call).
 - On the CPU only, Nano is about as fast as on Metal, and about 16 to 18 times faster than Turbo. That matters for Windows and Linux ([#135](https://github.com/tapresle/Earshot-Notes/issues/135) and [#136](https://github.com/tapresle/Earshot-Notes/issues/136)).
-- The 10 GB budget on a 16 GB Mac includes a summary model loaded at the same time. The heaviest one, Ministral 3 8B, peaks at 7.2 GB in [`20261212-models.md`](20261212-models.md). With it, Nano comes to about 7.9 GB and the 2B model to about 9.7 GB. That benchmark counts peak memory in a different way (maximum resident set size), so these sums are approximate. The 2B model leaves almost no margin.
+- The 10 GB budget on a 16 GB Mac includes a summary model loaded at the same time. The heaviest one, Ministral 3 8B, peaks at 7.2 GB in [`20261212-models.md`](20261212-models.md). With it, Nano comes to about 7.9 GB and the 2B model to about 9.7 GB. On the real call, with longer clips, the peaks were 0.80 GB for Nano and 2.67 GB for 2B, which gives about 8.0 GB and 9.9 GB. That benchmark counts peak memory in a different way (maximum resident set size), so these sums are approximate. The 2B model leaves almost no margin.
 - For the 2B model, Metal can't use flash attention, and llama.cpp warns that this uses more memory. The 2.45 GB peak includes that cost.
+
+## A real Zoom call
+
+Measured December 14, 2026. The call is 50 minutes long and is kept in Earshot's recording format: one stream for the microphone ("me") and one for the Mac audio ("them"). The recording isn't shared, and nothing from it is quoted here. The app's chunker cut it into 258 clips: 192 from the Mac audio, 42 minutes long in all, and 66 from the microphone, 4 minutes long. Every engine transcribed the same clips. The 2B model was run too, but the blind test compared only Turbo and Nano.
+
+### A blind test on the Mac audio
+
+The call has no reference transcript, so no word error rate is possible. Instead, a listener compared Turbo and Nano on the 20 Mac-audio clips where the two differ most, 4 to 10 words each and 5 minutes in all. The page showed each pair as A and B in random order, with the different words highlighted, and didn't name the engines.
+
+| Result | Clips |
+|---|---|
+| **Nano more accurate** | **16** |
+| Turbo more accurate | 2 |
+| About the same | 2 |
+
+- A sign test on the 18 clips with a winner gives p = 0.001, so the result isn't chance.
+- In 9 clips, Nano kept a word that the speaker repeated, and Turbo left the repeat out. The listener was told to count a repeat as right only when the speaker really said it. Without those 9 clips, Nano still wins 9 to 1, with 1 about the same.
+- The clips are the ones where the engines differ most. Thus the result shows which engine wins when they disagree, not an error rate for the whole call. On the whole Mac audio side, about 7% of words differ between Turbo and Nano. Nano and 2B differ on only 1.5%, and Whistle and 2B on 11%.
+
+### Phantom text on the microphone
+
+51 of the 66 microphone clips are weak: they have less than 300 ms of speech, or their speech is less than 1.5 times the chunker's speech level. Most of them are probably faint sound between turns. The phantom filter (`transcribe/phantom.rs`) drops listed phrases from weak clips.
+
+| Engine | Weak clips with text | Clips left after the phantom filter | Words left |
+|---|---|---|---|
+| Whistle | 51 of 51 | 18 | 85 |
+| Whisper large-v3-turbo | 51 of 51 | 22 | 112 |
+| **Nano** | **5 of 51** | **7** | **69** |
+| 2B | 7 of 51 | 8 | 72 |
+
+- Turbo wrote "you" 26 times and "thank you" 23 times on clips where Nano wrote nothing. The filter drops most of these, but not all.
+- On 6 clips, Turbo wrote 3 to 9 words that the filter kept and Nano wrote nothing. 5 of the 6 are weak clips, so they are probably invented text. Nobody listened to these clips to check.
+
+### Repeated words
+
+On two Mac-audio clips, Nano and 2B wrote one short word four times in a row. The model writes in verbatim mode, which keeps a speaker's repeats. This is not the runaway loop from [Clips with no speech](#clips-with-no-speech). The model also has a clean mode that leaves repeats out, which llama.cpp doesn't use yet.
+
+### Speed and memory on the call
+
+| Engine | Metal: 258 clips, 46.5 min in all | Peak memory |
+|---|---|---|
+| Whistle | 9.5 s, without loading | not measured |
+| Whisper large-v3-turbo | 50 s | 0.99 GB |
+| Nano | 58 s | 0.80 GB |
+| 2B | 72 s | 2.67 GB |
+
+On the call, Nano is a little slower than Turbo on Metal, at about 48 times real time. The call's clips are up to 26 seconds long, against 4 seconds for the synthetic clips. Whisper always processes a 30-second window, so its cost for each clip stays the same. Nano's cost grows with the length of the clip. The CPU-only runs weren't repeated on the call.
 
 ## What this run doesn't answer
 
-- **A real call.** The October comparison also used a two-hour call kept with **Keep audio recordings**. This run didn't use a real recording. The hard version stands in for it, but a real call is still the best check.
+- **A word error rate on a real call.** The real call has no reference transcript. The blind test shows which engine wins where they disagree, but not how many errors each makes in all.
 - **Speed on a base chip.** All runs used an M5 Max.
 - **Word timestamps.** The GGUF files leave out the parts of the model that time the words. The original model times words at 10 ms. This run didn't measure whether that would help the phantom filter or diarization ([#27](https://github.com/tapresle/Earshot-Notes/issues/27)).
 - **Other languages.** Earshot transcribes English only, so this run tested English only.
@@ -115,7 +162,7 @@ Agreed on December 14, 2026, in #282:
 
 - **Nano comes as a third engine, marked Beta.** Whistle stays the bundled default. Whisper large-v3-turbo stays as it is.
 - **Whisper stays for now.** The final choice between Whisper and Nano comes before version 1.0, and before any work on Windows or Linux ([#135](https://github.com/tapresle/Earshot-Notes/issues/135) and [#136](https://github.com/tapresle/Earshot-Notes/issues/136)). Each platform would need its own build of whisper.cpp, so the choice changes how much work those ports are.
-- **The beta period gives the data for that choice.** It must include Nano on real calls, which this run didn't test.
+- **The beta period gives the data for that choice.** One real call favors Nano. The beta should add more calls, from more people and call apps.
 
 Still open, for the work on the engine:
 
