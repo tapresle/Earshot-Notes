@@ -10,6 +10,7 @@ import {
   NOTHING_REVIEWED,
   compareVersions,
   readCratePin,
+  readCratePins,
   readModelPins,
   readNativePins,
   readReleasePin,
@@ -130,6 +131,8 @@ const CACTUS: ReleaseFolders = { repo: "Cactus-Compute/cactus", file: "macos-arm
 const CACTUS_TREE_URL = "https://huggingface.co/api/models/Cactus-Compute/cactus/tree/main/releases";
 const NEEDLE_RELEASED: FilePin = { ...NEEDLE, releases: CACTUS };
 const CRATE_URL = "https://crates.io/api/v1/crates/llama-cpp-2";
+const SHERPA_URL = "https://crates.io/api/v1/crates/sherpa-onnx";
+const LOCK = ['name = "llama-cpp-2"', 'version = "0.1.158"', "", 'name = "sherpa-onnx"', 'version = "2.0.4"', ""].join("\n");
 const RELEASE_URL = "https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest";
 
 describe("reading pins", () => {
@@ -189,8 +192,10 @@ describe("reading pins", () => {
     expect(() => readReleasePin(script(good[0], good[1], "d1be6fde"))).toThrow(/WHISPER_COMMIT/);
   });
 
-  it("reads the locked llama-cpp-2 version", () => {
-    expect(readCratePin(repoFile("src-tauri/Cargo.lock"), "llama-cpp-2").version).toMatch(/^\d+\.\d+\.\d+$/);
+  it("reads the locked llama-cpp-2 and sherpa-onnx versions", () => {
+    const pins = readCratePins(repoFile("src-tauri/Cargo.lock"));
+    expect(pins.map((p) => p.name)).toEqual(["llama-cpp-2", "sherpa-onnx"]);
+    expect(pins.every((p) => /^\d+\.\d+\.\d+$/.test(p.version))).toBe(true);
   });
 
   it("fails loudly when a file's format changes", () => {
@@ -309,6 +314,21 @@ describe("checking crates", () => {
     const { fetchJson } = recorded({ [CRATE_URL]: crate("0.1.158") });
 
     expect(await checkCrate({ name: "llama-cpp-2", version: "0.1.158" }, fetchJson)).toBeNull();
+  });
+
+  it("reports a newer sherpa-onnx with the other locked crates", async () => {
+    const { fetchJson } = recorded({ [CRATE_URL]: crate("0.1.158"), [SHERPA_URL]: crate("2.0.5") });
+
+    const updates = await checkAll([], [], readCratePins(LOCK), fetchJson);
+
+    expect(updates.map((u) => u.name)).toEqual(["`sherpa-onnx`"]);
+    expect(updates[0].upstream).toContain("https://crates.io/crates/sherpa-onnx/2.0.5");
+  });
+
+  it("reports nothing when every locked crate is current", async () => {
+    const { fetchJson } = recorded({ [CRATE_URL]: crate("0.1.158"), [SHERPA_URL]: crate("2.0.4") });
+
+    expect(await checkAll([], [], readCratePins(LOCK), fetchJson)).toEqual([]);
   });
 
   it("compares versions numerically", () => {

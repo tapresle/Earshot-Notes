@@ -14,6 +14,8 @@ updates:
     ignore:
       - dependency-name: llama-cpp-2
       - dependency-name: llama-cpp-sys-2
+      - dependency-name: sherpa-onnx
+      - dependency-name: sherpa-onnx-sys
 
   - package-ecosystem: npm
     directory: /
