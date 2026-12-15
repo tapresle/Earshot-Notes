@@ -28,6 +28,10 @@ allow = [
 confidence-threshold = 0.8
 unused-allowed-license = "allow"
 
+[[licenses.exceptions]]
+crate = "libbz2-rs-sys"
+allow = ["bzip2-1.0.6"]
+
 [licenses.private]
 ignore = true
 

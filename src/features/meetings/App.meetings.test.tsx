@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import type { MeetingDetail } from "../../lib/api";
 import { seedMeeting, segment } from "../../testing/fakeBackend";
-import { fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
+import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
 import { nth } from "../../testing/nth";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -371,5 +371,39 @@ describe("App", () => {
     await user.click(item);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("That meeting no longer exists.");
+  });
+
+  describe("voice groups note", () => {
+    async function open(meeting: MeetingDetail) {
+      fakeBackend([meeting]);
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: new RegExp(`^${meeting.title},`) }));
+      return screen.findByLabelText("Meeting title");
+    }
+
+    it("shows why the speakers of a meeting weren't grouped", async () => {
+      await open({ ...seedMeeting(1, "Design sync"), voiceGroupsError: "the voice model isn't downloaded" });
+
+      expect(
+        screen.getByText(
+          "Speakers weren't grouped by voice, because the voice model isn't downloaded. The transcript keeps the names from the call.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("shows a failure as it happens and clears it after a grouping", async () => {
+      await open(seedMeeting(1, "Design sync"));
+      expect(screen.queryByText(/weren't grouped by voice/)).not.toBeInTheDocument();
+
+      emit("voice:groups", { meetingId: 2, error: "the voice model isn't downloaded" });
+      expect(screen.queryByText(/weren't grouped by voice/)).not.toBeInTheDocument();
+
+      emit("voice:groups", { meetingId: 1, error: "the voice model isn't downloaded" });
+      expect(screen.getByText(/weren't grouped by voice/)).toBeInTheDocument();
+
+      emit("voice:groups", { meetingId: 1, error: null });
+      expect(screen.queryByText(/weren't grouped by voice/)).not.toBeInTheDocument();
+    });
   });
 });

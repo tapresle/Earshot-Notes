@@ -9,6 +9,7 @@ mod summaries;
 mod transcribed;
 mod transcript;
 mod vocabulary;
+mod voices;
 
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -25,6 +26,7 @@ pub use models::{ModelRecord, ModelSource};
 pub use summaries::{NewSummary, Summary};
 pub use transcribed::Saved;
 pub use transcript::{NewSegment, Source, TranscriptSegment};
+pub use voices::{VoiceLabel, VoiceLine};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {

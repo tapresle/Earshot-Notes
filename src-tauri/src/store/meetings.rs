@@ -25,6 +25,7 @@ pub struct MeetingDetail {
     pub meeting: Meeting,
     pub notes_markdown: String,
     pub notes_updated_at: i64,
+    pub voice_groups_error: Option<String>,
 }
 
 pub const MAX_PAGE_SIZE: u32 = 200;
@@ -175,7 +176,7 @@ impl Store {
         let conn = self.conn();
         conn.query_row(
             &format!(
-                "SELECT {MEETING_COLUMNS}, n.body_markdown, n.updated_at
+                "SELECT {MEETING_COLUMNS}, n.body_markdown, n.updated_at, m.voice_groups_error
                  FROM meetings m JOIN notes n ON n.meeting_id = m.id
                  WHERE m.id = ?1"
             ),
@@ -185,6 +186,7 @@ impl Store {
                     meeting: meeting_from_row(row)?,
                     notes_markdown: row.get(5)?,
                     notes_updated_at: row.get(6)?,
+                    voice_groups_error: row.get(7)?,
                 })
             },
         )

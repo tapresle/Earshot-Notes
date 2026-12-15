@@ -21,6 +21,7 @@ const CALL_APPS: Record<CallApp, { name: string; setting: string; call: string }
 
 const WHISPER_ID = "whisper-large-v3-turbo-q5_0";
 const WHISPER_BYTES = 574_041_195;
+const VOICE_MODEL_BYTES = 29_596_979;
 
 export const FAKE_DEFAULT_INSTRUCTIONS = `You write meeting notes after a meeting ends, from its transcript and the note-taker's rough notes.
 
@@ -79,6 +80,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     callStart: "ask" as string,
     notificationPermission: "allowed" as string,
     speakerNaming: { zoom: false, slack: false } as Record<CallApp, boolean>,
+    groupSpeakers: false,
+    voiceModelInstalled: false,
+    voiceModelDownloading: false,
+    voiceModelReceived: 0,
     accessibilityAllowed: false,
     accessibilityAnswer: true,
     accessibilityAsked: 0,
@@ -156,6 +161,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
         endedAt: null,
         notesMarkdown: "",
         notesUpdatedAt: Date.now(),
+        voiceGroupsError: null,
       };
       meetings.set(meeting.id, meeting);
       return meeting;
@@ -193,7 +199,15 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.recording = null;
       return stopped;
     },
-    list_transcript: ({ meetingId }) => segments.filter((s) => s.meetingId === meetingId),
+    list_transcript: ({ meetingId }) => segments.filter((s) => s.meetingId === meetingId).map((s) => ({ ...s })),
+    rename_speaker: ({ meetingId, from, to }) => {
+      const name = String(to).trim();
+      if (!name) throw { kind: "invalid", message: "type a name" };
+      if (name === from) return [];
+      const renamed = segments.filter((s) => s.meetingId === meetingId && s.source === "them" && s.speaker === from);
+      for (const segment of renamed) segment.speaker = name;
+      return renamed.map((segment) => ({ ...segment }));
+    },
     selected_model: () => state.model,
     available_models: () => [
       {
@@ -352,6 +366,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     speaker_naming: ({ app }) => ({ enabled: state.speakerNaming[app as CallApp], allowed: state.accessibilityAllowed }),
     set_speaker_naming: ({ app, enabled }) => {
       state.speakerNaming[app as CallApp] = Boolean(enabled);
+      if (!state.speakerNaming.zoom && !state.speakerNaming.slack) state.groupSpeakers = false;
       if (enabled && !state.accessibilityAllowed) {
         state.accessibilityAsked++;
         state.accessibilityAllowed = state.accessibilityAnswer;
@@ -376,6 +391,30 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     summarize_on_stop: () => state.summarizeOnStop,
     set_summarize_on_stop: ({ enabled }) => {
       state.summarizeOnStop = Boolean(enabled);
+    },
+    group_speakers: () => {
+      const available = state.speakerNaming.zoom || state.speakerNaming.slack;
+      return { enabled: available && state.groupSpeakers, available };
+    },
+    set_group_speakers: ({ enabled }) => {
+      const available = state.speakerNaming.zoom || state.speakerNaming.slack;
+      if (enabled && !available) {
+        throw {
+          kind: "invalid",
+          message: "turn on Name speakers in Zoom calls or Name speakers in Slack huddles first",
+        };
+      }
+      state.groupSpeakers = Boolean(enabled);
+      return { enabled: state.groupSpeakers, available };
+    },
+    voice_model_status: () => ({
+      sizeBytes: VOICE_MODEL_BYTES,
+      installed: state.voiceModelInstalled,
+      partialBytes: 0,
+      download: state.voiceModelDownloading ? { phase: "downloading", received: state.voiceModelReceived, total: VOICE_MODEL_BYTES } : null,
+    }),
+    download_voice_model: () => {
+      state.voiceModelDownloading = true;
     },
     color_speakers: () => state.colorSpeakers,
     set_color_speakers: ({ enabled }) => {
@@ -523,7 +562,16 @@ export function segment(
 
 export function seedMeeting(id: number, title: string, notesMarkdown = ""): MeetingDetail {
   const createdAt = Date.now() - id * 1000;
-  return { id, title, createdAt, startedAt: null, endedAt: null, notesMarkdown, notesUpdatedAt: createdAt };
+  return {
+    id,
+    title,
+    createdAt,
+    startedAt: null,
+    endedAt: null,
+    notesMarkdown,
+    notesUpdatedAt: createdAt,
+    voiceGroupsError: null,
+  };
 }
 
 export function chatExchange(

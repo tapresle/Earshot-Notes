@@ -33,6 +33,7 @@
     "download_transcription_model": [
       "modelId"
     ],
+    "download_voice_model": [],
     "export_meeting": [
       "meetingId"
     ],
@@ -42,6 +43,7 @@
     "get_meeting": [
       "id"
     ],
+    "group_speakers": [],
     "import_model": [],
     "input_device": [],
     "input_devices": [],
@@ -84,6 +86,11 @@
       "id",
       "title"
     ],
+    "rename_speaker": [
+      "meetingId",
+      "from",
+      "to"
+    ],
     "request_mic_permission": [],
     "request_system_audio_permission": [],
     "select_model": [
@@ -97,6 +104,9 @@
       "start"
     ],
     "set_color_speakers": [
+      "enabled"
+    ],
+    "set_group_speakers": [
       "enabled"
     ],
     "set_input_device": [
@@ -162,7 +172,8 @@
       "id",
       "bodyMarkdown"
     ],
-    "vocabulary": []
+    "vocabulary": [],
+    "voice_model_status": []
   },
   "events": [
     "chat:done",
@@ -184,6 +195,10 @@
     "transcript:segment",
     "transcription:download-done",
     "transcription:download-failed",
-    "transcription:download-progress"
+    "transcription:download-progress",
+    "voice:download-done",
+    "voice:download-failed",
+    "voice:download-progress",
+    "voice:groups"
   ]
 }

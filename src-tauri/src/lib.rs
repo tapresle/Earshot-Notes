@@ -22,6 +22,7 @@ pub mod transcribe;
 pub mod tray;
 pub mod updates;
 pub mod vocabulary;
+pub mod voices;
 pub mod window;
 
 use std::path::PathBuf;
@@ -43,6 +44,7 @@ use speakers::{MacCallWindows, Poller, SpeakerNames};
 use store::{NewSegment, Source, Store};
 use summarize::job::SummaryEvent;
 use transcribe::worker::TranscriptionWorker;
+use voices::live::LineEmbedder;
 
 const DATABASE_FILE: &str = "earshot.db";
 const WHISTLE_FILE: &str = "models/whistle.cact";
@@ -93,11 +95,14 @@ pub fn run() {
                 Ok(n) => log::info!("closed {n} recordings interrupted by the last exit"),
                 Err(error) => log::error!("couldn't close interrupted recordings: {error}"),
             }
+            voices::job::delete_expired(&store, jiff::Timestamp::now().as_millisecond());
 
             let bundled_whistle = app.path().resource_dir()?.join(WHISTLE_FILE);
             let candidates = vec![data_dir.join(WHISTLE_FILE), bundled_whistle];
             let names = Arc::new(SpeakerNames::default());
-            let worker = spawn_transcription(app, store.clone(), names.clone(), candidates);
+            let voice_model = models::voices::voice_model_path(&data_dir.join("models"));
+            let worker =
+                spawn_transcription(app, store.clone(), names.clone(), candidates, voice_model);
             if let Ok(worker) = &worker {
                 match models::transcription::selected_engine(&store, &data_dir.join("models")) {
                     Ok(engine) => worker.preload(&engine),
@@ -192,6 +197,11 @@ registered_commands![
     transcription::transcription_models,
     transcription::select_transcription_model,
     transcription::download_transcription_model,
+    voices::voice_model_status,
+    voices::download_voice_model,
+    voices::group_speakers,
+    voices::set_group_speakers,
+    voices::rename_speaker,
     transcription::remove_transcription_model,
     settings::input_devices,
     settings::input_device,
@@ -276,10 +286,12 @@ fn spawn_transcription(
     store: Arc<Store>,
     names: Arc<SpeakerNames>,
     candidates: Vec<PathBuf>,
+    voice_model: PathBuf,
 ) -> Result<TranscriptionWorker, String> {
     let handle = app.handle().clone();
     let preview_handle = handle.clone();
     let preview_store = store.clone();
+    let mut voices = LineEmbedder::new(voice_model);
     TranscriptionWorker::spawn(
         candidates,
         move |job, transcription| {
@@ -299,6 +311,9 @@ fn spawn_transcription(
             });
             match saved {
                 Ok(saved) => {
+                    if let (Source::Them, Some(segment)) = (job.source, &saved.segment) {
+                        voices.on_line(&store, segment.id, &job.samples);
+                    }
                     for segment in saved.segment.iter().chain(&saved.updated) {
                         if let Err(error) = handle.emit(events::TRANSCRIPT_SEGMENT, segment) {
                             log::warn!("couldn't send a transcript segment to the UI: {error}");

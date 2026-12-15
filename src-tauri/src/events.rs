@@ -28,6 +28,10 @@ events! {
     TRANSCRIPTION_DOWNLOAD_PROGRESS = "transcription:download-progress",
     TRANSCRIPTION_DOWNLOAD_DONE = "transcription:download-done",
     TRANSCRIPTION_DOWNLOAD_FAILED = "transcription:download-failed",
+    VOICE_DOWNLOAD_PROGRESS = "voice:download-progress",
+    VOICE_DOWNLOAD_DONE = "voice:download-done",
+    VOICE_DOWNLOAD_FAILED = "voice:download-failed",
+    VOICE_GROUPS = "voice:groups",
 }
 
 #[derive(Clone, Copy)]
@@ -47,4 +51,10 @@ pub const TRANSCRIPTION_DOWNLOAD: DownloadEvents = DownloadEvents {
     progress: TRANSCRIPTION_DOWNLOAD_PROGRESS,
     done: TRANSCRIPTION_DOWNLOAD_DONE,
     failed: TRANSCRIPTION_DOWNLOAD_FAILED,
+};
+
+pub const VOICE_DOWNLOAD: DownloadEvents = DownloadEvents {
+    progress: VOICE_DOWNLOAD_PROGRESS,
+    done: VOICE_DOWNLOAD_DONE,
+    failed: VOICE_DOWNLOAD_FAILED,
 };
