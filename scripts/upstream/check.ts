@@ -111,6 +111,12 @@ export function readCratePin(lock: string, name: string): CratePin {
   return { name, version: match[1] };
 }
 
+const WATCHED_CRATES = ["llama-cpp-2", "sherpa-onnx"];
+
+export function readCratePins(lock: string): CratePin[] {
+  return WATCHED_CRATES.map((name) => readCratePin(lock, name));
+}
+
 export function readReleasePin(script: string): ReleasePin {
   const variable = (name: string) => {
     const match = script.match(new RegExp(`^${name}="([^"$]*)"`, "m"));
@@ -321,7 +327,7 @@ async function main() {
     ...readModelPins(await read("src-tauri/src/models/mod.rs")),
   ];
   const releases = [readReleasePin(await read("scripts/build-whisper.sh"))];
-  const crates = [readCratePin(await read("src-tauri/Cargo.lock"), "llama-cpp-2")];
+  const crates = readCratePins(await read("src-tauri/Cargo.lock"));
   const reviewed = JSON.parse(await read("scripts/upstream/reviewed.json")) as Reviewed;
   process.stdout.write(renderReport(await checkAll(files, releases, crates, fetchJson, reviewed)));
 }
