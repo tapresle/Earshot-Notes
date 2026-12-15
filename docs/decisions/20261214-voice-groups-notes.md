@@ -13,8 +13,10 @@ Each note tells you why a part of the code works the way it does. The heading ab
 
 ### `src-tauri/src/voices/mod.rs`
 
-- The default threshold comes from one real Zoom call with 4 known speakers. From 0.45 to 0.50, each speaker had a group of its own. At 0.40, two speakers became one group. Above 0.50, one speaker split into many groups. 0.45 is the low end of the good range, so it gives the fewest extra groups.
-  Code: `pub const DEFAULT_THRESHOLD: f32 = 0.45;`
+- The default threshold comes from one real Zoom call with 4 known speakers. Zoom named 161 of its 187 participant lines. In each of 300 tests, some Zoom names were hidden, and the app grouped and named the lines again. The test checked the name that each hidden line got.
+- Below 0.42, two speakers became one group. Then 10% of the hidden lines got the name of the wrong person. From 0.42 to 0.50, each speaker had a group of its own, and only 0.6% got a wrong name. Higher thresholds split one speaker into more `Speaker N` groups.
+- The best score was at 0.42, but that is only 0.01 above the point where two speakers join. On a different call, that point can move. A threshold that is too low gives wrong names with no warning. A threshold that is too high gives only extra `Speaker N` groups, and a rename fixes them. So the default is 0.48, near the middle of the good range. With half the names hidden, it named 93.8% of the lines correctly. At 0.42, the result was 95.7%.
+  Code: `pub const DEFAULT_THRESHOLD: f32 = 0.48;`
 
 ### `src-tauri/src/voices/live.rs`
 

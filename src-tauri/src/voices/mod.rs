@@ -7,7 +7,7 @@ pub mod rename;
 
 pub use embed::VoiceModel;
 
-pub const DEFAULT_THRESHOLD: f32 = 0.45;
+pub const DEFAULT_THRESHOLD: f32 = 0.48;
 
 #[derive(Debug, thiserror::Error)]
 pub enum VoiceError {
