@@ -10,7 +10,7 @@ macOS (Apple Silicon) is the first target. Windows and Linux follow.
 
 ## Overrides
 
-- **Comments (stricter):** the baseline permits a comment for complex code or for an idea that needs prose. Earshot permits no comments, except the cases in **Comments** under **Conventions**. Put the reason in a decision note instead.
+- **Comment exceptions (stricter):** the list of comment exceptions in **Comments** under **Conventions** is closed. It is narrower than the baseline list. Earshot permits no license or copyright headers. The license is in `LICENSE`, the README, and the package manifests. Earshot permits a version label only after a pinned action SHA, not after a digest. Its only interface contracts are its two native C headers.
 
 ## Stack
 
