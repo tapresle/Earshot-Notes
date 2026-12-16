@@ -168,3 +168,17 @@ Each release has notes in `docs/releases/vX.Y.Z.md`. To make a release:
    ```
 
    Upload a copy named `Earshot-Notes_X.Y.Z_aarch64.dmg`, not the build's own `Earshot Notes_X.Y.Z_aarch64.dmg`. GitHub replaces spaces in asset names with periods, and the hyphenated name keeps download links predictable.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues on `tapresle/Earshot-Notes`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels, each named for its role. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single context: a `CONTEXT.md` at the root when one exists, and the decision records in `docs/decisions/`. See `docs/agents/domain.md`.
