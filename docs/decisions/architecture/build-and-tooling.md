@@ -195,7 +195,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - This reads the layer and head counts from the start of a GGUF file. The model check needs them to estimate the key-value cache, and it downloads only the first part of the file. The tokenizer keys come after these counts and hold the whole vocabulary. So the reader stops at the first `tokenizer.` key.
   Code: `if (key.startsWith("tokenizer.")) break;`
-- The estimate is for full attention in every layer, with a 16-bit cache. Some models use less: Qwen3.5 has linear attention in most layers, and Gemma 4 has a sliding window. So the estimate is an upper limit. Part 2 of `docs/decisions/20261212-finding-and-evaluating-models.md` says the benchmark decides for a model near the budget.
+- The estimate is for full attention in every layer, with a 16-bit cache. Some models use less: Qwen3.5 has linear attention in most layers, and Gemma 4 has a sliding window. So the estimate is an upper limit. Part 2 of `docs/decisions/process/finding-and-evaluating-models.md` says the benchmark decides for a model near the budget.
   Code: `export function kvCacheBytes(`
 
 ### `scripts/upstream/models.test.ts`
@@ -205,7 +205,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ### `scripts/upstream/models.ts`
 
-- This script finds new models for notes and chat, as part 1 and part 2 of `docs/decisions/20261212-finding-and-evaluating-models.md` say. It prints a Markdown report for the issue "New model candidates". When nothing new passes the filters, it prints nothing, and the workflow closes the issue. Run it like this:
+- This script finds new models for notes and chat, as part 1 and part 2 of `docs/decisions/process/finding-and-evaluating-models.md` say. It prints a Markdown report for the issue "New model candidates". When nothing new passes the filters, it prints nothing, and the workflow closes the issue. Run it like this:
 
   ```bash
   node scripts/upstream/models.ts
