@@ -242,7 +242,7 @@ function main(args: string[]): number {
   }
   const problems = compare(counts, baseline);
   if (problems.length > 0) {
-    console.error(`Code has no comments (docs/decisions/20261202-no-code-comments.md).\n${problems.join("\n")}`);
+    console.error(`Code has no comments (docs/decisions/process/no-code-comments.md).\n${problems.join("\n")}`);
     return 1;
   }
   return 0;
