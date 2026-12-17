@@ -2,8 +2,6 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Comments in code](../process/no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
 ### `src-tauri/src/chunker.rs`
 
 - This cuts a stream of 16 kHz audio with one channel into pieces of speech, called segments. Whistle can take at most 30 seconds at a time, so each segment fits in that limit.

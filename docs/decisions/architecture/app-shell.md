@@ -2,8 +2,6 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Comments in code](../process/no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
 ### `src-tauri/src/commands/mod.rs`
 
 - The window asks the Rust core to do work through Tauri commands. Each command stays short: it checks its input, calls a module to do the work, and turns errors into messages. A command that is not `async` runs on the main thread, and the window freezes while it runs. So a command that uses the database, the disk, or another thread is `async`. It does that work through `blocking`.

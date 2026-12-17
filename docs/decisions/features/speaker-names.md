@@ -4,8 +4,6 @@
 
 **Name speakers in Zoom calls (Beta)** (#255) and **Name speakers in Slack huddles (Beta)** (#256) put the name of a participant on lines that would say **Meeting Participants**. Earshot Notes reads who speaks from the window of the call app, through the macOS Accessibility API. Neither app has a local API for this. The developer cannot test real calls, so both settings are betas. The structure of the Zoom window comes from one open-source report for Zoom 7.1.9. The structure of the Slack window comes from one check of a huddle in Slack 4.53.292.
 
-Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line of code that the note is about. When you change that code, change or remove its note here.
-
 ### `src-tauri/src/speakers/zoom.rs`
 
 - Zoom gives its meeting window this identifier. Earshot Notes reads only this window. So a chat window or the home window cannot give anyone a name.

@@ -4,8 +4,6 @@
 
 **Group speakers by voice (Beta)** (#27) puts the lines of each participant in a group, by the sound of the voice. It uses only the **Meeting Participants** audio. It fills the gaps in the names from Zoom and Slack: lines with two voices, short lines, and lines where you talk over someone. The engine is sherpa-onnx with the CAM++ voice model. The tests on #27 chose this engine and its settings.
 
-Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line of code that the note is about. When you change that code, change or remove its note here.
-
 ### `src-tauri/src/voices/mod.rs`
 
 - The default threshold comes from one real Zoom call with 4 known speakers. Zoom named 161 of its 187 participant lines. In each of 300 tests, some Zoom names were hidden, and the app grouped and named the lines again. The test checked the name that each hidden line got.
