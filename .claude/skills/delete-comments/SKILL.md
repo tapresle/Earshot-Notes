@@ -1,12 +1,12 @@
 ---
 name: delete-comments
-description: Remove code comments from Earshot Notes. Categorizes each comment as a tautology, stale, an excuse, or a decision record; deletes it; files an issue for each excuse; moves each decision record into the decision notes in docs/decisions; then lowers the comment baseline. Use when asked to delete or clean up comments, for the whole codebase or only the files the current branch changes.
+description: Remove code comments from Earshot Notes. Categorizes each comment as a tautology, stale, an excuse, or a decision record; deletes it; files an issue for each excuse; moves each decision record into the notes of its area file in docs/decisions; then lowers the comment baseline. Use when asked to delete or clean up comments, for the whole codebase or only the files the current branch changes.
 argument-hint: "[--changed | <path> ...]"
 ---
 
 # Delete comments
 
-Earshot Notes bans code comments (`docs/decisions/20261202-no-code-comments.md`). `npm run lint` runs `scripts/comments/check.ts`, which fails when a file's comment count differs from `scripts/comments/baseline.json`. This skill removes comments that are still counted and lowers the baseline.
+Earshot Notes bans code comments (`docs/decisions/process/no-code-comments.md`). `npm run lint` runs `scripts/comments/check.ts`, which fails when a file's comment count differs from `scripts/comments/baseline.json`. This skill removes comments that are still counted and lowers the baseline.
 
 ## 1. Choose the scope
 
@@ -51,7 +51,7 @@ Show the user a table of the comments by category, and the `comment-excuse` issu
 
 1. **Tautology and stale:** delete the comment.
 2. **Excuse:** delete the comment, and file one GitHub issue per underlying workaround, grouping comments that share a cause. First check `gh issue list --label comment-excuse --state open` and add to a matching issue instead of opening a duplicate. Each issue says what the workaround is, where it is (file and symbol), and what a fix looks like, and has the `comment-excuse` label. Use invented names in examples.
-3. **Decision record:** delete the comment, and add its text to the decision notes for its area, `docs/decisions/<date>-<area>-notes.md`, under the file's heading. Write the note in plain words that anyone can read: first what the user sees and why, in short sentences, then a second line, indented by two spaces: `` Code: `<the line of code it described>` ``. For a comment about a whole file, write `Code: the whole file`. For a comment at the end of a file, write `Code: end of the file`. Start a note about a test with "In a test:". Do not change what the comment meant. Use the notes that already cover the area. When no notes cover the area, create `docs/decisions/YYYYMMDD-<area>-notes.md` with today's date, in the same format as the existing notes.
+3. **Decision record:** delete the comment, and add its text to the `## Notes` part of the area file for that code, such as `docs/decisions/features/chat.md`, under the `###` heading that names the file. Write the note in plain words that anyone can read: first what the user sees and why, in short sentences, then a second line, indented by two spaces: `` Code: `<the line of code it described>` ``. For a comment about a whole file, write `Code: the whole file`. For a comment at the end of a file, write `Code: end of the file`. Start a note about a test with "In a test:". Do not change what the comment meant. Use the area file that already covers the code. When no area file covers it, create one without a date in its name, in `architecture/`, `features/`, or `process/`, in the same format as the existing area files. Follow **Decision records** under **Conventions** in `AGENTS.md`.
 
 When a deletion leaves a construct a linter now flags, such as clippy's `collapsible_if` once a comment no longer separates two `if` statements, fix the code the way the lint suggests.
 

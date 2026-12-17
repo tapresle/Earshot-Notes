@@ -1,9 +1,10 @@
-# Ban code comments
+# Code comments
 
-- **Status:** Accepted
-- **Date:** 2026-12-02
+## Decisions
 
-## Context
+### Ban code comments
+
+#### Context
 
 On 2026-12-02 the code held 1,699 comment blocks, about 2,600 lines, in 161 files. Each block went into one of four categories:
 
@@ -16,13 +17,13 @@ On 2026-12-02 the code held 1,699 comment blocks, about 2,600 lines, in 161 file
 
 When a comment explains a workaround, the workaround stays. Then people copy it. Comments also go out of date, and no check fails when they do.
 
-## Decision
+#### Decision
 
 The code has no comments. Names, types, and tests tell what a comment would have said.
 
 - Tautologies and stale comments are deleted.
 - Each excuse is deleted. Its workaround gets a GitHub issue with the label `comment-excuse`.
-- Decision records move to notes in this folder, one file for each area of the app, named `20261202-<area>-notes.md`. Each note first explains, in plain words, what you see and why. A `Code:` line at the end of the note gives the line of code that the note is about. The heading above the note gives the file. A note about a whole file says `Code: the whole file`. A note about the end of a file says `Code: end of the file`. A note about a test starts with "In a test:".
+- Decision records move to notes in the area files in `docs/decisions/`, one file for each area, such as `features/chat.md` (see **Decision records** in `AGENTS.md`). Each note first explains, in plain words, what you see and why. A `Code:` line at the end of the note gives the line of code that the note is about. The heading above the note gives the file. A note about a whole file says `Code: the whole file`. A note about the end of a file says `Code: end of the file`. A note about a test starts with "In a test:".
 - The comment check (`scripts/comments/check.ts`, which `npm run lint` runs) stops the count of comments from growing.
 
 These comments stay, because the code needs them where they are:
@@ -32,7 +33,7 @@ These comments stay, because the code needs them where they are:
 - Tool directives: `// @vitest-environment` and `/// <reference types="..." />`.
 - The version after a pinned commit SHA in the `uses:` line of a workflow, such as `# v7.0.1`. Dependabot updates it, and **Continuous integration** in `AGENTS.md` requires it.
 
-## The ratchet
+#### The ratchet
 
 `scripts/comments/baseline.json` records how many comments each file can still have, in addition to the exemptions. The check fails when a file has more comments than its baseline. It also fails when a file has fewer. So the baseline can only go down. After you remove comments, run this command to lower the baseline:
 
@@ -44,8 +45,14 @@ Never raise a count by hand to make the check pass.
 
 The `/delete-comments` Claude Code skill (`.claude/skills/delete-comments/`) does the sort into categories again, for the whole code or only for the files that a branch changes.
 
-## Consequences
+#### Consequences
 
 - To learn why code has its shape, a reader uses these notes, the pull request, and the issue that it links. The code does not tell them.
 - The notes describe the code as it was. When a change alters the code that a note describes, the same change updates or removes the note.
 - Over time, rules that comments used to state should move into names and types. An example is "this waits, so do not call it on the main thread".
+
+## Changes
+
+- 2026-12-02: Added "Ban code comments".
+- 2026-12-16: Merged from `20261202-no-code-comments.md`.
+- 2026-12-16: Notes moved from dated notes files to area files (#346).

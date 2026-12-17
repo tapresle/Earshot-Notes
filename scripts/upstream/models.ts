@@ -314,7 +314,7 @@ const detail = (a: Assessment, filter: Filter) => cell(a.results.find((r) => r.f
 export function renderModelReport(check: ModelCheck, runtime: Runtime): string {
   if (check.candidates.length === 0 && check.waiting.length === 0) return "";
   const lines = [
-    "The weekly model check (`.github/workflows/upstream.yml`) found new GGUF repositories that pass the filters in part 2 of [`docs/decisions/20261212-finding-and-evaluating-models.md`](https://github.com/tapresle/Earshot-Notes/blob/main/docs/decisions/20261212-finding-and-evaluating-models.md). Part 3 says which ones to benchmark. After you decide, add each repository to the `models` list in `scripts/upstream/reviewed.json`. Then it doesn't come back. This issue updates itself each week and closes when nothing is new.",
+    "The weekly model check (`.github/workflows/upstream.yml`) found new GGUF repositories that pass the filters in part 2 of [`docs/decisions/process/finding-and-evaluating-models.md`](https://github.com/tapresle/Earshot-Notes/blob/main/docs/decisions/process/finding-and-evaluating-models.md). Part 3 says which ones to benchmark. After you decide, add each repository to the `models` list in `scripts/upstream/reviewed.json`. Then it doesn't come back. This issue updates itself each week and closes when nothing is new.",
     "",
   ];
   const sameModel = (a: Assessment) => cell(a.sameModel.map((r) => `\`${r}\``).join(", "));

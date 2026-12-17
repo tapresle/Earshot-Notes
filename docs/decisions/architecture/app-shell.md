@@ -1,13 +1,8 @@
-# App shell and commands: decisions moved from code comments
+# App shell and commands
 
-- **Status:** Accepted
-- **Date:** 2026-12-02
+## Notes
 
-## Context
-
-These notes were once comments in the code. The code has no comments now (see [Ban code comments](20261202-no-code-comments.md)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
-## Decisions
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](../process/no-code-comments.md#ban-code-comments)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ### `src-tauri/src/commands/mod.rs`
 
@@ -147,3 +142,40 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub fn hide_dock_icon<R: Runtime>(app: &AppHandle<R>)`
 - AppKit calls must run on the main thread. There, they also stay in order.
   Code: `fn on_main_thread<R: Runtime>(app: &AppHandle<R>, work: fn())`
+
+## Decisions
+
+### Tauri 2 with a React UI as the app shell
+
+#### Context
+
+The app ships on macOS first. It also needs a path to Windows and Linux. Most of the hard work happens outside the window, in native code:
+
+- It records audio.
+- It transcribes the audio with Whistle, through a C API.
+- It runs the AI model with llama.cpp.
+
+The window is an editor for documents, with lists and panels.
+
+#### Decision
+
+Use Tauri 2. Tauri splits the app in two parts:
+
+- A core, written in Rust, does the audio, the AI models, and the storage.
+- A window, written in React and TypeScript, shows the app. It runs in the web view that the system already has.
+
+#### Alternatives considered
+
+- **Native SwiftUI:** This looks and feels the most like a Mac app. It also makes it the easiest to record system audio. But for Windows and Linux, you must write the whole window again.
+- **Electron:** It has good tools for all three systems. But the app is much larger (about 150 MB). Also, the AI models must run through Node add-ons.
+
+#### Consequences
+
+- Rust calls the C APIs of Whistle and llama.cpp directly. No other runtime sits between them.
+- All three systems share most of the code. Only two parts are different for each system: the recording of system audio, and the build of the native libraries.
+- Each system shows the window with a different web view (WebKit, WebView2, and WebKitGTK). So the window can look a little different on each one. The UI tests run in jsdom, not in these web views. So you must check these differences yourself.
+
+## Changes
+
+- 2026-10-03: Added "Tauri 2 with a React UI as the app shell".
+- 2026-12-16: Merged from `20261202-app-shell-notes.md`, `20261003-tauri-react-shell.md`.

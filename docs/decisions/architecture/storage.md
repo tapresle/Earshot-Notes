@@ -1,13 +1,8 @@
-# Storage and vocabulary: decisions moved from code comments
+# Storage and vocabulary
 
-- **Status:** Accepted
-- **Date:** 2026-12-02
+## Notes
 
-## Context
-
-These notes were once comments in the code. The code has no comments now (see [Ban code comments](20261202-no-code-comments.md)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
-## Decisions
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](../process/no-code-comments.md#ban-code-comments)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ### `src-tauri/src/store/meetings.rs`
 
@@ -71,3 +66,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - The terms go to needle as a C string, one term on each line. So a term cannot hold a NUL or a line break.
   Code: `if entry.chars().any(char::is_control)`
+
+## Changes
+
+- 2026-12-16: Merged from `20261202-storage-notes.md`.

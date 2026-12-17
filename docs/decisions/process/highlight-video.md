@@ -1,13 +1,8 @@
-# Highlight video: decisions moved from code comments
+# Highlight video
 
-- **Status:** Accepted
-- **Date:** 2026-12-02
+## Notes
 
-## Context
-
-These notes were once comments in the code. The code has no comments now (see [Ban code comments](20261202-no-code-comments.md)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
-## Decisions
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](no-code-comments.md#ban-code-comments)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ### `video/audio.mjs`
 
@@ -37,3 +32,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - This is the grid of the music: 128 BPM, with the first beat at 0.438 seconds.
   Code: `export const BEAT = 60 / 128;`
+
+## Changes
+
+- 2026-12-16: Merged from `20261202-highlight-video-notes.md`.

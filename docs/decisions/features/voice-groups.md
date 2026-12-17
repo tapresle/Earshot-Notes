@@ -1,15 +1,10 @@
-# Voice groups: decisions the code can't show
+# Voice groups
 
-- **Status:** Accepted
-- **Date:** 2026-12-14
-
-## Context
+## Notes
 
 **Group speakers by voice (Beta)** (#27) puts the lines of each participant in a group, by the sound of the voice. It uses only the **Meeting Participants** audio. It fills the gaps in the names from Zoom and Slack: lines with two voices, short lines, and lines where you talk over someone. The engine is sherpa-onnx with the CAM++ voice model. The tests on #27 chose this engine and its settings.
 
 Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line of code that the note is about. When you change that code, change or remove its note here.
-
-## Decisions
 
 ### `src-tauri/src/voices/mod.rs`
 
@@ -85,3 +80,7 @@ Each note tells you why a part of the code works the way it does. The heading ab
 
 - `libbz2-rs-sys` has the short bzip2 license, which is permissive. The build script of sherpa-onnx uses it to unpack files. It is not in the app. So it gets an exception for that one crate, not a place in the list of allowed licenses.
   Code: `crate = "libbz2-rs-sys"`
+
+## Changes
+
+- 2026-12-16: Merged from `20261214-voice-groups-notes.md`.

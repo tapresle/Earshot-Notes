@@ -1,13 +1,8 @@
-# Local AI model: decisions moved from code comments
+# Local AI model
 
-- **Status:** Accepted
-- **Date:** 2026-12-02
+## Notes
 
-## Context
-
-These notes were once comments in the code. The code has no comments now (see [Ban code comments](20261202-no-code-comments.md)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
-## Decisions
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](../process/no-code-comments.md#ban-code-comments)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ### `src-tauri/src/llm/llama.rs`
 
@@ -118,3 +113,97 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: the whole file
 - In a test: the CPU threads of llama.cpp wait for each other in a busy loop. On a runner with few cores, many models at the same time make each other so slow that they almost stop. So tests that run the model take turns. A test takes its turn first, so it gives the turn back last.
   Code: `static MODEL_TURN: Mutex<()> = Mutex::new(());`
+
+## Decisions
+
+### Embed llama.cpp for summaries
+
+#### Context
+
+Summaries must run on your Mac, with no network connection. Needle comes with Whistle, but it is a model that calls tools. It cannot write a summary of a meeting. So the app needs a second way to run an AI model. That way must:
+
+- use the graphics chip (GPU) on macOS, so it is fast.
+- have a path to Windows and Linux.
+
+#### Decision
+
+Build llama.cpp into the Rust core, through the `llama-cpp-2` crate. On macOS it uses the GPU through Metal. On Windows and Linux it uses CUDA or Vulkan. A model is one GGUF file. You get a model in one of two ways:
+
+- You import a file that is already on your Mac.
+- You start a download yourself, one time.
+
+#### Alternatives considered
+
+- **Ollama:** This needs the least code. But you must install a separate app and keep it running.
+- **The Cactus engine:** It comes from the same company as Whistle, and it runs Gemma, Qwen, and LFM. But it does not say yet how it works on Windows and Linux desktops.
+
+#### Consequences
+
+- The app needs no other program to run a model. The model runs inside the app.
+- The recommended model was Gemma 4 E2B (`gemma-4-E2B-it-Q4_K_M.gguf`, 3.1 GB, Apache 2.0). `src-tauri/src/models/mod.rs` pins it by its Hugging Face revision and its SHA-256. [Qwen3.5 4B as the recommended local AI model](local-ai-model.md#qwen35-4b-as-the-recommended-local-ai-model) replaces it with Qwen3.5 4B, and changes the list of other models.
+- The app also offered other models that fit on a Mac with 16 GB. All were Q4_K_M files, under Apache 2.0 or MIT: Qwen3 4B Instruct 2507, Phi-4 mini, Gemma 4 E4B, Qwen3 8B, Ministral 3 8B, and Ministral 3 14B.
+  - Each model has a context limit in the registry. The limit keeps its key-value cache inside the memory that Metal can use. The 8B models have 16K tokens. The 14B model has 8K.
+  - When a meeting is too long for the limit, the app condenses it in parts.
+- Each model has its own chat template, written in Jinja. The app makes each prompt from that template, with `minijinja` and `minijinja-contrib`. Two other ways fail:
+  - The template engine in llama.cpp does not know the format of Gemma 4.
+  - A format written by hand breaks for models that you import.
+- At first, the model loaded for each summary and unloaded when the summary was done. So it did not hold about 3 GB of memory while you were in a call. But each summary waited a few seconds for the model to load. Since #117, the model stays loaded for five minutes after the last summary or question. **Settings** also offers **Never**, **15 minutes**, and **Always**.
+- A summary shows in the window while the model writes it. A small Markdown renderer shows the text. It makes React elements, and never adds HTML. So text in a transcript cannot add markup to the page.
+- The model is too large to put in the app (2.7 GB for Qwen3.5 4B at Q4). So the setup at first launch includes a step to get a model.
+- A long meeting can be too large for the context window of the model. Then the app summarizes it with map-reduce: it summarizes each window of the transcript, then combines those summaries.
+
+### Qwen3.5 4B as the recommended local AI model
+
+#### Context
+
+[Embed llama.cpp for summaries](local-ai-model.md#embed-llamacpp-for-summaries) made Gemma 4 E2B the recommended model, because it was small and fast. But the benchmark of October 8 showed a problem. As meetings got longer, it lost more of the specifics. In one meeting of two hours, it kept none. [#96](https://github.com/tapresle/Earshot-Notes/issues/96) asked two questions: should it stay the recommended model, and should the list of models change?
+
+The recommended model must:
+
+- fit the budget of 10 GB on a Mac with 16 GB.
+- keep the specifics in long meetings.
+- start to write soon.
+- answer questions in chat.
+- have the Apache 2.0 or MIT license.
+
+#### Decision
+
+Recommend Qwen3.5 4B (`Qwen3.5-4B-Q4_K_M.gguf`, 2.7 GB, Apache 2.0). Offer four models in all:
+
+- **Qwen3.5 4B,** recommended.
+- **Gemma 4 E4B,** from its QAT file (`gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf`), not from Q4_K_M.
+- **Ministral 3 8B,** with no change.
+- **Qwen3.5 9B,** new.
+
+Remove Gemma 4 E2B, Phi-4 mini, Qwen3 4B Instruct, Qwen3 8B, and Ministral 3 14B.
+
+#### Evidence
+
+From [`docs/benchmarks/20261011-summary-models.md`](../../benchmarks/20261011-summary-models.md):
+
+- Qwen3.5 4B kept 73 of 75 specifics. That ties for the most. Gemma 4 E2B kept 59.
+- In a meeting of two hours, it used at most 3.8 GB of memory, the same as Gemma 4 E2B. Its cache grows 34 MB for each 1K tokens. The cache of Qwen3 4B Instruct grows 147 MB.
+- For a meeting of two hours, it started to write the notes in 28 seconds on average. No other model started sooner.
+- It writes as fast as the other small models, at 111 tokens per second.
+- Qwen3.5 9B kept as many specifics, with no mistakes, in 6.6 GB.
+
+#### Alternatives considered
+
+- **Keep Gemma 4 E2B, or move to its QAT file:** The QAT file uses less memory. But both keep only 59 or 60 specifics.
+- **Ministral 3 8B as the recommended model:** It keeps as many specifics. But it needs 7.1 GB and a 16K context, and it takes twice as long to start to write.
+- **Qwen3.5 9B as the recommended model:** It writes the most accurate notes. But it is a download of 5.7 GB, and it uses 6.6 GB of memory. It stays on the list for people who want it.
+- **Granite 4.1:** The 3B model kept the fewest specifics in long meetings. The 8B model is over the budget.
+- **Gemma 4 12B QAT:** Its cache grows 341 MB for each 1K tokens. So in a meeting of two hours it gets to 17.1 GB.
+
+#### Consequences
+
+- Qwen3.5 is a thinking model: it can write its reasoning before its answer. The app makes its chat template with thinking turned off, as it did before for Qwen3. So the notes have no text of its reasoning.
+- Every model on the list now runs at the context limit of 32K, except Ministral 3 8B. It stays at 16K.
+- If you downloaded a model that the list removed, you keep it as an installed model. But it has no entry in the registry now. So it runs at the context limit of 32K for the whole app, not at its old limit. For Ministral 3 14B, that is more than the memory budget. To prevent this, remove it in **Settings**, and download a model from the list.
+- The README and the website list the new models.
+
+## Changes
+
+- 2026-10-03: Added "Embed llama.cpp for summaries".
+- 2026-10-11: Added "Qwen3.5 4B as the recommended local AI model".
+- 2026-12-16: Merged from `20261202-local-ai-model-notes.md`, `20261003-embedded-llama-cpp.md`, `20261011-recommended-summary-model.md`.

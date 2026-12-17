@@ -2,7 +2,7 @@
 
 Measured October 10, 2026, for [#96](https://github.com/tapresle/Earshot-Notes/issues/96), on an Apple M5 Max with 128 GB of memory and macOS 27.0, with llama-cpp-2 0.1.158.
 
-**Result:** Qwen3.5 4B replaces Gemma 4 E2B as the recommended model. It ties for the most specifics kept, uses no more memory than Gemma 4 E2B, and starts writing a two-hour meeting's notes the soonest. The list becomes Qwen3.5 4B, Gemma 4 E4B (its QAT file), Ministral 3 8B, and Qwen3.5 9B. The decision is in [`20261011-recommended-summary-model.md`](../decisions/20261011-recommended-summary-model.md).
+**Result:** Qwen3.5 4B replaces Gemma 4 E2B as the recommended model. It ties for the most specifics kept, uses no more memory than Gemma 4 E2B, and starts writing a two-hour meeting's notes the soonest. The list becomes Qwen3.5 4B, Gemma 4 E4B (its QAT file), Ministral 3 8B, and Qwen3.5 9B. The decision is in [Qwen3.5 4B as the recommended local AI model](../decisions/architecture/local-ai-model.md#qwen35-4b-as-the-recommended-local-ai-model).
 
 ## Method
 
