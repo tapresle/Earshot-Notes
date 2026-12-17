@@ -2,9 +2,7 @@
 
 ## Decisions
 
-### 2026-12-02: Ban code comments
-
-- **Status:** Accepted
+### Ban code comments
 
 #### Context
 
@@ -55,5 +53,6 @@ The `/delete-comments` Claude Code skill (`.claude/skills/delete-comments/`) doe
 
 ## Changes
 
+- 2026-12-02: Added "Ban code comments".
 - 2026-12-16: Merged from `20261202-no-code-comments.md`.
 - 2026-12-16: Notes moved from dated notes files to area files (#346).

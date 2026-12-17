@@ -2,7 +2,7 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Ban code comments](../process/no-code-comments.md#2026-12-02-ban-code-comments)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
+These notes were once comments in the code. The code has no comments now (see [Ban code comments](../process/no-code-comments.md#ban-code-comments)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ### `src-tauri/examples/summary_eval.rs`
 
@@ -107,9 +107,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ## Decisions
 
-### 2026-10-16: Write summaries in one pass, not two
-
-- **Status:** Accepted
+### Write summaries in one pass, not two
 
 #### Context
 
@@ -170,4 +168,5 @@ What the notes showed:
 
 ## Changes
 
+- 2026-10-16: Added "Write summaries in one pass, not two".
 - 2026-12-16: Merged from `20261202-summaries-notes.md`, `20261016-one-pass-summaries.md`.
