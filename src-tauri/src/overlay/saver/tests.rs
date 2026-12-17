@@ -27,7 +27,7 @@ fn saves_only_the_last_position_once_the_moves_stop() {
 }
 
 #[test]
-fn saves_a_waiting_position_when_the_app_stops() {
+fn saves_a_waiting_position_when_no_more_moves_can_come() {
     let (positions, received) = channel();
     let mut saved = Vec::new();
 
