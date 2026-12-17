@@ -25,6 +25,8 @@
   Code: `name: CI changed files`
 - The step writes the outputs with `>>` and no pipe. Without an explicit `shell:`, GitHub runs `bash -e` without `pipefail`. A pipe into `tee` would hide a failure of the script, and every check would skip and pass.
   Code: `run: node scripts/ci/changes.ts frontend notices deny >> "$GITHUB_OUTPUT"`
+- Each run on a pull request shares a group with the other runs of that pull request, so a newer run cancels the older one. A push or a scheduled run has a group of its own. A push compares only with the commit before it, so a cancelled push run would leave its changed files unchecked.
+  Code: `group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}`
 - The comment check covers files in every area, including Rust files. So it runs on every pull request, in its own job, and does not wait for the frontend files to change.
   Code: `comments:`
 - A new advisory can make cargo deny fail with no change to the dependencies. So the workflow also runs every Monday, and a scheduled run runs every check.
@@ -162,7 +164,7 @@
 
 - Each check has one list of the files that it depends on. A pull request and a push to `main` use the same lists. A `paths:` filter on `pull_request` would stop the whole workflow, so a required check would never report and would block the merge.
   Code: `RUN_WHEN_CHANGED`
-- Some frontend tests read files on the Rust side, such as the command contract, the shared fixtures, `Cargo.lock`, and the model pins. So a change to one of those files also runs the frontend check. When a frontend test starts to read another Rust-side file, add the file here.
+- Some frontend tests read files on the Rust side, such as the command contract, the shared fixtures, `Cargo.lock`, and the model pins. So a change to one of those files also runs the frontend check. The frontend check also typechecks and lints the Playwright files, so a change to them runs it too. When a frontend test starts to read another Rust-side file, add the file here.
   Code: `frontend: [`
 - A pull request compares the merge commit with its first parent, the base. A push compares with the commit before the push, which the shallow checkout does not have, so the script fetches it. A push with no earlier commit, a manual run, and a scheduled run run every check.
   Code: `diffBase`

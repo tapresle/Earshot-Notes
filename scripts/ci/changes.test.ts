@@ -27,6 +27,8 @@ const filesThatRun: Record<Check, string[]> = {
     "tsconfig.node.json",
     "vite.config.ts",
     ".oxlintrc.json",
+    "playwright.config.ts",
+    "screenshots/scenes.spec.ts",
     "index.html",
     "preview.html",
     ".github/workflows/ci.yml",
@@ -53,7 +55,7 @@ const filesThatRun: Record<Check, string[]> = {
 const filesThatSkip: Record<Check, string[]> = {
   rust: ["src/App.tsx", "scripts/upstream/check.ts", "package-lock.json", ".github/workflows/ci.yml"],
   screenshots: ["src-tauri/src/lib.rs", "scripts/ci/changes.ts", "tsconfig.json", ".github/workflows/ci.yml"],
-  frontend: ["src-tauri/src/chunker.rs", "src-tauri/Cargo.toml", "src-tauri/deny.toml", "playwright.config.ts", "screenshots/scenes.spec.ts", ".github/workflows/rust.yml"],
+  frontend: ["src-tauri/src/chunker.rs", "src-tauri/Cargo.toml", "src-tauri/deny.toml", ".github/workflows/rust.yml"],
   notices: ["src/App.tsx", "src-tauri/src/lib.rs", "src-tauri/deny.toml", "scripts/upstream/check.ts", "src-tauri/resources/licenses/onnxruntime-LICENSE.txt"],
   deny: ["src/App.tsx", "src-tauri/src/lib.rs", "package-lock.json", "docs/examples/Cargo.toml", "scripts/notices/about.toml", "src-tauri/resources/licenses/third-party-notices.txt"],
 };
@@ -104,6 +106,7 @@ describe("diffBase", () => {
   it("runs every check for a push without an earlier commit", () => {
     expect(diffBase("push", "0000000000000000000000000000000000000000")).toEqual({ kind: "all" });
     expect(diffBase("push", undefined)).toEqual({ kind: "all" });
+    expect(diffBase("push", "")).toEqual({ kind: "all" });
   });
 
   it("runs every check for a manual or scheduled run", () => {

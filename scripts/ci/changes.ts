@@ -45,6 +45,8 @@ const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
     file("tsconfig.node.json"),
     file("vite.config.ts"),
     file(".oxlintrc.json"),
+    file("playwright.config.ts"),
+    folder("screenshots/"),
     file("index.html"),
     file("preview.html"),
     ciWorkflow,
@@ -66,7 +68,7 @@ const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
   deny: [cargoManifest, cargoLock, file("src-tauri/deny.toml"), ciWorkflow],
 };
 
-const NO_EARLIER_COMMIT = /^0+$/;
+const NO_EARLIER_COMMIT = /^0*$/;
 
 export function runsCheck(check: Check, changedFiles: string[]): boolean {
   const patterns = RUN_WHEN_CHANGED[check];
