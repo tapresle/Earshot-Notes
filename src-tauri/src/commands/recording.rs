@@ -218,7 +218,7 @@ fn announce(app: &AppHandle, meeting_id: Option<i64>, status: tray::Status) {
     ) {
         log::warn!("couldn't send the recording state to the UI: {error}");
     }
-    overlay::show_status(app, meeting_id.is_some());
+    overlay::show_status(app);
     tray::show_status(app, status);
 }
 

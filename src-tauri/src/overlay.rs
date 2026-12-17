@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::recording::Recorder;
 use crate::recording::levels::LevelSink;
 use crate::store::settings::SHOW_RECORDING_OVERLAY;
 use crate::store::{Source, Store, StoreError};
@@ -24,6 +25,12 @@ struct RecordingLevel {
 pub fn level_sink(app: &AppHandle) -> LevelSink {
     let app = app.clone();
     LevelSink(Arc::new(move |source, rms| {
+        let shown = app
+            .try_state::<Overlay>()
+            .is_some_and(|overlay| overlay.is_visible());
+        if !shown {
+            return;
+        }
         let level = RecordingLevel { source, rms };
         if let Err(error) = app.emit_to(LABEL, crate::events::RECORDING_LEVEL, level) {
             log::debug!("couldn't send a recording level to the overlay: {error}");
@@ -35,20 +42,30 @@ pub fn wanted(store: &Store, recording: bool) -> Result<bool, StoreError> {
     Ok(recording && store.switch_on_by_default(SHOW_RECORDING_OVERLAY)?)
 }
 
-pub fn show_status(app: &AppHandle, recording: bool) {
-    let store = app.state::<Arc<Store>>();
-    let show = wanted(&store, recording).unwrap_or_else(|error| {
-        log::error!("couldn't read whether to show the recording overlay: {error}");
-        recording
-    });
+pub fn show_status(app: &AppHandle) {
     let Some(overlay) = app.try_state::<Overlay>() else {
         return;
     };
-    if show {
-        overlay.show(app, &store);
-    } else {
-        overlay.hide(app);
+    if wanted_now(app) {
+        overlay.place(app, &app.state::<Arc<Store>>());
     }
+    let handle = app.clone();
+    let result = app.run_on_main_thread(move || {
+        if let Some(overlay) = handle.try_state::<Overlay>() {
+            overlay.show_on_main_thread(&handle, wanted_now(&handle));
+        }
+    });
+    if let Err(error) = result {
+        log::warn!("couldn't show or hide the recording overlay: {error}");
+    }
+}
+
+fn wanted_now(app: &AppHandle) -> bool {
+    let recording = app.state::<Arc<Recorder>>().active_meeting().is_some();
+    wanted(&app.state::<Arc<Store>>(), recording).unwrap_or_else(|error| {
+        log::error!("couldn't read whether to show the recording overlay: {error}");
+        recording
+    })
 }
 
 #[cfg(test)]

@@ -79,8 +79,10 @@ pub fn run() {
                 api.prevent_close();
                 window::hide(window);
             }
+            WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
             WindowEvent::Moved(position) if window.label() == overlay::LABEL => {
-                overlay::moved(window.app_handle(), *position);
+                let scale = window.scale_factor().unwrap_or(1.0);
+                overlay::moved(window.app_handle(), *position, scale);
             }
             _ => {}
         })
@@ -127,7 +129,7 @@ pub fn run() {
             startup::watch_speakers(app.handle(), names);
 
             tray::create(app)?;
-            overlay::create(app)?;
+            overlay::create(app);
             watch_calls_if_on(app.handle());
             if macos_audio::launched_as_login_item() {
                 log::info!("opened at login; staying in the menu bar");

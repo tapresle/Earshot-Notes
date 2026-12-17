@@ -45,6 +45,20 @@ fn is_on_a_screen(position: Point, overlay: Size, screens: &[Rect]) -> bool {
 }
 
 impl Rect {
+    pub fn from_pixels(origin: (i32, i32), size: (u32, u32), scale: f64) -> Self {
+        let points = |pixels: f64| (pixels / scale).round();
+        Rect {
+            origin: Point {
+                x: points(origin.0.into()) as i32,
+                y: points(origin.1.into()) as i32,
+            },
+            size: Size {
+                width: points(size.0.into()) as u32,
+                height: points(size.1.into()) as u32,
+            },
+        }
+    }
+
     fn contains(&self, point: Point) -> bool {
         let right = self.origin.x + self.size.width as i32;
         let bottom = self.origin.y + self.size.height as i32;

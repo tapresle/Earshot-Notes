@@ -118,3 +118,46 @@ fn ignores_a_saved_position_it_cannot_read() {
     assert_eq!(parse("a,b"), None);
     assert_eq!(parse("1,2,3"), None);
 }
+
+#[test]
+fn reads_a_screen_in_its_own_pixels_as_points() {
+    let retina = Rect::from_pixels((0, 0), (3024, 1964), 2.0);
+
+    assert_eq!(retina, rect(0, 0, 1512, 982));
+}
+
+#[test]
+fn reads_a_one_to_one_screen_as_the_same_points() {
+    let external = Rect::from_pixels((1512, 0), (2560, 1440), 1.0);
+
+    assert_eq!(external, rect(1512, 0, 2560, 1440));
+}
+
+#[test]
+fn places_in_points_across_screens_of_different_scales() {
+    let all = [
+        Rect::from_pixels((0, 0), (3024, 1964), 2.0),
+        Rect::from_pixels((1512, 0), (2560, 1440), 1.0),
+    ];
+    let screens = Screens {
+        main_work_area: Rect::from_pixels((0, 74), (3024, 1890), 2.0),
+        all: &all,
+    };
+    let overlay = Size {
+        width: 48,
+        height: 96,
+    };
+    let on_the_external_screen = Point { x: 3000, y: 500 };
+
+    assert_eq!(
+        place(Some(on_the_external_screen), overlay, 8, &screens),
+        on_the_external_screen
+    );
+    assert_eq!(
+        place(None, overlay, 8, &screens),
+        Point {
+            x: 1512 - 48 - 8,
+            y: 37 + (945 - 96) / 2
+        }
+    );
+}

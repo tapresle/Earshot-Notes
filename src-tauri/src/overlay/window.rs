@@ -1,10 +1,12 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::Duration;
 
 use tauri::{
-    App, AppHandle, LogicalSize, Manager, PhysicalPosition, Size, WebviewUrl, WebviewWindow,
+    App, AppHandle, LogicalPosition, LogicalSize, Manager, Monitor, PhysicalPosition, Size,
+    WebviewUrl, WebviewWindow,
 };
 use tauri_nspanel::{
     CollectionBehavior, ManagerExt, PanelBuilder, PanelLevel, StyleMask, tauri_panel,
@@ -16,9 +18,9 @@ use super::saver::save_when_still;
 use crate::store::Store;
 use crate::store::settings::RECORDING_OVERLAY_POSITION;
 
-const WIDTH: f64 = 48.0;
-const HEIGHT: f64 = 96.0;
-const MARGIN: f64 = 8.0;
+const WIDTH: u32 = 48;
+const HEIGHT: u32 = 96;
+const MARGIN: u32 = 8;
 const QUIET_AFTER_DRAG: Duration = Duration::from_millis(500);
 
 tauri_panel! {
@@ -34,13 +36,20 @@ tauri_panel! {
 pub struct Overlay {
     placed: Mutex<Option<Point>>,
     moves: Sender<Point>,
+    visible: AtomicBool,
 }
 
-pub fn create(app: &App) -> tauri::Result<()> {
+pub fn create(app: &App) {
+    if let Err(error) = build(app) {
+        log::error!("couldn't create the recording overlay: {error}");
+    }
+}
+
+fn build(app: &App) -> tauri::Result<()> {
     PanelBuilder::<_, OverlayPanel>::new(app.handle(), LABEL)
         .url(WebviewUrl::App("overlay.html".into()))
         .title("Earshot Notes recording")
-        .size(Size::Logical(LogicalSize::new(WIDTH, HEIGHT)))
+        .size(Size::Logical(LogicalSize::new(WIDTH.into(), HEIGHT.into())))
         .level(PanelLevel::Status)
         .floating(true)
         .hides_on_deactivate(false)
@@ -75,6 +84,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
     app.manage(Overlay {
         placed: Mutex::new(None),
         moves,
+        visible: AtomicBool::new(false),
     });
     Ok(())
 }
@@ -86,13 +96,14 @@ fn save(store: &Store, position: Point) {
     }
 }
 
-pub fn moved(app: &AppHandle, position: PhysicalPosition<i32>) {
+pub fn moved(app: &AppHandle, position: PhysicalPosition<i32>, scale: f64) {
     let Some(overlay) = app.try_state::<Overlay>() else {
         return;
     };
+    let points = position.to_logical::<f64>(scale);
     let position = Point {
-        x: position.x,
-        y: position.y,
+        x: points.x.round() as i32,
+        y: points.y.round() as i32,
     };
     if *overlay.placed() == Some(position) {
         return;
@@ -103,36 +114,34 @@ pub fn moved(app: &AppHandle, position: PhysicalPosition<i32>) {
 }
 
 impl Overlay {
-    fn placed(&self) -> std::sync::MutexGuard<'_, Option<Point>> {
+    pub fn is_visible(&self) -> bool {
+        self.visible.load(Ordering::Relaxed)
+    }
+
+    fn placed(&self) -> MutexGuard<'_, Option<Point>> {
         self.placed.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub(super) fn show(&self, app: &AppHandle, store: &Store) {
+    pub(super) fn place(&self, app: &AppHandle, store: &Store) {
         let Some(window) = app.get_webview_window(LABEL) else {
             log::error!("the recording overlay window is missing");
             return;
         };
-        match self.place(&window, store) {
-            Ok(()) => on_panel(app, |panel| panel.show()),
-            Err(error) => log::error!("couldn't place the recording overlay: {error}"),
+        if let Err(error) = self.move_into_place(&window, store) {
+            log::error!("couldn't place the recording overlay: {error}");
         }
     }
 
-    pub(super) fn hide(&self, app: &AppHandle) {
-        on_panel(app, |panel| panel.hide());
-    }
-
-    fn place(&self, window: &WebviewWindow, store: &Store) -> tauri::Result<()> {
+    fn move_into_place(&self, window: &WebviewWindow, store: &Store) -> tauri::Result<()> {
         let Some(main) = window.primary_monitor()? else {
             log::warn!("couldn't find the main screen; the recording overlay stays where it was");
             return Ok(());
         };
-        let all: Vec<Rect> = window.available_monitors()?.iter().map(rect).collect();
+        let all: Vec<Rect> = window.available_monitors()?.iter().map(screen).collect();
         let screens = Screens {
             main_work_area: work_area(&main),
             all: &all,
         };
-        let size = window.outer_size()?;
         let saved = store
             .setting(RECORDING_OVERLAY_POSITION)
             .unwrap_or_else(|error| {
@@ -141,54 +150,42 @@ impl Overlay {
             })
             .as_deref()
             .and_then(placement::parse);
-        let point = placement::place(
-            saved,
-            placement::Size {
-                width: size.width,
-                height: size.height,
-            },
-            (MARGIN * main.scale_factor()).round() as u32,
-            &screens,
-        );
+        let size = placement::Size {
+            width: WIDTH,
+            height: HEIGHT,
+        };
+        let point = placement::place(saved, size, MARGIN, &screens);
         *self.placed() = Some(point);
-        window.set_position(PhysicalPosition::new(point.x, point.y))
+        window.set_position(LogicalPosition::new(point.x, point.y))
+    }
+
+    pub(super) fn show_on_main_thread(&self, app: &AppHandle, show: bool) {
+        match app.get_webview_panel(LABEL) {
+            Ok(panel) if show => panel.show(),
+            Ok(panel) => panel.hide(),
+            Err(error) => {
+                log::error!("the recording overlay panel is missing: {error:?}");
+                return;
+            }
+        }
+        self.visible.store(show, Ordering::Relaxed);
     }
 }
 
-fn on_panel(app: &AppHandle, work: fn(&dyn tauri_nspanel::Panel)) {
-    let handle = app.clone();
-    let result = app.run_on_main_thread(move || match handle.get_webview_panel(LABEL) {
-        Ok(panel) => work(panel.as_ref()),
-        Err(error) => log::error!("the recording overlay panel is missing: {error:?}"),
-    });
-    if let Err(error) = result {
-        log::warn!("couldn't show or hide the recording overlay: {error}");
-    }
+fn screen(monitor: &Monitor) -> Rect {
+    let (position, size) = (monitor.position(), monitor.size());
+    Rect::from_pixels(
+        (position.x, position.y),
+        (size.width, size.height),
+        monitor.scale_factor(),
+    )
 }
 
-fn rect(monitor: &tauri::Monitor) -> Rect {
-    Rect {
-        origin: Point {
-            x: monitor.position().x,
-            y: monitor.position().y,
-        },
-        size: placement::Size {
-            width: monitor.size().width,
-            height: monitor.size().height,
-        },
-    }
-}
-
-fn work_area(monitor: &tauri::Monitor) -> Rect {
+fn work_area(monitor: &Monitor) -> Rect {
     let area = monitor.work_area();
-    Rect {
-        origin: Point {
-            x: area.position.x,
-            y: area.position.y,
-        },
-        size: placement::Size {
-            width: area.size.width,
-            height: area.size.height,
-        },
-    }
+    Rect::from_pixels(
+        (area.position.x, area.position.y),
+        (area.size.width, area.size.height),
+        monitor.scale_factor(),
+    )
 }

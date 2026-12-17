@@ -4,7 +4,6 @@ use tauri::{AppHandle, Manager, State};
 
 use super::{CommandResult, blocking};
 use crate::overlay;
-use crate::recording::Recorder;
 use crate::store::Store;
 use crate::store::settings::SHOW_RECORDING_OVERLAY;
 use crate::window;
@@ -20,8 +19,7 @@ pub async fn set_recording_overlay(app: AppHandle, enabled: bool) -> CommandResu
     blocking(move || {
         let store = app.state::<Arc<Store>>();
         store.set_switch_on_by_default(SHOW_RECORDING_OVERLAY, enabled)?;
-        let recording = app.state::<Arc<Recorder>>().active_meeting().is_some();
-        overlay::show_status(&app, recording);
+        overlay::show_status(&app);
         Ok(())
     })
     .await
