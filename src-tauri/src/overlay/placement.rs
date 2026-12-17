@@ -44,17 +44,23 @@ fn is_on_a_screen(position: Point, overlay: Size, screens: &[Rect]) -> bool {
     screens.iter().any(|screen| screen.contains(middle))
 }
 
+impl Point {
+    pub fn from_pixels(x: i32, y: i32, scale: f64) -> Self {
+        Point {
+            x: (f64::from(x) / scale).round() as i32,
+            y: (f64::from(y) / scale).round() as i32,
+        }
+    }
+}
+
 impl Rect {
     pub fn from_pixels(origin: (i32, i32), size: (u32, u32), scale: f64) -> Self {
-        let points = |pixels: f64| (pixels / scale).round();
+        let points = |pixels: u32| (f64::from(pixels) / scale).round() as u32;
         Rect {
-            origin: Point {
-                x: points(origin.0.into()) as i32,
-                y: points(origin.1.into()) as i32,
-            },
+            origin: Point::from_pixels(origin.0, origin.1, scale),
             size: Size {
-                width: points(size.0.into()) as u32,
-                height: points(size.1.into()) as u32,
+                width: points(size.0),
+                height: points(size.1),
             },
         }
     }

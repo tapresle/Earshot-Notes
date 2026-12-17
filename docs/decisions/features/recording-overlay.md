@@ -20,6 +20,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `window.set_position(LogicalPosition::new(point.x, point.y))`
 - The overlay finds its place again each time it shows, because screens can change between meetings. When it places itself, macOS sends a move event. That move is not a drag, so Earshot Notes does not save it. Otherwise the default position would become a saved position.
   Code: `if *overlay.placed() == Some(position) {`
+- A move event carries the scale of the screen at the time of the move, and the scale can change before the event arrives. So the handler reads the position and the scale of the window again, at the same time.
+  Code: `.outer_position()`
 - If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
   Code: `pub fn create(app: &App) {`
 - `contentProtected` hides the overlay from older capture tools only. On macOS 15.4 and later, ScreenCaptureKit can still capture it. So the app and the docs never say that a screen share hides the overlay.
@@ -27,8 +29,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 ### `src-tauri/src/overlay.rs`
 
-- A start and a stop can come from different threads at almost the same time, for example from the menu bar and from the end of a call. So the main thread decides to show or hide from the recording at that moment, not from a value that a thread read earlier. The last decision always wins.
-  Code: `overlay.show_on_main_thread(&handle, wanted_now(&handle));`
+- A start and a stop can come from different threads at almost the same time, for example from the menu bar and from the end of a call. Each decision to show or hide gets a number before it reads the recording state. The main thread applies a decision only if no newer number exists, so the newest state always wins. The main thread does not read the recording or the database itself, because a recording that starts holds the recorder lock for up to a few seconds.
+  Code: `&& overlay.decisions.is_newest(decision)`
 - Levels go to the overlay only while it shows. A hidden or turned-off overlay costs no events.
   Code: `if !shown {`
 
@@ -65,5 +67,5 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 ### `src-tauri/src/lib.rs`
 
-- A close request hides the main window and the Dock icon. A close request on another window, such as the overlay, does nothing. The overlay must only hide, and it must not hide the Dock icon.
-  Code: `WindowEvent::CloseRequested { api, .. } => api.prevent_close(),`
+- A close request hides the main window and the Dock icon. A close request on the overlay does nothing. The overlay must only hide, and it must not hide the Dock icon.
+  Code: `WindowEvent::CloseRequested { api, .. } if window.label() == overlay::LABEL => {`

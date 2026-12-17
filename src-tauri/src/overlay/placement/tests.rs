@@ -161,3 +161,15 @@ fn places_in_points_across_screens_of_different_scales() {
         }
     );
 }
+
+#[test]
+fn reads_a_window_position_in_its_own_pixels_as_points() {
+    assert_eq!(
+        Point::from_pixels(2960, 1000, 2.0),
+        Point { x: 1480, y: 500 }
+    );
+    assert_eq!(
+        Point::from_pixels(3000, 500, 1.0),
+        Point { x: 3000, y: 500 }
+    );
+}

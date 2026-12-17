@@ -5,14 +5,14 @@ use std::thread;
 use std::time::Duration;
 
 use tauri::{
-    App, AppHandle, LogicalPosition, LogicalSize, Manager, Monitor, PhysicalPosition, Size,
-    WebviewUrl, WebviewWindow,
+    App, AppHandle, LogicalPosition, LogicalSize, Manager, Monitor, Size, WebviewUrl, WebviewWindow,
 };
 use tauri_nspanel::{
     CollectionBehavior, ManagerExt, PanelBuilder, PanelLevel, StyleMask, tauri_panel,
 };
 
 use super::LABEL;
+use super::latest::Latest;
 use super::placement::{self, Point, Rect, Screens};
 use super::saver::save_when_still;
 use crate::store::Store;
@@ -37,6 +37,7 @@ pub struct Overlay {
     placed: Mutex<Option<Point>>,
     moves: Sender<Point>,
     visible: AtomicBool,
+    pub(super) decisions: Latest,
 }
 
 pub fn create(app: &App) {
@@ -85,6 +86,7 @@ fn build(app: &App) -> tauri::Result<()> {
         placed: Mutex::new(None),
         moves,
         visible: AtomicBool::new(false),
+        decisions: Latest::default(),
     });
     Ok(())
 }
@@ -96,15 +98,21 @@ fn save(store: &Store, position: Point) {
     }
 }
 
-pub fn moved(app: &AppHandle, position: PhysicalPosition<i32>, scale: f64) {
-    let Some(overlay) = app.try_state::<Overlay>() else {
+pub fn moved(window: &tauri::Window) {
+    let Some(overlay) = window.try_state::<Overlay>() else {
         return;
     };
-    let points = position.to_logical::<f64>(scale);
-    let position = Point {
-        x: points.x.round() as i32,
-        y: points.y.round() as i32,
+    let now = window
+        .outer_position()
+        .and_then(|pixels| Ok((pixels, window.scale_factor()?)));
+    let (pixels, scale) = match now {
+        Ok(now) => now,
+        Err(error) => {
+            log::warn!("couldn't read where the recording overlay moved: {error}");
+            return;
+        }
     };
+    let position = Point::from_pixels(pixels.x, pixels.y, scale);
     if *overlay.placed() == Some(position) {
         return;
     }

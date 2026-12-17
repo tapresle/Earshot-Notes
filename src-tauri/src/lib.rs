@@ -79,11 +79,10 @@ pub fn run() {
                 api.prevent_close();
                 window::hide(window);
             }
-            WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
-            WindowEvent::Moved(position) if window.label() == overlay::LABEL => {
-                let scale = window.scale_factor().unwrap_or(1.0);
-                overlay::moved(window.app_handle(), *position, scale);
+            WindowEvent::CloseRequested { api, .. } if window.label() == overlay::LABEL => {
+                api.prevent_close();
             }
+            WindowEvent::Moved(_) if window.label() == overlay::LABEL => overlay::moved(window),
             _ => {}
         })
         .setup(|app| {

@@ -1,3 +1,4 @@
+mod latest;
 pub mod placement;
 pub mod saver;
 mod window;
@@ -46,13 +47,17 @@ pub fn show_status(app: &AppHandle) {
     let Some(overlay) = app.try_state::<Overlay>() else {
         return;
     };
-    if wanted_now(app) {
+    let decision = overlay.decisions.next();
+    let show = wanted_now(app);
+    if show {
         overlay.place(app, &app.state::<Arc<Store>>());
     }
     let handle = app.clone();
     let result = app.run_on_main_thread(move || {
-        if let Some(overlay) = handle.try_state::<Overlay>() {
-            overlay.show_on_main_thread(&handle, wanted_now(&handle));
+        if let Some(overlay) = handle.try_state::<Overlay>()
+            && overlay.decisions.is_newest(decision)
+        {
+            overlay.show_on_main_thread(&handle, show);
         }
     });
     if let Err(error) = result {
