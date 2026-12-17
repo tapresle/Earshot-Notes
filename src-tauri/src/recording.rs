@@ -1,3 +1,4 @@
+pub mod levels;
 mod pipeline;
 mod previews;
 
@@ -15,6 +16,7 @@ use crate::recordings::Recordings;
 use crate::store::settings::{KEEP_AUDIO, ON, sensitivity_key};
 use crate::store::{Source, Store, StoreError};
 use crate::transcribe::worker::{Engine, Request, TranscriptionWorker};
+use levels::LevelSink;
 
 pub use pipeline::{Pipeline, run_pipeline};
 
@@ -64,6 +66,7 @@ pub type IssueSink = Arc<dyn Fn(i64, SourceProblem) + Send + Sync>;
 #[derive(Default)]
 pub struct Recorder {
     active: Mutex<Option<Active>>,
+    levels: Option<LevelSink>,
 }
 
 struct Active {
@@ -73,6 +76,13 @@ struct Active {
 }
 
 impl Recorder {
+    pub fn with_levels(levels: LevelSink) -> Self {
+        Recorder {
+            active: Mutex::default(),
+            levels: Some(levels),
+        }
+    }
+
     pub fn active_meeting(&self) -> Option<i64> {
         self.lock().as_ref().map(|a| a.meeting_id)
     }
@@ -143,7 +153,8 @@ pub fn start_recording(
     for (source, capture, format, resampler, frames, sensitivity) in started {
         let config = Pipeline::new(source, meeting_id, offset_ms, sensitivity)
             .with_keywords(keywords.clone())
-            .with_engine(engine.clone());
+            .with_engine(engine.clone())
+            .with_levels(recorder.levels.clone());
         log::info!(
             "{source:?} speech sensitivity is {sensitivity:?} (floor {} RMS)",
             config.min_speech_rms
