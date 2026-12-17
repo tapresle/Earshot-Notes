@@ -55,7 +55,7 @@ const filesThatSkip: Record<Check, string[]> = {
   screenshots: ["src-tauri/src/lib.rs", "scripts/ci/changes.ts", "tsconfig.json", ".github/workflows/ci.yml"],
   frontend: ["src-tauri/src/chunker.rs", "src-tauri/Cargo.toml", "src-tauri/deny.toml", "playwright.config.ts", "screenshots/scenes.spec.ts", ".github/workflows/rust.yml"],
   notices: ["src/App.tsx", "src-tauri/src/lib.rs", "src-tauri/deny.toml", "scripts/upstream/check.ts", "src-tauri/resources/licenses/onnxruntime-LICENSE.txt"],
-  deny: ["src/App.tsx", "src-tauri/src/lib.rs", "package-lock.json", "scripts/notices/about.toml", "src-tauri/resources/licenses/third-party-notices.txt"],
+  deny: ["src/App.tsx", "src-tauri/src/lib.rs", "package-lock.json", "docs/examples/Cargo.toml", "scripts/notices/about.toml", "src-tauri/resources/licenses/third-party-notices.txt"],
 };
 
 const docsOnly = ["docs/decisions/log.md", "README.md", "AGENTS.md", "site/index.html", "docs/releases/v0.5.0.md"];
