@@ -1,8 +1,10 @@
+use super::run::{Stopped, start_stopped};
 use super::*;
 use crate::llm::generator::{GenerateError, Generator};
 use crate::llm::template::Message;
 use crate::store::{ChatMessage, ModelSource, NewSegment, Source};
 use crate::store::{DEFAULT_TITLE, ModelRecord, Summary};
+use crate::summarize::instructions;
 use crate::summarize::job::SummaryEvent;
 use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
