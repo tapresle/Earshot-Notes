@@ -28,14 +28,14 @@ The names come from these places:
 
 When the file is out of date, the Rust test fails and tells you to run `EARSHOT_UPDATE_CONTRACT=1 cargo test contract` in `src-tauri/`. Commit the new file.
 
-The frontend test, `src/lib/api/contract.test.ts`, reads the file and each file in `src/lib/api/`. It fails in these cases:
+The frontend test, `src/lib/api/contract.test.ts`, reads the file and each `.ts` file directly in `src/lib/api/`, except the `*.test.ts` files. So put API calls only in those files, and put test helpers in files named `*.test.ts` or outside the folder. It fails in these cases:
 
 - `src/lib/api/` calls a command that the file doesn't have.
 - `src/lib/api/` sends arguments that are different from the ones in the file.
 - The file has a command that `src/lib/api/` never calls. To keep a command like that, add it to `NOT_CALLED_BY_API` with a reason.
 - `src/lib/api/` listens for an event that the file doesn't have.
 - The test can't read an `invoke` or `listen` call in `src/lib/api/`.
-- Two files give `api` the same key. `index.ts` builds `api` with a spread, which keeps only the last one, so a function would go missing without an error.
+- `api` does not have exactly one function for each `invoke` and `listen` call. For example, two files give `api` the same key. `index.ts` builds `api` with a spread, which keeps only the last one, so a function would go missing without an error. The test also fails when a function in `api` makes no call, or two.
 
 So when a name changes on one side only, CI fails on one side or the other.
 
