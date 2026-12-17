@@ -161,7 +161,7 @@ These notes were once comments in the code. The code has no comments now (see [C
 
 ## Decisions
 
-### How to link the needle engine
+### How to link the transcription engine
 
 #### Context
 
@@ -202,7 +202,7 @@ On 2026-11-05 the company removed the needle files from `Cactus-Compute/needle3`
 - Engine 4.2.2 is compiled for macOS 27.2. But it calls only functions of the C and C++ standard libraries that macOS 26 has. So the app still needs only macOS 26.
 - `scripts/fetch-native.sh` keeps the `NEEDLE_` names of its variables, because the weekly check of upstream versions finds the pin of the engine by those names.
 
-### Optional transcription model
+### Transcription models to offer
 
 #### Context
 
@@ -251,10 +251,10 @@ From [`docs/benchmarks/20261009-transcription-models.md`](../../benchmarks/20261
 
 #### Update: the Cactus engine (#191)
 
-Since #191, the app uses the Cactus engine 4.2.2. This is the new name of needle, not the main Cactus engine that this record rejects. Its license is Apache 2.0, with no limit on who can use it. On 2026-12-06, Cactus named only Whistle as its speech model. So this change does not give Earshot other transcription models. See [How to link the needle engine](transcription.md#how-to-link-the-needle-engine).
+Since #191, the app uses the Cactus engine 4.2.2. This is the new name of needle, not the main Cactus engine that this record rejects. Its license is Apache 2.0, with no limit on who can use it. On 2026-12-06, Cactus named only Whistle as its speech model. So this change does not give Earshot other transcription models. See [How to link the transcription engine](transcription.md#how-to-link-the-transcription-engine).
 
 ## Changes
 
-- 2026-10-03: Added "How to link the needle engine".
-- 2026-10-09: Added "Optional transcription model".
+- 2026-10-03: Added "How to link the transcription engine".
+- 2026-10-09: Added "Transcription models to offer".
 - 2026-12-16: Merged from `20261202-transcription-notes.md`, `20261003-needle-prebuilt-static-engine.md`, `20261009-whisper-turbo-option.md`.

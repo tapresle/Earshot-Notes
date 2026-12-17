@@ -116,7 +116,7 @@ These notes were once comments in the code. The code has no comments now (see [C
 
 ## Decisions
 
-### Runtime for summaries
+### Runtime for the local AI model
 
 #### Context
 
@@ -156,7 +156,7 @@ Build llama.cpp into the Rust core, through the `llama-cpp-2` crate. On macOS it
 
 #### Context
 
-[Runtime for summaries](local-ai-model.md#runtime-for-summaries) made Gemma 4 E2B the recommended model, because it was small and fast. But the benchmark of October 8 showed a problem. As meetings got longer, it lost more of the specifics. In one meeting of two hours, it kept none. [#96](https://github.com/tapresle/Earshot-Notes/issues/96) asked two questions: should it stay the recommended model, and should the list of models change?
+[Runtime for the local AI model](local-ai-model.md#runtime-for-the-local-ai-model) made Gemma 4 E2B the recommended model, because it was small and fast. But the benchmark of October 8 showed a problem. As meetings got longer, it lost more of the specifics. In one meeting of two hours, it kept none. [#96](https://github.com/tapresle/Earshot-Notes/issues/96) asked two questions: should it stay the recommended model, and should the list of models change?
 
 The recommended model must:
 
@@ -204,6 +204,6 @@ From [`docs/benchmarks/20261011-summary-models.md`](../../benchmarks/20261011-su
 
 ## Changes
 
-- 2026-10-03: Added "Runtime for summaries".
+- 2026-10-03: Added "Runtime for the local AI model".
 - 2026-10-11: Added "Recommended local AI model".
 - 2026-12-16: Merged from `20261202-local-ai-model-notes.md`, `20261003-embedded-llama-cpp.md`, `20261011-recommended-summary-model.md`.
