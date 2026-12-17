@@ -59,7 +59,7 @@ Each note tells you why a part of the code works the way it does. The heading ab
 - A shared screen at full size hides the tiles. The window is not broken. So Earshot Notes gives no name, and writes nothing to the log.
   Code: `.any(|node| node.has_class(SHARED_SCREEN_CLASS))`
 
-### `src-tauri/src/speakers/mod.rs`
+### `src-tauri/src/speakers/poller.rs`
 
 - Earshot Notes checks the setting for each app before it does anything else. So when a setting is off, Earshot Notes never reads that app.
   Code: `.filter(|app| (self.enabled)(*app))`
@@ -69,6 +69,9 @@ Each note tells you why a part of the code works the way it does. The heading ab
   Code: `if !self.logged.insert((meeting_id, app, reason.clone())) {`
 - Slack makes its accessibility tree only when an app asks for it through `AXManualAccessibility`. The tree makes Slack slower. So Earshot Notes turns the tree on only while all of these are true: it records, the setting is on, and Slack holds the microphone. When Slack holds the microphone, a huddle runs. It waits one tick before the first read, so the tree has time to fill. When one of those stops, it turns the tree off. If the tree was already on, for example for a screen reader, Earshot Notes never turns it off.
   Code: `fn tree_ready(&mut self, app: CallApp) -> bool {`
+
+### `src-tauri/src/speakers/details.rs`
+
 - **Copy Slack window details** turns the tree on for one read, then turns it off again. If the tree was already on, it stays on.
   Code: `let turned_on =`
 
