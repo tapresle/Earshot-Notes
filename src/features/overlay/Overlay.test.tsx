@@ -1,10 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emit, fakeBackend, listenerCount, resetTauriMocks } from "../../testing/appSetup";
 import { MIN_HEIGHT } from "./levels";
-import { Overlay } from "./Overlay";
+import { Overlay, SILENT_AFTER_MS } from "./Overlay";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -46,6 +46,35 @@ describe("Overlay", () => {
 
     expect(heights("them").at(-1)).toBe(1);
     expect(heights("me").every((height) => height === MIN_HEIGHT)).toBe(true);
+  });
+
+  it("drops a source to silence when its levels stop", async () => {
+    await renderOverlay();
+    vi.useFakeTimers();
+    try {
+      emit("recording:level", { source: "me", rms: 0.5 });
+
+      act(() => vi.advanceTimersByTime(SILENT_AFTER_MS));
+
+      expect(heights("me").every((height) => height === MIN_HEIGHT)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a source's bars while its levels keep coming", async () => {
+    await renderOverlay();
+    vi.useFakeTimers();
+    try {
+      emit("recording:level", { source: "me", rms: 0.5 });
+      act(() => vi.advanceTimersByTime(SILENT_AFTER_MS - 50));
+      emit("recording:level", { source: "me", rms: 0.5 });
+      act(() => vi.advanceTimersByTime(SILENT_AFTER_MS - 50));
+
+      expect(heights("me").slice(-2)).toEqual([1, 1]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("opens the main window on a click", async () => {

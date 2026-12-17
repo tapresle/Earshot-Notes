@@ -4,6 +4,7 @@ import { api, type Source } from "../../lib/api";
 import { addLevel, BAR_COUNT, barHeight } from "./levels";
 
 const DRAG_DISTANCE = 3;
+export const SILENT_AFTER_MS = 300;
 
 type Levels = Record<Source, number[]>;
 
@@ -17,10 +18,17 @@ export function Overlay() {
   const dragged = useRef(false);
 
   useEffect(() => {
+    const silencers = new Map<Source, ReturnType<typeof setTimeout>>();
     const unlisten = api.onRecordingLevel(({ source, rms }) => {
       setLevels((current) => ({ ...current, [source]: addLevel(current[source], rms) }));
+      clearTimeout(silencers.get(source));
+      silencers.set(
+        source,
+        setTimeout(() => setLevels((current) => ({ ...current, [source]: silence() })), SILENT_AFTER_MS),
+      );
     });
     return () => {
+      silencers.forEach(clearTimeout);
       unlisten.then((stop) => stop()).catch(() => {});
     };
   }, []);

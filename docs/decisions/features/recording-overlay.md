@@ -15,11 +15,22 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 - The builder of `tauri-nspanel` has `no_activate`, which changes the activation policy of the app while it builds the panel. Earshot Notes does not use it. A change of the activation policy makes the Dock icon and the whole menu bar jump. The overlay starts hidden and not focused, so it takes no focus anyway.
   Code: `.focused(false)`
 - Earshot Notes hides the overlay when a recording stops, and never closes it. A panel shows again fast. Also, `tauri-nspanel` has a known problem when the last panel closes.
-  Code: `pub(super) fn hide(&self, app: &AppHandle) {`
+  Code: `Ok(panel) => panel.hide(),`
+- macOS gives each screen in pixels at its own scale, so a Retina screen and a 1x screen do not share one pixel space. The overlay works in points, which all screens share. It saves, sets, and checks its position in points.
+  Code: `window.set_position(LogicalPosition::new(point.x, point.y))`
 - The overlay finds its place again each time it shows, because screens can change between meetings. When it places itself, macOS sends a move event. That move is not a drag, so Earshot Notes does not save it. Otherwise the default position would become a saved position.
   Code: `if *overlay.placed() == Some(position) {`
+- If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
+  Code: `pub fn create(app: &App) {`
 - `contentProtected` hides the overlay from older capture tools only. On macOS 15.4 and later, ScreenCaptureKit can still capture it. So the app and the docs never say that a screen share hides the overlay.
   Code: `.content_protected(true)`
+
+### `src-tauri/src/overlay.rs`
+
+- A start and a stop can come from different threads at almost the same time, for example from the menu bar and from the end of a call. So the main thread decides to show or hide from the recording at that moment, not from a value that a thread read earlier. The last decision always wins.
+  Code: `overlay.show_on_main_thread(&handle, wanted_now(&handle));`
+- Levels go to the overlay only while it shows. A hidden or turned-off overlay costs no events.
+  Code: `if !shown {`
 
 ### `src-tauri/src/overlay/saver.rs`
 
@@ -37,8 +48,6 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `pub const LEVELS_PER_SECOND: usize = 20;`
 - The level is the raw root mean square of the 16 kHz audio. The chunker has `rms / threshold`, but that value falls to zero between words, so the waveform would stop while a person still talks.
   Code: `levels.push((self.sum_of_squares / INTERVAL_SAMPLES as f32).sqrt());`
-- The levels go only to the overlay window. The main window does not use them.
-  Code: `app.emit_to(LABEL, crate::events::RECORDING_LEVEL, level)`
 
 ### `src/features/overlay/levels.ts`
 
@@ -49,10 +58,12 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 ### `src/features/overlay/Overlay.tsx`
 
+- A source sends levels only while audio arrives. If a device goes away, its bars would stop on their last values and still look like sound. So the bars of a source fall to silence when no level comes for 300 ms.
+  Code: `export const SILENT_AFTER_MS = 300;`
 - One button both opens Earshot Notes and moves the overlay. A press that moves 3 pixels or more starts a drag, and the click after it does nothing. A smaller movement is a click, because a hand moves a little during a click.
   Code: `const DRAG_DISTANCE = 3;`
 
 ### `src-tauri/src/lib.rs`
 
-- A close request hides only the main window. Other windows, such as the overlay, do not hide the Dock icon.
-  Code: `WindowEvent::CloseRequested { api, .. } if window.label() == window::MAIN => {`
+- A close request hides the main window and the Dock icon. A close request on another window, such as the overlay, does nothing. The overlay must only hide, and it must not hide the Dock icon.
+  Code: `WindowEvent::CloseRequested { api, .. } => api.prevent_close(),`
