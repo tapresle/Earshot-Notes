@@ -12,7 +12,7 @@ This page shows the big picture. Each part of the app has its own page:
 | [Local AI model](local-ai-model.md) | `ModelWorker`, keeping the model loaded, summaries with condensing, chat with citations |
 | [Models and downloads](models-and-downloads.md) | The pinned registry, verified downloads, GGUF import, choosing the summary and transcription models |
 | [Storage](storage.md) | The SQLite schema, full-text search, settings, and files on disk |
-| [User interface](user-interface.md) | The React app, `api.ts`, commands and events, and the fake backend used by tests and screenshots |
+| [User interface](user-interface.md) | The React app, `src/lib/api/`, commands and events, and the fake backend used by tests and screenshots |
 | [App shell and lifecycle](app-shell-and-lifecycle.md) | Startup, the menu bar and window, quitting safely, and the network boundary |
 
 ## System context
@@ -51,7 +51,7 @@ The app is one Tauri 2 process with two halves. The window is a React app that r
 flowchart TB
     subgraph webview["Webview: React 19 + TypeScript (src/)"]
         ui["Feature components<br/>meetings, notepad, transcript,<br/>summary, chat, settings, setup"]
-        api["src/lib/api.ts<br/>the only caller of commands"]
+        api["src/lib/api/<br/>the only caller of commands"]
         ui --> api
     end
 
@@ -115,7 +115,7 @@ Each long job has one thread that owns it. So the window never waits for audio, 
 | `model-worker` | `ModelWorker::spawn` | the loaded llama.cpp model (`llm::resident::Resident`) | `summary:*` and `chat:*` events, `Store` |
 | `model-download`, plus a body reader | `models::manager::Downloads::start` | one download at a time, of either kind | `model:download-*` or `transcription:download-*` events |
 | `call-detection` | `call_detection::watch`, through `call_detection::sync`, while **Record calls automatically** is on or a recording can stop when its call ends | the list of apps that use the microphone, read every 2 seconds | `commands::recording`, to start and stop recordings; notifications through `macos_audio` |
-| `speaker-names` | `speakers::Poller::spawn`, through `watch_speakers` in `lib.rs`, at app start | the windows of Zoom and Slack, read once a second through Accessibility while a recording runs and a speaker setting is on | `SpeakerNames`, which the transcription callback reads to name **Them** lines |
+| `speaker-names` | `speakers::Poller::spawn`, through `watch_speakers` in `src-tauri/src/startup/speaker_names.rs`, at app start | the windows of Zoom and Slack, read once a second through Accessibility while a recording runs and a speaker setting is on | `SpeakerNames`, which the transcription callback reads to name **Them** lines |
 
 The threads that capture audio never wait. If the queue to the next step is full, they drop that piece of audio (`try_send`).
 

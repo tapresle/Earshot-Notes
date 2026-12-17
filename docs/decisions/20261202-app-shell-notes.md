@@ -41,8 +41,8 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub(crate) fn record_new_meeting(app: &AppHandle, title: &str) -> Result<i64, String>`
 - The call watch has its own thread. That thread starts and stops recordings through this code. To stop the watch, Earshot Notes waits for that thread to finish. If the thread did this itself, it would wait for itself and never finish. So this code starts or stops the watch on a separate group of threads, never on the thread that called it.
   Code: `fn watch_calls_for_recording(app: &AppHandle)`
-- When **Summarize a meeting when I stop recording** is on, Earshot Notes makes the summary after you stop. It waits until the last pieces of speech are turned into text and saved. So the summary covers the whole transcript (#142). When you quit, the recording stops without this code.
-  Code: `fn summarize_when_transcribed(app: &AppHandle, store: &Store, meeting_id: i64)`
+- After you stop, Earshot Notes waits until the last pieces of speech are turned into text and saved. Then it groups the meeting by voice if **Group speakers by voice** is on, and makes the summary if **Summarize a meeting when I stop recording** is on. So both cover the whole transcript (#142). When you quit, the recording stops without this code.
+  Code: `fn after_transcription(app: &AppHandle, store: &Store, meeting_id: i64)`
 
 ### `src-tauri/src/commands/settings.rs`
 
@@ -105,10 +105,13 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `if macos_audio::launched_as_login_item()`
 - When you quit, Earshot Notes stops the call watch first. So no call can start a recording while the app closes.
   Code: `app.state::<CallWatch>().stop();`
-- This starts the transcription worker. Each saved piece of text goes to the window as a `transcript:segment` event. Each preview of the words that someone still speaks goes as a `transcript:preview` event, and Earshot Notes never saves previews. If the worker cannot start, you cannot record, but the rest of the app works.
-  Code: `fn spawn_transcription(`
 - At launch, Earshot Notes starts the watch for calls if **Record calls automatically** is on. No recording runs at launch, so **Stop recording when a call ends** starts nothing here. If the watch fails, Earshot Notes writes it to the log. The setting stays on, so the app tries again at the next launch.
   Code: `fn watch_calls_if_on(app: &tauri::AppHandle)`
+
+### `src-tauri/src/startup/transcription.rs`
+
+- This starts the transcription worker. Each saved piece of text goes to the window as a `transcript:segment` event. Each preview of the words that someone still speaks goes as a `transcript:preview` event, and Earshot Notes never saves previews. If the worker cannot start, you cannot record, but the rest of the app works.
+  Code: `pub(crate) fn spawn_transcription(`
 
 ### `src-tauri/src/tray.rs`
 

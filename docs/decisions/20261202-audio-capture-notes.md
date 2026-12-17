@@ -25,8 +25,6 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `static NSString *app_name(pid_t pid)`
 - A process can stop between the time it is listed and the time it is read. The code then skips it.
   Code: `if (AudioObjectGetPropertyData(id, &kRunningInputAddress, 0, NULL, &size, &running) !=`
-- The object can already be gone. That removes its listeners anyway.
-  Code: `AudioObjectRemovePropertyListenerBlock(gone.unsignedIntValue, &kRunningInputAddress,`
 - Notifications: `UNUserNotificationCenter` crashes the whole process when the process is not an app bundle. Tests and development builds are not app bundles. So every call checks first.
   Code: `static NSString *const kAskCategory = @"earshot.ask";`
 - Only the private TCC framework can check and ask for permission to record system audio. Earshot Notes finds it when the app runs, not when the app is built. So if a future macOS changes it, the permission shows as "unknown", and the app still opens.

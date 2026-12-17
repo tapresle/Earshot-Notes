@@ -112,7 +112,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 ### `src-tauri/src/transcribe/worker.rs`
 
 - This shows a preview of the text for the segment that is still open in `job` (#169). It runs only when no segment waits. If its segment closes first, the worker drops it. The worker clears `pending` when it finishes the preview or drops it. It clears the flag before it sends the preview, so a listener that gets the preview can always send the next one (#295). So each pipeline sends only one preview at a time.
-  Code: `Preview { job: Job, pending: Arc<AtomicBool> },`
+  Code: `pending: Arc<AtomicBool>,`
 - This tells if Whisper runs on the GPU. Tests on CI turn it off.
   Code: `pub use_gpu: bool,`
 - This loads the first model in the list that works, then starts the worker. `on_result` runs on the worker thread for every segment with speech in it, after the fillers are removed (see `cleanup`). It does not run for segments with only fillers, or for phrases that were probably invented (see `phantom`). `on_preview` runs for every preview that is shown or cleared, cleaned in the same way.

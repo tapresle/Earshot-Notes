@@ -194,7 +194,7 @@ fn the_contract_file_matches_the_registered_commands_and_events() {
     assert!(
         saved == generated,
         "src-tauri/{CONTRACT_FILE} is out of date. Run `{UPDATE_VARIABLE}=1 cargo test contract` \
-         in src-tauri/, update src/lib/api.ts to match, and commit both.\n\nExpected:\n{generated}"
+         in src-tauri/, update src/lib/api/ to match, and commit both.\n\nExpected:\n{generated}"
     );
 }
 

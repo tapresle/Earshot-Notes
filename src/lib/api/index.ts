@@ -1,0 +1,47 @@
+import { appApi } from "./app";
+import { audioInputApi } from "./audioInput";
+import { callsApi } from "./calls";
+import { chatApi } from "./chat";
+import { exportApi } from "./export";
+import { meetingsApi } from "./meetings";
+import { modelsApi } from "./models";
+import { recordingApi } from "./recording";
+import { recordingsApi } from "./recordings";
+import { setupApi } from "./setup";
+import { speakersApi } from "./speakers";
+import { summariesApi } from "./summaries";
+import { transcriptionApi } from "./transcription";
+import { vocabularyApi } from "./vocabulary";
+
+export * from "./app";
+export * from "./audioInput";
+export * from "./calls";
+export * from "./chat";
+export * from "./errors";
+export * from "./export";
+export * from "./meetings";
+export * from "./models";
+export * from "./recording";
+export * from "./recordings";
+export * from "./setup";
+export * from "./speakers";
+export * from "./summaries";
+export * from "./transcription";
+export * from "./vocabulary";
+
+export const api = {
+  ...meetingsApi,
+  ...recordingApi,
+  ...recordingsApi,
+  ...audioInputApi,
+  ...callsApi,
+  ...summariesApi,
+  ...chatApi,
+  ...modelsApi,
+  ...transcriptionApi,
+  ...vocabularyApi,
+  ...speakersApi,
+  ...exportApi,
+  ...setupApi,
+  ...appApi,
+};

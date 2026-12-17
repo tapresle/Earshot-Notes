@@ -380,9 +380,9 @@ export const SECTIONS: Section[] = [
       "The window never does heavy work. So it does not freeze while the app records or the AI writes.",
       "Each worker owns one job and one engine. Only the Transcriber touches the speech engines. Only the AI helper touches the language model.",
       "The window can not use the internet. A security rule in the app blocks it.",
-      "Every request from the window goes through one file. A test checks that the names on both sides match.",
+      "Every request from the window goes through one folder, `src/lib/api/`. A test checks that the names on both sides match.",
     ],
-    code: ["src/lib/api.ts", "src-tauri/src/lib.rs", "src-tauri/src/events.rs"],
+    code: ["src/lib/api/", "src-tauri/src/lib.rs", "src-tauri/src/events.rs"],
   },
   {
     heading: "The life of one meeting",

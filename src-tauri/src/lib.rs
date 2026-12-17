@@ -16,6 +16,7 @@ pub mod models;
 pub mod recording;
 pub mod recordings;
 pub mod speakers;
+mod startup;
 pub mod store;
 pub mod summarize;
 pub mod transcribe;
@@ -25,26 +26,18 @@ pub mod vocabulary;
 pub mod voices;
 pub mod window;
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
-use tauri::{App, Emitter, Manager, RunEvent, WindowEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 
 use call_detection::CallWatch;
-use chat::job::ChatEvent;
 use commands::recording::Transcription;
-use llm::generator::Generator;
-use llm::llama::LlamaGenerator;
 use llm::worker::ModelWorker;
 use recording::Recorder;
 use recordings::Recordings;
-use serde_json::json;
-use speakers::{MacCallWindows, Poller, SpeakerNames};
-use store::{NewSegment, Source, Store};
-use summarize::job::SummaryEvent;
-use transcribe::worker::TranscriptionWorker;
-use voices::live::LineEmbedder;
+use speakers::SpeakerNames;
+use store::Store;
 
 const DATABASE_FILE: &str = "earshot.db";
 const WHISTLE_FILE: &str = "models/whistle.cact";
@@ -101,15 +94,20 @@ pub fn run() {
             let candidates = vec![data_dir.join(WHISTLE_FILE), bundled_whistle];
             let names = Arc::new(SpeakerNames::default());
             let voice_model = models::voices::voice_model_path(&data_dir.join("models"));
-            let worker =
-                spawn_transcription(app, store.clone(), names.clone(), candidates, voice_model);
+            let worker = startup::spawn_transcription(
+                app,
+                store.clone(),
+                names.clone(),
+                candidates,
+                voice_model,
+            );
             if let Ok(worker) = &worker {
                 match models::transcription::selected_engine(&store, &data_dir.join("models")) {
                     Ok(engine) => worker.preload(&engine),
                     Err(error) => log::error!("couldn't read the transcription model: {error}"),
                 }
             }
-            let model_worker = spawn_model_worker(app, store.clone());
+            let model_worker = startup::spawn_model_worker(app, store.clone());
 
             app.manage(store);
             app.manage(Arc::new(Recorder::default()));
@@ -118,7 +116,7 @@ pub fn run() {
             app.manage(Arc::new(model_worker));
             app.manage(models::manager::Downloads::default());
             app.manage(CallWatch::default());
-            watch_speakers(app.handle(), names);
+            startup::watch_speakers(app.handle(), names);
 
             tray::create(app)?;
             watch_calls_if_on(app.handle());
@@ -251,182 +249,4 @@ fn watch_calls_if_on(app: &tauri::AppHandle) {
     if let Err(error) = call_detection::sync(app) {
         log::error!("couldn't watch for calls: {error}");
     }
-}
-
-fn watch_speakers(app: &tauri::AppHandle, names: Arc<SpeakerNames>) {
-    let settings = app.clone();
-    let recorder = app.clone();
-    let poller = Poller::new(
-        MacCallWindows,
-        Box::new(move |call| {
-            settings
-                .state::<Arc<Store>>()
-                .switch(call.setting())
-                .inspect_err(|error| {
-                    log::debug!("couldn't read the {} speaker setting: {error}", call.name())
-                })
-                .unwrap_or(false)
-        }),
-        Box::new(move || {
-            let meeting_id = recorder.state::<Arc<Recorder>>().active_meeting()?;
-            let offset_ms = recorder
-                .state::<Arc<Store>>()
-                .recording_offset(meeting_id)
-                .ok()?;
-            Some((meeting_id, offset_ms))
-        }),
-    );
-    if let Err(error) = poller.spawn(names) {
-        log::error!("couldn't start reading speaker names: {error}");
-    }
-}
-
-fn spawn_transcription(
-    app: &App,
-    store: Arc<Store>,
-    names: Arc<SpeakerNames>,
-    candidates: Vec<PathBuf>,
-    voice_model: PathBuf,
-) -> Result<TranscriptionWorker, String> {
-    let handle = app.handle().clone();
-    let preview_handle = handle.clone();
-    let preview_store = store.clone();
-    let mut voices = LineEmbedder::new(voice_model);
-    TranscriptionWorker::spawn(
-        candidates,
-        move |job, transcription| {
-            let meeting_id = job.meeting_id;
-            let speaker = match job.source {
-                Source::Them => names.name_for(meeting_id, job.start_ms, job.end_ms),
-                Source::Me => None,
-            };
-            let saved = store.insert_transcribed_segment(NewSegment {
-                meeting_id,
-                source: job.source,
-                start_ms: job.start_ms,
-                end_ms: job.end_ms,
-                text: transcription.text,
-                language: transcription.language,
-                speaker,
-            });
-            match saved {
-                Ok(saved) => {
-                    if let (Source::Them, Some(segment)) = (job.source, &saved.segment) {
-                        voices.on_line(&store, segment.id, &job.samples);
-                    }
-                    for segment in saved.segment.iter().chain(&saved.updated) {
-                        if let Err(error) = handle.emit(events::TRANSCRIPT_SEGMENT, segment) {
-                            log::warn!("couldn't send a transcript segment to the UI: {error}");
-                        }
-                    }
-                    if !saved.removed.is_empty() {
-                        let removed =
-                            serde_json::json!({ "meetingId": meeting_id, "ids": saved.removed });
-                        if let Err(error) = handle.emit(events::TRANSCRIPT_REMOVED, removed) {
-                            log::warn!("couldn't tell the UI about removed echoes: {error}");
-                        }
-                    }
-                }
-                Err(error) => {
-                    log::error!(
-                        "couldn't save a transcript segment for meeting {meeting_id}: {error}"
-                    )
-                }
-            }
-        },
-        move |mut preview| {
-            match preview_store.vocabulary() {
-                Ok(vocabulary) => preview.text = vocabulary.apply(&preview.text).into_owned(),
-                Err(error) => log::warn!("couldn't read the vocabulary for a preview: {error}"),
-            }
-            if let Err(error) = preview_handle.emit(events::TRANSCRIPT_PREVIEW, preview) {
-                log::warn!("couldn't send a transcript preview to the UI: {error}");
-            }
-        },
-    )
-    .map(|(worker, loaded)| {
-        log::info!("loaded Whistle from {}", loaded.path.display());
-        worker
-    })
-    .map_err(|error| {
-        log::error!("transcription is unavailable: {error}");
-        error.to_string()
-    })
-}
-
-fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
-    let handle = app.handle().clone();
-    let load = Box::new(|model: &store::ModelRecord| {
-        LlamaGenerator::load_with_context_limit(
-            std::path::Path::new(&model.file_path),
-            models::context_limit(&model.sha256),
-        )
-        .map(|generator| Box::new(generator) as Box<dyn Generator>)
-    });
-    let chat_handle = handle.clone();
-    let on_summary = move |event: SummaryEvent| {
-        let (name, payload) = match event {
-            SummaryEvent::Progress { meeting_id, stage } => {
-                let mut payload = serde_json::to_value(stage).unwrap_or_default();
-                payload["meetingId"] = json!(meeting_id);
-                (events::SUMMARY_PROGRESS, payload)
-            }
-            SummaryEvent::Text { meeting_id, text } => (
-                events::SUMMARY_TEXT,
-                json!({ "meetingId": meeting_id, "text": text }),
-            ),
-            SummaryEvent::Done {
-                meeting_id,
-                summary,
-                title,
-            } => (
-                events::SUMMARY_DONE,
-                json!({ "meetingId": meeting_id, "summary": summary, "title": title }),
-            ),
-            SummaryEvent::Failed {
-                meeting_id,
-                message,
-                cancelled,
-            } => (
-                events::SUMMARY_FAILED,
-                json!({ "meetingId": meeting_id, "message": message, "cancelled": cancelled }),
-            ),
-        };
-        if let Err(error) = handle.emit(name, payload) {
-            log::warn!("couldn't send {name} to the UI: {error}");
-        }
-    };
-    let on_chat = move |event: ChatEvent| {
-        let (name, payload) = match event {
-            ChatEvent::Progress { meeting_id, stage } => {
-                let mut payload = serde_json::to_value(stage).unwrap_or_default();
-                payload["meetingId"] = json!(meeting_id);
-                (events::CHAT_PROGRESS, payload)
-            }
-            ChatEvent::Text { meeting_id, text } => (
-                events::CHAT_TEXT,
-                json!({ "meetingId": meeting_id, "text": text }),
-            ),
-            ChatEvent::Done {
-                meeting_id,
-                question,
-                answer,
-            } => (
-                events::CHAT_DONE,
-                json!({ "meetingId": meeting_id, "question": question, "answer": answer }),
-            ),
-            ChatEvent::Failed {
-                meeting_id,
-                message,
-                cancelled,
-            } => (
-                events::CHAT_FAILED,
-                json!({ "meetingId": meeting_id, "message": message, "cancelled": cancelled }),
-            ),
-        };
-        if let Err(error) = chat_handle.emit(name, payload) {
-            log::warn!("couldn't send {name} to the UI: {error}");
-        }
-    };
-    ModelWorker::spawn(store, load, on_summary, on_chat)
 }

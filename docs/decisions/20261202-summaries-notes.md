@@ -34,6 +34,8 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `const PROMPT_EXAMPLES: &[&str] = &[`
 - This sends every call on to the model, and keeps each reply. So the tool can check the condensed parts as well as the final notes.
   Code: `struct Recorder<'a>`
+- This counts "Me" written as a word with a capital M. Notes have no reason to use it, because the notes must call the person who took them "you".
+  Code: `fn me_as_name(notes: &str) -> usize`
 
 ### `src-tauri/examples/eval/fixture.rs`
 
@@ -50,12 +52,10 @@ These notes were once comments in the code. The code has no comments now (see [B
   - A number can end in "st", "nd", "rd", or "th", so "21" matches "21st".
   - Digits joined by a comma or a point stay together, so "500" does not match "4,500".
   Code: `fn contains_word(text: &str, word: &str) -> bool {`
-- This counts "Me" written as a word with a capital M. Notes have no reason to use it, because the notes must call the person who took them "you".
-  Code: `fn me_as_name(notes: &str) -> usize`
 - This is a small random number generator that always starts from the same seed. So the noisy transcripts are the same on every run.
   Code: `struct Lcg(u64);`
 - This makes a clean transcript look like speech recognition output from a real call. It makes the first letter small, drops punctuation, and adds fillers. It splits sentences across segments, and adds small talk and echo. Echo is when the microphone picks up the words of the other people again, which happens without headphones. The planted facts do not change, so the checks still work.
-  Code: `fn noisy(clean: &[(Source, i64, String)]) -> Vec<(Source, i64, String)>`
+  Code: `fn noisier(clean: &[Line]) -> Vec<Line>`
 
 ### `src-tauri/src/summarize/instructions.rs`
 

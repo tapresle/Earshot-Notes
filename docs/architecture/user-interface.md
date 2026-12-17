@@ -2,7 +2,7 @@
 
 [Architecture overview](README.md)
 
-The window is a React 19 app, written in TypeScript. Vite builds it, and it runs in the system webview. It has no router and no state library. `App.tsx` holds the state that many parts share. Each feature under `src/features/` keeps its components, hooks, and tests together. Every call to the Rust core goes through `src/lib/api.ts`.
+The window is a React 19 app, written in TypeScript. Vite builds it, and it runs in the system webview. It has no router and no state library. `App.tsx` holds the state that many parts share. Each feature under `src/features/` keeps its components, hooks, and tests together. Every call to the Rust core goes through `api` in `src/lib/api/`.
 
 ## Layout and components
 
@@ -68,7 +68,7 @@ The window asks the core to do things through commands. The core tells the windo
 ```mermaid
 sequenceDiagram
     participant C as Component or hook
-    participant A as src/lib/api.ts
+    participant A as src/lib/api/
     participant T as Tauri IPC
     participant R as Rust command
 
@@ -86,11 +86,11 @@ sequenceDiagram
     A--)C: handler(payload)
 ```
 
-`api.ts` declares 75 commands and these events:
+`src/lib/api/` declares 81 commands and these events:
 
 | Events | Sent by | Used by |
 |---|---|---|
-| `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `lib.rs` | `TranscriptPanel` |
+| `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `src-tauri/src/startup/transcription.rs` | `TranscriptPanel` |
 | `recording:changed` | `commands::recording` | `App` |
 | `recording:issue` | `commands::recording`, from the capture threads | `RecordingControls` |
 | `meeting:open` | the menu bar (`tray.rs`), when you stop a recording there | `App`, which shows that meeting |
@@ -98,6 +98,8 @@ sequenceDiagram
 | `chat:progress`, `chat:text`, `chat:done`, `chat:failed` | the model worker | `useChat` |
 | `model:download-progress`, `model:download-done`, `model:download-failed` | `models::manager` | `ModelSetup` (Summary tab, Chat tab, Settings) |
 | `transcription:download-progress`, `transcription:download-done`, `transcription:download-failed` | `models::manager` | `TranscriptionSection` |
+| `voice:download-progress`, `voice:download-done`, `voice:download-failed` | `models::manager`, started by `commands::voices` | `VoiceGroupsRow` |
+| `voice:groups` | `commands::recording`, after it groups a stopped meeting by voice | `VoiceGroupsNote` |
 
 The window never sends a file path to the core. `import_model`, `export_meeting`, and `export_meetings` open their own dialogs from Rust through the `Picker` trait in `commands/pick.rs`. Each command returns null when you cancel. The window has no dialog permissions.
 
@@ -127,7 +129,7 @@ The real `App` shows in all three. The app bundle holds only `index.html`. So th
 | Concern | Code |
 |---|---|
 | Shell, shared state, view switching | `src/App.tsx` |
-| Commands, events, types | `src/lib/api.ts` |
+| Commands, events, types | `src/lib/api/` |
 | Meeting list, search, selection, meeting view | `src/features/meetings/` |
 | Notes, transcript, summary, chat | `src/features/notepad/`, `transcript/`, `summary/`, `chat/` |
 | Recording controls and consent | `src/features/recording/` |
