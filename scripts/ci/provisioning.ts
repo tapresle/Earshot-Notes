@@ -1,26 +1,11 @@
 import { execFileSync } from "node:child_process";
 
-export interface Step {
-  name: string;
-  status: string;
-  conclusion: string | null;
-  number: number;
-}
-
 export interface Job {
   id: number;
-  name: string;
-  status: string;
-  conclusion: string | null;
-  runner_name: string | null;
-  labels: string[];
-  steps: Step[];
+  steps: unknown[];
 }
 
 export interface Annotation {
-  path: string;
-  annotation_level: string;
-  title: string;
   message: string;
 }
 

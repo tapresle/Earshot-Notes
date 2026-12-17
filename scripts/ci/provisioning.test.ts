@@ -4,21 +4,11 @@ import { type Annotation, type CheckedJob, type Job, neverGotRunner, readRunId, 
 
 const jobWithoutRunner: Job = {
   id: 154000585815,
-  name: "Rust format, clippy, and tests",
-  status: "completed",
-  conclusion: "cancelled",
-  runner_name: "",
-  labels: ["macos-26"],
   steps: [],
 };
 
 const jobWithFailedStep: Job = {
   id: 154000585816,
-  name: "Rust format, clippy, and tests",
-  status: "completed",
-  conclusion: "failure",
-  runner_name: "GitHub Actions 1000000001",
-  labels: ["macos-26"],
   steps: [
     { name: "Set up job", status: "completed", conclusion: "success", number: 1 },
     { name: "Run cargo test --workspace", status: "completed", conclusion: "failure", number: 2 },
@@ -26,23 +16,14 @@ const jobWithFailedStep: Job = {
 };
 
 const notAcquired: Annotation = {
-  path: ".github",
-  annotation_level: "failure",
-  title: "",
   message: "The job was not acquired by Runner of type hosted even after multiple attempts",
 };
 
 const capacityNotice: Annotation = {
-  path: ".github",
-  annotation_level: "notice",
-  title: "",
   message: "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.",
 };
 
 const timedOut: Annotation = {
-  path: ".github",
-  annotation_level: "failure",
-  title: "",
   message: "The job has exceeded the maximum execution time of 1h0m0s",
 };
 
