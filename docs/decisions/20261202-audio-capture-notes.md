@@ -38,7 +38,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 - Every show and every hide adds 1 to this number. A hide that waits checks the number. If a newer show or hide came, the old hide does nothing.
   Code: `static NSUInteger dock_generation;`
 
-### `src-tauri/crates/macos-audio/src/lib.rs`
+### `src-tauri/crates/macos-audio/src/tap.rs`
 
 - This is the rate of the capture device when the capture started. Each buffer carries the rate of that moment, which can be different later.
   Code: `pub sample_rate: u32,`
@@ -52,6 +52,9 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub fn start(`
 - This watches the default output device, which is the device that calls play through. To drop it stops the watch. After the drop returns, the callback has made its last call.
   Code: `pub struct OutputDeviceWatcher`
+
+### `src-tauri/crates/macos-audio/src/notifications.rs`
+
 - This shows a notification. It waits up to 2 seconds for macOS to accept it. Accepted does not mean shown: macOS settings or Focus can still hide it.
   Code: `pub fn notify(title: &str, body: &str) -> Result<(), NotifyError>`
 - This gives one line about the notification settings of the app, such as its permission and alert style. It gives `None` when macOS cannot tell, for example outside an app bundle. It waits up to 2 seconds, so do not call it on the main thread.
@@ -62,6 +65,9 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub struct NotificationAnswers`
 - The code copies the callback, so the callback runs after the lock is released.
   Code: `let callback = answers()`
+
+### `src-tauri/crates/macos-audio/src/app.rs`
+
 - This hides the Dock icon after the app lets the next app come to the front, as menu bar apps do. So macOS does not draw the whole menu bar again. Call it on the main thread.
   Code: `pub fn hide_dock_icon()`
 - This sets the Dock icon from image data such as a PNG. Only development builds need it. A bundled app gets its icon from its bundle.
@@ -70,28 +76,46 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `fn from_code(code: i32) -> Self`
 - This tells if macOS opened the app as a login item. The answer is correct only while the app finishes its launch, for example during the setup of Tauri.
   Code: `pub fn launched_as_login_item() -> bool`
+
+### `src-tauri/crates/macos-audio/src/permissions.rs`
+
 - This asks for access to the microphone if necessary, and waits for the answer. It waits, so never call it on the UI thread.
   Code: `pub fn request_mic_access() -> bool`
 - This gives the permission to record system audio. It gives `None` when macOS does not let the app check, because the private API is not there.
   Code: `pub fn system_audio_permission() -> Option<Permission>`
 - This asks for access to record system audio if necessary, and waits for the answer. It gives `None` when macOS does not let the app ask directly. It waits, so never call it on the UI thread.
   Code: `pub fn request_system_audio_access() -> Option<bool>`
-- In a test: any status is correct. The test proves that the native library links and runs.
-  Code: `let _ = mic_permission();`
-- In a test: on current macOS the private TCC API is there, so a status comes back. Any status is correct. The test proves that the lookup links and does not crash.
-  Code: `assert!(`
+
+### `src-tauri/crates/macos-audio/src/tap/tests.rs`
+
 - In a test: no device changes during the test. The test proves that the listener starts, and that a drop returns, so the callback is safe to free.
   Code: `let watcher = OutputDeviceWatcher::start(|| {}).unwrap();`
-- In a test: a test program is not an app bundle, where the notification center would stop the process.
-  Code: `request_notifications();`
+
+### `src-tauri/crates/macos-audio/src/microphone/tests.rs`
+
 - In a test: Electron and Chromium start helpers directly, like this one. So Launch Services does not know them as apps.
   Code: `let helper = FakeProcess::start(`
+
+### `src-tauri/crates/macos-audio/src/notifications/tests.rs`
+
+- In a test: a test program is not an app bundle, where the notification center would stop the process.
+  Code: `request_notifications();`
 - In a test: there is only one test, because the whole process has only one receiver.
   Code: `use std::sync::{Arc, Mutex};`
+
+### `src-tauri/crates/macos-audio/src/app/tests.rs`
+
 - In a test: a test program is not an app bundle, so macOS cannot register it. The test proves that the call links and runs.
   Code: `let _ = login_item();`
 - In a test: an installed app that never registered reports `notFound`.
   Code: `assert_eq!(LoginItem::from_code(3), LoginItem::Off);`
+
+### `src-tauri/crates/macos-audio/src/permissions/tests.rs`
+
+- In a test: any status is correct. The test proves that the native library links and runs.
+  Code: `let _ = mic_permission();`
+- In a test: on current macOS the private TCC API is there, so a status comes back. Any status is correct. The test proves that the lookup links and does not crash.
+  Code: `assert!(`
 
 ### `src-tauri/src/audio/mic.rs`
 
