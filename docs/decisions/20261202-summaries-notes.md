@@ -61,6 +61,9 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - These are your own summary instructions. They replace `prompt::DEFAULT_INSTRUCTIONS`. Earshot Notes stores only your text. So when you have none, summaries follow the default of the version of the app that runs them. Never write the text to the log.
   Code: the whole file
+
+### `src-tauri/src/summarize/instructions/tests.rs`
+
 - In a test: when Earshot Notes reads a stored value, it never compares it with the current default, and never changes it to the default. So an update that changes the default keeps your instructions.
   Code: `let store = Store::open_in_memory().unwrap();`
 

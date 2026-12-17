@@ -19,6 +19,9 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `fn history_tokens(context: usize) -> usize`
 - This answers your question. When the whole meeting fits, the model gets all of it. When it does not fit, the model gets only the parts that match the question. When nothing matches, Earshot Notes says so, and does not ask the model. The text of the answer goes out through `on_text` while the model writes it. The answer calls the person who took the notes "you".
   Code: `pub fn answer(`
+
+### `src-tauri/src/chat/answer/tests.rs`
+
 - In a test: an eighth of 1,024 is 128 tokens. That is room for only the newest question and answer.
   Code: `let mut model = FakeModel::new(1024, "Ok.");`
 

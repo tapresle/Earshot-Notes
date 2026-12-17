@@ -1,6 +1,8 @@
+pub mod call_settings;
 pub mod chat;
 pub mod export;
 pub mod meetings;
+pub mod model_settings;
 pub mod models;
 pub mod pick;
 pub mod recording;
@@ -9,6 +11,7 @@ pub mod settings;
 pub mod setup;
 pub mod speakers;
 pub mod summaries;
+pub mod summary_settings;
 pub mod transcription;
 pub mod updates;
 pub mod vocabulary;

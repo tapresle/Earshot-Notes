@@ -47,15 +47,21 @@ These notes were once comments in the code. The code has no comments now (see [B
 ### `src-tauri/src/llm/worker.rs`
 
 - This runs one summary or one chat question at a time, on a background thread. That thread owns the model that summaries and chat share, and reports progress. The model stays loaded between requests for as long as `KeepLoaded` says.
-  Code: the whole file
+  Code: the whole module, `worker.rs` and `worker/`
 - This cancels the summary or answer that runs now, frees the model, and waits up to `timeout` for the thread to confirm. If a model is still loaded when the app closes, the Metal part of ggml stops the process with a crash.
   Code: `pub fn shutdown(&self, timeout: Duration)`
 - This summarizes a meeting just after its recording stops, unless it already has a summary (#142). It waits for the request that runs now, if there is one. If the summary cannot start, it reports `SummaryEvent::Failed`. The one exception is when no model is selected.
   Code: `pub fn summarize_stopped(&self, meeting_id: i64)`
 - This runs `f` only while no summary or answer is in progress. Until `f` returns, no new one can start. Earshot Notes uses this to change models safely.
   Code: `pub fn when_idle<T>(&self, f: impl FnOnce() -> T) -> Result<T, WorkerError>`
+
+### `src-tauri/src/llm/worker/summary_jobs.rs`
+
 - This gives the summary job for a meeting whose recording stopped. It gives `None` when no summary is needed: the meeting already has a summary, full or partial. It also gives `None` when there is no model. The **Summary** tab of the meeting then explains this, the same as when you click **Summarize**.
-  Code: `fn stopped_summary_job(store: &Store, meeting_id: i64) -> Result<Option<SummaryJob>, Wo...`
+  Code: `fn stopped_summary_job(`
+
+### `src-tauri/src/llm/worker/run.rs`
+
 - This runs jobs when they come in. When the model does nothing for `idle_limit`, this frees it. It holds the messages to the worker thread, and whether the app is about to close.
   Code: `struct Inbox<'a>`
 - Earshot Notes clears the slot before it announces the event. So the window can start the next summary at once.
@@ -71,6 +77,9 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub fn fetch_verified(`
 - This downloads over HTTPS with ureq. It follows the redirect from Hugging Face to its CDN.
   Code: `pub struct HttpFetch`
+
+### `src-tauri/src/models/download/tests.rs`
+
 - In a test: this test uses the real Hugging Face CDN, so it does not run by default. It downloads only the last kilobyte of the test model that `scripts/fetch-native.sh` gets. To run it:
 
   ```bash

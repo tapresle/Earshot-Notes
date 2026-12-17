@@ -182,7 +182,7 @@ Without headphones, the microphone hears the words of the other people again, an
 
 | Concern | Code |
 |---|---|
-| Start, stop, and the pipeline loop | `src-tauri/src/recording.rs` |
+| Start, stop, and the pipeline loop | `src-tauri/src/recording.rs`, `src-tauri/src/recording/` |
 | Microphone capture and device list | `src-tauri/src/audio/mic.rs` |
 | System audio tap and output-device following | `src-tauri/src/audio/system.rs`, `src-tauri/crates/macos-audio` |
 | Resampling to 16 kHz | `src-tauri/src/audio/resample.rs` |

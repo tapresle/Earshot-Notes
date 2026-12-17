@@ -1,5 +1,7 @@
 use super::*;
-use crate::transcribe::worker::Queue;
+use crate::recordings::KeptAudio;
+use crate::transcribe::worker::{Job, Queue};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::time::Duration;
 

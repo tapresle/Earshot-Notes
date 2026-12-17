@@ -181,7 +181,7 @@ flowchart TB
 
 | Concern | Code |
 |---|---|
-| Worker, queue, busy rules, idle unloading | `src-tauri/src/llm/worker.rs` |
+| Worker, queue, busy rules, idle unloading | `src-tauri/src/llm/worker.rs`, `src-tauri/src/llm/worker/` |
 | Keeping one model loaded, `KeepLoaded` | `src-tauri/src/llm/resident.rs` |
 | llama.cpp loading, context sizing, sampling, streaming | `src-tauri/src/llm/llama.rs` |
 | Chat templates | `src-tauri/src/llm/template.rs` |

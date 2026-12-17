@@ -48,12 +48,18 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - This tells if Earshot Notes opens when you log in. macOS keeps this setting, not the settings table. So it stays correct when you change it in System Settings.
   Code: `pub struct LaunchAtLogin`
+
+### `src-tauri/src/commands/call_settings.rs`
+
 - This turns the recording of calls on or off, and starts or stops the watch for calls. See `save_and_watch_calls`.
   Code: `pub async fn set_record_calls(app: AppHandle, enabled: bool) -> CommandResult<()>`
 - Earshot Notes saves the setting first, so `call_detection::sync` reads the new value. Then it starts or stops the watch. If the watch cannot start, Earshot Notes saves the setting as off again. So a failure leaves the setting off.
   Code: `fn save_and_watch_calls(`
 - This tells if Earshot Notes can show notifications. It waits for macOS, so it runs off the main thread.
   Code: `pub async fn notification_permission() -> CommandResult<NotificationPermission>`
+
+### `src-tauri/src/commands/model_settings.rs`
+
 - This deletes an installed summary model to make disk space free. Earshot Notes refuses while a summary runs. If you delete the selected model, summaries use the newest model that is left.
   Code: `pub async fn remove_model(`
 

@@ -176,7 +176,7 @@ whisper.cpp and llama.cpp each include ggml. Two copies cannot be linked into on
 |---|---|
 | Startup, commands list, quitting | `src-tauri/src/lib.rs` |
 | Menu bar | `src-tauri/src/tray.rs` |
-| Recording calls automatically | `src-tauri/src/call_detection.rs`, `src-tauri/crates/macos-audio` |
+| Recording calls automatically | `src-tauri/src/call_detection.rs`, `src-tauri/src/call_detection/`, `src-tauri/crates/macos-audio` |
 | Window and Dock icon | `src-tauri/src/window.rs`, `src-tauri/crates/macos-audio` |
 | Export | `src-tauri/src/export.rs`, `src-tauri/src/commands/export.rs`, `src-tauri/src/store/export.rs` |
 | Update check | `src-tauri/src/updates.rs`, `src-tauri/src/commands/updates.rs` |

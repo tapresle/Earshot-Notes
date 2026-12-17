@@ -1,5 +1,8 @@
+use super::watch::Watching;
 use super::*;
-use std::sync::Condvar;
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
+use std::time::Instant;
 
 const OWN_PID: i32 = 1;
 const OWN_BUNDLE: &str = "com.example.notes";
