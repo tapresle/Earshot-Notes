@@ -160,5 +160,8 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `fn start_tap(&mut self, gap_from: Option<Instant>) -> Result<Format, String>`
 - This decides from the permission status if the capture can start. If you did not answer yet, it asks first. If the status is unknown, the capture starts.
   Code: `fn check_access(`
+
+### `src-tauri/src/audio/system/tests.rs`
+
 - In a test: if macOS does not let the app ask, the start of the tap shows the question instead.
   Code: `assert!(check_access(Some(Permission::NotDetermined), || None).is_ok());`

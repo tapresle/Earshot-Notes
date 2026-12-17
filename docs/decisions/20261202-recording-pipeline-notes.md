@@ -33,6 +33,9 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub margin: f32,`
 - The detector follows the background noise down fast, and up slowly. During speech, the level still goes up a little. So noise that starts in the middle, such as a fan or an air conditioner, becomes part of the background in about 15 seconds. The pauses between words pull the level back down. So real speech is not affected.
   Code: `let rate = match (speech, rms < floor)`
+
+### `src-tauri/src/chunker/tests.rs`
+
 - In a test: people pause this long in the middle of a sentence. A cut there takes away the context that Whistle needs.
   Code: `let audio = concat(&[`
 - In a test: the detector learns the background noise from the first frame. So when speech starts at the very first frame, the detector finds it only after pauses pull the level down. Here, it finds the speech at the third syllable (500 ms).
@@ -66,6 +69,9 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - This decides if it is time to send a preview of the open segment. The segment starts at `start`, and it is now `len` samples long. A preview goes out when a second has passed since the last one, the worker finished the last one, and the segment has more sound. A pause adds nothing, because it is cut off. This returns the flag to send with the preview.
   Code: `fn due(&mut self, start: u64, len: usize) -> Option<Arc<AtomicBool>>`
+
+### `src-tauri/src/recording/tests.rs`
+
 - In a test: the resampler holds back about 20 ms, which only a change of rate pushes out. So a kept file can be that much shorter than the audio that was sent.
   Code: `const KEPT_TOLERANCE: usize = 40 * 16;`
 

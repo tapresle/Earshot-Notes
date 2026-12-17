@@ -58,7 +58,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 ### `src-tauri/src/llm/worker/summary_jobs.rs`
 
 - This gives the summary job for a meeting whose recording stopped. It gives `None` when no summary is needed: the meeting already has a summary, full or partial. It also gives `None` when there is no model. The **Summary** tab of the meeting then explains this, the same as when you click **Summarize**.
-  Code: `fn stopped_summary_job(store: &Store, meeting_id: i64) -> Result<Option<SummaryJob>, Wo...`
+  Code: `fn stopped_summary_job(`
 
 ### `src-tauri/src/llm/worker/run.rs`
 
@@ -77,6 +77,9 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub fn fetch_verified(`
 - This downloads over HTTPS with ureq. It follows the redirect from Hugging Face to its CDN.
   Code: `pub struct HttpFetch`
+
+### `src-tauri/src/models/download/tests.rs`
+
 - In a test: this test uses the real Hugging Face CDN, so it does not run by default. It downloads only the last kilobyte of the test model that `scripts/fetch-native.sh` gets. To run it:
 
   ```bash

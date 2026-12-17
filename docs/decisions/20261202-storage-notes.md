@@ -57,6 +57,9 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 - This saves the vocabulary, and corrects every stored transcript with it, in one transaction. It returns the number of segments whose text changed.
   Code: `pub fn set_vocabulary(&self, vocabulary: &Vocabulary) -> Result<usize, StoreError>`
+
+### `src-tauri/src/store/vocabulary/tests.rs`
+
 - In a test: this counts every update to a row of `transcript_segments` from this point on. Each change to the text also builds the search entry of that row again. That is why it is slow to write rows that did not change when there are many meetings.
   Code: `fn count_segment_updates(store: &Store)`
 - In a test: the rows are made in SQL. To add them one row at a time from a debug build takes longer than the test.
