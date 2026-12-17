@@ -1,9 +1,12 @@
-# Find, evaluate, and add new local AI models
+# Finding and evaluating models
+
+## Decisions
+
+### 2026-12-12: Find, evaluate, and add new local AI models
 
 - **Status:** Accepted
-- **Date:** 2026-12-12
 
-## Context
+#### Context
 
 The app offers four local AI models for notes and chat. The list is in `KNOWN_MODELS` in `src-tauri/src/models/mod.rs`. Each entry pins a Hugging Face repository, a revision, and a SHA-256. The list changes only when someone edits that file. New open models come out every few weeks.
 
@@ -20,9 +23,9 @@ Today, only part of question 3 has an answer. `summary_eval` and `npm run benchm
 
 This record covers only the models for notes and chat. Transcription models are in [#282](https://github.com/tapresle/Earshot-Notes/issues/282).
 
-## Decision
+#### Decision
 
-### 1. Find new models with a weekly check
+##### 1. Find new models with a weekly check
 
 Add a model check to the weekly upstream workflow (`.github/workflows/upstream.yml`, `scripts/upstream/check.ts`). It runs in CI only. The app makes no network requests on its own.
 
@@ -45,7 +48,7 @@ A repository in the list doesn't come back in the issue.
 
 You can also name a model yourself. It goes to the same filters.
 
-### 2. Filter the candidates before a download
+##### 2. Filter the candidates before a download
 
 The Hugging Face API gives the architecture, the parameter count, the context length, the chat template, and the file size of a GGUF repository. So most filters need no download. The check applies them in this order, from the cheapest to the most expensive:
 
@@ -59,7 +62,7 @@ The Hugging Face API gives the architecture, the parameter count, the context le
 
 A GGUF publisher can have a file of a model that another publisher also has. The check uses the `base_model` tag to find the original model. It prefers the file from the vendor, then `ggml-org`, then `unsloth`. It uses a file from another publisher only when no other GGUF exists.
 
-### 3. Benchmark only a model that can change the list
+##### 3. Benchmark only a model that can change the list
 
 A candidate that passes the filters gets benchmarked if it is one of these:
 
@@ -70,9 +73,9 @@ A candidate that passes the filters gets benchmarked if it is one of these:
 
 Benchmark one file for each model. Use the QAT or UD-Q4_K_XL file if one exists, otherwise Q4_K_M. Then the benchmark compares models, not quantizations.
 
-### 4. Evaluate notes and chat in one benchmark
+##### 4. Evaluate notes and chat in one benchmark
 
-#### Chat evaluation
+###### Chat evaluation
 
 Add `src-tauri/examples/chat_eval.rs`. It runs the app's own `chat::answer` with a real model. So it measures the retrieval, the history budget, and the citation filter that users get.
 
@@ -105,17 +108,17 @@ Each meeting has about eight questions, one of each type:
 
 Code can check citations, because each fixture knows which segment holds each fact. The notes have nothing like this.
 
-#### One benchmark for both
+###### One benchmark for both
 
 `npm run benchmark` runs `chat_eval` after `summary_eval`, on the same inputs: every meeting, with `--noisy`, padded to 0, 60, and 120 minutes. Each run goes in its own process, so the peak memory stays correct. Both results go to one JSONL file. The `--report` table gets columns for chat.
 
 Sampling is seeded. A second run of the same input gives the same output. So more inputs reduce noise, and repeat runs don't.
 
-#### Better matching
+###### Better matching
 
 `expect` and `forbid` match on word boundaries, not plain substrings. Today, "clud" matches "included". This changes current counts a little, so the same change runs the benchmark again for the listed models.
 
-#### More meetings
+###### More meetings
 
 Grow from three meetings to about six. Use invented names only. Add these:
 
@@ -123,11 +126,11 @@ Grow from three meetings to about six. Use invented names only. Add these:
 - **Many speakers:** named speakers, as Zoom and Slack give.
 - **A short meeting:** 5 minutes or less.
 
-#### No model as a judge
+###### No model as a judge
 
 The benchmark doesn't use a second model to grade the notes or the answers. A judge model is a second model to keep current. Its scores change when the judge changes. Code checks the counts, and a person reads the output.
 
-### 5. The bar for adding a model
+##### 5. The bar for adding a model
 
 A candidate joins the list only if it meets all of these:
 
@@ -139,11 +142,11 @@ A candidate joins the list only if it meets all of these:
 - Its citation precision is at least that of the recommended model.
 - A person reads its notes and answers for the short meeting and the 2-hour meeting of each fixture. The counts can't tell whether a decision reads as decided, or whether a section holds what it should.
 
-The refusal rule compares with the recommended model, and it doesn't ask for every refusal. In the baseline, [`20261212-models.md`](../benchmarks/20261212-models.md), Qwen3.5 4B used the app's sentence for 8 of 18 such questions. In the other 10 it said in other words that the meeting doesn't have the answer. The app doesn't look for the exact sentence, so the wording alone doesn't matter. An invented answer does matter, and only a person can tell an honest answer in other words from an invented one.
+The refusal rule compares with the recommended model, and it doesn't ask for every refusal. In the baseline, [`20261212-models.md`](../../benchmarks/20261212-models.md), Qwen3.5 4B used the app's sentence for 8 of 18 such questions. In the other 10 it said in other words that the meeting doesn't have the answer. The app doesn't look for the exact sentence, so the wording alone doesn't matter. An invented answer does matter, and only a person can tell an honest answer in other words from an invented one.
 
-Each benchmark gets a write-up in `docs/benchmarks/`, as for [`20261011-summary-models.md`](../benchmarks/20261011-summary-models.md). The write-up keeps a section for models that were considered and not run, with the reason.
+Each benchmark gets a write-up in `docs/benchmarks/`, as for [`20261011-summary-models.md`](../../benchmarks/20261011-summary-models.md). The write-up keeps a section for models that were considered and not run, with the reason.
 
-### 6. Ship the list with the app
+##### 6. Ship the list with the app
 
 Keep `KNOWN_MODELS` in the app. New models arrive with app releases. The app has no fetched model list.
 
@@ -153,7 +156,7 @@ Keep `KNOWN_MODELS` in the app. New models arrive with app releases. The app has
 
 Look at this again if good models wait a long time for a release.
 
-### 7. Upgrade llama.cpp with the model that needs it
+##### 7. Upgrade llama.cpp with the model that needs it
 
 A model that needs a newer llama.cpp waits in `reviewed.json` as "Waiting for the runtime". When one of these models is worth the upgrade, the same change does all of this:
 
@@ -164,11 +167,11 @@ A model that needs a newer llama.cpp waits in `reviewed.json` as "Waiting for th
 
 This follows the update policy in `AGENTS.md`. A llama.cpp upgrade with no model or fix that needs it still waits.
 
-### 8. Keep retired models working
+##### 8. Keep retired models working
 
-A model that leaves the list stays installed. It keeps working until you remove it in **Settings**. It has no registry entry, so it runs at the app's default context limit of 32K, not at its old limit. The project doesn't keep a list of retired models and their limits. This choice was made on 2026-10-11 ([`20261011-recommended-summary-model.md`](20261011-recommended-summary-model.md)).
+A model that leaves the list stays installed. It keeps working until you remove it in **Settings**. It has no registry entry, so it runs at the app's default context limit of 32K, not at its old limit. The project doesn't keep a list of retired models and their limits. This choice was made on 2026-10-11 ([2026-10-11: Qwen3.5 4B as the recommended local AI model](../architecture/local-ai-model.md#2026-10-11-qwen35-4b-as-the-recommended-local-ai-model)).
 
-## Alternatives considered
+#### Alternatives considered
 
 - **Check by hand only:** this is what the project does today. It finds models late, and nothing records why a model was skipped.
 - **One tracking issue for pins and models:** a pin update needs a benchmark of a known model. A candidate needs the filters and a decision. One issue would mix two kinds of work.
@@ -176,7 +179,7 @@ A model that leaves the list stays installed. It keeps working until you remove 
 - **A model as a judge:** see part 4.
 - **A signed list that the app fetches:** see part 6. [#6](https://github.com/tapresle/Earshot-Notes/issues/6) tracks updates to the pins.
 
-## Consequences
+#### Consequences
 
 - Each new model is a measured decision, with the same inputs and the same bar.
 - Chat quality is measured for the first time. A model that writes good notes but invents chat answers can't join the list.
@@ -187,3 +190,7 @@ A model that leaves the list stays installed. It keeps working until you remove 
   2. Word-boundary matching, with a new baseline.
   3. The new meetings and their questions.
   4. The model check in the upstream workflow, with the `models` list in `reviewed.json`.
+
+## Changes
+
+- 2026-12-16: Merged from `20261212-finding-and-evaluating-models.md`.
