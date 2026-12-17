@@ -2,8 +2,6 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Comments in code](../process/no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
 ### `src/App.tsx`
 
 - This is what the window shows, for the event listeners of the menu bar. The listeners register one time and read this value. If they registered again at each change, an event that came between two registrations would be lost.

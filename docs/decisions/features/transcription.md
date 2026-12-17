@@ -2,8 +2,6 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Comments in code](../process/no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
 ### `src-tauri/crates/needle-sys/src/lib.rs`
 
 - These are the raw bindings to `vendor/cactus/<platform>/cactus.h`. The engine keeps one model of each kind (text and speech) for the whole process. The model is not safe to use from two threads at the same time. A negative return value means a failure, and `cactus_last_error` returns the reason. Code that calls this library must make the calls one at a time.

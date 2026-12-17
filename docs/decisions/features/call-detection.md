@@ -2,8 +2,6 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Comments in code](../process/no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
 ### `src-tauri/src/call_detection.rs`
 
 - Earshot Notes finds calls by watching which apps use the microphone (#28). When a call app holds the microphone for 3 seconds (`HOLD`), Earshot Notes treats it as a call. When that app quits or lets go of the microphone, Earshot Notes waits 5 seconds (`RELEASE`). Then it stops the recording that the call started. A call can start a recording at once. Or Earshot Notes can ask you first, and record only if you choose **Record** within 15 seconds (`ASK_FOR`, #207). **Stop recording when a call ends** adds one more case. If a call holds the microphone while you record, the end of that call stops your recording in the same way (#248).

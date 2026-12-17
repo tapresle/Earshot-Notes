@@ -2,8 +2,6 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Comments in code](no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
 ### `video/audio.mjs`
 
 - The music and the sound effects come from Freesound. The script downloads them the first time you need them, and checks each one against a pinned SHA-256 checksum. They are not committed.

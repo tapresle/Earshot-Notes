@@ -2,8 +2,6 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Comments in code](../process/no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
-
 ### `.github/dependabot.yml`
 
 - Dependabot updates dependencies each week. For each ecosystem, minor and patch updates come together in one pull request. Each major update gets its own pull request. So a release that breaks things cannot hold back the safe updates. The needle engine, Whistle, and the summary models are not packages. The upstream workflow (`.github/workflows/upstream.yml`) tracks those.
