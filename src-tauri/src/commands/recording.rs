@@ -10,12 +10,12 @@ use crate::call_detection;
 use crate::llm::worker::ModelWorker;
 use crate::models::transcription;
 use crate::models::voices::voice_model_installed;
+use crate::overlay;
 use crate::recording::{self, CaptureStarter, IssueSink, Recorder, SourceProblem, StartReport};
 use crate::recordings::Recordings;
 use crate::store::settings::{INPUT_DEVICE, SUMMARIZE_ON_STOP};
 use crate::store::{Source, Store, TranscriptSegment};
 use crate::transcribe::worker::TranscriptionWorker;
-use crate::overlay;
 use crate::tray;
 use crate::voices::job::{GroupError, group_before_summary};
 
