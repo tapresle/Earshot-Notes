@@ -2,7 +2,7 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Ban code comments](../process/no-code-comments.md#ban-code-comments)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
+These notes were once comments in the code. The code has no comments now (see [Comments in code](../process/no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ### `.github/dependabot.yml`
 
@@ -285,7 +285,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ## Decisions
 
-### Check the command names with a contract file
+### How to check the command names
 
 #### Context
 
@@ -331,5 +331,5 @@ So when a name changes on one side only, CI fails on one side or the other.
 
 ## Changes
 
-- 2026-12-13: Added "Check the command names with a contract file".
+- 2026-12-13: Added "How to check the command names".
 - 2026-12-16: Merged from `20261202-build-and-tooling-notes.md`, `20261213-command-contract-test.md`.

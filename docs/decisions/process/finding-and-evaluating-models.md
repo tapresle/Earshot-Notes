@@ -2,7 +2,7 @@
 
 ## Decisions
 
-### Find, evaluate, and add new local AI models
+### How to find, evaluate, and add local AI models
 
 #### Context
 
@@ -167,7 +167,7 @@ This follows the update policy in `AGENTS.md`. A llama.cpp upgrade with no model
 
 ##### 8. Keep retired models working
 
-A model that leaves the list stays installed. It keeps working until you remove it in **Settings**. It has no registry entry, so it runs at the app's default context limit of 32K, not at its old limit. The project doesn't keep a list of retired models and their limits. This choice was made on 2026-10-11 ([Qwen3.5 4B as the recommended local AI model](../architecture/local-ai-model.md#qwen35-4b-as-the-recommended-local-ai-model)).
+A model that leaves the list stays installed. It keeps working until you remove it in **Settings**. It has no registry entry, so it runs at the app's default context limit of 32K, not at its old limit. The project doesn't keep a list of retired models and their limits. This choice was made on 2026-10-11 ([Recommended local AI model](../architecture/local-ai-model.md#recommended-local-ai-model)).
 
 #### Alternatives considered
 
@@ -191,5 +191,5 @@ A model that leaves the list stays installed. It keeps working until you remove 
 
 ## Changes
 
-- 2026-12-12: Added "Find, evaluate, and add new local AI models".
+- 2026-12-12: Added "How to find, evaluate, and add local AI models".
 - 2026-12-16: Merged from `20261212-finding-and-evaluating-models.md`.
