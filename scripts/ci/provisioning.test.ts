@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { type Annotation, type CheckedJob, type Job, neverGotRunner, shouldRerun } from "./provisioning";
+import { type Annotation, type CheckedJob, type Job, neverGotRunner, readRunId, shouldRerun } from "./provisioning";
 
 const jobWithoutRunner: Job = {
   id: 154000585815,
@@ -79,5 +79,17 @@ describe("shouldRerun", () => {
   it("does not re-run when no job is without a runner", () => {
     expect(shouldRerun([checked(jobWithFailedStep, [timedOut]), checked(jobWithoutRunner, [capacityNotice])])).toBe(false);
     expect(shouldRerun([])).toBe(false);
+  });
+});
+
+describe("readRunId", () => {
+  it("accepts a numeric run ID", () => {
+    expect(readRunId("49962397220")).toBe("49962397220");
+  });
+
+  it("refuses a missing or non-numeric run ID", () => {
+    expect(() => readRunId(undefined)).toThrow("Expected a workflow run ID");
+    expect(() => readRunId("")).toThrow("Expected a workflow run ID");
+    expect(() => readRunId("123 --repo other/repo")).toThrow("Expected a workflow run ID");
   });
 });

@@ -22,6 +22,17 @@
 - The license notices list license texts from `node_modules`, so the packages must be installed.
   Code: `- run: npm ci`
 
+### `.github/workflows/retry-provisioning.yml`
+
+- Sometimes GitHub has no macOS runner for a job. The job waits, runs no steps, and fails. A retry step inside Rust or Screenshots can never run, because the job runs no steps. So a separate workflow starts when one of those runs completes.
+  Code: `workflow_run:`
+- A run from a fork pull request can start this workflow. That is safe, because GitHub always uses the workflow file from `main`. The job checks out `main` only, to get the script. It uses the pull request only as a run ID, and it never runs code from the pull request.
+  Code: `ref: ${{ github.event.repository.default_branch }}`
+- The job re-runs a run one time only. A second attempt can also wait for a runner that never comes. One retry stops a long outage from causing a loop. A run that a newer push cancels ends as `cancelled`, not `failure`, so the filter skips it.
+  Code: `if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1`
+- The job can re-run workflows and read check annotations. It needs nothing more.
+  Code: `permissions:`
+
 ### `.github/workflows/rust.yml`
 
 - This workflow checks the format of the Rust code, runs the linter, and runs the tests. It needs macOS 26 on Apple Silicon. The prebuilt Cactus engine works on nothing else, and the build targets macOS 26. It takes several minutes, so it runs only when the Rust code or its inputs change.
@@ -136,6 +147,13 @@
   Code: the whole file
 - The build works on every Apple Silicon Mac, not only on the Mac that built it. `GGML_NATIVE=OFF` does this.
   Code: `cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release \`
+
+### `scripts/ci/provisioning.ts`
+
+- A job never got a runner only when it ran zero steps and an annotation says it "was not acquired by Runner". A job that stops at its own `timeout-minutes` ran steps, so it does not count. The rule does not use the conclusion of the job, because GitHub marks such a job `cancelled`, while the run ends as `failure`.
+  Code: `neverGotRunner`
+- The script reads the jobs of attempt 1 only, because the workflow starts only after attempt 1. **Re-run failed jobs** also re-runs a `cancelled` job.
+  Code: `readFirstAttemptJobs`
 
 ### `scripts/notices/about.toml`
 
