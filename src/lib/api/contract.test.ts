@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import contractFile from "../../../src-tauri/ipc-contract.json";
 import { api } from "./index";
 
-const source = Object.values(
+const sources = Object.entries(
   import.meta.glob<string>(["./*.ts", "!./*.test.ts"], { query: "?raw", import: "default", eager: true }),
-).join("\n");
+).map(([path, text]) => ({ file: path.replace("./", "src/lib/api/"), text }));
 
 interface Contract {
   commands: Record<string, string[]>;
@@ -34,32 +34,36 @@ function topLevelParts(text: string): string[] {
   return parts.map((part) => part.trim()).filter((part) => part !== "");
 }
 
-function argumentNames(object: string): string[] {
+function argumentNames(object: string, command: string, file: string): string[] {
   return topLevelParts(object).map((part) => {
     const [label = ""] = part.split(":");
     const name = label.trim();
-    if (!IDENTIFIER.test(name)) throw new Error(`can't read the argument "${part}" in src/lib/api`);
+    if (!IDENTIFIER.test(name)) throw new Error(`can't read the argument "${part}" of ${command} in ${file}`);
     return name;
   });
 }
 
-function calls(name: "invoke" | "listen", pattern: RegExp): RegExpMatchArray[] {
-  const found = [...source.matchAll(pattern)];
-  const written = source.match(new RegExp(`\\b${name}(?=[<(])`, "g"))?.length ?? 0;
-  if (found.length !== written) {
-    throw new Error(`src/lib/api calls ${name} ${written} times, but the test can read only ${found.length} of them`);
-  }
-  return found;
+function calls(name: "invoke" | "listen", pattern: RegExp): { file: string; match: RegExpMatchArray }[] {
+  return sources.flatMap(({ file, text }) => {
+    const found = [...text.matchAll(pattern)];
+    const written = text.match(new RegExp(`\\b${name}(?=[<(])`, "g"))?.length ?? 0;
+    if (found.length !== written) {
+      throw new Error(`${file} calls ${name} ${written} times, but the test can read only ${found.length} of them`);
+    }
+    return found.map((match) => ({ file, match }));
+  });
 }
 
 const invoked = new Map<string, string[]>(
-  calls("invoke", /\binvoke(?:<[^(]*>)?\(\s*"([^"]+)"\s*(?:,\s*\{([^}]*)\}\s*)?\)/g).map(([, command = "", object]) => [
-    command,
-    object === undefined ? [] : argumentNames(object),
-  ]),
+  calls("invoke", /\binvoke(?:<[^(]*>)?\(\s*"([^"]+)"\s*(?:,\s*\{([^}]*)\}\s*)?\)/g).map(
+    ({ file, match: [, command = "", object] }) => [
+      command,
+      object === undefined ? [] : argumentNames(object, command, file),
+    ],
+  ),
 );
 
-const listened = calls("listen", /\blisten(?:<[^(]*>)?\(\s*"([^"]+)"/g).map(([, event]) => event);
+const listened = calls("listen", /\blisten(?:<[^(]*>)?\(\s*"([^"]+)"/g).map(({ match: [, event] }) => event);
 
 describe("the command contract with the Rust backend", () => {
   it("finds the calls in src/lib/api", () => {
