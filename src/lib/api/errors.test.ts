@@ -1,8 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { errorMessage } from "./api";
-
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
+import { describe, expect, it } from "vitest";
+import { errorMessage } from "./errors";
 
 describe("errorMessage", () => {
   it("names a missing meeting", () => {
