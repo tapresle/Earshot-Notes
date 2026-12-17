@@ -98,6 +98,8 @@ sequenceDiagram
 | `chat:progress`, `chat:text`, `chat:done`, `chat:failed` | the model worker | `useChat` |
 | `model:download-progress`, `model:download-done`, `model:download-failed` | `models::manager` | `ModelSetup` (Summary tab, Chat tab, Settings) |
 | `transcription:download-progress`, `transcription:download-done`, `transcription:download-failed` | `models::manager` | `TranscriptionSection` |
+| `voice:download-progress`, `voice:download-done`, `voice:download-failed` | `models::manager`, started by `commands::voices` | `VoiceGroupsRow` |
+| `voice:groups` | `commands::recording`, after it groups a stopped meeting by voice | `VoiceGroupsNote` |
 
 The window never sends a file path to the core. `import_model`, `export_meeting`, and `export_meetings` open their own dialogs from Rust through the `Picker` trait in `commands/pick.rs`. Each command returns null when you cancel. The window has no dialog permissions.
 
