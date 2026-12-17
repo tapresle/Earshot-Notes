@@ -52,7 +52,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 - During a recording, Earshot Notes watches the microphone only for **Stop recording when a call ends**. So when **Record calls automatically** is off, Earshot Notes watches the microphone only while it records.
   Code: `pub fn watch_wanted(calls: &impl Calls) -> bool`
 - The watch can see Earshot Notes open the microphone before the recorder knows the new meeting. So after the recording starts, the watch looks at the list of apps again. Then it finds the call for that recording.
-  Code: `if let (true, Some(watch)) = (on, running.as_ref())`
+  Code: `if let (true, Some(watch)) = (on, watched.running.as_ref())`
 - To stop the watch, Earshot Notes waits for its thread to finish. That thread can be in the middle of a stop of a recording.
   Code: `(false, true) => drop(watched.running.take()),`
 - When you quit, Earshot Notes stops the watch. A recording that started or stopped earlier can still ask the watch to check again. After quit, that request cannot start the watch again.

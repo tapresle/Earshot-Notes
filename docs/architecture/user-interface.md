@@ -86,7 +86,7 @@ sequenceDiagram
     A--)C: handler(payload)
 ```
 
-`src/lib/api/` declares 75 commands and these events:
+`src/lib/api/` declares 81 commands and these events:
 
 | Events | Sent by | Used by |
 |---|---|---|

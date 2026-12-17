@@ -26,14 +26,14 @@ These notes were once comments in the code. The code has no comments now (see [B
 - These filters keep the main sound of the click, and remove its one-sample spike. That spike made the mix too loud at its peak.
   Code: `if (cue.name === "click") chain += ",highpass=f=250,lowpass=f=5000";`
 - The mix uses one fixed gain, never `loudnorm` or a limiter. Both of those made the loud parts sound rough.
-  Code: `filters.push('[mix]atrim=0:${DURATION},volume=${gainDb.toFixed(2)}dB[out]');`
+  Code: `[mix]atrim=0:${DURATION},volume=${gainDb.toFixed(2)}dB[out]`
 
 ### `video/render.mjs`
 
 - The screenshot tests use port 1430. The video uses 1431, so both can run at the same time.
   Code: `const PORT = 1431;`
 
-### `video/stage.html`
+### `video/timing.mjs`
 
 - This is the grid of the music: 128 BPM, with the first beat at 0.438 seconds.
-  Code: `const BEAT = 60 / 128, T0 = 0.438;`
+  Code: `export const BEAT = 60 / 128;`

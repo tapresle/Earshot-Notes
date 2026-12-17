@@ -24,7 +24,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 - A stop from the menu bar opens the meeting that stopped (#184). So the transcript and summary that you just finished are in front of you. A stop from the window itself stays where it is. If the meeting is already on the screen and in the sidebar, nothing more happens. So a selection of many meetings stays.
   Code: `useEffect(() =>`
 - If a different recording runs, it continues. This meeting opens, and does not start a second recording.
-  Code: `setRecordOnOpen(record && recordingMeetingId === null ? meeting.id : null);`
+  Code: `const start = record && recordingMeetingId === null ? recordNewMeeting(meeting.id) : null;`
 - A new meeting matches no search. So Earshot Notes clears the search and shows the full list that the meeting is in.
   Code: `setSearch("");`
 - Settings and setup have no transcript next to them. So they also use the width of the transcript.
@@ -38,7 +38,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 ### `src/features/meetings/DeleteMeetingDialog.tsx`
 
 - This asks before it deletes a meeting. A modal `<dialog>` keeps the rest of the window from responding while it is open. Escape cancels it.
-  Code: `export function DeleteMeetingDialog({ meetingId, title, onDeleted, onClose }: DeleteMee...`
+  Code: `export function DeleteMeetingDialog(`
 - You cannot undo a delete. So the safe choice, **Cancel**, gets the focus.
   Code: `cancel.current?.focus();`
 - While the delete runs, Escape does nothing.
@@ -121,7 +121,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 - The title of the meeting is the `h1` of the page. So headings in a summary start at `h2`.
   Code: `const level = Math.min(block.level + 1, 6);`
 - These are the ASCII punctuation marks, which a backslash escapes in Markdown.
-  Code: `const ESCAPABLE = /[!-/:-@[-'{-~]/;`
+  Code: `const ESCAPABLE =`
 - This shows bold (`**text**`), inline code (`` `text` ``), and backslash escapes such as `\$48,000`. Everything else is plain text. A backslash before punctuation is dropped, except inside code. So escaped asterisks never start bold text.
   Code: `function inline(text: string, citation?: RenderCitation): ReactNode`
 
