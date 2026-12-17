@@ -25,7 +25,7 @@ The code has no comments. Names, types, and tests tell what a comment would have
 
 - Tautologies and stale comments are deleted.
 - Each excuse is deleted. Its workaround gets a GitHub issue with the label `comment-excuse`.
-- Decision records move to notes in this folder, one file for each area of the app, named `20261202-<area>-notes.md`. Each note first explains, in plain words, what you see and why. A `Code:` line at the end of the note gives the line of code that the note is about. The heading above the note gives the file. A note about a whole file says `Code: the whole file`. A note about the end of a file says `Code: end of the file`. A note about a test starts with "In a test:".
+- Decision records move to notes in the area files in `docs/decisions/`, one file for each area, such as `features/chat.md` (see **Decision records** in `AGENTS.md`). Each note first explains, in plain words, what you see and why. A `Code:` line at the end of the note gives the line of code that the note is about. The heading above the note gives the file. A note about a whole file says `Code: the whole file`. A note about the end of a file says `Code: end of the file`. A note about a test starts with "In a test:".
 - The comment check (`scripts/comments/check.ts`, which `npm run lint` runs) stops the count of comments from growing.
 
 These comments stay, because the code needs them where they are:
@@ -56,3 +56,4 @@ The `/delete-comments` Claude Code skill (`.claude/skills/delete-comments/`) doe
 ## Changes
 
 - 2026-12-16: Merged from `20261202-no-code-comments.md`.
+- 2026-12-16: Notes moved from dated notes files to area files (#346).
