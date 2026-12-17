@@ -13,6 +13,7 @@ mod events;
 pub mod export;
 pub mod llm;
 pub mod models;
+pub mod overlay;
 pub mod recording;
 pub mod recordings;
 pub mod speakers;
