@@ -2,7 +2,7 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Ban code comments](../process/no-code-comments.md#ban-code-comments)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
+These notes were once comments in the code. The code has no comments now (see [Comments in code](../process/no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ### `src-tauri/crates/macos-audio/native/audio_tap.m`
 
@@ -161,7 +161,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ## Decisions
 
-### Capture microphone and system audio as separate streams
+### Audio streams to capture
 
 #### Context
 
@@ -204,5 +204,5 @@ How each system records the system audio:
 
 ## Changes
 
-- 2026-10-03: Added "Capture microphone and system audio as separate streams".
+- 2026-10-03: Added "Audio streams to capture".
 - 2026-12-16: Merged from `20261202-audio-capture-notes.md`, `20261003-mic-and-system-audio.md`.

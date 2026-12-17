@@ -2,7 +2,7 @@
 
 Measured October 8 and 9, 2026, for [#25](https://github.com/tapresle/Earshot-Notes/issues/25), on an Apple M5 Max with 128 GB of memory and macOS 27.0, with whisper.cpp `v1.9.5` and needle engine 3.1.
 
-**Result:** Whisper large-v3-turbo makes about half of Whistle's word errors, recognizes far more technical terms (18 of 26 against 7 at phone quality), and runs comfortably on Apple Silicon. Earshot offers it as an optional download, and Whistle stays the bundled default. See [Whisper large-v3-turbo as an optional transcription model](../decisions/features/transcription.md#whisper-large-v3-turbo-as-an-optional-transcription-model).
+**Result:** Whisper large-v3-turbo makes about half of Whistle's word errors, recognizes far more technical terms (18 of 26 against 7 at phone quality), and runs comfortably on Apple Silicon. Earshot offers it as an optional download, and Whistle stays the bundled default. See [Transcription models to offer](../decisions/features/transcription.md#transcription-models-to-offer).
 
 **Q5_0 or Q8_0 (October 10, 2026, [#112](https://github.com/tapresle/Earshot-Notes/issues/112)):** the larger Q8_0 file is no more accurate, so Earshot keeps Q5_0. See [Q5_0 against Q8_0](#q5_0-against-q8_0).
 

@@ -143,7 +143,7 @@ The passes that write the notes, `summary_messages` and `combine_messages`, send
 - The app stores only your own text. So when you have none, summaries follow the default of the version that runs.
 - A summary copies the instructions when it goes into the queue.
 
-The notes come from one pass over the transcript or its condensed parts. A first pass that pulls out facts, or that plans the notes, was measured two times, and it made the notes worse. [Write summaries in one pass, not two](../decisions/features/summaries.md#write-summaries-in-one-pass-not-two) has the numbers.
+The notes come from one pass over the transcript or its condensed parts. A first pass that pulls out facts, or that plans the notes, was measured two times, and it made the notes worse. [Number of passes for a summary](../decisions/features/summaries.md#number-of-passes-for-a-summary) has the numbers.
 
 ## Chat
 

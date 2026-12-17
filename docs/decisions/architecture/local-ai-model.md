@@ -2,7 +2,7 @@
 
 ## Notes
 
-These notes were once comments in the code. The code has no comments now (see [Ban code comments](../process/no-code-comments.md#ban-code-comments)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
+These notes were once comments in the code. The code has no comments now (see [Comments in code](../process/no-code-comments.md#comments-in-code)). Each note tells you why a part of the code works the way it does. The heading above a note names the file. The `Code:` line under a note is the line that the comment sat above, as it read on 2026-12-02. When you change that code, change or remove its note here.
 
 ### `src-tauri/src/llm/llama.rs`
 
@@ -116,7 +116,7 @@ These notes were once comments in the code. The code has no comments now (see [B
 
 ## Decisions
 
-### Embed llama.cpp for summaries
+### Runtime for the local AI model
 
 #### Context
 
@@ -140,7 +140,7 @@ Build llama.cpp into the Rust core, through the `llama-cpp-2` crate. On macOS it
 #### Consequences
 
 - The app needs no other program to run a model. The model runs inside the app.
-- The recommended model was Gemma 4 E2B (`gemma-4-E2B-it-Q4_K_M.gguf`, 3.1 GB, Apache 2.0). `src-tauri/src/models/mod.rs` pins it by its Hugging Face revision and its SHA-256. [Qwen3.5 4B as the recommended local AI model](local-ai-model.md#qwen35-4b-as-the-recommended-local-ai-model) replaces it with Qwen3.5 4B, and changes the list of other models.
+- The recommended model was Gemma 4 E2B (`gemma-4-E2B-it-Q4_K_M.gguf`, 3.1 GB, Apache 2.0). `src-tauri/src/models/mod.rs` pins it by its Hugging Face revision and its SHA-256. [Recommended local AI model](local-ai-model.md#recommended-local-ai-model) replaces it with Qwen3.5 4B, and changes the list of other models.
 - The app also offered other models that fit on a Mac with 16 GB. All were Q4_K_M files, under Apache 2.0 or MIT: Qwen3 4B Instruct 2507, Phi-4 mini, Gemma 4 E4B, Qwen3 8B, Ministral 3 8B, and Ministral 3 14B.
   - Each model has a context limit in the registry. The limit keeps its key-value cache inside the memory that Metal can use. The 8B models have 16K tokens. The 14B model has 8K.
   - When a meeting is too long for the limit, the app condenses it in parts.
@@ -152,11 +152,11 @@ Build llama.cpp into the Rust core, through the `llama-cpp-2` crate. On macOS it
 - The model is too large to put in the app (2.7 GB for Qwen3.5 4B at Q4). So the setup at first launch includes a step to get a model.
 - A long meeting can be too large for the context window of the model. Then the app summarizes it with map-reduce: it summarizes each window of the transcript, then combines those summaries.
 
-### Qwen3.5 4B as the recommended local AI model
+### Recommended local AI model
 
 #### Context
 
-[Embed llama.cpp for summaries](local-ai-model.md#embed-llamacpp-for-summaries) made Gemma 4 E2B the recommended model, because it was small and fast. But the benchmark of October 8 showed a problem. As meetings got longer, it lost more of the specifics. In one meeting of two hours, it kept none. [#96](https://github.com/tapresle/Earshot-Notes/issues/96) asked two questions: should it stay the recommended model, and should the list of models change?
+[Runtime for the local AI model](local-ai-model.md#runtime-for-the-local-ai-model) made Gemma 4 E2B the recommended model, because it was small and fast. But the benchmark of October 8 showed a problem. As meetings got longer, it lost more of the specifics. In one meeting of two hours, it kept none. [#96](https://github.com/tapresle/Earshot-Notes/issues/96) asked two questions: should it stay the recommended model, and should the list of models change?
 
 The recommended model must:
 
@@ -204,6 +204,6 @@ From [`docs/benchmarks/20261011-summary-models.md`](../../benchmarks/20261011-su
 
 ## Changes
 
-- 2026-10-03: Added "Embed llama.cpp for summaries".
-- 2026-10-11: Added "Qwen3.5 4B as the recommended local AI model".
+- 2026-10-03: Added "Runtime for the local AI model".
+- 2026-10-11: Added "Recommended local AI model".
 - 2026-12-16: Merged from `20261202-local-ai-model-notes.md`, `20261003-embedded-llama-cpp.md`, `20261011-recommended-summary-model.md`.
