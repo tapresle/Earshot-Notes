@@ -15,6 +15,7 @@ use crate::recordings::Recordings;
 use crate::store::settings::{INPUT_DEVICE, SUMMARIZE_ON_STOP};
 use crate::store::{Source, Store, TranscriptSegment};
 use crate::transcribe::worker::TranscriptionWorker;
+use crate::overlay;
 use crate::tray;
 use crate::voices::job::{GroupError, group_before_summary};
 
@@ -217,6 +218,7 @@ fn announce(app: &AppHandle, meeting_id: Option<i64>, status: tray::Status) {
     ) {
         log::warn!("couldn't send the recording state to the UI: {error}");
     }
+    overlay::show_status(app, meeting_id.is_some());
     tray::show_status(app, status);
 }
 

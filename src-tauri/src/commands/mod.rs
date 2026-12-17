@@ -4,6 +4,7 @@ pub mod export;
 pub mod meetings;
 pub mod model_settings;
 pub mod models;
+pub mod overlay;
 pub mod pick;
 pub mod recording;
 pub mod recordings;
