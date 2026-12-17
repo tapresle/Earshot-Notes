@@ -17,8 +17,18 @@
 
 ### `.github/workflows/ci.yml`
 
-- This workflow runs the frontend checks and the check of the license notices. Neither one builds native code, so both run on Linux.
+- This workflow runs the frontend checks, the check of the license notices, cargo deny, and the comment check. None of them builds native code, so all of them run on Linux.
   Code: the whole file
+- Each workflow first finds the checks that the changed files need. A pull request waits only for those checks. The others show as skipped, and GitHub counts a skipped job as passing, even when it is a required check.
+  Code: `changes:`
+- A job skipped because a job in its `needs:` failed can also show as passing. So the job that compares the files must be a required check. Then its own failure blocks the merge. Each workflow gives that job a different name, because branch protection finds a required check by its name.
+  Code: `name: CI changed files`
+- The step writes the outputs with `>>` and no pipe. Without an explicit `shell:`, GitHub runs `bash -e` without `pipefail`. A pipe into `tee` would hide a failure of the script, and every check would skip and pass.
+  Code: `run: node scripts/ci/changes.ts frontend notices deny >> "$GITHUB_OUTPUT"`
+- The comment check covers files in every area, including Rust files. So it runs on every pull request, in its own job, and does not wait for the frontend files to change.
+  Code: `comments:`
+- A new advisory can make cargo deny fail with no change to the dependencies. So the workflow also runs every Monday, and a scheduled run runs every check.
+  Code: `- cron: "0 13 * * 1"`
 - The license notices list license texts from `node_modules`, so the packages must be installed.
   Code: `- run: npm ci`
 
@@ -35,8 +45,8 @@
 
 ### `.github/workflows/rust.yml`
 
-- This workflow checks the format of the Rust code, runs the linter, and runs the tests. It needs macOS 26 on Apple Silicon. The prebuilt Cactus engine works on nothing else, and the build targets macOS 26. It takes several minutes, so it runs only when the Rust code or its inputs change.
-  Code: the whole file
+- This workflow checks the format of the Rust code, runs the linter, and runs the tests. It needs macOS 26 on Apple Silicon. The prebuilt Cactus engine works on nothing else, and the build targets macOS 26. It takes several minutes. So it runs only when the Rust code or its inputs change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux. So a pull request with no Rust changes never waits for a macOS runner.
+  Code: `if: needs.changes.outputs.rust == 'true'`
 - The key of the cargo cache includes the version of the runner image. If the runner does not set that version, the job stops here. An empty value would give the same key on every image.
   Code: `- name: Read the runner image version`
 - The key of this cache comes from the pins in the scripts and from the whisper.cpp interface. So when one of them changes, the job downloads or builds the files again. Either way, `fetch-native.sh` checks the checksum of every file.
@@ -48,8 +58,8 @@
 
 ### `.github/workflows/screenshots.yml`
 
-- This workflow checks that `docs/screenshots` matches the UI. The UI uses the system font of macOS, and Linux would use a different font. So it runs on macOS. It runs only when the UI, the preview, or the screenshots change.
-  Code: the whole file
+- This workflow checks that `docs/screenshots` matches the UI. The UI uses the system font of macOS, and Linux would use a different font. So it runs on macOS. It runs only when the UI, the preview, or the screenshots change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux, so a pull request with no UI changes never waits for a macOS runner.
+  Code: `if: needs.changes.outputs.screenshots == 'true'`
 - This is macOS 27, the version that makes the committed screenshots. GitHub names this image after its Xcode version. There is no `macos-27` label.
   Code: `runs-on: xcode-27`
 - The job uploads the new screenshots and their differences. A contributor can then see what changed. If the change is correct, they commit the new images.
@@ -147,6 +157,15 @@
   Code: the whole file
 - The build works on every Apple Silicon Mac, not only on the Mac that built it. `GGML_NATIVE=OFF` does this.
   Code: `cmake -S "$SRC" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release \`
+
+### `scripts/ci/changes.ts`
+
+- Each check has one list of the files that it depends on. A pull request and a push to `main` use the same lists. A `paths:` filter on `pull_request` would stop the whole workflow, so a required check would never report and would block the merge.
+  Code: `RUN_WHEN_CHANGED`
+- Some frontend tests read files on the Rust side, such as the command contract, the shared fixtures, `Cargo.lock`, and the model pins. So a change to one of those files also runs the frontend check. When a frontend test starts to read another Rust-side file, add the file here.
+  Code: `frontend: [`
+- A pull request compares the merge commit with its first parent, the base. A push compares with the commit before the push, which the shallow checkout does not have, so the script fetches it. A push with no earlier commit, a manual run, and a scheduled run run every check.
+  Code: `diffBase`
 
 ### `scripts/ci/provisioning.ts`
 

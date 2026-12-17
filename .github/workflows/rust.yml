@@ -5,11 +5,6 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths:
-      - "src-tauri/**"
-      - "scripts/fetch-native.sh"
-      - "scripts/build-whisper.sh"
-      - ".github/workflows/rust.yml"
   workflow_dispatch:
 
 permissions:
@@ -23,8 +18,31 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: Rust changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.changes.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Find whether the changed files need the Rust check
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci/changes.ts rust >> "$GITHUB_OUTPUT"
+
   rust:
     name: Rust format, clippy, and tests
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: macos-26
     timeout-minutes: 60
     defaults:
@@ -32,36 +50,15 @@ jobs:
         working-directory: src-tauri
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-      - name: Check whether the pull request changes Rust files
-        id: changes
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" != pull_request ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
-          if grep -qE '^(src-tauri/|scripts/fetch-native\.sh$|scripts/build-whisper\.sh$|\.github/workflows/rust\.yml$)' <<< "$changed"; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::The pull request changes no Rust files, so the Rust checks are skipped."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Install the Rust toolchain from rust-toolchain.toml
-        if: steps.changes.outputs.run == 'true'
         id: toolchain
         run: |
           rustup toolchain install --no-self-update
           echo "rustc=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       - name: Read the runner image version
-        if: steps.changes.outputs.run == 'true'
         id: image
         run: echo "version=${ImageVersion:?The runner does not set ImageVersion}" >> "$GITHUB_OUTPUT"
       - name: Cache native engines and models
-        if: steps.changes.outputs.run == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -72,10 +69,8 @@ jobs:
             src-tauri/tests/models
           key: native-${{ hashFiles('scripts/fetch-native.sh', 'scripts/build-whisper.sh', 'src-tauri/.cargo/config.toml', 'src-tauri/crates/whisper-sys/native/**') }}
       - name: Fetch native engines and models, and build whisper.cpp
-        if: steps.changes.outputs.run == 'true'
         run: ../scripts/fetch-native.sh
       - name: Cache cargo registry and build
-        if: steps.changes.outputs.run == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -87,10 +82,7 @@ jobs:
           restore-keys: |
             cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name }}-${{ steps.toolchain.outputs.rustc }}-
       - run: cargo fmt --check
-        if: steps.changes.outputs.run == 'true'
       - run: cargo clippy --workspace --all-targets -- -D warnings
-        if: steps.changes.outputs.run == 'true'
       - run: cargo test --workspace
-        if: steps.changes.outputs.run == 'true'
         env:
           EARSHOT_TEST_CPU: "1"
