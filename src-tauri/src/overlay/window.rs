@@ -14,7 +14,7 @@ use super::saver::save_when_still;
 use crate::store::Store;
 use crate::store::settings::RECORDING_OVERLAY_POSITION;
 
-const WIDTH: f64 = 44.0;
+const WIDTH: f64 = 48.0;
 const HEIGHT: f64 = 96.0;
 const MARGIN: f64 = 8.0;
 const QUIET_AFTER_DRAG: Duration = Duration::from_millis(500);

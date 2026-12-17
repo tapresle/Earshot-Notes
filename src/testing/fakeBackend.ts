@@ -77,6 +77,8 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     recordNewMeetings: false,
     recordCalls: false,
     stopWhenCallEnds: true,
+    showRecordingOverlay: true,
+    mainWindowShown: 0,
     callStart: "ask" as string,
     notificationPermission: "allowed" as string,
     speakerNaming: { zoom: false, slack: false } as Record<CallApp, boolean>,
@@ -357,6 +359,13 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     stop_when_call_ends: () => state.stopWhenCallEnds,
     set_stop_when_call_ends: ({ enabled }) => {
       state.stopWhenCallEnds = Boolean(enabled);
+    },
+    recording_overlay: () => state.showRecordingOverlay,
+    set_recording_overlay: ({ enabled }) => {
+      state.showRecordingOverlay = Boolean(enabled);
+    },
+    show_main_window: () => {
+      state.mainWindowShown++;
     },
     call_start: () => state.callStart,
     set_call_start: ({ start }) => {
