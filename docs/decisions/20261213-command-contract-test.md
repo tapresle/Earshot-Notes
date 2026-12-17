@@ -28,18 +28,19 @@ The names come from these places:
 
 When the file is out of date, the Rust test fails and tells you to run `EARSHOT_UPDATE_CONTRACT=1 cargo test contract` in `src-tauri/`. Commit the new file.
 
-The frontend test, `src/lib/api.contract.test.ts`, reads the file and `api.ts`. It fails in these cases:
+The frontend test, `src/lib/api/contract.test.ts`, reads the file and each file in `src/lib/api/`. It fails in these cases:
 
-- `api.ts` calls a command that the file doesn't have.
-- `api.ts` sends arguments that are different from the ones in the file.
-- The file has a command that `api.ts` never calls. To keep a command like that, add it to `NOT_CALLED_BY_API` with a reason.
-- `api.ts` listens for an event that the file doesn't have.
-- The test can't read an `invoke` or `listen` call in `api.ts`.
+- `src/lib/api/` calls a command that the file doesn't have.
+- `src/lib/api/` sends arguments that are different from the ones in the file.
+- The file has a command that `src/lib/api/` never calls. To keep a command like that, add it to `NOT_CALLED_BY_API` with a reason.
+- `src/lib/api/` listens for an event that the file doesn't have.
+- The test can't read an `invoke` or `listen` call in `src/lib/api/`.
+- Two files give `api` the same key. `index.ts` builds `api` with a spread, which keeps only the last one, so a function would go missing without an error.
 
 So when a name changes on one side only, CI fails on one side or the other.
 
 ## Consequences
 
 - The check doesn't cover payload shapes. A changed field name inside a value that a command returns, or inside an event's payload, still passes. Option 1 would catch that. Choose it later if payload bugs become a problem.
-- The check covers only `api.ts`. The fake backend in `src/testing/fakeBackend.ts` can still use a different name. A frontend test that calls that command through the fake then fails, because the fake has no handler for the name that `api.ts` sends.
+- The check covers only `src/lib/api/`. The fake backend in `src/testing/fakeBackend.ts` can still use a different name. A frontend test that calls that command through the fake then fails, because the fake has no handler for the name that `api` sends.
 - The argument reader is simple text matching, not a Rust parser. It is enough for the way commands are written today. If it can't read a new command, it fails with the file and the command name. It never skips the command.

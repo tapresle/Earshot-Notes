@@ -164,10 +164,13 @@ These notes were once comments in the code. The code has no comments now (see [B
 - This scrolls the transcript panel to a segment, puts the focus on it, and highlights it for a short time. If the segment was removed after an answer cited it, this shows the segment that starts nearest to `startMs`. It returns whether it showed a segment.
   Code: `export function showSegment(segmentId: number, startMs: number): boolean`
 
-### `src/lib/api.ts`
+### `src/lib/api/errors.ts`
 
 - These messages are written for people, and they tell you what to do.
   Code: `return sentence(error.message);`
+
+### `src/lib/api/app.ts`
+
 - This contacts GitHub. Call it only when the user asks for it.
   Code: `checkForUpdate: () => invoke<UpdateCheck>("check_for_update"),`
 

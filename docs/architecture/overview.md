@@ -29,7 +29,7 @@ The window shows things and takes your clicks. The engine does the slow work. Th
 - The window can not use the internet. A security rule in the app blocks it.
 - Every request from the window goes through one file. A test checks that the names on both sides match.
 
-Code: `src/lib/api.ts`, `src-tauri/src/lib.rs`, `src-tauri/src/events.rs`
+Code: `src/lib/api/`, `src-tauri/src/lib.rs`, `src-tauri/src/events.rs`
 
 ## The life of one meeting
 

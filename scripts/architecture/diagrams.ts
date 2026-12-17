@@ -382,7 +382,7 @@ export const SECTIONS: Section[] = [
       "The window can not use the internet. A security rule in the app blocks it.",
       "Every request from the window goes through one file. A test checks that the names on both sides match.",
     ],
-    code: ["src/lib/api.ts", "src-tauri/src/lib.rs", "src-tauri/src/events.rs"],
+    code: ["src/lib/api/", "src-tauri/src/lib.rs", "src-tauri/src/events.rs"],
   },
   {
     heading: "The life of one meeting",

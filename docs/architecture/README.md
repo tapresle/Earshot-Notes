@@ -12,7 +12,7 @@ This page shows the big picture. Each part of the app has its own page:
 | [Local AI model](local-ai-model.md) | `ModelWorker`, keeping the model loaded, summaries with condensing, chat with citations |
 | [Models and downloads](models-and-downloads.md) | The pinned registry, verified downloads, GGUF import, choosing the summary and transcription models |
 | [Storage](storage.md) | The SQLite schema, full-text search, settings, and files on disk |
-| [User interface](user-interface.md) | The React app, `api.ts`, commands and events, and the fake backend used by tests and screenshots |
+| [User interface](user-interface.md) | The React app, `src/lib/api/`, commands and events, and the fake backend used by tests and screenshots |
 | [App shell and lifecycle](app-shell-and-lifecycle.md) | Startup, the menu bar and window, quitting safely, and the network boundary |
 
 ## System context
@@ -51,7 +51,7 @@ The app is one Tauri 2 process with two halves. The window is a React app that r
 flowchart TB
     subgraph webview["Webview: React 19 + TypeScript (src/)"]
         ui["Feature components<br/>meetings, notepad, transcript,<br/>summary, chat, settings, setup"]
-        api["src/lib/api.ts<br/>the only caller of commands"]
+        api["src/lib/api/<br/>the only caller of commands"]
         ui --> api
     end
 
