@@ -50,6 +50,9 @@ These notes were once comments in the code. The code has no comments now (see [B
   Code: `pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>, Record...`
 - This stops the recording that runs now, but only if it belongs to `meeting_id`. So a stop for one recording never ends a different recording that started after it. The check and the stop happen as one step, while the recorder is locked. So a new recording cannot start between the check and the stop. It returns the meeting that it stopped, or nothing.
   Code: `pub fn stop_recording_of(`
+
+### `src-tauri/src/recording/pipeline.rs`
+
 - This makes the transcription of this pipeline favor the words in `keywords`.
   Code: `pub fn with_keywords(mut self, keywords: Option<Arc<CString>>) -> Self`
 - This turns captured buffers into transcription jobs until the capture closes.
@@ -58,6 +61,9 @@ These notes were once comments in the code. The code has no comments now (see [B
   - `resampler` starts at the first rate of the capture. When a buffer comes at a different rate, the pipeline replaces the resampler. It first empties the old one, so later segments keep their timing.
 
   Code: `pub fn run_pipeline(`
+
+### `src-tauri/src/recording/previews.rs`
+
 - This decides if it is time to send a preview of the open segment. The segment starts at `start`, and it is now `len` samples long. A preview goes out when a second has passed since the last one, the worker finished the last one, and the segment has more sound. A pause adds nothing, because it is cut off. This returns the flag to send with the preview.
   Code: `fn due(&mut self, start: u64, len: usize) -> Option<Arc<AtomicBool>>`
 - In a test: the resampler holds back about 20 ms, which only a change of rate pushes out. So a kept file can be that much shorter than the audio that was sent.
