@@ -6,3 +6,4 @@ Short decisions that fit no area file, one line each, as `YYYYMMDD: Decision. Wh
 - 20261202: Ban code comments, with a ratcheted check, and move decision comments into per-area notes. Comments excused workarounds and went stale without failing a check (see `process/no-code-comments.md`).
 - 20261206: Lint the frontend with Oxlint, not ESLint. `typescript-eslint` blocked the update to TypeScript 7, and Oxlint has the same rules without the `typescript` package (#260).
 - 20261214: Keep Whisper large-v3-turbo, and add Cohere Transcribe 2 Nano as a third engine marked Beta. Nano was more accurate on noisy call audio, but Whisper stays until the final choice before 1.0 and before the Windows and Linux ports (#282).
+- 20261216: Keep decisions in area files without dates in their names, with notes, decisions, and a change log. Dated names showed only when a file was made (#346).
