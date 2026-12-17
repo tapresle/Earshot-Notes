@@ -124,7 +124,8 @@ impl Overlay {
 
     fn place(&self, window: &WebviewWindow, store: &Store) -> tauri::Result<()> {
         let Some(main) = window.primary_monitor()? else {
-            return Err(tauri::Error::WindowNotFound);
+            log::warn!("couldn't find the main screen; the recording overlay stays where it was");
+            return Ok(());
         };
         let all: Vec<Rect> = window.available_monitors()?.iter().map(rect).collect();
         let screens = Screens {
