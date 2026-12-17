@@ -90,7 +90,7 @@ sequenceDiagram
 
 | Events | Sent by | Used by |
 |---|---|---|
-| `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `lib.rs` | `TranscriptPanel` |
+| `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `src-tauri/src/startup/transcription.rs` | `TranscriptPanel` |
 | `recording:changed` | `commands::recording` | `App` |
 | `recording:issue` | `commands::recording`, from the capture threads | `RecordingControls` |
 | `meeting:open` | the menu bar (`tray.rs`), when you stop a recording there | `App`, which shows that meeting |

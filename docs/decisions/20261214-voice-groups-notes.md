@@ -22,10 +22,13 @@ Each note tells you why a part of the code works the way it does. The heading ab
 
 - Each transcript line is one turn. Earshot Notes makes one voice embedding for each line. It does not use the pyannote model to find turns. The Rust API of sherpa-onnx can run pyannote only on the whole meeting at once, and that uses memory for the whole meeting. One line is at most 28 seconds, so memory stays small. On a real 50 minute call, the peak was 236 MB. The built-in diarizer used 2.7 GB.
   Code: `match model.embed(samples) {`
-- The worker makes the embedding while the meeting records, from the audio that it already has for the transcript. So Earshot Notes never writes audio to disk for voice groups, and **Keep audio recordings** can stay off.
-  Code: `voices.on_line(&store, segment.id, &job.samples);`
 - The model loads the first time that a line needs it, not when the app starts. Most people never turn on voice groups, so they never pay for the model in memory.
   Code: `if self.model.is_none() && self.model_path.is_file() {`
+
+### `src-tauri/src/startup/transcription.rs`
+
+- The worker makes the embedding while the meeting records, from the audio that it already has for the transcript. So Earshot Notes never writes audio to disk for voice groups, and **Keep audio recordings** can stay off.
+  Code: `voices.on_line(&store, segment.id, &job.samples);`
 
 ### `src-tauri/src/voices/job.rs`
 
