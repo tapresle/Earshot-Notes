@@ -26,7 +26,7 @@ function heights(): number[] {
 
 async function renderOverlay() {
   const backend = fakeBackend();
-  render(<Overlay />);
+  render(<Overlay random={() => 1} />);
   const button = await screen.findByRole("button", { name: "Recording. Open Earshot Notes" });
   await vi.waitFor(() => expect(listenerCount("recording:level")).toBe(1));
   return { backend, button };

@@ -38,7 +38,7 @@ if (name === "crash") {
   };
   ReactDOM.createRoot(root).render(
     <div className="preview-overlay">
-      <Overlay />
+      <Overlay random={() => 0.5} />
     </div>,
   );
 } else if (scene) {
