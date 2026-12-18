@@ -32,11 +32,11 @@ test("crash", async ({ page }) => {
 test("recording overlay", async ({ page }) => {
   await open(page, "overlay");
   const overlay = page.getByRole("button", { name: "Recording. Open Earshot Notes" });
-  const lastMicrophoneBar = page.locator('[data-source="me"] .overlay-bar').last();
+  const lastBar = page.locator(".overlay-bar").last();
   await expect
     .poll(async () => {
       await page.evaluate(() => (window as { showOverlayLevels?: () => Promise<void> }).showOverlayLevels?.());
-      return lastMicrophoneBar.evaluate((bar) => bar.style.height);
+      return lastBar.evaluate((bar) => bar.style.height);
     })
     .not.toBe("12%");
   await expect(overlay).toHaveScreenshot("overlay.png");

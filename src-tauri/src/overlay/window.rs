@@ -19,7 +19,7 @@ use crate::store::Store;
 use crate::store::settings::RECORDING_OVERLAY_POSITION;
 
 const WIDTH: u32 = 48;
-const HEIGHT: u32 = 96;
+const HEIGHT: u32 = 48;
 const MARGIN: u32 = 8;
 const QUIET_AFTER_DRAG: Duration = Duration::from_millis(500);
 

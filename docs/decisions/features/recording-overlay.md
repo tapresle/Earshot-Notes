@@ -2,7 +2,7 @@
 
 ## Notes
 
-While a meeting records, Earshot Notes shows a small floating overlay at the edge of the screen (#331). It draws a live waveform for **Me** and one for **Meeting Participants**. The overlay is a second window, `overlay.html`. **Show recording overlay** in **Settings** turns it off.
+While a meeting records, Earshot Notes shows a small floating overlay at the edge of the screen (#331). It draws one live waveform. Each bar shows the louder of **Me** and **Meeting Participants**. The overlay is a second window, `overlay.html`. **Show recording overlay** in **Settings** turns it off.
 
 ### `src-tauri/src/overlay/window.rs`
 
@@ -55,12 +55,14 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 - People hear loudness on a log scale. So a bar shows the level in decibels, from -60 dB (smallest) to -10 dB (full). A linear scale would show quiet speech as almost nothing.
   Code: `const decibels = 20 * Math.log10(rms);`
+- The overlay draws one waveform, so each bar shows the louder source. The two sources send their levels at different moments. So a source's level waits until that source sends its next level. Then the bar shows the louder of the waiting levels. Each source sends 20 levels a second, so the waveform moves 20 bars a second, also when only one source sends.
+  Code: `return { bars: [...wave.bars.slice(1), loudest(wave.waiting)], waiting: { [source]: rms } };`
 - Silence still shows a short bar. An empty overlay looks like it is broken.
   Code: `export const MIN_HEIGHT = 0.12;`
 
 ### `src/features/overlay/Overlay.tsx`
 
-- A source sends levels only while audio arrives. If a device goes away, its bars would stop on their last values and still look like sound. So the bars of a source fall to silence when no level comes for 300 ms.
+- A source sends levels only while audio arrives. If both devices go away, the bars would stop on their last values and still look like sound. So the bars fall to silence when no level comes for 300 ms. When only one source stops, the other source moves the waveform.
   Code: `export const SILENT_AFTER_MS = 300;`
 - One button both opens Earshot Notes and moves the overlay. A press that moves 3 pixels or more starts a drag, and the click after it does nothing. A smaller movement is a click, because a hand moves a little during a click.
   Code: `const DRAG_DISTANCE = 3;`

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emit, fakeBackend, listenerCount, resetTauriMocks } from "../../testing/appSetup";
-import { MIN_HEIGHT } from "./levels";
+import { BAR_COUNT, MIN_HEIGHT } from "./levels";
 import { Overlay, SILENT_AFTER_MS } from "./Overlay";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -16,8 +16,8 @@ beforeEach(() => {
   startDragging.mockClear();
 });
 
-function heights(source: "me" | "them"): number[] {
-  const bars = document.querySelectorAll<HTMLElement>(`[data-source="${source}"] .overlay-bar`);
+function heights(): number[] {
+  const bars = document.querySelectorAll<HTMLElement>(".overlay-bar");
   return [...bars].map((bar) => Number.parseFloat(bar.style.height) / 100);
 }
 
@@ -30,39 +30,40 @@ async function renderOverlay() {
 }
 
 describe("Overlay", () => {
-  it("draws the newest microphone level as the last bar of its waveform", async () => {
+  it("draws one waveform", async () => {
     await renderOverlay();
 
-    emit("recording:level", { source: "me", rms: 0.5 });
-
-    expect(heights("me").at(-1)).toBe(1);
-    expect(heights("me").slice(0, -1).every((height) => height === MIN_HEIGHT)).toBe(true);
+    expect(document.querySelectorAll(".overlay-wave")).toHaveLength(1);
+    expect(heights()).toHaveLength(BAR_COUNT);
   });
 
-  it("draws each source in its own waveform", async () => {
+  it("draws the louder source as the newest bar", async () => {
     await renderOverlay();
 
+    emit("recording:level", { source: "me", rms: 0.0001 });
     emit("recording:level", { source: "them", rms: 0.5 });
+    emit("recording:level", { source: "me", rms: 0.0001 });
 
-    expect(heights("them").at(-1)).toBe(1);
-    expect(heights("me").every((height) => height === MIN_HEIGHT)).toBe(true);
+    expect(heights().at(-1)).toBe(1);
+    expect(heights().slice(0, -1).every((height) => height === MIN_HEIGHT)).toBe(true);
   });
 
-  it("drops a source to silence when its levels stop", async () => {
+  it("drops to silence when the levels stop", async () => {
     await renderOverlay();
     vi.useFakeTimers();
     try {
       emit("recording:level", { source: "me", rms: 0.5 });
+      emit("recording:level", { source: "me", rms: 0.5 });
 
       act(() => vi.advanceTimersByTime(SILENT_AFTER_MS));
 
-      expect(heights("me").every((height) => height === MIN_HEIGHT)).toBe(true);
+      expect(heights().every((height) => height === MIN_HEIGHT)).toBe(true);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("keeps a source's bars while its levels keep coming", async () => {
+  it("keeps the bars while levels keep coming", async () => {
     await renderOverlay();
     vi.useFakeTimers();
     try {
@@ -70,8 +71,9 @@ describe("Overlay", () => {
       act(() => vi.advanceTimersByTime(SILENT_AFTER_MS - 50));
       emit("recording:level", { source: "me", rms: 0.5 });
       act(() => vi.advanceTimersByTime(SILENT_AFTER_MS - 50));
+      emit("recording:level", { source: "me", rms: 0.5 });
 
-      expect(heights("me").slice(-2)).toEqual([1, 1]);
+      expect(heights().slice(-2)).toEqual([1, 1]);
     } finally {
       vi.useRealTimers();
     }

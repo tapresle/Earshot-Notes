@@ -11,10 +11,14 @@ const name = new URLSearchParams(window.location.search).get("scene") ?? "";
 const scene = scenes[name];
 const root = document.getElementById("root") as HTMLElement;
 
-const OVERLAY_LEVELS = {
-  me: [0.004, 0.03, 0.12, 0.05, 0.2],
-  them: [0.002, 0.001, 0.01, 0.06, 0.02],
-};
+const OVERLAY_LEVELS = [
+  { me: 0.004, them: 0.002 },
+  { me: 0.03, them: 0.001 },
+  { me: 0.12, them: 0.01 },
+  { me: 0.002, them: 0.06 },
+  { me: 0.2, them: 0.02 },
+  { me: 0.001, them: 0.002 },
+];
 
 declare global {
   interface Window {
@@ -27,8 +31,9 @@ if (name === "crash") {
 } else if (name === "overlay") {
   mockIPC(() => undefined, { shouldMockEvents: true });
   window.showOverlayLevels = async () => {
-    for (const [source, levels] of Object.entries(OVERLAY_LEVELS)) {
-      for (const rms of levels) await emit("recording:level", { source, rms });
+    for (const { me, them } of OVERLAY_LEVELS) {
+      await emit("recording:level", { source: "me", rms: me });
+      await emit("recording:level", { source: "them", rms: them });
     }
   };
   ReactDOM.createRoot(root).render(

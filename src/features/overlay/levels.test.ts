@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLevel, BAR_COUNT, barHeight, MIN_HEIGHT } from "./levels";
+import { addLevel, BAR_COUNT, barHeight, MIN_HEIGHT, silentWave, type Wave } from "./levels";
 
 describe("barHeight", () => {
   it("draws loud speech as a full bar", () => {
@@ -21,21 +21,49 @@ describe("barHeight", () => {
 });
 
 describe("addLevel", () => {
-  it("adds the newest level at the end and drops the oldest", () => {
-    const history = [0.1, 0.2, 0.3, 0.4, 0.5];
+  const quiet: Wave = silentWave();
 
-    expect(addLevel(history, 0.6)).toEqual([0.2, 0.3, 0.4, 0.5, 0.6]);
+  it("waits for the other source before it draws a bar", () => {
+    const wave = addLevel(quiet, "me", 0.5);
+
+    expect(wave.bars).toEqual(quiet.bars);
+  });
+
+  it("draws the louder source when a source sends its next level", () => {
+    const wave = addLevel(addLevel(addLevel(quiet, "me", 0.02), "them", 0.4), "me", 0.01);
+
+    expect(wave.bars).toEqual([0, 0, 0, 0, 0.4]);
+  });
+
+  it("draws the microphone when it is the louder source", () => {
+    const wave = addLevel(addLevel(addLevel(quiet, "them", 0.001), "me", 0.3), "them", 0.002);
+
+    expect(wave.bars.at(-1)).toBe(0.3);
+  });
+
+  it("keeps drawing when only one source sends levels", () => {
+    const wave = addLevel(addLevel(addLevel(quiet, "them", 0.2), "them", 0.3), "them", 0.1);
+
+    expect(wave.bars.slice(-2)).toEqual([0.2, 0.3]);
+  });
+
+  it("stops drawing a source that stopped sending levels", () => {
+    const wave = addLevel(addLevel(addLevel(addLevel(quiet, "me", 0.5), "them", 0.01), "them", 0.01), "them", 0.01);
+
+    expect(wave.bars.at(-1)).toBe(0.01);
   });
 
   it("keeps the number of bars the same", () => {
-    expect(addLevel(new Array(BAR_COUNT).fill(0), 0.6)).toHaveLength(BAR_COUNT);
+    const wave = addLevel(addLevel(quiet, "me", 0.6), "me", 0.6);
+
+    expect(wave.bars).toHaveLength(BAR_COUNT);
   });
 
-  it("doesn't change the history it was given", () => {
-    const history = [0, 0, 0, 0, 0];
+  it("doesn't change the wave it was given", () => {
+    const pending = addLevel(quiet, "me", 0.6);
 
-    addLevel(history, 0.6);
+    addLevel(pending, "me", 0.6);
 
-    expect(history).toEqual([0, 0, 0, 0, 0]);
+    expect(pending).toEqual({ bars: [0, 0, 0, 0, 0], waiting: { me: 0.6 } });
   });
 });

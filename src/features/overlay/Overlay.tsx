@@ -1,34 +1,25 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { api, type Source } from "../../lib/api";
-import { addLevel, BAR_COUNT, barHeight } from "./levels";
+import { api } from "../../lib/api";
+import { addLevel, barHeight, silentWave } from "./levels";
 
 const DRAG_DISTANCE = 3;
 export const SILENT_AFTER_MS = 300;
 
-type Levels = Record<Source, number[]>;
-
-function silence(): number[] {
-  return new Array<number>(BAR_COUNT).fill(0);
-}
-
 export function Overlay() {
-  const [levels, setLevels] = useState<Levels>({ me: silence(), them: silence() });
+  const [wave, setWave] = useState(silentWave);
   const press = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
 
   useEffect(() => {
-    const silencers = new Map<Source, ReturnType<typeof setTimeout>>();
+    let silencer: ReturnType<typeof setTimeout> | undefined;
     const unlisten = api.onRecordingLevel(({ source, rms }) => {
-      setLevels((current) => ({ ...current, [source]: addLevel(current[source], rms) }));
-      clearTimeout(silencers.get(source));
-      silencers.set(
-        source,
-        setTimeout(() => setLevels((current) => ({ ...current, [source]: silence() })), SILENT_AFTER_MS),
-      );
+      setWave((current) => addLevel(current, source, rms));
+      clearTimeout(silencer);
+      silencer = setTimeout(() => setWave(silentWave()), SILENT_AFTER_MS);
     });
     return () => {
-      silencers.forEach(clearTimeout);
+      clearTimeout(silencer);
       unlisten.then((stop) => stop()).catch(() => {});
     };
   }, []);
@@ -64,16 +55,15 @@ export function Overlay() {
       onPointerMove={dragIfMoved}
       onClick={openUnlessDragged}
     >
-      <Waveform source="me" levels={levels.me} />
-      <Waveform source="them" levels={levels.them} />
+      <Waveform bars={wave.bars} />
     </button>
   );
 }
 
-function Waveform({ source, levels }: { source: Source; levels: number[] }) {
+function Waveform({ bars }: { bars: number[] }) {
   return (
-    <span className="overlay-wave" data-source={source} aria-hidden="true">
-      {levels.map((rms, index) => (
+    <span className="overlay-wave" aria-hidden="true">
+      {bars.map((rms, index) => (
         <span key={index} className="overlay-bar" style={{ height: `${barHeight(rms) * 100}%` }} />
       ))}
     </span>
