@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,25 +14,56 @@ const SETTING = "Group speakers by voice Beta";
 const ZOOM = "Name speakers in Zoom calls Beta";
 const SLACK = "Name speakers in Slack huddles Beta";
 
-async function openSettings() {
+async function showSettings() {
   const user = userEvent.setup();
   render(<App />);
   await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+  await screen.findByRole("checkbox", { name: ZOOM });
+  return user;
+}
+
+async function openSettings() {
+  const user = await showSettings();
   return { user, setting: await screen.findByRole("checkbox", { name: SETTING }) };
 }
 
-describe("Group speakers by voice setting", () => {
-  it("can't be turned on until Zoom or Slack names speakers", async () => {
-    const backend = fakeBackend();
-    const { user, setting } = await openSettings();
+async function finishPendingRequests() {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+}
 
-    expect(setting).toBeDisabled();
+describe("Group speakers by voice setting", () => {
+  it("doesn't show while neither Zoom nor Slack names speakers", async () => {
+    fakeBackend();
+    await showSettings();
+    await finishPendingRequests();
+
+    expect(screen.queryByRole("checkbox", { name: SETTING })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Puts the lines that Zoom or Slack couldn't name into groups/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Zoom", "zoom"],
+    ["Slack", "slack"],
+  ] as const)("shows when %s alone names speakers", async (_name, app) => {
+    const backend = fakeBackend();
+    backend.state.speakerNaming[app] = true;
+    const { setting } = await openSettings();
+
+    expect(setting).toBeEnabled();
     expect(setting).not.toBeChecked();
-    expect(screen.getByText(/Turn on Name speakers in Zoom calls or Name speakers in Slack huddles first/)).toBeInTheDocument();
+  });
+
+  it("appears and disappears as you turn Slack names on and off", async () => {
+    const backend = fakeBackend();
+    const user = await showSettings();
 
     await user.click(screen.getByRole("checkbox", { name: SLACK }));
 
-    await waitFor(() => expect(screen.getByRole("checkbox", { name: SETTING })).toBeEnabled());
+    expect(await screen.findByRole("checkbox", { name: SETTING })).toBeEnabled();
+
+    await user.click(screen.getByRole("checkbox", { name: SLACK }));
+
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: SETTING })).not.toBeInTheDocument());
     expect(backend.state.groupSpeakers).toBe(false);
   });
 
@@ -85,8 +116,11 @@ describe("Group speakers by voice setting", () => {
 
     await user.click(screen.getByRole("checkbox", { name: ZOOM }));
 
-    await waitFor(() => expect(screen.getByRole("checkbox", { name: SETTING })).toBeDisabled());
-    expect(screen.getByRole("checkbox", { name: SETTING })).not.toBeChecked();
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: SETTING })).not.toBeInTheDocument());
     expect(backend.state.groupSpeakers).toBe(false);
+
+    await user.click(screen.getByRole("checkbox", { name: ZOOM }));
+
+    expect(await screen.findByRole("checkbox", { name: SETTING })).not.toBeChecked();
   });
 });

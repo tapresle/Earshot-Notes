@@ -112,7 +112,7 @@ export function SpeakerNamesSection() {
           {error}
         </p>
       )}
-      {state && <VoiceGroupsRow key={String(state.zoom.enabled || state.slack.enabled)} />}
+      {state && (state.zoom.enabled || state.slack.enabled) && <VoiceGroupsRow />}
       <SwitchRow
         label="Color code speakers in the transcript"
         help="Gives each speaker name in the transcript a different color, in the order in which they first speak. Me and Meeting Participants keep their colors."

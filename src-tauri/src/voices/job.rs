@@ -11,7 +11,6 @@ pub const EMBEDDINGS_KEPT_MS: i64 = 24 * 60 * 60 * 1000;
 #[serde(rename_all = "camelCase")]
 pub struct GroupingSetting {
     pub enabled: bool,
-    pub available: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -36,10 +35,8 @@ fn names_on(store: &Store) -> Result<bool, StoreError> {
 }
 
 pub fn grouping(store: &Store) -> Result<GroupingSetting, StoreError> {
-    let available = names_on(store)?;
     Ok(GroupingSetting {
-        enabled: available && store.switch(GROUP_SPEAKERS)?,
-        available,
+        enabled: names_on(store)? && store.switch(GROUP_SPEAKERS)?,
     })
 }
 

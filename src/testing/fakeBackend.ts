@@ -403,7 +403,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     },
     group_speakers: () => {
       const available = state.speakerNaming.zoom || state.speakerNaming.slack;
-      return { enabled: available && state.groupSpeakers, available };
+      return { enabled: available && state.groupSpeakers };
     },
     set_group_speakers: ({ enabled }) => {
       const available = state.speakerNaming.zoom || state.speakerNaming.slack;
@@ -414,7 +414,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
         };
       }
       state.groupSpeakers = Boolean(enabled);
-      return { enabled: state.groupSpeakers, available };
+      return { enabled: state.groupSpeakers };
     },
     voice_model_status: () => ({
       sizeBytes: VOICE_MODEL_BYTES,

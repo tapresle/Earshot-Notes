@@ -58,18 +58,12 @@ fn refuses_to_turn_on_without_names_from_a_call_app() {
     ));
     assert_eq!(
         grouping(&store).unwrap(),
-        GroupingSetting {
-            enabled: false,
-            available: false
-        }
+        GroupingSetting { enabled: false }
     );
     store.set_switch(NAME_SLACK_SPEAKERS, true).unwrap();
     assert_eq!(
         set_grouping(&store, true).unwrap(),
-        GroupingSetting {
-            enabled: true,
-            available: true
-        }
+        GroupingSetting { enabled: true }
     );
 }
 
