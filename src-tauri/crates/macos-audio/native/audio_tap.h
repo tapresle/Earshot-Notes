@@ -144,4 +144,7 @@ int32_t gc_login_item_set(int32_t enabled, char *error, size_t error_len);
 // app is finishing launching.
 int32_t gc_launched_as_login_item(void);
 
+// Returns 1 while the left mouse button is down, anywhere on the screen, else 0.
+int gc_mouse_button_down(void);
+
 #endif

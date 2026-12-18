@@ -88,9 +88,12 @@ fn build(app: &App) -> tauri::Result<()> {
     thread::Builder::new()
         .name("overlay-position".into())
         .spawn(move || {
-            save_when_still(positions, QUIET_AFTER_DRAG, |dropped| {
-                save(&store, snap(&handle, dropped))
-            })
+            save_when_still(
+                positions,
+                QUIET_AFTER_DRAG,
+                || false,
+                |dropped| save(&store, snap(&handle, dropped)),
+            )
         })?;
     app.manage(Overlay {
         placed: Mutex::new(None),

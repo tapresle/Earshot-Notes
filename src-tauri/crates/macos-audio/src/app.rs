@@ -40,6 +40,10 @@ pub fn launched_as_login_item() -> bool {
     imp::launched_as_login_item()
 }
 
+pub fn mouse_button_down() -> bool {
+    imp::mouse_button_down()
+}
+
 #[cfg(target_os = "macos")]
 mod imp {
     use super::*;
@@ -53,6 +57,7 @@ mod imp {
         fn gc_login_item_status() -> i32;
         fn gc_login_item_set(enabled: i32, error: *mut c_char, error_len: usize) -> i32;
         fn gc_launched_as_login_item() -> i32;
+        fn gc_mouse_button_down() -> i32;
     }
 
     pub fn hide_dock_icon() {
@@ -95,6 +100,12 @@ mod imp {
         // SAFETY: the function takes no arguments and returns a status code.
         unsafe { gc_launched_as_login_item() == 1 }
     }
+
+    pub fn mouse_button_down() -> bool {
+        // SAFETY: the function takes no arguments and returns a status code.
+        // `pressedMouseButtons` is safe to read from any thread.
+        unsafe { gc_mouse_button_down() == 1 }
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -118,6 +129,10 @@ mod imp {
     }
 
     pub fn launched_as_login_item() -> bool {
+        false
+    }
+
+    pub fn mouse_button_down() -> bool {
         false
     }
 }
