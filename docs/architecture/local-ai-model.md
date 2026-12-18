@@ -55,7 +55,7 @@ flowchart TB
 
 - **One job at a time.** If you ask for a summary while a question runs, or the reverse, the app refuses. The message tells you what runs now.
 - **A summary when a recording stops (#142).** Turn on **Summarize a meeting when I stop recording** (`summarize_on_stop` in `settings`). Then the app summarizes the meeting after you stop.
-  - `commands::recording::stop` asks the transcription worker to call `ModelWorker::summarize_stopped`. The worker does this after the last pieces of speech are turned into text and saved (`TranscriptionWorker::after_queued`).
+  - `commands::recording::stop` asks the transcription worker to run `group_then_summarize`. The worker does this after the last pieces of speech are turned into text and saved (`TranscriptionWorker::after_queued`). That groups the meeting by voice first, when **Group speakers by voice** is on (see [Recording and transcription](recording-and-transcription.md#grouping-by-voice)). Then it calls `ModelWorker::summarize_stopped`, also when the grouping fails.
   - That call puts a `SummarizeStopped` message in the queue. The app does not refuse it. So it waits until a question that runs now is done.
   - When the thread gets to it, the app skips a meeting that has any summary, full or partial. It also skips a meeting when no model is selected. Any other reason to stop, such as nothing to summarize, shows as `summary:failed` in the **Summary** tab.
   - If you ask for something while it waits, your request goes first.

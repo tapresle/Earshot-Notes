@@ -137,7 +137,7 @@ Settings are rows of a key and a value in `settings`. The app reads and writes t
 | `name_zoom_speakers`, `name_slack_speakers` | `on` to read the names of speakers from the call window | each check of the call windows while a recording runs |
 | `color_speakers` | `on` to give each speaker in the transcript a color | when the transcript loads, and when changed |
 | `group_speakers` | `on` to group participant lines by voice; it can be on only while a `name_*_speakers` switch is on | each saved participant line, and each stop |
-| `show_recording_overlay` | `off` to hide the recording overlay; absent means on | each start and stop of a recording |
+| `show_recording_overlay` | `off` to hide the recording overlay; absent means on | each start and stop of a recording, and when changed |
 | `recording_overlay_position` | where you dragged the overlay, as `x,y` in points | each time the overlay shows |
 
 Most switches are off until you turn them on. The app stores `on` for them, and removes the row when you turn them off. `stop_when_call_ends` and `show_recording_overlay` are the opposite. They are on until you turn them off, so the app stores only `off`.
