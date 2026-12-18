@@ -1,11 +1,11 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Default)]
-pub struct Latest {
+pub struct ShowDecisions {
     newest: AtomicU64,
 }
 
-impl Latest {
+impl ShowDecisions {
     pub fn next(&self) -> u64 {
         self.newest.fetch_add(1, Ordering::SeqCst) + 1
     }

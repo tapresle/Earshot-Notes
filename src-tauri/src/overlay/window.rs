@@ -12,9 +12,9 @@ use tauri_nspanel::{
 };
 
 use super::LABEL;
-use super::latest::Latest;
 use super::placement::{self, Point, Rect, Screens};
 use super::saver::save_when_still;
+use super::show_decisions::ShowDecisions;
 use crate::store::Store;
 use crate::store::settings::RECORDING_OVERLAY_POSITION;
 
@@ -37,7 +37,7 @@ pub struct Overlay {
     placed: Mutex<Option<Point>>,
     moves: Sender<Point>,
     visible: AtomicBool,
-    pub(super) decisions: Latest,
+    pub(super) show_decisions: ShowDecisions,
 }
 
 pub fn create(app: &App) {
@@ -86,7 +86,7 @@ fn build(app: &App) -> tauri::Result<()> {
         placed: Mutex::new(None),
         moves,
         visible: AtomicBool::new(false),
-        decisions: Latest::default(),
+        show_decisions: ShowDecisions::default(),
     });
     Ok(())
 }

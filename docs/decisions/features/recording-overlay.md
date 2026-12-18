@@ -30,7 +30,7 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 ### `src-tauri/src/overlay.rs`
 
 - A start and a stop can come from different threads at almost the same time, for example from the menu bar and from the end of a call. Each decision to show or hide gets a number before it reads the recording state. The main thread applies a decision only if no newer number exists, so the newest state always wins. The main thread does not read the recording or the database itself, because a recording that starts holds the recorder lock for up to a few seconds.
-  Code: `&& overlay.decisions.is_newest(decision)`
+  Code: `&& overlay.show_decisions.is_newest(decision)`
 - Levels go to the overlay only while it shows. A hidden or turned-off overlay costs no events.
   Code: `if !shown {`
 
