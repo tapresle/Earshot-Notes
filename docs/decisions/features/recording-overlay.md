@@ -106,7 +106,7 @@ The overlay must show during a full-screen call. Only the panel can do that.
 
 #### Decision
 
-On first use, the overlay is at the right edge of the main screen, at the vertical center. You can drag it, and Earshot Notes saves the position after the drag. When the middle of a saved position is on no connected screen, the overlay goes back to the right edge.
+On first use, the overlay is at the right edge of the main screen, at the vertical center. You can drag it. When you release it, it moves to the nearest edge of its screen, and Earshot Notes saves that position. When the middle of a saved position is on no connected screen, the overlay goes back to the right edge.
 
 #### Why
 
@@ -159,3 +159,4 @@ The owner chose one waveform on 2026-12-17. The overlay is a cue that a meeting 
 - 2026-12-15: Added "What the recording overlay promises about screen sharing".
 - 2026-12-15: Added "Recording overlay setting default".
 - 2026-12-17: Added "Waveforms in the recording overlay".
+- 2026-12-17: Changed "Where the recording overlay starts": the overlay moves to the nearest edge of its screen after a drag.
