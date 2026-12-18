@@ -59,12 +59,16 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 ### `src/features/overlay/levels.ts`
 
-- People hear loudness on a log scale. So a bar shows the level in decibels, from -50 dB (smallest) to -10 dB (full). A linear scale would show quiet speech as almost nothing. -50 dB is the quietest speech that the chunker accepts from call audio (`SYSTEM_MIN_SPEECH_RMS`). Anything quieter, such as the hiss of most microphones, shows as the smallest bar.
-  Code: `const decibels = 20 * Math.log10(rms);`
-- The height is the square of the loudness. With a straight line, normal speech drew bars near the top. The square keeps loud speech full, and spreads normal speech across the middle of the bar.
+- People hear loudness on a log scale. So a bar shows the level in decibels, from -50 dB (smallest) to -10 dB (the loudest). A linear scale would show quiet speech as almost nothing. -50 dB is the quietest speech that the chunker accepts from call audio (`SYSTEM_MIN_SPEECH_RMS`). Anything quieter, such as the hiss of most microphones, shows as the smallest bar.
+  Code: `const loudness = (20 * Math.log10(rms) - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB);`
+- The height is the square of the loudness. With a straight line, normal speech drew bars near the top. The square spreads normal speech across the middle of the bar.
   Code: `const LOUDNESS_CURVE = 2;`
+- The scale ends at 90% of the height. A level at the loudest or above gets a random height from 80% to 100%. Loud speech reaches the loudest often, and runs of full bars side by side look like a flat block, not a waveform.
+  Code: `if (loudness >= 1) return MAX_LOW + (MAX_HIGH - MAX_LOW) * random();`
+- The wave stores the height of each bar, not its level. The random height is chosen one time, when the bar enters the wave. If the height came from the level at each draw, a loud bar would change height each time the wave moves.
+  Code: `const height = barHeight(loudest(wave.waiting), random);`
 - The overlay draws one waveform, so each bar shows the louder source. The two sources send their levels at different moments. So a source's level waits until that source sends its next level. Then the bar shows the louder of the waiting levels. Each source sends 5 levels a second, so the waveform moves 5 bars a second, also when only one source sends.
-  Code: `return { bars: [...wave.bars.slice(1), loudest(wave.waiting)], waiting: { [source]: rms } };`
+  Code: `return { bars: [...wave.bars.slice(1), height], waiting: { [source]: rms } };`
 - Silence still shows a short bar. An empty overlay looks like it is broken.
   Code: `export const MIN_HEIGHT = 0.12;`
 
