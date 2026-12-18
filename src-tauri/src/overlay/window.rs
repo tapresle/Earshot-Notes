@@ -18,8 +18,10 @@ use super::show_decisions::ShowDecisions;
 use crate::store::Store;
 use crate::store::settings::RECORDING_OVERLAY_POSITION;
 
-const WIDTH: u32 = 34;
-const HEIGHT: u32 = 34;
+const SIZE: placement::Size = placement::Size {
+    width: 34,
+    height: 34,
+};
 const MARGIN: u32 = 8;
 const QUIET_AFTER_DRAG: Duration = Duration::from_millis(500);
 
@@ -50,7 +52,10 @@ fn build(app: &App) -> tauri::Result<()> {
     PanelBuilder::<_, OverlayPanel>::new(app.handle(), LABEL)
         .url(WebviewUrl::App("overlay.html".into()))
         .title("Earshot Notes recording")
-        .size(Size::Logical(LogicalSize::new(WIDTH.into(), HEIGHT.into())))
+        .size(Size::Logical(LogicalSize::new(
+            SIZE.width.into(),
+            SIZE.height.into(),
+        )))
         .level(PanelLevel::Status)
         .floating(true)
         .hides_on_deactivate(false)
@@ -78,10 +83,15 @@ fn build(app: &App) -> tauri::Result<()> {
         })
         .build()?;
     let store = app.state::<Arc<Store>>().inner().clone();
+    let handle = app.handle().clone();
     let (moves, positions) = channel();
     thread::Builder::new()
         .name("overlay-position".into())
-        .spawn(move || save_when_still(positions, QUIET_AFTER_DRAG, |p| save(&store, p)))?;
+        .spawn(move || {
+            save_when_still(positions, QUIET_AFTER_DRAG, |dropped| {
+                save(&store, snap(&handle, dropped))
+            })
+        })?;
     app.manage(Overlay {
         placed: Mutex::new(None),
         moves,
@@ -89,6 +99,32 @@ fn build(app: &App) -> tauri::Result<()> {
         show_decisions: ShowDecisions::default(),
     });
     Ok(())
+}
+
+fn snap(app: &AppHandle, dropped: Point) -> Point {
+    let (Some(overlay), Some(window)) = (app.try_state::<Overlay>(), app.get_webview_window(LABEL))
+    else {
+        return dropped;
+    };
+    let work_areas = match window.available_monitors() {
+        Ok(monitors) => monitors.iter().map(work_area).collect::<Vec<_>>(),
+        Err(error) => {
+            log::warn!(
+                "couldn't read the screens to move the recording overlay to an edge: {error}"
+            );
+            return dropped;
+        }
+    };
+    let snapped = placement::snap_to_edge(dropped, SIZE, MARGIN, &work_areas);
+    if snapped == dropped {
+        return dropped;
+    }
+    *overlay.placed() = Some(snapped);
+    if let Err(error) = window.set_position(LogicalPosition::new(snapped.x, snapped.y)) {
+        log::error!("couldn't move the recording overlay to an edge: {error}");
+        return dropped;
+    }
+    snapped
 }
 
 fn save(store: &Store, position: Point) {
@@ -158,11 +194,7 @@ impl Overlay {
             })
             .as_deref()
             .and_then(placement::parse);
-        let size = placement::Size {
-            width: WIDTH,
-            height: HEIGHT,
-        };
-        let point = placement::place(saved, size, MARGIN, &screens);
+        let point = placement::place(saved, SIZE, MARGIN, &screens);
         *self.placed() = Some(point);
         window.set_position(LogicalPosition::new(point.x, point.y))
     }
