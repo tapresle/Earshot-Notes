@@ -4,7 +4,7 @@ import { api } from "../../lib/api";
 import { addLevel, barHeight, silentWave } from "./levels";
 
 const DRAG_DISTANCE = 3;
-export const SILENT_AFTER_MS = 300;
+export const SILENT_AFTER_MS = 600;
 
 export function Overlay() {
   const [wave, setWave] = useState(silentWave);

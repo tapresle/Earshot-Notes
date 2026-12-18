@@ -11,6 +11,9 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 const startDragging = vi.fn(async () => {});
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ startDragging }) }));
 
+const LEVEL_INTERVAL_MS = 200;
+const LATE_LEVEL_MS = LEVEL_INTERVAL_MS * 2;
+
 beforeEach(() => {
   resetTauriMocks();
   startDragging.mockClear();
@@ -71,6 +74,22 @@ describe("Overlay", () => {
       act(() => vi.advanceTimersByTime(SILENT_AFTER_MS - 50));
       emit("recording:level", { source: "me", rms: 0.5 });
       act(() => vi.advanceTimersByTime(SILENT_AFTER_MS - 50));
+      emit("recording:level", { source: "me", rms: 0.5 });
+
+      expect(heights().slice(-2)).toEqual([1, 1]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the bars when a level arrives late", async () => {
+    await renderOverlay();
+    vi.useFakeTimers();
+    try {
+      emit("recording:level", { source: "me", rms: 0.5 });
+      act(() => vi.advanceTimersByTime(LATE_LEVEL_MS));
+      emit("recording:level", { source: "me", rms: 0.5 });
+      act(() => vi.advanceTimersByTime(LATE_LEVEL_MS));
       emit("recording:level", { source: "me", rms: 0.5 });
 
       expect(heights().slice(-2)).toEqual([1, 1]);

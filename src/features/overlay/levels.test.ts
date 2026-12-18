@@ -1,13 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { addLevel, BAR_COUNT, barHeight, MIN_HEIGHT, silentWave, type Wave } from "./levels";
 
+function decibels(level: number): number {
+  return 10 ** (level / 20);
+}
+
 describe("barHeight", () => {
   it("draws loud speech as a full bar", () => {
     expect(barHeight(0.5)).toBe(1);
   });
 
-  it("draws quiet speech as a bar in the middle", () => {
-    expect(barHeight(10 ** (-35 / 20))).toBeCloseTo(0.56, 2);
+  it("draws normal speech below a full bar", () => {
+    expect(barHeight(decibels(-20))).toBeGreaterThan(0.5);
+    expect(barHeight(decibels(-20))).toBeLessThan(0.7);
+  });
+
+  it("draws quiet speech as a short bar", () => {
+    expect(barHeight(decibels(-35))).toBeLessThan(0.3);
+  });
+
+  it("draws louder speech as a taller bar", () => {
+    const heights = [-40, -30, -20, -15].map((level) => barHeight(decibels(level)));
+
+    expect(heights).toEqual([...heights].sort((a, b) => a - b));
+    expect(new Set(heights).size).toBe(heights.length);
+  });
+
+  it("draws the noise floor of a microphone as the smallest bar", () => {
+    expect(barHeight(decibels(-50))).toBe(MIN_HEIGHT);
   });
 
   it("draws silence as the smallest bar, so the overlay never looks empty", () => {
