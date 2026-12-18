@@ -22,6 +22,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `if *overlay.placed() == Some(position) {`
 - A move event carries the scale of the screen at the time of the move, and the scale can change before the event arrives. So the handler reads the position and the scale of the window again, at the same time.
   Code: `.outer_position()`
+- The move to an edge is not a drag, so Earshot Notes records the new place before the move. Then the move event that macOS sends for it is not sent to the saver again. If the move fails, the old place comes back.
+  Code: `let before = overlay.placed().replace(snapped);`
 - If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
   Code: `pub fn create(app: &App) {`
 - `contentProtected` hides the overlay from older capture tools only. On macOS 15.4 and later, ScreenCaptureKit can still capture it. So the app and the docs never say that a screen share hides the overlay.
@@ -36,36 +38,51 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 ### `src-tauri/src/overlay/saver.rs`
 
-- macOS sends many move events during one drag. The saver waits until no move comes for 500 ms, then writes the last position. So one drag writes the setting one time.
+- macOS sends many move events during one drag. The saver waits until no move comes for 500 ms, then gives the last position to the window code. A mouse that holds still during a drag sends no move events, so the saver also waits while the mouse button is down. So one drag moves the overlay to an edge one time and writes the setting one time.
   Code: `pub fn save_when_still(`
 
 ### `src-tauri/src/overlay/placement.rs`
 
 - A saved position counts only when the middle of the overlay is on a connected screen. A position on a screen that is now gone, or mostly off the edge, goes back to the right edge of the main screen.
   Code: `fn is_on_a_screen(position: Point, overlay: Size, screens: &[Rect]) -> bool {`
+- After a drag, the overlay moves to the nearest edge of the work area of its screen. The work area leaves out the menu bar and the Dock, so the overlay never goes under them. Earshot Notes finds the screen from its whole frame, not its work area. So an overlay that you drop on the menu bar or the Dock still finds its screen, and moves inside the work area. The overlay keeps its place along that edge, and stays the margin away from the edge. In a corner, it stays inside the margin on both sides. When the middle of the overlay is on no screen, the overlay stays where it is, and the next show puts it back on a screen.
+  Code: `pub fn snap_to_edge(`
 
 ### `src-tauri/src/recording/levels.rs`
 
-- The pipeline sends the loudness of each source 20 times a second, not one event for each audio frame. 20 a second is enough for a smooth waveform, and it keeps the event traffic small.
-  Code: `pub const LEVELS_PER_SECOND: usize = 20;`
+- The pipeline sends the loudness of each source 5 times a second, not one event for each audio frame. At 20 a second, the waveform moved too fast to read. Each level is the loudness of 200 ms of audio, so a short pause between words shows as a lower bar.
+  Code: `pub const LEVELS_PER_SECOND: usize = 5;`
+- The sum of the squares is an `f64`. One level adds 3,200 squares, and an `f32` sum of that many values loses digits.
+  Code: `self.sum_of_squares += f64::from(sample * sample);`
 - The level is the raw root mean square of the 16 kHz audio. The chunker has `rms / threshold`, but that value falls to zero between words, so the waveform would stop while a person still talks.
-  Code: `levels.push((self.sum_of_squares / INTERVAL_SAMPLES as f32).sqrt());`
+  Code: `levels.push((self.sum_of_squares / INTERVAL_SAMPLES as f64).sqrt() as f32);`
 
 ### `src/features/overlay/levels.ts`
 
-- People hear loudness on a log scale. So a bar shows the level in decibels, from -60 dB (smallest) to -10 dB (full). A linear scale would show quiet speech as almost nothing.
-  Code: `const decibels = 20 * Math.log10(rms);`
-- The overlay draws one waveform, so each bar shows the louder source. The two sources send their levels at different moments. So a source's level waits until that source sends its next level. Then the bar shows the louder of the waiting levels. Each source sends 20 levels a second, so the waveform moves 20 bars a second, also when only one source sends.
-  Code: `return { bars: [...wave.bars.slice(1), loudest(wave.waiting)], waiting: { [source]: rms } };`
+- People hear loudness on a log scale. So a bar shows the level in decibels, from -50 dB (smallest) to -10 dB (the loudest). A linear scale would show quiet speech as almost nothing. -50 dB is the quietest speech that the chunker accepts from call audio (`SYSTEM_MIN_SPEECH_RMS`). Anything quieter, such as the hiss of most microphones, shows as the smallest bar.
+  Code: `const loudness = (20 * Math.log10(rms) - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB);`
+- The height is the square of the loudness. With a straight line, normal speech drew bars near the top. The square spreads normal speech across the middle of the bar.
+  Code: `const LOUDNESS_CURVE = 2;`
+- The scale ends at 90% of the height. A level at the loudest or above gets a random height from 80% to 100%. Loud speech reaches the loudest often, and runs of full bars side by side look like a flat block, not a waveform.
+  Code: `if (loudness >= 1) return MAX_LOW + (MAX_HIGH - MAX_LOW) * random();`
+- The wave stores the height of each bar, not its level. The random height is chosen one time, when the bar enters the wave. If the height came from the level at each draw, a loud bar would change height each time the wave moves.
+  Code: `const height = barHeight(loudest(wave.waiting), random);`
+- The overlay draws one waveform, so each bar shows the louder source. The two sources send their levels at different moments. So a source's level waits until that source sends its next level. Then the bar shows the louder of the waiting levels. Each source sends 5 levels a second, so the waveform moves 5 bars a second, also when only one source sends.
+  Code: `return { bars: [...wave.bars.slice(1), height], waiting: { [source]: rms } };`
 - Silence still shows a short bar. An empty overlay looks like it is broken.
   Code: `export const MIN_HEIGHT = 0.12;`
 
 ### `src/features/overlay/Overlay.tsx`
 
-- A source sends levels only while audio arrives. If both devices go away, the bars would stop on their last values and still look like sound. So the bars fall to silence when no level comes for 300 ms. When only one source stops, the other source moves the waveform.
-  Code: `export const SILENT_AFTER_MS = 300;`
+- A source sends levels only while audio arrives. If both devices go away, the bars would stop on their last values and still look like sound. So the bars fall to silence when no level comes for 600 ms. That is three times the 200 ms between levels, so one late level does not drop the bars. When only one source stops, the other source moves the waveform.
+  Code: `export const SILENT_AFTER_MS = 600;`
 - One button both opens Earshot Notes and moves the overlay. A press that moves 3 pixels or more starts a drag, and the click after it does nothing. A smaller movement is a click, because a hand moves a little during a click.
   Code: `const DRAG_DISTANCE = 3;`
+
+### `src/styles.css`
+
+- The bars have their own color, `--overlay-bar`. It is the violet of the website and the app icon. The app accent is blue, and a change to it changes every control in the app.
+  Code: `--overlay-bar: #6d28d9;`
 
 ### `src-tauri/src/lib.rs`
 
@@ -93,7 +110,7 @@ The overlay must show during a full-screen call. Only the panel can do that.
 
 #### Decision
 
-On first use, the overlay is at the right edge of the main screen, at the vertical center. You can drag it, and Earshot Notes saves the position after the drag. When the middle of a saved position is on no connected screen, the overlay goes back to the right edge.
+On first use, the overlay is at the right edge of the main screen, at the vertical center. You can drag it. When you release it, it moves to the nearest edge of its screen, and Earshot Notes saves that position. When the middle of a saved position is on no connected screen, the overlay goes back to the right edge.
 
 #### Why
 
@@ -146,3 +163,4 @@ The owner chose one waveform on 2026-12-17. The overlay is a cue that a meeting 
 - 2026-12-15: Added "What the recording overlay promises about screen sharing".
 - 2026-12-15: Added "Recording overlay setting default".
 - 2026-12-17: Added "Waveforms in the recording overlay".
+- 2026-12-17: Changed "Where the recording overlay starts": the overlay moves to the nearest edge of its screen after a drag.

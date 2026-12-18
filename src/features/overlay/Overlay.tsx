@@ -1,20 +1,25 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { api } from "../../lib/api";
-import { addLevel, barHeight, silentWave } from "./levels";
+import { addLevel, silentWave, type Random } from "./levels";
 
 const DRAG_DISTANCE = 3;
-export const SILENT_AFTER_MS = 300;
+export const SILENT_AFTER_MS = 600;
 
-export function Overlay() {
+export function Overlay({ random = Math.random }: { random?: Random }) {
   const [wave, setWave] = useState(silentWave);
   const press = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
+  const randomNow = useRef(random);
+
+  useEffect(() => {
+    randomNow.current = random;
+  }, [random]);
 
   useEffect(() => {
     let silencer: ReturnType<typeof setTimeout> | undefined;
     const unlisten = api.onRecordingLevel(({ source, rms }) => {
-      setWave((current) => addLevel(current, source, rms));
+      setWave((current) => addLevel(current, source, rms, randomNow.current));
       clearTimeout(silencer);
       silencer = setTimeout(() => setWave(silentWave()), SILENT_AFTER_MS);
     });
@@ -63,8 +68,8 @@ export function Overlay() {
 function Waveform({ bars }: { bars: number[] }) {
   return (
     <span className="overlay-wave" aria-hidden="true">
-      {bars.map((rms, index) => (
-        <span key={index} className="overlay-bar" style={{ height: `${barHeight(rms) * 100}%` }} />
+      {bars.map((height, index) => (
+        <span key={index} className="overlay-bar" style={{ height: `${height * 100}%` }} />
       ))}
     </span>
   );

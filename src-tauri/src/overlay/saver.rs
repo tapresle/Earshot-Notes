@@ -3,7 +3,12 @@ use std::time::Duration;
 
 use super::placement::Point;
 
-pub fn save_when_still(positions: Receiver<Point>, quiet: Duration, mut save: impl FnMut(Point)) {
+pub fn save_when_still(
+    positions: Receiver<Point>,
+    quiet: Duration,
+    held: impl Fn() -> bool,
+    mut save: impl FnMut(Point),
+) {
     let mut waiting = None;
     loop {
         let Some(position) = waiting else {
@@ -15,6 +20,7 @@ pub fn save_when_still(positions: Receiver<Point>, quiet: Duration, mut save: im
         };
         match positions.recv_timeout(quiet) {
             Ok(newer) => waiting = Some(newer),
+            Err(RecvTimeoutError::Timeout) if held() => {}
             Err(RecvTimeoutError::Timeout) => {
                 save(position);
                 waiting = None;

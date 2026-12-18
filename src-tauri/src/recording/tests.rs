@@ -930,13 +930,13 @@ fn run_levels(source: Source, audio: &[f32]) -> Vec<(Source, f32)> {
 }
 
 #[test]
-fn sends_the_loudness_of_each_source_twenty_times_a_second() {
+fn sends_the_loudness_of_each_source_five_times_a_second() {
     let levels = run_levels(Source::Them, &tone(1000));
 
-    assert!((19..=20).contains(&levels.len()), "{}", levels.len());
+    assert!((4..=5).contains(&levels.len()), "{}", levels.len());
     assert!(levels.iter().all(|(source, _)| *source == Source::Them));
     let loud = levels.iter().filter(|(_, rms)| *rms > 0.1).count();
-    assert!(loud >= 12, "{loud} loud levels");
+    assert!(loud >= 3, "{loud} loud levels");
 }
 
 #[test]
