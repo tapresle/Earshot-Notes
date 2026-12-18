@@ -16,7 +16,7 @@ const OVERLAY_LEVELS = [
   { me: 0.03, them: 0.001 },
   { me: 0.12, them: 0.01 },
   { me: 0.002, them: 0.06 },
-  { me: 0.2, them: 0.02 },
+  { me: 0.5, them: 0.02 },
   { me: 0.001, them: 0.002 },
 ];
 
@@ -38,7 +38,7 @@ if (name === "crash") {
   };
   ReactDOM.createRoot(root).render(
     <div className="preview-overlay">
-      <Overlay random={() => 0.5} />
+      <Overlay random={() => 0.75} />
     </div>,
   );
 } else if (scene) {
