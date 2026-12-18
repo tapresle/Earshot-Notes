@@ -124,9 +124,25 @@ A false promise can show a recording cue to the people in a call when the user t
 
 The overlay is a visible cue that a meeting records. A cue that is off by default helps no one who doesn't know about it.
 
+### Waveforms in the recording overlay
+
+#### Decision
+
+The overlay draws one waveform. Each bar shows the louder of **Me** and **Meeting Participants**, so the waveform moves when you or the people on the call talk.
+
+#### Options
+
+- **One waveform for each source.** It shows which side Earshot Notes hears. But it needs a taller panel, and two waveforms are more to read at a glance.
+- **One waveform that shows the louder source.** The panel is smaller, and one waveform is enough to show that the recording hears sound.
+
+#### Why
+
+The owner chose one waveform on 2026-12-17. The overlay is a cue that a meeting records, and one waveform is enough for that cue.
+
 ## Changes
 
 - 2026-12-15: Added "Window type for the recording overlay".
 - 2026-12-15: Added "Where the recording overlay starts".
 - 2026-12-15: Added "What the recording overlay promises about screen sharing".
 - 2026-12-15: Added "Recording overlay setting default".
+- 2026-12-17: Added "Waveforms in the recording overlay".
