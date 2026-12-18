@@ -5,7 +5,6 @@ import type { TranscriptSegment } from "./recording";
 
 export interface VoiceGrouping {
   enabled: boolean;
-  available: boolean;
 }
 
 export interface VoiceModelStatus {

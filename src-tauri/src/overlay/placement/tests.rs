@@ -173,3 +173,123 @@ fn reads_a_window_position_in_its_own_pixels_as_points() {
         Point { x: 3000, y: 500 }
     );
 }
+
+const SMALL: Size = Size {
+    width: 34,
+    height: 34,
+};
+const EDGE_MARGIN: u32 = 8;
+
+fn main_screen_with_work_area() -> Screen {
+    Screen {
+        frame: main_screen(),
+        work_area: main_work_area(),
+    }
+}
+
+fn snapped(position: Point) -> Point {
+    snap_to_edge(
+        position,
+        SMALL,
+        EDGE_MARGIN,
+        &[main_screen_with_work_area()],
+    )
+}
+
+#[test]
+fn snaps_to_the_right_edge_and_keeps_the_height() {
+    assert_eq!(
+        snapped(Point { x: 2900, y: 900 }),
+        Point {
+            x: 3024 - 34 - 8,
+            y: 900
+        }
+    );
+}
+
+#[test]
+fn snaps_to_the_left_edge_and_keeps_the_height() {
+    assert_eq!(snapped(Point { x: 120, y: 900 }), Point { x: 8, y: 900 });
+}
+
+#[test]
+fn snaps_below_the_menu_bar_and_keeps_the_left_side() {
+    assert_eq!(
+        snapped(Point { x: 1500, y: 150 }),
+        Point { x: 1500, y: 74 + 8 }
+    );
+}
+
+#[test]
+fn snaps_above_the_dock_and_keeps_the_left_side() {
+    assert_eq!(
+        snapped(Point { x: 1500, y: 1850 }),
+        Point {
+            x: 1500,
+            y: 1964 - 34 - 8
+        }
+    );
+}
+
+#[test]
+fn moves_an_overlay_dropped_in_the_middle_of_the_screen_to_the_nearest_edge() {
+    let middle = Point { x: 1000, y: 1050 };
+
+    let point = snapped(middle);
+
+    assert_eq!(
+        point,
+        Point {
+            x: 1000,
+            y: 1964 - 34 - 8
+        }
+    );
+}
+
+#[test]
+fn keeps_an_overlay_dropped_in_a_corner_inside_the_margin() {
+    assert_eq!(
+        snapped(Point {
+            x: 3020 - 34,
+            y: 76
+        }),
+        Point {
+            x: 3024 - 34 - 8,
+            y: 74 + 8
+        }
+    );
+}
+
+#[test]
+fn snaps_to_the_edge_of_the_screen_the_overlay_is_on() {
+    let external = Screen {
+        frame: rect(3024, 0, 2560, 1440),
+        work_area: rect(3024, 0, 2560, 1415),
+    };
+    let screens = [main_screen_with_work_area(), external];
+
+    let point = snap_to_edge(Point { x: 3100, y: 600 }, SMALL, EDGE_MARGIN, &screens);
+
+    assert_eq!(
+        point,
+        Point {
+            x: 3024 + 8,
+            y: 600
+        }
+    );
+}
+
+#[test]
+fn leaves_an_overlay_whose_middle_is_on_no_screen() {
+    let off = Point { x: 5000, y: 600 };
+
+    assert_eq!(snapped(off), off);
+}
+
+#[test]
+fn snaps_an_overlay_dropped_on_the_menu_bar_to_below_it() {
+    assert_eq!(
+        snapped(Point { x: 1500, y: 20 }),
+        Point { x: 1500, y: 74 + 8 }
+    );
+}

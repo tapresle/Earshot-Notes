@@ -706,3 +706,7 @@ void gc_show_dock_icon(void) {
     [app setActivationPolicy:NSApplicationActivationPolicyRegular];
     [app unhide:nil];
 }
+
+int gc_mouse_button_down(void) {
+    return ([NSEvent pressedMouseButtons] & 1) ? 1 : 0;
+}

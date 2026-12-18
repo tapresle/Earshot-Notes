@@ -12,6 +12,7 @@
   --accent: #185fa5;
   --accent-fill: #185fa5;
   --on-accent: #ffffff;
+  --overlay-bar: #6d28d9;
   --danger: #a32d2d;
   --danger-bg: #fcebeb;
   --warning: #854f0b;
@@ -51,6 +52,7 @@
     --accent: #85b7eb;
     --accent-fill: #378add;
     --on-accent: #ffffff;
+    --overlay-bar: #7c3aed;
     --danger: #f09595;
     --danger-bg: #3a1c1c;
     --warning: #fac775;
@@ -1400,7 +1402,7 @@ html.overlay-root #root {
   margin: 0;
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: 24px;
+  border-radius: 17px;
   background-color: var(--surface-2);
   color: inherit;
   font: inherit;
@@ -1416,18 +1418,18 @@ html.overlay-root #root {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  height: 28px;
+  gap: 2px;
+  height: 20px;
 }
 
 .overlay-bar {
-  width: 4px;
-  border-radius: 2px;
-  background-color: var(--accent-fill);
+  width: 3px;
+  border-radius: 1.5px;
+  background-color: var(--overlay-bar);
 }
 
 .preview-overlay {
-  width: 48px;
-  height: 48px;
+  width: 34px;
+  height: 34px;
   margin: 24px;
 }

@@ -61,12 +61,7 @@ export function VoiceGroupsRow() {
   return (
     <div>
       <label className="settings-row">
-        <input
-          type="checkbox"
-          checked={grouping.enabled}
-          disabled={!grouping.available}
-          onChange={(e) => void choose(e.target.checked)}
-        />
+        <input type="checkbox" checked={grouping.enabled} onChange={(e) => void choose(e.target.checked)} />
         Group speakers by voice <span className="badge">Beta</span>
       </label>
       <p className="settings-help">
@@ -75,9 +70,6 @@ export function VoiceGroupsRow() {
         Earshot Notes keeps a voiceprint of each line on this Mac for one day, and deletes them all when you turn this
         off.
       </p>
-      {!grouping.available && (
-        <p className="settings-help">Turn on Name speakers in Zoom calls or Name speakers in Slack huddles first.</p>
-      )}
       {grouping.enabled &&
         model &&
         !model.installed &&

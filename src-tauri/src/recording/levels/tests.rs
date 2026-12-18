@@ -1,9 +1,9 @@
 use super::*;
 
-const INTERVAL: usize = 800;
+const INTERVAL: usize = 3200;
 
 #[test]
-fn measures_one_level_for_each_twentieth_of_a_second() {
+fn measures_one_level_for_each_fifth_of_a_second() {
     let mut meter = LevelMeter::default();
 
     let levels = meter.push(&vec![0.5; INTERVAL * 3]);

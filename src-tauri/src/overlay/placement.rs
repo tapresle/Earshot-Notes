@@ -27,6 +27,61 @@ pub fn place(saved: Option<Point>, overlay: Size, margin: u32, screens: &Screens
         .unwrap_or_else(|| right_edge_middle(screens.main_work_area, overlay, margin))
 }
 
+pub struct Screen {
+    pub frame: Rect,
+    pub work_area: Rect,
+}
+
+pub fn snap_to_edge(position: Point, overlay: Size, margin: u32, screens: &[Screen]) -> Point {
+    let Some(screen) = screens
+        .iter()
+        .find(|screen| screen.frame.contains(middle(position, overlay)))
+    else {
+        return position;
+    };
+    let inside = Inside::new(screen.work_area, overlay, margin);
+    let x = position.x.clamp(inside.left, inside.right);
+    let y = position.y.clamp(inside.top, inside.bottom);
+    let gaps = [
+        (x - inside.left, Point { x: inside.left, y }),
+        (inside.right - x, Point { x: inside.right, y }),
+        (y - inside.top, Point { x, y: inside.top }),
+        (
+            inside.bottom - y,
+            Point {
+                x,
+                y: inside.bottom,
+            },
+        ),
+    ];
+    gaps.into_iter()
+        .min_by_key(|&(gap, _)| gap)
+        .map_or(position, |(_, point)| point)
+}
+
+struct Inside {
+    left: i32,
+    right: i32,
+    top: i32,
+    bottom: i32,
+}
+
+impl Inside {
+    fn new(area: Rect, overlay: Size, margin: u32) -> Self {
+        let margin = margin as i32;
+        let left = area.origin.x + margin;
+        let top = area.origin.y + margin;
+        Inside {
+            left,
+            right: (area.origin.x + area.size.width as i32 - overlay.width as i32 - margin)
+                .max(left),
+            top,
+            bottom: (area.origin.y + area.size.height as i32 - overlay.height as i32 - margin)
+                .max(top),
+        }
+    }
+}
+
 fn right_edge_middle(work_area: Rect, overlay: Size, margin: u32) -> Point {
     let right = work_area.origin.x + work_area.size.width as i32;
     let free_height = work_area.size.height as i32 - overlay.height as i32;
@@ -37,11 +92,15 @@ fn right_edge_middle(work_area: Rect, overlay: Size, margin: u32) -> Point {
 }
 
 fn is_on_a_screen(position: Point, overlay: Size, screens: &[Rect]) -> bool {
-    let middle = Point {
+    let middle = middle(position, overlay);
+    screens.iter().any(|screen| screen.contains(middle))
+}
+
+fn middle(position: Point, overlay: Size) -> Point {
+    Point {
         x: position.x + overlay.width as i32 / 2,
         y: position.y + overlay.height as i32 / 2,
-    };
-    screens.iter().any(|screen| screen.contains(middle))
+    }
 }
 
 impl Point {
