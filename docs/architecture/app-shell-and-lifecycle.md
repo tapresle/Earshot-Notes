@@ -78,18 +78,18 @@ sequenceDiagram
     Cmd->>Ov: announce: show_status(recording)
     Ov->>Ov: wanted = recording and show_recording_overlay
     Ov->>Panel: show at the saved position, or the right edge
-    loop 20 times a second, for each source
+    loop 5 times a second, for each source
         Pipe->>Ov: level_sink(source, rms)
         Ov->>Panel: recording:level, only while the panel shows
     end
     Panel->>Panel: click: show_main_window<br/>drag: move the panel
-    Panel->>Ov: moved: overlay::saver saves the position<br/>once the moves stop
+    Panel->>Ov: moved: once the moves stop for 500 ms,<br/>overlay::saver snaps it to the nearest edge<br/>of its screen and saves the position
     Cmd->>Ov: announce: show_status(not recording)
     Ov->>Panel: hide (never close)
 ```
 
 - **Setup creates the panel hidden.** `announce` in `commands/recording.rs` shows and hides it with the menu bar icon. A failed panel build is logged, and the app continues without the overlay.
-- **Placement works in points.** Each screen reports pixels at its own scale. A saved position whose middle is on no connected screen goes back to the right edge of the main screen.
+- **Placement works in points.** Each screen reports pixels at its own scale. A saved position whose middle is on no connected screen goes back to the right edge of the main screen. After a drag, `placement::snap_to_edge` moves the panel to the nearest edge of the screen that it is on.
 - **`contentProtected` is on,** but ScreenCaptureKit can still capture the panel. So no text in the app says that a screen share hides it.
 - **The overlay window has its own capability,** `src-tauri/capabilities/overlay.json`, with only event listening and dragging.
 

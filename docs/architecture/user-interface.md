@@ -100,7 +100,7 @@ sequenceDiagram
 | `transcription:download-progress`, `transcription:download-done`, `transcription:download-failed` | `models::manager` | `TranscriptionSection` |
 | `voice:download-progress`, `voice:download-done`, `voice:download-failed` | `models::manager`, started by `commands::voices` | `VoiceGroupsRow` |
 | `voice:groups` | `commands::recording`, after it groups a stopped meeting by voice | `VoiceGroupsNote` |
-| `recording:level` | `overlay::level_sink`, 20 times a second for each source, only while the overlay shows; sent to the overlay window only | `Overlay`, in the overlay window |
+| `recording:level` | `overlay::level_sink`, 5 times a second for each source, only while the overlay shows; sent to the overlay window only | `Overlay`, in the overlay window |
 
 The window never sends a file path to the core. `import_model`, `export_meeting`, and `export_meetings` open their own dialogs from Rust through the `Picker` trait in `commands/pick.rs`. Each command returns null when you cancel. The window has no dialog permissions.
 

@@ -38,7 +38,7 @@ flowchart LR
     kept["recordings::KeptAudio<br/>WAV writer thread<br/>(Keep audio recordings)"]
     resample -- "16 kHz stream" --> kept
 
-    levels["recording::levels::LevelMeter<br/>RMS of each 20th of a second"]
+    levels["recording::levels::LevelMeter<br/>RMS of each 5th of a second"]
     resample -- "16 kHz stream" --> levels
     overlayWin["Overlay window"]
     levels -. "recording:level<br/>only while the overlay shows" .-> overlayWin
