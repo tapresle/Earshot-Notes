@@ -22,8 +22,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `if *overlay.placed() == Some(position) {`
 - A move event carries the scale of the screen at the time of the move, and the scale can change before the event arrives. So the handler reads the position and the scale of the window again, at the same time.
   Code: `.outer_position()`
-- The move to an edge is not a drag, so Earshot Notes records the new place before the move. Then the move event that macOS sends for it is not sent to the saver again.
-  Code: `*overlay.placed() = Some(snapped);`
+- The move to an edge is not a drag, so Earshot Notes records the new place before the move. Then the move event that macOS sends for it is not sent to the saver again. If the move fails, the old place comes back.
+  Code: `let before = overlay.placed().replace(snapped);`
 - If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
   Code: `pub fn create(app: &App) {`
 - `contentProtected` hides the overlay from older capture tools only. On macOS 15.4 and later, ScreenCaptureKit can still capture it. So the app and the docs never say that a screen share hides the overlay.
@@ -38,7 +38,7 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 ### `src-tauri/src/overlay/saver.rs`
 
-- macOS sends many move events during one drag. The saver waits until no move comes for 500 ms, then gives the last position to the window code. So one drag moves the overlay to an edge one time and writes the setting one time.
+- macOS sends many move events during one drag. The saver waits until no move comes for 500 ms, then gives the last position to the window code. A mouse that holds still during a drag sends no move events, so the saver also waits while the mouse button is down. So one drag moves the overlay to an edge one time and writes the setting one time.
   Code: `pub fn save_when_still(`
 
 ### `src-tauri/src/overlay/placement.rs`
@@ -55,13 +55,13 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 - The sum of the squares is an `f64`. One level adds 3,200 squares, and an `f32` sum of that many values loses digits.
   Code: `self.sum_of_squares += f64::from(sample * sample);`
 - The level is the raw root mean square of the 16 kHz audio. The chunker has `rms / threshold`, but that value falls to zero between words, so the waveform would stop while a person still talks.
-  Code: `levels.push((self.sum_of_squares / INTERVAL_SAMPLES as f32).sqrt());`
+  Code: `levels.push((self.sum_of_squares / INTERVAL_SAMPLES as f64).sqrt() as f32);`
 
 ### `src/features/overlay/levels.ts`
 
-- People hear loudness on a log scale. So a bar shows the level in decibels, from -50 dB (smallest) to -10 dB (full). A linear scale would show quiet speech as almost nothing. -50 dB is the quietest speech that the chunker accepts from call audio (`SYSTEM_MIN_SPEECH_RMS`), so microphone hiss below it shows as the smallest bar.
+- People hear loudness on a log scale. So a bar shows the level in decibels, from -50 dB (smallest) to -10 dB (full). A linear scale would show quiet speech as almost nothing. -50 dB is the quietest speech that the chunker accepts from call audio (`SYSTEM_MIN_SPEECH_RMS`). Anything quieter, such as the hiss of most microphones, shows as the smallest bar.
   Code: `const decibels = 20 * Math.log10(rms);`
-- The height is the square of the loudness. With a straight line, most speech was between -30 and -15 dB and drew bars near the top. The square keeps loud speech full, and spreads normal speech across the middle of the bar.
+- The height is the square of the loudness. With a straight line, normal speech drew bars near the top. The square keeps loud speech full, and spreads normal speech across the middle of the bar.
   Code: `const LOUDNESS_CURVE = 2;`
 - The overlay draws one waveform, so each bar shows the louder source. The two sources send their levels at different moments. So a source's level waits until that source sends its next level. Then the bar shows the louder of the waiting levels. Each source sends 5 levels a second, so the waveform moves 5 bars a second, also when only one source sends.
   Code: `return { bars: [...wave.bars.slice(1), loudest(wave.waiting)], waiting: { [source]: rms } };`

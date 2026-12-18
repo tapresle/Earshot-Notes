@@ -128,9 +128,10 @@ fn snap(app: &AppHandle, dropped: Point) -> Point {
     if snapped == dropped {
         return dropped;
     }
-    *overlay.placed() = Some(snapped);
+    let before = overlay.placed().replace(snapped);
     if let Err(error) = window.set_position(LogicalPosition::new(snapped.x, snapped.y)) {
         log::error!("couldn't move the recording overlay to an edge: {error}");
+        *overlay.placed() = before;
         return dropped;
     }
     snapped
