@@ -12,7 +12,7 @@ describe("barHeight", () => {
   it("draws loud speech between 80% and 100%, from the random value", () => {
     expect(barHeight(0.5, lowest)).toBeCloseTo(MAX_LOW, 10);
     expect(barHeight(0.5, highest)).toBeCloseTo(1, 10);
-    expect(barHeight(decibels(-10), () => 0.5)).toBeCloseTo(0.9, 10);
+    expect(barHeight(decibels(-10), lowest)).toBeCloseTo(MAX_LOW, 10);
   });
 
   it("draws a level just below the loudest at most 90%, with no random height", () => {
