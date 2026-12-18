@@ -180,8 +180,20 @@ const SMALL: Size = Size {
 };
 const EDGE_MARGIN: u32 = 8;
 
+fn main_screen_with_work_area() -> Screen {
+    Screen {
+        frame: main_screen(),
+        work_area: main_work_area(),
+    }
+}
+
 fn snapped(position: Point) -> Point {
-    snap_to_edge(position, SMALL, EDGE_MARGIN, &[main_work_area()])
+    snap_to_edge(
+        position,
+        SMALL,
+        EDGE_MARGIN,
+        &[main_screen_with_work_area()],
+    )
 }
 
 #[test]
@@ -250,10 +262,13 @@ fn keeps_an_overlay_dropped_in_a_corner_inside_the_margin() {
 
 #[test]
 fn snaps_to_the_edge_of_the_screen_the_overlay_is_on() {
-    let external = rect(3024, 0, 2560, 1415);
-    let work_areas = [main_work_area(), external];
+    let external = Screen {
+        frame: rect(3024, 0, 2560, 1440),
+        work_area: rect(3024, 0, 2560, 1415),
+    };
+    let screens = [main_screen_with_work_area(), external];
 
-    let point = snap_to_edge(Point { x: 3100, y: 600 }, SMALL, EDGE_MARGIN, &work_areas);
+    let point = snap_to_edge(Point { x: 3100, y: 600 }, SMALL, EDGE_MARGIN, &screens);
 
     assert_eq!(
         point,
@@ -269,4 +284,12 @@ fn leaves_an_overlay_whose_middle_is_on_no_screen() {
     let off = Point { x: 5000, y: 600 };
 
     assert_eq!(snapped(off), off);
+}
+
+#[test]
+fn snaps_an_overlay_dropped_on_the_menu_bar_to_below_it() {
+    assert_eq!(
+        snapped(Point { x: 1500, y: 20 }),
+        Point { x: 1500, y: 74 + 8 }
+    );
 }

@@ -106,8 +106,14 @@ fn snap(app: &AppHandle, dropped: Point) -> Point {
     else {
         return dropped;
     };
-    let work_areas = match window.available_monitors() {
-        Ok(monitors) => monitors.iter().map(work_area).collect::<Vec<_>>(),
+    let screens = match window.available_monitors() {
+        Ok(monitors) => monitors
+            .iter()
+            .map(|monitor| placement::Screen {
+                frame: screen(monitor),
+                work_area: work_area(monitor),
+            })
+            .collect::<Vec<_>>(),
         Err(error) => {
             log::warn!(
                 "couldn't read the screens to move the recording overlay to an edge: {error}"
@@ -115,7 +121,7 @@ fn snap(app: &AppHandle, dropped: Point) -> Point {
             return dropped;
         }
     };
-    let snapped = placement::snap_to_edge(dropped, SIZE, MARGIN, &work_areas);
+    let snapped = placement::snap_to_edge(dropped, SIZE, MARGIN, &screens);
     if snapped == dropped {
         return dropped;
     }

@@ -27,14 +27,19 @@ pub fn place(saved: Option<Point>, overlay: Size, margin: u32, screens: &Screens
         .unwrap_or_else(|| right_edge_middle(screens.main_work_area, overlay, margin))
 }
 
-pub fn snap_to_edge(position: Point, overlay: Size, margin: u32, work_areas: &[Rect]) -> Point {
-    let Some(area) = work_areas
+pub struct Screen {
+    pub frame: Rect,
+    pub work_area: Rect,
+}
+
+pub fn snap_to_edge(position: Point, overlay: Size, margin: u32, screens: &[Screen]) -> Point {
+    let Some(screen) = screens
         .iter()
-        .find(|area| area.contains(middle(position, overlay)))
+        .find(|screen| screen.frame.contains(middle(position, overlay)))
     else {
         return position;
     };
-    let inside = Inside::new(*area, overlay, margin);
+    let inside = Inside::new(screen.work_area, overlay, margin);
     let x = position.x.clamp(inside.left, inside.right);
     let y = position.y.clamp(inside.top, inside.bottom);
     let gaps = [
