@@ -1,6 +1,6 @@
 # Architecture
 
-Earshot Notes is a macOS app that lives in the menu bar. It records both sides of a meeting: your voice and the voices of the other people. It turns both into text on your Mac. Then a local AI model can summarize the meeting and answer your questions about it. Nothing leaves your Mac, with three exceptions that you start yourself: the two model downloads and the check for updates.
+Earshot Notes is a macOS app that lives in the menu bar. It records both sides of a meeting: your voice and the voices of the other people. It turns both into text on your Mac. Then a local AI model can summarize the meeting and answer your questions about it. Nothing leaves your Mac, with exceptions that you start yourself: the model downloads and the check for updates.
 
 For a plain-language version with diagrams, for readers who do not write code, see the [architecture overview](overview.md).
 
@@ -8,12 +8,12 @@ This page shows the big picture. Each part of the app has its own page:
 
 | Page | Covers |
 |---|---|
-| [Recording and transcription](recording-and-transcription.md) | Audio capture, the per-source pipeline, speech segmentation, Whistle and Whisper, echo and vocabulary correction |
+| [Recording and transcription](recording-and-transcription.md) | Audio capture, the per-source pipeline, speech segmentation, Whistle and Whisper, echo and vocabulary correction, grouping speakers by voice |
 | [Local AI model](local-ai-model.md) | `ModelWorker`, keeping the model loaded, summaries with condensing, chat with citations |
 | [Models and downloads](models-and-downloads.md) | The pinned registry, verified downloads, GGUF import, choosing the summary and transcription models |
 | [Storage](storage.md) | The SQLite schema, full-text search, settings, and files on disk |
 | [User interface](user-interface.md) | The React app, `src/lib/api/`, commands and events, and the fake backend used by tests and screenshots |
-| [App shell and lifecycle](app-shell-and-lifecycle.md) | Startup, the menu bar and window, quitting safely, and the network boundary |
+| [App shell and lifecycle](app-shell-and-lifecycle.md) | Startup, the menu bar and window, the recording overlay, quitting safely, and the network boundary |
 
 ## System context
 

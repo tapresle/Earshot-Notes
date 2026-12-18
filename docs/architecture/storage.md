@@ -13,6 +13,7 @@ flowchart LR
         subgraph models["models/"]
             gguf["*.gguf<br/>summary and chat models<br/>(downloaded or imported)"]
             whisperBin["ggml-large-v3-turbo-q5_0.bin<br/>Whisper, when downloaded"]
+            voiceModel["3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx<br/>the voice model, when downloaded"]
             part["*.part<br/>an unfinished download,<br/>resumed next time"]
             whistleOverride["whistle.cact<br/>only if a future update<br/>places one here"]
         end
@@ -38,6 +39,7 @@ erDiagram
     meetings ||--o{ transcript_segments : "has"
     meetings ||--o{ summaries : "has"
     meetings ||--o{ chat_messages : "has"
+    transcript_segments ||--o| voice_embeddings : "has"
     models ||..o{ summaries : "model_id (kept after removal)"
     models ||..o{ chat_messages : "model_id"
 
@@ -47,6 +49,7 @@ erDiagram
         INTEGER created_at "Unix ms"
         INTEGER started_at "first recording start"
         INTEGER ended_at "recording stop"
+        TEXT voice_groups_error "last grouping failure"
     }
     notes {
         INTEGER meeting_id PK,FK
@@ -62,6 +65,8 @@ erDiagram
         TEXT text "vocabulary-corrected"
         TEXT language
         TEXT heard_text "original, when corrected"
+        TEXT speaker "name from Zoom, Slack, a group, or you"
+        INTEGER voice_group "set when the voice job labeled it"
     }
     summaries {
         INTEGER id PK
@@ -80,6 +85,10 @@ erDiagram
         TEXT sources_json "store::Citation array"
         TEXT model_id "NULL for questions"
         INTEGER created_at
+    }
+    voice_embeddings {
+        INTEGER segment_id PK,FK
+        BLOB embedding "a voiceprint"
     }
     models {
         TEXT id PK
@@ -102,6 +111,7 @@ erDiagram
 - When you delete a meeting, the database also deletes every row that belongs to it. The app also deletes the folder of its kept audio. While the meeting records, the app refuses to delete it.
 - No table points to `models`. So summaries and answers keep the ID of the model after you remove the model.
 - Whisper has no row in `models`. It counts as installed when its file is in `models/`.
+- Voiceprints in `voice_embeddings` stay for one day. At app start and after each stop, `voices::job::delete_expired` deletes the voiceprints of meetings that started more than a day before. Turning off **Group speakers by voice** deletes all of them.
 - A crash or a forced quit can leave a meeting marked as recording. At start, `close_interrupted_recordings` sets `ended_at` on each of these meetings.
 
 ## Settings
@@ -125,8 +135,12 @@ Settings are rows of a key and a value in `settings`. The app reads and writes t
 | `call_start` | `ask` or `record`: what happens when a call starts; absent means `ask` | each call start |
 | `stop_when_call_ends` | `off` to keep the recording after a call ends; absent means on | each call end |
 | `name_zoom_speakers`, `name_slack_speakers` | `on` to read the names of speakers from the call window | each check of the call windows while a recording runs |
+| `color_speakers` | `on` to give each speaker in the transcript a color | when the transcript loads, and when changed |
+| `group_speakers` | `on` to group participant lines by voice; it can be on only while a `name_*_speakers` switch is on | each saved participant line, and each stop |
+| `show_recording_overlay` | `off` to hide the recording overlay; absent means on | each start and stop of a recording |
+| `recording_overlay_position` | where you dragged the overlay, as `x,y` in points | each time the overlay shows |
 
-Most switches are off until you turn them on. The app stores `on` for them, and removes the row when you turn them off. `stop_when_call_ends` is the opposite. It is on until you turn it off, so the app stores only `off`.
+Most switches are off until you turn them on. The app stores `on` for them, and removes the row when you turn them off. `stop_when_call_ends` and `show_recording_overlay` are the opposite. They are on until you turn them off, so the app stores only `off`.
 
 The app does not store **Open at login** here. That is the login item setting of macOS, and the app reads it each time.
 

@@ -38,6 +38,11 @@ flowchart LR
     kept["recordings::KeptAudio<br/>WAV writer thread<br/>(Keep audio recordings)"]
     resample -- "16 kHz stream" --> kept
 
+    levels["recording::levels::LevelMeter<br/>RMS of each 20th of a second"]
+    resample -- "16 kHz stream" --> levels
+    overlayWin["Overlay window"]
+    levels -. "recording:level<br/>only while the overlay shows" .-> overlayWin
+
     worker["transcribe::worker::TranscriptionWorker<br/>one thread, one queue"]
     chunker -- "Request::Segment(Job): meeting, source,<br/>start/end ms, 16 kHz clip,<br/>speech stats, keywords, engine" --> worker
     chunker -. "Request::Preview of the open segment<br/>(about once a second, one at a time),<br/>Request::ClearPreview when it closes" .-> worker
@@ -61,6 +66,10 @@ flowchart LR
     save --> db
     ui["Window"]
     save -- "transcript:segment<br/>transcript:removed" --> ui
+    embed["voices::live::LineEmbedder<br/>saved Them lines, while<br/>Group speakers by voice is on"]
+    save -- "saved Them line<br/>and its clip" --> embed
+    vdb[("voice_embeddings")]
+    embed --> vdb
     phantom -. "previews: vocabulary only,<br/>never saved" .-> preview["startup/transcription.rs emits<br/>transcript:preview"]
     preview -.-> ui
 ```
@@ -178,6 +187,37 @@ flowchart TB
 
 Without headphones, the microphone hears the words of the other people again, and they come back as **Me**. Echo removal compares text, not audio. The two sources close their segments on their own pauses, and either one can come first.
 
+## Grouping by voice
+
+**Group speakers by voice (Beta)** gives the **Them** lines of a meeting a speaker name from the sound of each voice (#27). It can be on only while **Name speakers in Zoom calls** or **Name speakers in Slack huddles** is on.
+
+```mermaid
+flowchart TB
+    line["Saved Them line<br/>and the 16 kHz clip the worker holds"]
+    embed["voices::live::LineEmbedder<br/>CAM++ on sherpa-onnx, loaded on first use"]
+    vdb[("voice_embeddings<br/>one row per line, kept for one day")]
+    line --> embed --> vdb
+    stop["commands::recording stop"]
+    job["voices::job::group_before_summary"]
+    stop --> job
+    names{"A Them line has a name<br/>from Zoom, Slack, or you?"}
+    job --> names
+    names -- "no" --> summary
+    cluster["voices::cluster::average_linkage<br/>every line of the meeting,<br/>threshold 0.48"]
+    names -- "yes" --> cluster
+    labels["voices::labels<br/>majority Zoom or Slack name,<br/>else Speaker 1, Speaker 2"]
+    cluster --> labels
+    apply["Store::apply_voice_labels<br/>only lines with voice_group set<br/>or with no name"]
+    labels --> apply
+    apply -- "voice:groups" --> ui["Window"]
+    apply --> summary["Queue the summary,<br/>if summarize on stop is on"]
+```
+
+- **No audio on disk.** The embedder uses the clip that the worker already holds for the line. A line gets no voiceprint when its clip is too short for the voice model.
+- **A break doesn't split the groups.** The job clusters every stored voiceprint of the meeting, so a meeting that you stop and resume gets one set of groups.
+- **Names from people win.** A name from Zoom or Slack never changes. `voices::rename` renames a speaker in one meeting and clears `voice_group`, so the job treats your name the same as a name from Zoom or Slack. A rename to a name that is already in the meeting merges the two.
+- **A failure still summarizes.** The job stores a failure, such as a missing voice model, in `meetings.voice_groups_error`, sends `voice:groups`, and queues the summary anyway.
+
 ## Where the code is
 
 | Concern | Code |
@@ -190,3 +230,5 @@ Without headphones, the microphone hears the words of the other people again, an
 | Kept audio | `src-tauri/src/recordings.rs` |
 | Worker, engines, filler cleanup, phantom filter, echo | `src-tauri/src/transcribe/` |
 | Vocabulary terms and corrections | `src-tauri/src/vocabulary.rs`, `src-tauri/src/store/transcribed.rs` |
+| Level meter for the recording overlay | `src-tauri/src/recording/levels.rs`, `src-tauri/src/overlay.rs` |
+| Voiceprints, grouping, labels, and renames | `src-tauri/src/voices/`, `src-tauri/src/store/voices.rs` |

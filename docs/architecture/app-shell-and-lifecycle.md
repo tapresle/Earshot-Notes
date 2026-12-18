@@ -21,6 +21,7 @@ sequenceDiagram
     Tauri->>Tauri: logger (stderr + log file), dialog plugin
     Tauri->>Store: open earshot.db, apply migrations
     Tauri->>Store: close_interrupted_recordings
+    Tauri->>Store: delete voiceprints older than a day
     Tauri->>TW: spawn: load Whistle (app data copy, else bundled)
     Note over TW: If Whistle won't load, recording<br/>is unavailable, but the rest still works.
     Tauri->>Store: read transcription_model
@@ -28,6 +29,7 @@ sequenceDiagram
     Tauri->>MW: spawn (no model loaded yet)
     Tauri->>Tauri: manage Store, Recorder, Recordings,<br/>Transcription, ModelWorker, Downloads, CallWatch
     Tauri->>Tray: create the menu bar icon and menu
+    Tauri->>Tauri: create the recording overlay panel, hidden
     opt record_calls is on
         Tauri->>Tauri: start watching for calls (call_detection::sync)
     end
@@ -60,6 +62,36 @@ stateDiagram-v2
 - **To record from the menu bar:** the switch runs on the group of threads for slow work. A start makes a meeting with no title and records it. If the recording cannot start, the app deletes that meeting again. Start and stop use the same `commands::recording::start` and `stop` as the window. These send `recording:changed`, and update the status and the icon of the menu. The window then opens the new meeting.
 - **To record a new meeting from the window:** turn on **Start recording when I create a new meeting** (`record_new_meetings` in `settings`). Then **New meeting** opens the meeting, and its `RecordingControls` starts the recording one time, as if you clicked **Start recording**. So progress and errors look the same. The window works differently from the menu bar in two ways. It keeps the meeting when the recording cannot start. It starts nothing while a different meeting records.
 - **To summarize when a recording stops:** a stop from the window or from the menu bar goes through `commands::recording::stop`. That can summarize the meeting after the stop, also when the window is closed (see [the local AI model](local-ai-model.md)). A quit does not summarize.
+
+## Recording overlay
+
+While a meeting records, a small panel at the edge of the screen draws one waveform (#331). Each bar shows the louder of **Me** and **Them**. The panel is an `NSPanel` from `tauri-nspanel`, so it shows over full-screen apps and never takes focus.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Cmd as commands::recording
+    participant Ov as overlay
+    participant Pipe as recording pipelines
+    participant Panel as overlay window
+
+    Cmd->>Ov: announce: show_status(recording)
+    Ov->>Ov: wanted = recording and show_recording_overlay
+    Ov->>Panel: show at the saved position, or the right edge
+    loop 20 times a second, for each source
+        Pipe->>Ov: level_sink(source, rms)
+        Ov->>Panel: recording:level, only while the panel shows
+    end
+    Panel->>Panel: click: show_main_window<br/>drag: move the panel
+    Panel->>Ov: moved: overlay::saver saves the position<br/>once the moves stop
+    Cmd->>Ov: announce: show_status(not recording)
+    Ov->>Panel: hide (never close)
+```
+
+- **Setup creates the panel hidden.** `announce` in `commands/recording.rs` shows and hides it with the menu bar icon. A failed panel build is logged, and the app continues without the overlay.
+- **Placement works in points.** Each screen reports pixels at its own scale. A saved position whose middle is on no connected screen goes back to the right edge of the main screen.
+- **`contentProtected` is on,** but ScreenCaptureKit can still capture the panel. So no text in the app says that a screen share hides it.
+- **The overlay window has its own capability,** `src-tauri/capabilities/overlay.json`, with only event listening and dragging.
 
 ## Recording calls automatically
 
@@ -149,12 +181,12 @@ flowchart LR
     subgraph sources["Inputs"]
         fetch["scripts/fetch-native.sh<br/>pinned libcactus.a, whistle.cact,<br/>test models"]
         buildW["scripts/build-whisper.sh<br/>whisper.cpp at a pinned commit,<br/>own ggml, only earshot_whisper_*<br/>exported"]
-        cargo["cargo: Rust core,<br/>llama.cpp (Metal) via llama-cpp-2,<br/>macos-audio (Objective-C)"]
-        vite["vite build: index.html only"]
+        cargo["cargo: Rust core,<br/>llama.cpp (Metal) via llama-cpp-2,<br/>sherpa-onnx (static, from the pinned<br/>release in src-tauri/vendor),<br/>macos-audio (Objective-C)"]
+        vite["vite build: index.html<br/>and overlay.html"]
         notices["scripts/generate-notices.sh"]
     end
     subgraph app["Earshot Notes.app"]
-        bin["Contents/MacOS: the app binary<br/>Rust core + needle (static)<br/>+ llama.cpp"]
+        bin["Contents/MacOS: the app binary<br/>Rust core + needle (static)<br/>+ llama.cpp + sherpa-onnx"]
         fw["Frameworks/libearshot_whisper.dylib<br/>opened with dlopen on first use"]
         res["Resources/models/whistle.cact<br/>Resources/licenses/"]
         web["bundled web assets"]
@@ -178,6 +210,7 @@ whisper.cpp and llama.cpp each include ggml. Two copies cannot be linked into on
 | Menu bar | `src-tauri/src/tray.rs` |
 | Recording calls automatically | `src-tauri/src/call_detection.rs`, `src-tauri/src/call_detection/`, `src-tauri/crates/macos-audio` |
 | Window and Dock icon | `src-tauri/src/window.rs`, `src-tauri/crates/macos-audio` |
+| Recording overlay | `src-tauri/src/overlay.rs`, `src-tauri/src/overlay/`, `src/features/overlay/`, `overlay.html` |
 | Export | `src-tauri/src/export.rs`, `src-tauri/src/commands/export.rs`, `src-tauri/src/store/export.rs` |
 | Update check | `src-tauri/src/updates.rs`, `src-tauri/src/commands/updates.rs` |
 | Content Security Policy, bundle | `src-tauri/tauri.conf.json` |
