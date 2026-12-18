@@ -18,8 +18,8 @@ use super::show_decisions::ShowDecisions;
 use crate::store::Store;
 use crate::store::settings::RECORDING_OVERLAY_POSITION;
 
-const WIDTH: u32 = 48;
-const HEIGHT: u32 = 48;
+const WIDTH: u32 = 34;
+const HEIGHT: u32 = 34;
 const MARGIN: u32 = 8;
 const QUIET_AFTER_DRAG: Duration = Duration::from_millis(500);
 
