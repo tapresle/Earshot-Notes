@@ -10,6 +10,7 @@ use crate::call_detection;
 use crate::llm::worker::ModelWorker;
 use crate::models::transcription;
 use crate::models::voices::voice_model_installed;
+use crate::overlay;
 use crate::recording::{self, CaptureStarter, IssueSink, Recorder, SourceProblem, StartReport};
 use crate::recordings::Recordings;
 use crate::store::settings::{INPUT_DEVICE, SUMMARIZE_ON_STOP};
@@ -217,6 +218,7 @@ fn announce(app: &AppHandle, meeting_id: Option<i64>, status: tray::Status) {
     ) {
         log::warn!("couldn't send the recording state to the UI: {error}");
     }
+    overlay::show_status(app);
     tray::show_status(app, status);
 }
 

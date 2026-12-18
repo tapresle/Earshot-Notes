@@ -75,6 +75,7 @@
     ],
     "record_calls": [],
     "record_new_meetings": [],
+    "recording_overlay": [],
     "recordings_size": [],
     "remove_model": [
       "modelId"
@@ -127,6 +128,9 @@
     "set_record_new_meetings": [
       "enabled"
     ],
+    "set_recording_overlay": [
+      "enabled"
+    ],
     "set_setup_complete": [
       "complete"
     ],
@@ -151,6 +155,7 @@
       "terms"
     ],
     "setup_complete": [],
+    "show_main_window": [],
     "show_recordings": [],
     "speaker_naming": [
       "app"
@@ -186,6 +191,7 @@
     "model:download-progress",
     "recording:changed",
     "recording:issue",
+    "recording:level",
     "summary:done",
     "summary:failed",
     "summary:progress",

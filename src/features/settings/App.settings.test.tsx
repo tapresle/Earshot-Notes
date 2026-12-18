@@ -427,6 +427,35 @@ describe("App", () => {
       expect(backend.state.recordCalls).toBe(false);
     });
 
+    it("shows the recording overlay by default and turns it off and on", async () => {
+      const { backend, user } = await openSettings();
+      const overlay = await screen.findByRole("checkbox", { name: "Show recording overlay" });
+
+      expect(overlay).toBeChecked();
+      await user.click(overlay);
+      await waitFor(() => expect(backend.state.showRecordingOverlay).toBe(false));
+      expect(overlay).not.toBeChecked();
+      await user.click(overlay);
+      await waitFor(() => expect(backend.state.showRecordingOverlay).toBe(true));
+    });
+
+    it("keeps the recording overlay switch on when saving it fails", async () => {
+      const { backend, user } = await openSettings();
+      const overlay = await screen.findByRole("checkbox", { name: "Show recording overlay" });
+      const handle = backend.handle;
+      vi.mocked(invoke).mockImplementation((command, args) =>
+        command === "set_recording_overlay"
+          ? Promise.reject({ kind: "internal", message: "database is locked" })
+          : handle(command, args),
+      );
+
+      await user.click(overlay);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("The app couldn't read or write your meetings.");
+      expect(overlay).toBeChecked();
+      expect(backend.state.showRecordingOverlay).toBe(true);
+    });
+
     it("explains why calls can't be watched and leaves the switch off", async () => {
       const backend = fakeBackend();
       const user = userEvent.setup();

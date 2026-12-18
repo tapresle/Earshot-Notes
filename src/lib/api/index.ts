@@ -5,6 +5,7 @@ import { chatApi } from "./chat";
 import { exportApi } from "./export";
 import { meetingsApi } from "./meetings";
 import { modelsApi } from "./models";
+import { overlayApi } from "./overlay";
 import { recordingApi } from "./recording";
 import { recordingsApi } from "./recordings";
 import { setupApi } from "./setup";
@@ -21,6 +22,7 @@ export * from "./errors";
 export * from "./export";
 export * from "./meetings";
 export * from "./models";
+export * from "./overlay";
 export * from "./recording";
 export * from "./recordings";
 export * from "./setup";
@@ -32,6 +34,7 @@ export * from "./vocabulary";
 export const api = {
   ...meetingsApi,
   ...recordingApi,
+  ...overlayApi,
   ...recordingsApi,
   ...audioInputApi,
   ...callsApi,

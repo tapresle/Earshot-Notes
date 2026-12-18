@@ -29,6 +29,7 @@ const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
   screenshots: [
     folder("src/"),
     file("index.html"),
+    file("overlay.html"),
     file("preview.html"),
     folder("screenshots/"),
     folder("docs/screenshots/"),
@@ -48,6 +49,7 @@ const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
     file("playwright.config.ts"),
     folder("screenshots/"),
     file("index.html"),
+    file("overlay.html"),
     file("preview.html"),
     ciWorkflow,
     file("src-tauri/ipc-contract.json"),

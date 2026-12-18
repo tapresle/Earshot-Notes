@@ -2,6 +2,7 @@ use std::ffi::CString;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
+use super::levels::{LevelMeter, LevelSink};
 use super::previews::Previews;
 use crate::audio::resample::To16k;
 use crate::audio::{Buffer, CaptureFormat, downmix};
@@ -18,6 +19,7 @@ pub struct Pipeline {
     pub min_speech_rms: f32,
     pub keywords: Option<Arc<CString>>,
     pub engine: Engine,
+    pub levels: Option<LevelSink>,
 }
 
 impl Pipeline {
@@ -33,6 +35,7 @@ impl Pipeline {
             min_speech_rms,
             keywords: None,
             engine: Engine::Whistle,
+            levels: None,
         }
     }
 
@@ -43,6 +46,11 @@ impl Pipeline {
 
     pub fn with_engine(mut self, engine: Engine) -> Self {
         self.engine = engine;
+        self
+    }
+
+    pub fn with_levels(mut self, levels: Option<LevelSink>) -> Self {
+        self.levels = levels;
         self
     }
 }
@@ -62,6 +70,7 @@ pub fn run_pipeline(
         min_speech_rms,
         keywords,
         engine,
+        levels,
     } = pipeline;
     let mut chunker = Chunker::new(min_speech_rms);
     let job = |start_ms: u64, end_ms: u64, samples: Vec<f32>, speech| Job {
@@ -84,9 +93,15 @@ pub fn run_pipeline(
         start_ms: offset_ms + start_ms as i64,
     };
     let mut previews = Previews::default();
+    let mut meter = LevelMeter::default();
     let mut push = |samples: &[f32]| {
         if let Some(kept) = kept.as_mut() {
             kept.push(samples);
+        }
+        if let Some(LevelSink(send)) = &levels {
+            for rms in meter.push(samples) {
+                send(source, rms);
+            }
         }
         for segment in chunker.push(samples) {
             submit(segment_request(segment));

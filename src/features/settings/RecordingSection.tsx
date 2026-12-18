@@ -25,6 +25,12 @@ export function RecordingSection() {
         read={api.summarizeOnStop}
         write={api.setSummarizeOnStop}
       />
+      <SwitchRow
+        label="Show recording overlay"
+        help="Shows a small waveform at the edge of the screen while a meeting records, over other apps and full-screen calls. It moves when you or the people on the call talk. Drag it to move it, or click it to open Earshot Notes. It can show in a screen share or a screen recording."
+        read={api.recordingOverlay}
+        write={api.setRecordingOverlay}
+      />
     </section>
   );
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::recording::levels::LevelSink;
 use crate::recordings::KeptAudio;
 use crate::transcribe::worker::{Job, Queue};
 use std::sync::atomic::Ordering;
@@ -897,4 +898,81 @@ fn a_blocked_writer_never_delays_transcription_jobs() {
     pipeline.join().unwrap();
     let written = written.lock().unwrap().len();
     assert!(written.abs_diff(17_500 * 16) <= KEPT_TOLERANCE, "{written}");
+}
+
+fn run_levels(source: Source, audio: &[f32]) -> Vec<(Source, f32)> {
+    let buffers = stereo_buffers(audio);
+    let (tx, rx) = sync_channel(buffers.len());
+    for buffer in buffers {
+        tx.send(buffer).unwrap();
+    }
+    drop(tx);
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let sink = {
+        let heard = heard.clone();
+        LevelSink(Arc::new(move |source, rms| {
+            heard.lock().unwrap().push((source, rms))
+        }))
+    };
+
+    run_pipeline(
+        rx,
+        CaptureFormat {
+            sample_rate: RATE,
+            channels: 2,
+        },
+        To16k::new(RATE).unwrap(),
+        Pipeline::new(source, 7, 0, Sensitivity::Normal).with_levels(Some(sink)),
+        None,
+        |_| {},
+    );
+    Arc::try_unwrap(heard).unwrap().into_inner().unwrap()
+}
+
+#[test]
+fn sends_the_loudness_of_each_source_twenty_times_a_second() {
+    let levels = run_levels(Source::Them, &tone(1000));
+
+    assert!((19..=20).contains(&levels.len()), "{}", levels.len());
+    assert!(levels.iter().all(|(source, _)| *source == Source::Them));
+    let loud = levels.iter().filter(|(_, rms)| *rms > 0.1).count();
+    assert!(loud >= 12, "{loud} loud levels");
+}
+
+#[test]
+fn sends_silence_as_a_level_near_zero() {
+    let levels = run_levels(Source::Me, &silence(500));
+
+    assert!(!levels.is_empty());
+    assert!(levels.iter().all(|(_, rms)| *rms < 0.001));
+}
+
+#[test]
+fn a_recorder_with_a_level_sink_sends_levels_while_it_records() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let recorder = Recorder::with_levels({
+        let heard = heard.clone();
+        LevelSink(Arc::new(move |source, rms| {
+            heard.lock().unwrap().push((source, rms))
+        }))
+    });
+    let (worker, _jobs) = worker();
+
+    start_recording(
+        &store,
+        &recorder,
+        Ok((&worker, Engine::Whistle)),
+        meeting.id,
+        mic_only(fake_capture(stereo_buffers(&tone(500)))),
+        ignore_issues(),
+        &no_recordings(),
+    )
+    .unwrap();
+    stop_recording(&store, &recorder).unwrap();
+
+    let heard = heard.lock().unwrap();
+    assert!(!heard.is_empty());
+    assert!(heard.iter().all(|(source, _)| *source == Source::Me));
 }

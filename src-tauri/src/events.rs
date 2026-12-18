@@ -13,6 +13,7 @@ events! {
     TRANSCRIPT_REMOVED = "transcript:removed",
     RECORDING_ISSUE = "recording:issue",
     RECORDING_CHANGED = "recording:changed",
+    RECORDING_LEVEL = "recording:level",
     MEETING_OPEN = "meeting:open",
     SUMMARY_PROGRESS = "summary:progress",
     SUMMARY_TEXT = "summary:text",

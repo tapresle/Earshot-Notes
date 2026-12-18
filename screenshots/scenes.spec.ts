@@ -29,6 +29,19 @@ test("crash", async ({ page }) => {
   await expect(page).toHaveScreenshot("crash.png");
 });
 
+test("recording overlay", async ({ page }) => {
+  await open(page, "overlay");
+  const overlay = page.getByRole("button", { name: "Recording. Open Earshot Notes" });
+  const lastBar = page.locator(".overlay-bar").last();
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => (window as { showOverlayLevels?: () => Promise<void> }).showOverlayLevels?.());
+      return lastBar.evaluate((bar) => bar.style.height);
+    })
+    .not.toBe("12%");
+  await expect(overlay).toHaveScreenshot("overlay.png");
+});
+
 test("setup", async ({ page }) => {
   await open(page, "setup");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

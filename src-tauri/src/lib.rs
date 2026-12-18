@@ -13,6 +13,7 @@ mod events;
 pub mod export;
 pub mod llm;
 pub mod models;
+pub mod overlay;
 pub mod recording;
 pub mod recordings;
 pub mod speakers;
@@ -72,11 +73,17 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(logger())
         .plugin(tauri_plugin_dialog::init())
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .plugin(tauri_nspanel::init())
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } if window.label() == window::MAIN => {
                 api.prevent_close();
                 window::hide(window);
             }
+            WindowEvent::CloseRequested { api, .. } if window.label() == overlay::LABEL => {
+                api.prevent_close();
+            }
+            WindowEvent::Moved(_) if window.label() == overlay::LABEL => overlay::moved(window),
+            _ => {}
         })
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -110,7 +117,9 @@ pub fn run() {
             let model_worker = startup::spawn_model_worker(app, store.clone());
 
             app.manage(store);
-            app.manage(Arc::new(Recorder::default()));
+            app.manage(Arc::new(Recorder::with_levels(overlay::level_sink(
+                app.handle(),
+            ))));
             app.manage(Arc::new(Recordings::new(data_dir.join(RECORDINGS_DIR))));
             app.manage(Arc::new(Transcription(worker)));
             app.manage(Arc::new(model_worker));
@@ -119,6 +128,7 @@ pub fn run() {
             startup::watch_speakers(app.handle(), names);
 
             tray::create(app)?;
+            overlay::create(app);
             watch_calls_if_on(app.handle());
             if macos_audio::launched_as_login_item() {
                 log::info!("opened at login; staying in the menu bar");
@@ -227,6 +237,9 @@ registered_commands![
     speakers::call_window_details,
     settings::color_speakers,
     settings::set_color_speakers,
+    overlay::recording_overlay,
+    overlay::set_recording_overlay,
+    overlay::show_main_window,
     summary_settings::summarize_on_stop,
     summary_settings::set_summarize_on_stop,
     summary_settings::summary_instructions,

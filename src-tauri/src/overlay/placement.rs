@@ -1,0 +1,88 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Point {
+    pub x: i32,
+    pub y: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Size {
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rect {
+    pub origin: Point,
+    pub size: Size,
+}
+
+pub struct Screens<'a> {
+    pub main_work_area: Rect,
+    pub all: &'a [Rect],
+}
+
+pub fn place(saved: Option<Point>, overlay: Size, margin: u32, screens: &Screens) -> Point {
+    saved
+        .filter(|&position| is_on_a_screen(position, overlay, screens.all))
+        .unwrap_or_else(|| right_edge_middle(screens.main_work_area, overlay, margin))
+}
+
+fn right_edge_middle(work_area: Rect, overlay: Size, margin: u32) -> Point {
+    let right = work_area.origin.x + work_area.size.width as i32;
+    let free_height = work_area.size.height as i32 - overlay.height as i32;
+    Point {
+        x: right - overlay.width as i32 - margin as i32,
+        y: work_area.origin.y + free_height / 2,
+    }
+}
+
+fn is_on_a_screen(position: Point, overlay: Size, screens: &[Rect]) -> bool {
+    let middle = Point {
+        x: position.x + overlay.width as i32 / 2,
+        y: position.y + overlay.height as i32 / 2,
+    };
+    screens.iter().any(|screen| screen.contains(middle))
+}
+
+impl Point {
+    pub fn from_pixels(x: i32, y: i32, scale: f64) -> Self {
+        Point {
+            x: (f64::from(x) / scale).round() as i32,
+            y: (f64::from(y) / scale).round() as i32,
+        }
+    }
+}
+
+impl Rect {
+    pub fn from_pixels(origin: (i32, i32), size: (u32, u32), scale: f64) -> Self {
+        let points = |pixels: u32| (f64::from(pixels) / scale).round() as u32;
+        Rect {
+            origin: Point::from_pixels(origin.0, origin.1, scale),
+            size: Size {
+                width: points(size.0),
+                height: points(size.1),
+            },
+        }
+    }
+
+    fn contains(&self, point: Point) -> bool {
+        let right = self.origin.x + self.size.width as i32;
+        let bottom = self.origin.y + self.size.height as i32;
+        (self.origin.x..right).contains(&point.x) && (self.origin.y..bottom).contains(&point.y)
+    }
+}
+
+pub fn parse(saved: &str) -> Option<Point> {
+    let (x, y) = saved.split_once(',')?;
+    Some(Point {
+        x: x.parse().ok()?,
+        y: y.parse().ok()?,
+    })
+}
+
+pub fn format(point: Point) -> String {
+    format!("{},{}", point.x, point.y)
+}
+
+#[cfg(test)]
+mod tests;

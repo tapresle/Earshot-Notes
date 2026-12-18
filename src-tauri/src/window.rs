@@ -1,6 +1,6 @@
 use tauri::{AppHandle, Manager, Runtime, Window};
 
-const MAIN: &str = "main";
+pub const MAIN: &str = "main";
 
 pub fn show<R: Runtime>(app: &AppHandle<R>) {
     on_main_thread(app, macos_audio::show_dock_icon);
