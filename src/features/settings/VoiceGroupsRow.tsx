@@ -61,11 +61,7 @@ export function VoiceGroupsRow() {
   return (
     <div>
       <label className="settings-row">
-        <input
-          type="checkbox"
-          checked={grouping.enabled}
-          onChange={(e) => void choose(e.target.checked)}
-        />
+        <input type="checkbox" checked={grouping.enabled} onChange={(e) => void choose(e.target.checked)} />
         Group speakers by voice <span className="badge">Beta</span>
       </label>
       <p className="settings-help">
