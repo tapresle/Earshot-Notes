@@ -2,10 +2,11 @@
 
 [Architecture overview](README.md)
 
-Earshot Notes uses two kinds of model files.
+Earshot Notes uses three kinds of model files.
 
 - Summary and chat models are GGUF files that llama.cpp runs.
 - Transcription uses Whistle, which comes with the app, or Whisper large-v3-turbo, which you can download.
+- **Group speakers by voice** uses a voice model, CAM++, which sherpa-onnx runs. You download it from **Settings** the first time that you turn the setting on.
 
 The code of the app pins every file that you can download: the Hugging Face commit, the size, and the SHA-256 checksum.
 
@@ -19,11 +20,13 @@ flowchart TB
         known["KNOWN_MODELS: KnownModel entries<br/>id, file name, quantization,<br/>repo, revision, sha256, size,<br/>min_runtime, description, context_limit"]
         order["display_order: the recommended model first,<br/>then by size"]
         turbo["WHISPER_TURBO<br/>pinned the same way,<br/>kept out of KNOWN_MODELS"]
+        voice["VOICE_CAMPPLUS<br/>pinned the same way,<br/>kept out of KNOWN_MODELS"]
         limit["context_limit(sha256)<br/>registry limit, or 32K for<br/>any model not in the registry"]
     end
     url["KnownModel::url()<br/>huggingface.co/{repo}/resolve/{revision}/{file}"]
     known --> url
     turbo --> url
+    voice --> url
     known --> order
     known --> limit
 ```
@@ -126,6 +129,7 @@ The next recording reads `transcription_model` when it starts. A recording that 
 | Download, resume, verify | `src-tauri/src/models/download.rs` |
 | One download at a time, events | `src-tauri/src/models/manager.rs`, `src-tauri/src/commands/models.rs` |
 | Whistle and Whisper selection | `src-tauri/src/models/transcription.rs`, `src-tauri/src/commands/transcription.rs` |
+| Voice model path and download | `src-tauri/src/models/voices.rs`, `src-tauri/src/commands/voices.rs` |
 | Download panel and model lists | `src/features/models/`, `src/features/settings/` |
 | Checking for newer pins upstream | `scripts/upstream/check.ts` |
 | Finding new candidate models | `scripts/upstream/models.ts`, `scripts/upstream/gguf.ts` |

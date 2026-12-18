@@ -40,8 +40,9 @@ This is what you see as a user. The next diagrams show each stage in more detail
 - A recording can start in three ways: you press Start, you make a new meeting, or a call app starts to use the microphone.
 - The transcript fills in while people talk. You do not wait until the end.
 - Your notes are part of the input. The AI uses them as the outline of the summary.
+- While a meeting records, a small waveform at the edge of the screen moves when someone talks. It shows the louder side. A click on it opens the window.
 
-Code: `src/features/`
+Code: `src/features/`, `src-tauri/src/overlay/`
 
 ## How sound becomes a line of text
 
@@ -67,6 +68,19 @@ Without headphones, your microphone also hears the other people. Their words wou
 
 Code: `src-tauri/src/transcribe/echo.rs`, `src-tauri/src/store/transcribed.rs`
 
+## How the app tells the other people apart by voice
+
+This is off until you turn on Group speakers by voice. It works only while the app reads speaker names from Zoom or Slack, because those names tell you which group is which person.
+
+![While a meeting records, the app makes a voiceprint of each Them line and keeps it for one day. After you press Stop, it groups the voiceprints by voice, names each group, and then writes the summary. You can rename a speaker at any time.](overview/voices.svg)
+
+- The voiceprint comes from the sound that the Transcriber already has. The app saves no audio for it.
+- The app deletes each voiceprint one day after its meeting starts. It deletes all of them when you turn the setting off. It never exports or logs them.
+- A name from Zoom or Slack never changes, and a name that you typed never changes. The app labels only lines with no name, or lines that it labeled before.
+- A meeting that you stop and start again is grouped as one meeting.
+
+Code: `src-tauri/src/voices/`, `src-tauri/src/startup/transcription.rs`
+
 ## How summaries and answers are written
 
 One AI helper runs one language model on your Mac. It does one job at a time: a summary or a question.
@@ -89,6 +103,7 @@ Everything that Earshot Notes keeps is in one folder on your Mac. Most of it is 
 - A meeting owns its notes, transcript, summaries, and chat. When you delete a meeting, all of these go with it.
 - Search looks at titles, notes, and the transcript at the same time. It ignores capital letters and accents.
 - The app keeps one log file of at most 1 MB. The log never holds the words of your meetings.
+- Voiceprints for Group speakers by voice stay in the database for one day.
 
 Code: `src-tauri/src/store/`, `src-tauri/migrations/`
 
@@ -122,6 +137,7 @@ Each outside part is pinned to an exact version and checked by its checksum. Not
 ![Three inputs are built into the app: the Rust engine with the window, the separate Whisper library, and pinned model files. Apple signs and checks the app, and it ships as a disk image.](overview/the-download.svg)
 
 - Whisper is a separate file inside the app. Whisper and llama.cpp each contain the same base library, and one program can not hold two copies of it.
+- sherpa-onnx is built into the app program. The voice model that it runs is a download, like Whisper.
 - Apple notarizes each release. So macOS opens it without a warning.
 
 Code: `scripts/fetch-native.sh`, `scripts/build-whisper.sh`, `scripts/build-macos.sh`, `docs/building.md`
@@ -136,6 +152,8 @@ Code: `scripts/fetch-native.sh`, `scripts/build-whisper.sh`, `scripts/build-maco
 | Whistle | The speech-to-text model that comes with the app. It runs on the Cactus engine, which the code calls needle. |
 | Whisper | A larger speech-to-text model from OpenAI. It is an optional download, and whisper.cpp runs it. |
 | llama.cpp | The program that runs the language model for summaries and chat, on the GPU of the Mac (Metal). |
+| sherpa-onnx | The program that runs the voice model, which makes voiceprints to group speakers. |
+| Voiceprint | A list of numbers that describes the voice in one line. The app compares them to find the lines of one person. |
 | GGUF | The file type of a language model. You can download one or add your own. |
 | SQLite | A database that is one file on your Mac. Earshot Notes keeps it in earshot.db. |
 | Hugging Face | A website that hosts AI model files. The app downloads from it only when you ask. |

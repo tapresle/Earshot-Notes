@@ -1,6 +1,6 @@
 # Architecture
 
-Earshot Notes is a macOS app that lives in the menu bar. It records both sides of a meeting: your voice and the voices of the other people. It turns both into text on your Mac. Then a local AI model can summarize the meeting and answer your questions about it. Nothing leaves your Mac, with three exceptions that you start yourself: the two model downloads and the check for updates.
+Earshot Notes is a macOS app that lives in the menu bar. It records both sides of a meeting: your voice and the voices of the other people. It turns both into text on your Mac. Then a local AI model can summarize the meeting and answer your questions about it. Nothing leaves your Mac, with exceptions that you start yourself: the model downloads and the check for updates.
 
 For a plain-language version with diagrams, for readers who do not write code, see the [architecture overview](overview.md).
 
@@ -8,12 +8,12 @@ This page shows the big picture. Each part of the app has its own page:
 
 | Page | Covers |
 |---|---|
-| [Recording and transcription](recording-and-transcription.md) | Audio capture, the per-source pipeline, speech segmentation, Whistle and Whisper, echo and vocabulary correction |
+| [Recording and transcription](recording-and-transcription.md) | Audio capture, the per-source pipeline, speech segmentation, Whistle and Whisper, echo and vocabulary correction, grouping speakers by voice |
 | [Local AI model](local-ai-model.md) | `ModelWorker`, keeping the model loaded, summaries with condensing, chat with citations |
 | [Models and downloads](models-and-downloads.md) | The pinned registry, verified downloads, GGUF import, choosing the summary and transcription models |
 | [Storage](storage.md) | The SQLite schema, full-text search, settings, and files on disk |
 | [User interface](user-interface.md) | The React app, `src/lib/api/`, commands and events, and the fake backend used by tests and screenshots |
-| [App shell and lifecycle](app-shell-and-lifecycle.md) | Startup, the menu bar and window, quitting safely, and the network boundary |
+| [App shell and lifecycle](app-shell-and-lifecycle.md) | Startup, the menu bar and window, the recording overlay, quitting safely, and the network boundary |
 
 ## System context
 
@@ -51,8 +51,10 @@ The app is one Tauri 2 process with two halves. The window is a React app that r
 flowchart TB
     subgraph webview["Webview: React 19 + TypeScript (src/)"]
         ui["Feature components<br/>meetings, notepad, transcript,<br/>summary, chat, settings, setup"]
+        overlayui["features/overlay<br/>the recording overlay window"]
         api["src/lib/api/<br/>the only caller of commands"]
         ui --> api
+        overlayui --> api
     end
 
     subgraph core["Rust core (src-tauri/src/)"]
@@ -64,7 +66,9 @@ flowchart TB
         chat["chat"]
         models["models<br/>registry, downloads, import"]
         export["export"]
-        shell["tray, window, updates"]
+        shell["tray, window, overlay, updates"]
+        speakers["speakers<br/>names from Zoom and Slack"]
+        voices["voices<br/>voiceprints and groups"]
         store["store::Store<br/>one SQLite connection behind a mutex"]
     end
 
@@ -73,6 +77,7 @@ flowchart TB
         whisper["libearshot_whisper.dylib<br/>whisper.cpp (dlopen)"]
         llama["llama.cpp via llama-cpp-2<br/>Metal"]
         macaudio["macos-audio crate<br/>Core Audio tap, permissions,<br/>login item, Dock icon"]
+        sherpa["sherpa-onnx (static)<br/>CAM++ voice model"]
     end
 
     db[("earshot.db")]
@@ -90,6 +95,11 @@ flowchart TB
     transcribe --> needle
     transcribe --> whisper
     transcribe --> store
+    transcribe --> speakers
+    transcribe --> voices
+    voices --> sherpa
+    voices --> store
+    commands --> voices
     llmworker --> summarize
     llmworker --> chat
     llmworker --> llama
@@ -111,11 +121,12 @@ Each long job has one thread that owns it. So the window never waits for audio, 
 | Core Audio's tap callback, and `system-audio-follower` | `audio::system::start` | the system audio tap; the follower rebuilds it when the output device changes | its pipeline, through a bounded channel |
 | `audio-pipeline-Me`, `audio-pipeline-Them` | `recording::start_recording` | downmix, resampling to 16 kHz, `Chunker` | `TranscriptionWorker::submit`, the kept-audio writer |
 | `kept-audio-writer`, one per source | `recordings::KeptAudio::spawn` | a WAV file, when **Keep audio recordings** is on | the disk |
-| `transcription` | `TranscriptionWorker::spawn` | Whistle, and Whisper when chosen | `Store::insert_transcribed_segment`, `transcript:*` events |
+| `transcription` | `TranscriptionWorker::spawn` | Whistle, Whisper when chosen, and the voice model while **Group speakers by voice** is on; after a stop, it runs the grouping job and queues the summary | `Store::insert_transcribed_segment`, `transcript:*` and `voice:groups` events |
 | `model-worker` | `ModelWorker::spawn` | the loaded llama.cpp model (`llm::resident::Resident`) | `summary:*` and `chat:*` events, `Store` |
-| `model-download`, plus a body reader | `models::manager::Downloads::start` | one download at a time, of either kind | `model:download-*` or `transcription:download-*` events |
+| `model-download`, plus a body reader | `models::manager::Downloads::start` | one download at a time, of any kind | `model:download-*`, `transcription:download-*`, or `voice:download-*` events |
 | `call-detection` | `call_detection::watch`, through `call_detection::sync`, while **Record calls automatically** is on or a recording can stop when its call ends | the list of apps that use the microphone, read every 2 seconds | `commands::recording`, to start and stop recordings; notifications through `macos_audio` |
 | `speaker-names` | `speakers::Poller::spawn`, through `watch_speakers` in `src-tauri/src/startup/speaker_names.rs`, at app start | the windows of Zoom and Slack, read once a second through Accessibility while a recording runs and a speaker setting is on | `SpeakerNames`, which the transcription callback reads to name **Them** lines |
+| `overlay-position` | `overlay::create`, at app start | the saved position of the recording overlay: once the drags stop, it snaps the overlay to the nearest edge and saves the position | `Store` |
 
 The threads that capture audio never wait. If the queue to the next step is full, they drop that piece of audio (`try_send`).
 

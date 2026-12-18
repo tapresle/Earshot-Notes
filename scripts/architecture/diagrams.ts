@@ -197,6 +197,35 @@ const echo: Diagram = {
   ].join(""),
 };
 
+const voices: Diagram = {
+  file: "voices.svg",
+  width: 760,
+  height: 370,
+  description:
+    "While a meeting records, the app makes a voiceprint of each Them line and keeps it for one day. After you press Stop, it groups the voiceprints by voice, names each group, and then writes the summary. You can rename a speaker at any time.",
+  body: [
+    zone(10, 10, 740, 100, "While the meeting records", "them"),
+    box(25, 40, 160, 56, "Them line saved", "from the Transcriber", "them"),
+    box(230, 40, 220, 56, "Make a voiceprint", "from the sound it already has", "ai"),
+    box(500, 40, 235, 56, "Save the voiceprint", "in the database, for one day", "db"),
+    arrow([185, 68, 230, 68], { style: "them" }),
+    arrow([450, 68, 500, 68]),
+    zone(10, 128, 740, 118, "After you press Stop"),
+    box(500, 156, 235, 70, "Group by voice", "compare every voiceprint|of the meeting", "ai"),
+    box(230, 156, 220, 70, "Name each group", "Zoom or Slack name if most|named lines agree, or Speaker 1"),
+    box(25, 156, 160, 70, "Write the summary", "after the names|are saved", "ai"),
+    arrow([617, 96, 617, 156]),
+    arrow([500, 191, 450, 191]),
+    arrow([230, 191, 185, 191], { style: "d" }),
+    zone(10, 264, 740, 96, "At any time after", "ui"),
+    box(25, 292, 160, 56, "You rename a speaker", "click a name", "ui"),
+    box(230, 292, 220, 56, "Lines with that name change", "same name as another: merge"),
+    box(500, 292, 235, 56, "Summarize again", "to use the new names", "ai"),
+    arrow([185, 320, 230, 320]),
+    arrow([450, 320, 500, 320], { style: "d" }),
+  ].join(""),
+};
+
 function aiBody(): string {
   const summary = [
     ["Take a snapshot", "notes, transcript, and your word list"],
@@ -265,7 +294,7 @@ function storageBody(): string {
     box(175, 292, 140, 44, "AI models", "which are installed"),
     box(325, 292, 150, 44, "Search index", "titles, notes, lines"),
     zone(510, 10, 240, 210, "Beside it, in the same folder", "db"),
-    box(525, 36, 210, 78, "models folder", "downloaded AI models,|Whisper, unfinished|downloads"),
+    box(525, 36, 210, 78, "models folder", "AI models, Whisper,|the voice model,|unfinished downloads"),
     box(525, 124, 210, 84, "recordings folder", "WAV audio per meeting,|only if Keep audio|is turned on"),
     zone(510, 235, 240, 115, "Inside the app itself"),
     box(525, 262, 210, 72, "Whistle speech model", "ships with the app,|always available", "ai"),
@@ -392,8 +421,9 @@ export const SECTIONS: Section[] = [
       "A recording can start in three ways: you press Start, you make a new meeting, or a call app starts to use the microphone.",
       "The transcript fills in while people talk. You do not wait until the end.",
       "Your notes are part of the input. The AI uses them as the outline of the summary.",
+      "While a meeting records, a small waveform at the edge of the screen moves when someone talks. It shows the louder side. A click on it opens the window.",
     ],
-    code: ["src/features/"],
+    code: ["src/features/", "src-tauri/src/overlay/"],
   },
   {
     heading: "How sound becomes a line of text",
@@ -418,6 +448,18 @@ export const SECTIONS: Section[] = [
     code: ["src-tauri/src/transcribe/echo.rs", "src-tauri/src/store/transcribed.rs"],
   },
   {
+    heading: "How the app tells the other people apart by voice",
+    lead: "This is off until you turn on Group speakers by voice. It works only while the app reads speaker names from Zoom or Slack, because those names tell you which group is which person.",
+    diagram: voices,
+    notes: [
+      "The voiceprint comes from the sound that the Transcriber already has. The app saves no audio for it.",
+      "The app deletes each voiceprint one day after its meeting starts. It deletes all of them when you turn the setting off. It never exports or logs them.",
+      "A name from Zoom or Slack never changes, and a name that you typed never changes. The app labels only lines with no name, or lines that it labeled before.",
+      "A meeting that you stop and start again is grouped as one meeting.",
+    ],
+    code: ["src-tauri/src/voices/", "src-tauri/src/startup/transcription.rs"],
+  },
+  {
     heading: "How summaries and answers are written",
     lead: "One AI helper runs one language model on your Mac. It does one job at a time: a summary or a question.",
     diagram: ai,
@@ -437,6 +479,7 @@ export const SECTIONS: Section[] = [
       "A meeting owns its notes, transcript, summaries, and chat. When you delete a meeting, all of these go with it.",
       "Search looks at titles, notes, and the transcript at the same time. It ignores capital letters and accents.",
       "The app keeps one log file of at most 1 MB. The log never holds the words of your meetings.",
+      "Voiceprints for Group speakers by voice stay in the database for one day.",
     ],
     code: ["src-tauri/src/store/", "src-tauri/migrations/"],
   },
@@ -467,6 +510,7 @@ export const SECTIONS: Section[] = [
     diagram: build,
     notes: [
       "Whisper is a separate file inside the app. Whisper and llama.cpp each contain the same base library, and one program can not hold two copies of it.",
+      "sherpa-onnx is built into the app program. The voice model that it runs is a download, like Whisper.",
       "Apple notarizes each release. So macOS opens it without a warning.",
     ],
     code: ["scripts/fetch-native.sh", "scripts/build-whisper.sh", "scripts/build-macos.sh", "docs/building.md"],
@@ -486,6 +530,8 @@ const GLOSSARY = [
   ["Whistle", "The speech-to-text model that comes with the app. It runs on the Cactus engine, which the code calls needle."],
   ["Whisper", "A larger speech-to-text model from OpenAI. It is an optional download, and whisper.cpp runs it."],
   ["llama.cpp", "The program that runs the language model for summaries and chat, on the GPU of the Mac (Metal)."],
+  ["sherpa-onnx", "The program that runs the voice model, which makes voiceprints to group speakers."],
+  ["Voiceprint", "A list of numbers that describes the voice in one line. The app compares them to find the lines of one person."],
   ["GGUF", "The file type of a language model. You can download one or add your own."],
   ["SQLite", "A database that is one file on your Mac. Earshot Notes keeps it in earshot.db."],
   ["Hugging Face", "A website that hosts AI model files. The app downloads from it only when you ask."],
