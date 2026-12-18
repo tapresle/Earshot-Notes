@@ -69,3 +69,62 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 - A close request hides the main window and the Dock icon. A close request on the overlay does nothing. The overlay must only hide, and it must not hide the Dock icon.
   Code: `WindowEvent::CloseRequested { api, .. } if window.label() == overlay::LABEL => {`
+
+## Decisions
+
+### Window type for the recording overlay
+
+#### Decision
+
+The overlay is an `NSPanel` from [`tauri-nspanel`](https://github.com/ahkohd/tauri-nspanel) 2.1.1. It is a dependency for the macOS target only. It turns on the Tauri feature `macos-private-api`, which a transparent window needs anyway.
+
+#### Options
+
+- **A plain Tauri window that is always on top.** It needs no new dependency. But it can't show over a full-screen app, and a call is often full screen.
+- **An `NSPanel` through `tauri-nspanel`.** It shows over full-screen apps and never takes focus from the meeting app. Its other dependencies were already in `Cargo.lock`, except the small macro crate `pastey`.
+
+#### Why
+
+The overlay must show during a full-screen call. Only the panel can do that.
+
+### Where the recording overlay starts
+
+#### Decision
+
+On first use, the overlay is at the right edge of the main screen, at the vertical center. You can drag it, and Earshot Notes saves the position after the drag. When the middle of a saved position is on no connected screen, the overlay goes back to the right edge.
+
+#### Why
+
+The right edge is out of the way of most call windows. A saved position can point at a screen that is gone, so the overlay needs a default that is always on a screen.
+
+### What the recording overlay promises about screen sharing
+
+#### Decision
+
+`contentProtected` is on. But the docs and the UI never say that a screen share or a screen recording hides the overlay.
+
+#### Options
+
+- **Promise that screen shares hide the overlay.** Older capture tools don't show a protected window. But on macOS 15.4 and later, ScreenCaptureKit can still capture it ([Apple Developer Forums](https://developer.apple.com/forums/thread/792152)). Earshot Notes needs macOS 26, so the promise would be false.
+- **Turn on the protection, and promise nothing.** Some capture tools hide the overlay, and no user relies on it.
+
+#### Why
+
+A false promise can show a recording cue to the people in a call when the user thinks it is hidden.
+
+### Recording overlay setting default
+
+#### Decision
+
+**Show recording overlay** in **Settings** is on by default. When it is off, the overlay doesn't show, and recording works the same.
+
+#### Why
+
+The overlay is a visible cue that a meeting records. A cue that is off by default helps no one who doesn't know about it.
+
+## Changes
+
+- 2026-12-15: Added "Window type for the recording overlay".
+- 2026-12-15: Added "Where the recording overlay starts".
+- 2026-12-15: Added "What the recording overlay promises about screen sharing".
+- 2026-12-15: Added "Recording overlay setting default".
