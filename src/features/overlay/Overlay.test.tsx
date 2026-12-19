@@ -34,7 +34,7 @@ async function renderOverlay() {
   return { backend, button };
 }
 
-const [growsDown, growsUp, shrinks] = overlayHover;
+const [growsDown, growsUp, shrinks, shrinksFromUp] = overlayHover;
 
 function stopButton() {
   return screen.queryByRole("button", { name: "Stop recording" });
@@ -178,29 +178,25 @@ describe("Overlay", () => {
     expect(comesAfter(button, stop)).toBe(true);
   });
 
-  it("keeps the waveform at the bottom while the overlay grows up and shrinks back", async () => {
+  it("puts the waveform at the bottom before the overlay first grows up", async () => {
     await renderOverlay();
     const overlay = document.querySelector(".overlay") as HTMLElement;
 
-    emit("overlay:hover", growsUp);
-    await screen.findByRole("button", { name: "Stop recording" });
-    expect(overlay).toHaveClass("overlay-from-bottom");
+    emit("overlay:hover", shrinksFromUp);
 
-    emit("overlay:hover", shrinks);
-    await vi.waitFor(() => expect(stopButton()).toBeNull());
-    expect(overlay).toHaveClass("overlay-from-bottom");
+    await vi.waitFor(() => expect(overlay).toHaveClass("overlay-from-bottom"));
+    expect(stopButton()).toBeNull();
   });
 
-  it("keeps the waveform at the top when the overlay grows down", async () => {
+  it("keeps the waveform at the top where the overlay grows down", async () => {
     await renderOverlay();
     const overlay = document.querySelector(".overlay") as HTMLElement;
-    emit("overlay:hover", growsUp);
+    emit("overlay:hover", shrinksFromUp);
+    await vi.waitFor(() => expect(overlay).toHaveClass("overlay-from-bottom"));
+
     emit("overlay:hover", shrinks);
 
-    emit("overlay:hover", growsDown);
-
-    await screen.findByRole("button", { name: "Stop recording" });
-    expect(overlay).not.toHaveClass("overlay-from-bottom");
+    await vi.waitFor(() => expect(overlay).not.toHaveClass("overlay-from-bottom"));
   });
 
   it("hides the stop button when the mouse leaves", async () => {

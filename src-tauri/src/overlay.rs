@@ -28,6 +28,7 @@ struct RecordingLevel {
 #[serde(rename_all = "camelCase")]
 struct OverlayHover {
     stop_button: Option<StopButton>,
+    waveform_at: WaveformAt,
 }
 
 #[derive(Clone, Copy, serde::Serialize)]
@@ -37,23 +38,29 @@ enum StopButton {
     Above,
 }
 
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum WaveformAt {
+    Top,
+    Bottom,
+}
+
 impl OverlayHover {
-    fn new(grown: Option<Grow>) -> Self {
+    fn new(grow: Grow, stop_button_shown: bool) -> Self {
+        let (stop_button, waveform_at) = match grow {
+            Grow::Down => (StopButton::Below, WaveformAt::Top),
+            Grow::Up => (StopButton::Above, WaveformAt::Bottom),
+        };
         OverlayHover {
-            stop_button: grown.map(|grow| match grow {
-                Grow::Down => StopButton::Below,
-                Grow::Up => StopButton::Above,
-            }),
+            stop_button: stop_button_shown.then_some(stop_button),
+            waveform_at,
         }
     }
 }
 
-fn send_stop_button(app: &AppHandle, grown: Option<Grow>) {
-    if let Err(error) = app.emit_to(
-        LABEL,
-        crate::events::OVERLAY_HOVER,
-        OverlayHover::new(grown),
-    ) {
+fn send_hover(app: &AppHandle, grow: Grow, stop_button_shown: bool) {
+    let hover = OverlayHover::new(grow, stop_button_shown);
+    if let Err(error) = app.emit_to(LABEL, crate::events::OVERLAY_HOVER, hover) {
         log::warn!("couldn't show or hide the stop button on the recording overlay: {error}");
     }
 }

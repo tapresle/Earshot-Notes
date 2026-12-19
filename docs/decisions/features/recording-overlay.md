@@ -34,8 +34,12 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `fn resize(window: &WebviewWindow, height: u32, origin: Point) -> tauri::Result<()> {`
 - A resize sends a move event too. Tauri handles window events after the current callback ends, so the handler reads the final position. A grow or a shrink records the anchor before the window moves, so that move is not sent to the saver.
   Code: `*self.placed() = Some(anchor);`
-- The overlay tells its window where the stop button goes before it resizes. Then the page can draw the button before the window changes size. A shrink clears the grow state and hides the button first, so a shrink that fails still leaves no stale state. If it can't read the position, it uses the last anchor.
+- The page draws after the window resizes, so it must know beforehand which edge of the window stays in place. Each time the overlay is placed or moved to an edge, Rust tells the page whether the waveform sits at the top or the bottom. So on the first hover, the waveform already sits at the edge that does not move.
+  Code: `send_hover(window.app_handle(), grow, false);`
+- If a grow fails, the overlay goes back to 34 by 34 at the anchor, so the size and the grow state agree. A shrink clears the grow state and hides the button first, so a shrink that fails leaves no stale state. If it can't read the position, it uses the last anchor.
   Code: `.or_else(|error| self.placed().ok_or(error))?;`
+- A drag can happen while the stop button shows. After the move to an edge, a grown overlay shrinks and grows again, so the button goes to the side that has room on the new edge.
+  Code: `fn settle(&self, window: &WebviewWindow, anchor: Point, screens: &[placement::Screen]) {`
 - The move to an edge after a drag runs on the main thread, the same thread as a grow and a shrink. If it ran on the saver thread, a grow or a shrink could happen between its read of the grow state and its move, and the overlay would end up 40 points off.
   Code: `fn snap_on_main_thread(app: &AppHandle, dropped: Point) -> Point {`
 - The overlay shrinks before it hides. A window that hides under the mouse may never get the mouse exit, so the next recording would show the stop button and the tall window.
@@ -117,8 +121,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `{stopButton === "above" && stop}`
 - The stop button turns off while its stop runs, so a second click sends no second stop. A stop that fails writes to the console and turns the button on again, so you can try again. A stop needs no confirmation, because a dialog would take focus from the call.
   Code: `.finally(() => setStopping(false));`
-- The waveform stays at the edge of the window that does not move. When the overlay grows up, the waveform is at the bottom. It stays at the bottom while the overlay shrinks back, until the next grow down. The page and the window change size at slightly different times, so otherwise the waveform could show 40 points off for a moment.
-  Code: `if (hover.stopButton) setGrewUp(hover.stopButton === "above");`
+- The waveform stays at the edge of the window that does not move, which Rust gives in `waveformAt`. The page and the window change size at slightly different times, so otherwise the waveform could show 40 points off for a moment.
+  Code: `setWaveformAtBottom(hover.waveformAt === "bottom");`
 
 ### `src/styles.css`
 

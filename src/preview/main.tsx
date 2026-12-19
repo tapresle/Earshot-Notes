@@ -37,7 +37,7 @@ if (name === "crash") {
       await emit("recording:level", { source: "them", rms: them });
     }
   };
-  window.showOverlayStopButton = () => emit("overlay:hover", { stopButton: "below" });
+  window.showOverlayStopButton = () => emit("overlay:hover", { stopButton: "below", waveformAt: "top" });
   ReactDOM.createRoot(root).render(
     <div className={name === "overlay-stop" ? "preview-overlay preview-overlay-stop" : "preview-overlay"}>
       <Overlay random={() => 0.75} />

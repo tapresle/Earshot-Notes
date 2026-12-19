@@ -31,8 +31,13 @@ fn tells_the_window_where_the_stop_button_goes_in_the_shape_it_reads() {
     ))
     .unwrap();
 
-    let sent = [Some(Grow::Down), Some(Grow::Up), None]
-        .map(|grown| serde_json::to_value(OverlayHover::new(grown)).unwrap());
+    let sent = [
+        (Grow::Down, true),
+        (Grow::Up, true),
+        (Grow::Down, false),
+        (Grow::Up, false),
+    ]
+    .map(|(grow, shown)| serde_json::to_value(OverlayHover::new(grow, shown)).unwrap());
 
     assert_eq!(sent.to_vec(), window);
 }

@@ -11,6 +11,7 @@ export type StopButtonPlace = "below" | "above";
 
 export interface OverlayHover {
   stopButton: StopButtonPlace | null;
+  waveformAt: "top" | "bottom";
 }
 
 export const overlayApi = {

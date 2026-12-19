@@ -14,7 +14,7 @@ use tauri_nspanel::{
 use super::placement::{self, Grow, Point, Rect, Screens};
 use super::saver::save_when_still;
 use super::show_decisions::ShowDecisions;
-use super::{LABEL, send_stop_button};
+use super::{LABEL, send_hover};
 use crate::store::Store;
 use crate::store::settings::RECORDING_OVERLAY_POSITION;
 
@@ -164,16 +164,19 @@ fn snap(app: &AppHandle, dropped: Point) -> Point {
         }
     };
     let snapped = placement::snap_to_edge(dropped, SIZE, MARGIN, &screens);
-    if snapped == dropped {
-        return dropped;
-    }
-    let before = overlay.placed().replace(snapped);
-    if let Err(error) = set_origin(&window, overlay.window_origin(snapped)) {
-        log::error!("couldn't move the recording overlay to an edge: {error}");
-        *overlay.placed() = before;
-        return dropped;
-    }
-    snapped
+    let anchor = if snapped == dropped {
+        dropped
+    } else {
+        let before = overlay.placed().replace(snapped);
+        if let Err(error) = set_origin(&window, overlay.window_origin(snapped)) {
+            log::error!("couldn't move the recording overlay to an edge: {error}");
+            *overlay.placed() = before;
+            return dropped;
+        }
+        snapped
+    };
+    overlay.settle(&window, anchor, &screens);
+    anchor
 }
 
 fn save(store: &Store, position: Point) {
@@ -242,26 +245,40 @@ impl Overlay {
         let grow = placement::grow_direction(anchor, SIZE, STOP_BUTTON_ROOM, &screens);
         *self.placed() = Some(anchor);
         *self.grown() = Some(grow);
-        send_stop_button(window.app_handle(), Some(grow));
+        send_hover(window.app_handle(), grow, true);
         let height = SIZE.height + STOP_BUTTON_ROOM;
-        let resized = resize(window, height, grow.window_origin(anchor, STOP_BUTTON_ROOM));
-        if resized.is_err() {
+        if let Err(error) = resize(window, height, grow.window_origin(anchor, STOP_BUTTON_ROOM)) {
             *self.grown() = None;
-            send_stop_button(window.app_handle(), None);
+            send_hover(window.app_handle(), grow, false);
+            if let Err(restore) = resize(window, SIZE.height, anchor) {
+                log::warn!("couldn't put the recording overlay back: {restore}");
+            }
+            return Err(error);
         }
-        resized
+        Ok(())
     }
 
     fn shrink(&self, window: &WebviewWindow) -> tauri::Result<()> {
         let Some(grow) = self.grown().take() else {
             return Ok(());
         };
-        send_stop_button(window.app_handle(), None);
+        send_hover(window.app_handle(), grow, false);
         let anchor = origin(window)
             .map(|origin| grow.anchor(origin, STOP_BUTTON_ROOM))
             .or_else(|error| self.placed().ok_or(error))?;
         *self.placed() = Some(anchor);
         resize(window, SIZE.height, anchor)
+    }
+
+    fn settle(&self, window: &WebviewWindow, anchor: Point, screens: &[placement::Screen]) {
+        if self.grown().is_some() {
+            if let Err(error) = self.shrink(window).and_then(|()| self.grow(window)) {
+                log::warn!("couldn't move the stop button on the recording overlay: {error}");
+            }
+            return;
+        }
+        let grow = placement::grow_direction(anchor, SIZE, STOP_BUTTON_ROOM, screens);
+        send_hover(window.app_handle(), grow, false);
     }
 
     pub(super) fn place(&self, app: &AppHandle, store: &Store) {
@@ -294,7 +311,15 @@ impl Overlay {
             .and_then(placement::parse);
         let point = placement::place(saved, SIZE, MARGIN, &screens);
         *self.placed() = Some(point);
-        set_origin(window, self.window_origin(point))
+        set_origin(window, self.window_origin(point))?;
+        let grow = placement::grow_direction(
+            point,
+            SIZE,
+            STOP_BUTTON_ROOM,
+            &screens_with_work_areas(window)?,
+        );
+        send_hover(window.app_handle(), grow, false);
+        Ok(())
     }
 
     pub(super) fn show_on_main_thread(&self, app: &AppHandle, show: bool) {
