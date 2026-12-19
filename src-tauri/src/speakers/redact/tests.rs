@@ -127,3 +127,72 @@ fn keeps_the_html_classes_and_hides_slack_ids() {
 fn says_when_the_version_is_unknown() {
     assert_eq!(redact(&[], "Zoom", ""), "Zoom (version unknown)\n");
 }
+
+fn one_slack_node(id: &str, classes: &str) -> AxNode {
+    crate::speakers::slack::tests::el(0, "AXGroup", id, classes, "")
+}
+
+#[test]
+fn hides_slack_ids_in_html_classes() {
+    let text = redact(
+        &[one_slack_node("", "p-member_U0123ABCD")],
+        "Slack",
+        "4.53.292",
+    );
+
+    assert_eq!(text, "Slack 4.53.292\nAXGroup class=\"p-member_ID1\"\n");
+}
+
+#[test]
+fn gives_an_id_one_number_in_html_ids_and_classes() {
+    let text = redact(
+        &[one_slack_node(
+            "huddle-grid-gridcell-U0123ABCD",
+            "p-member_U0123ABCD p-member_U0456EFGH",
+        )],
+        "Slack",
+        "4.53.292",
+    );
+
+    assert_eq!(
+        text,
+        "Slack 4.53.292\n\
+         AXGroup id=\"huddle-grid-gridcell-ID1\" class=\"p-member_ID1 p-member_ID2\"\n"
+    );
+}
+
+#[test]
+fn keeps_html_classes_that_hold_no_ids() {
+    let text = redact(
+        &[one_slack_node("", "c-avatar p-huddle_sidebar")],
+        "Slack",
+        "4.53.292",
+    );
+
+    assert_eq!(
+        text,
+        "Slack 4.53.292\nAXGroup class=\"c-avatar p-huddle_sidebar\"\n"
+    );
+}
+
+#[test]
+fn hides_slack_ids_in_the_accessibility_identifier() {
+    let text = redact(
+        &[node(0, "AXGroup", "member_U0123ABCD", "")],
+        "Slack",
+        "4.53.292",
+    );
+
+    assert_eq!(text, "Slack 4.53.292\nAXGroup #member_ID1\n");
+}
+
+#[test]
+fn keeps_an_accessibility_identifier_that_holds_no_ids() {
+    let text = redact(
+        &[node(0, "AXWindow", "zm.meeting.window.main", "")],
+        "Zoom",
+        "7.1.9",
+    );
+
+    assert_eq!(text, "Zoom 7.1.9\nAXWindow #zm.meeting.window.main\n");
+}
