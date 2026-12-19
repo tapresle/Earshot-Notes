@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
 use super::levels::{LevelMeter, LevelSink};
+use super::mute::{self, Mute};
 use super::previews::Previews;
 use crate::audio::resample::To16k;
 use crate::audio::{Buffer, CaptureFormat, downmix};
@@ -20,6 +21,7 @@ pub struct Pipeline {
     pub keywords: Option<Arc<CString>>,
     pub engine: Engine,
     pub levels: Option<LevelSink>,
+    pub mute: Mute,
 }
 
 impl Pipeline {
@@ -36,6 +38,7 @@ impl Pipeline {
             keywords: None,
             engine: Engine::Whistle,
             levels: None,
+            mute: Mute::default(),
         }
     }
 
@@ -51,6 +54,11 @@ impl Pipeline {
 
     pub fn with_levels(mut self, levels: Option<LevelSink>) -> Self {
         self.levels = levels;
+        self
+    }
+
+    pub fn with_mute(mut self, mute: Mute) -> Self {
+        self.mute = mute;
         self
     }
 }
@@ -71,6 +79,7 @@ pub fn run_pipeline(
         keywords,
         engine,
         levels,
+        mute,
     } = pipeline;
     let mut chunker = Chunker::new(min_speech_rms);
     let job = |start_ms: u64, end_ms: u64, samples: Vec<f32>, speech| Job {
@@ -95,6 +104,7 @@ pub fn run_pipeline(
     let mut previews = Previews::default();
     let mut meter = LevelMeter::default();
     let mut push = |samples: &[f32]| {
+        let samples = &*mute::heard(samples, mute.is_on());
         if let Some(kept) = kept.as_mut() {
             kept.push(samples);
         }
