@@ -40,7 +40,7 @@ This is what you see as a user. The next diagrams show each stage in more detail
 - A recording can start in three ways: you press Start, you make a new meeting, or a call app starts to use the microphone.
 - The transcript fills in while people talk. You do not wait until the end.
 - Your notes are part of the input. The AI uses them as the outline of the summary.
-- While a meeting records, a small waveform at the edge of the screen moves when someone talks. It shows the louder side. A click on it opens the window.
+- While a meeting records, a small waveform at the edge of the screen moves when someone talks. It shows the louder side. Click it to open the window, or move the pointer over it to mute your microphone in Earshot Notes or stop the recording.
 
 Code: `src/features/`, `src-tauri/src/overlay/`
 
