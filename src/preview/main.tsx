@@ -23,23 +23,25 @@ const OVERLAY_LEVELS = [
 declare global {
   interface Window {
     showOverlayLevels?: () => Promise<void>;
-    showOverlayStopButton?: () => Promise<void>;
+    showOverlayHover?: (hovered?: boolean) => Promise<void>;
+    showOverlayMuted?: () => Promise<void>;
   }
 }
 
 if (name === "crash") {
   ReactDOM.createRoot(root).render(<CrashScreen onReload={() => window.location.reload()} />);
-} else if (name === "overlay" || name === "overlay-stop") {
-  mockIPC(() => undefined, { shouldMockEvents: true });
+} else if (name === "overlay" || name === "overlay-hover" || name === "overlay-muted") {
+  mockIPC((command) => (command === "recording_muted" ? false : undefined), { shouldMockEvents: true });
   window.showOverlayLevels = async () => {
     for (const { me, them } of OVERLAY_LEVELS) {
       await emit("recording:level", { source: "me", rms: me });
       await emit("recording:level", { source: "them", rms: them });
     }
   };
-  window.showOverlayStopButton = () => emit("overlay:hover", { stopButton: "below", waveformAt: "top" });
+  window.showOverlayHover = (hovered = true) => emit("overlay:hover", { hovered });
+  window.showOverlayMuted = () => emit("recording:muted", { meetingId: 1, muted: true });
   ReactDOM.createRoot(root).render(
-    <div className={name === "overlay-stop" ? "preview-overlay preview-overlay-stop" : "preview-overlay"}>
+    <div className="preview-overlay">
       <Overlay random={() => 0.75} />
     </div>,
   );
@@ -54,5 +56,5 @@ if (name === "crash") {
     </React.StrictMode>,
   );
 } else {
-  root.textContent = `Unknown scene "${name}". Scenes: ${[...Object.keys(scenes), "crash", "overlay", "overlay-stop"].join(", ")}.`;
+  root.textContent = `Unknown scene "${name}". Scenes: ${[...Object.keys(scenes), "crash", "overlay", "overlay-hover", "overlay-muted"].join(", ")}.`;
 }

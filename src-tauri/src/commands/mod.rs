@@ -21,7 +21,7 @@ pub mod voices;
 use serde::Serialize;
 
 use crate::llm::worker::WorkerError;
-use crate::recording::RecordingError;
+use crate::recording::{NotRecording, RecordingError};
 use crate::store::StoreError;
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -96,6 +96,15 @@ impl From<WorkerError> for CommandError {
             WorkerError::NoModel | WorkerError::Stopped => ErrorKind::Unavailable,
         };
         Self { kind, message }
+    }
+}
+
+impl From<NotRecording> for CommandError {
+    fn from(error: NotRecording) -> Self {
+        Self {
+            kind: ErrorKind::Conflict,
+            message: error.to_string(),
+        }
     }
 }
 

@@ -82,6 +82,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     overlayStops: 0,
     overlayStopError: null as unknown,
     overlayStopDone: null as Promise<void> | null,
+    muted: false,
+    muteRequests: [] as boolean[],
+    muteDone: null as Promise<void> | null,
+    mutedRead: null as Promise<boolean> | null,
     callStart: "ask" as string,
     notificationPermission: "allowed" as string,
     speakerNaming: { zoom: false, slack: false } as Record<CallApp, boolean>,
@@ -193,6 +197,13 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       if (!meetings.delete(id as number)) throw notFound;
     },
     active_recording: () => state.recording,
+    recording_muted: () => (state.recording === null ? false : (state.mutedRead ?? state.muted)),
+    set_recording_muted: async ({ muted }) => {
+      state.muteRequests.push(Boolean(muted));
+      await state.muteDone;
+      if (state.recording === null) throw { kind: "conflict", message: "nothing is recording" };
+      state.muted = Boolean(muted);
+    },
     start_recording: ({ meetingId }) => {
       if (state.startError) throw state.startError;
       if (state.recording !== null) throw { kind: "conflict", message: "another meeting is already recording; stop it first" };
@@ -202,6 +213,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     stop_recording: () => {
       const stopped = state.recording;
       state.recording = null;
+      state.muted = false;
       return stopped;
     },
     list_transcript: ({ meetingId }) => segments.filter((s) => s.meetingId === meetingId).map((s) => ({ ...s })),
@@ -366,6 +378,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     recording_overlay: () => state.showRecordingOverlay,
     set_recording_overlay: ({ enabled }) => {
       state.showRecordingOverlay = Boolean(enabled);
+      if (!enabled) state.muted = false;
     },
     show_main_window: () => {
       state.mainWindowShown++;
@@ -374,6 +387,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.overlayStops++;
       await state.overlayStopDone;
       if (state.overlayStopError) throw state.overlayStopError;
+      state.muted = false;
       state.recording = null;
     },
     call_start: () => state.callStart,

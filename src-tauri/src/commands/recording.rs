@@ -35,6 +35,13 @@ struct RecordingChanged {
     meeting_id: Option<i64>,
 }
 
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordingMuted {
+    meeting_id: i64,
+    muted: bool,
+}
+
 pub(crate) fn start(app: &AppHandle, meeting_id: i64) -> CommandResult<StartReport> {
     let store = app.state::<Arc<Store>>();
     let transcription = app.state::<Arc<Transcription>>();
@@ -81,7 +88,14 @@ pub(crate) fn start(app: &AppHandle, meeting_id: i64) -> CommandResult<StartRepo
         &app.state::<Arc<Recordings>>(),
     )?;
     let missing = report.unavailable.clone();
-    announce(app, Some(meeting_id), tray::Status::Recording { missing });
+    announce(
+        app,
+        Some(meeting_id),
+        tray::Status::Recording {
+            missing,
+            muted: false,
+        },
+    );
     watch_calls_for_recording(app);
     Ok(report)
 }
@@ -115,6 +129,7 @@ pub(crate) fn record_new_meeting(app: &AppHandle, title: &str) -> Result<i64, St
 fn stopped_recording(app: &AppHandle, store: &Store, stopped: Option<i64>) {
     if let Some(meeting_id) = stopped {
         announce(app, None, tray::Status::Idle);
+        announce_mute(app, meeting_id, false);
         watch_calls_for_recording(app);
         after_transcription(app, store, meeting_id);
     }
@@ -222,6 +237,29 @@ fn announce(app: &AppHandle, meeting_id: Option<i64>, status: tray::Status) {
     tray::show_status(app, status);
 }
 
+pub(crate) fn set_muted(app: &AppHandle, muted: bool) -> CommandResult<()> {
+    app.state::<Arc<Recorder>>()
+        .set_muted(muted, |meeting_id| announce_mute(app, meeting_id, muted))?;
+    tray::show_mute(app);
+    Ok(())
+}
+
+pub(crate) fn unmute(app: &AppHandle) {
+    app.state::<Arc<Recorder>>()
+        .unmute(|meeting_id| announce_mute(app, meeting_id, false));
+    tray::show_mute(app);
+}
+
+fn announce_mute(app: &AppHandle, meeting_id: i64, muted: bool) {
+    if let Err(error) = app.emit(
+        crate::events::RECORDING_MUTED,
+        RecordingMuted { meeting_id, muted },
+    ) {
+        log::warn!("couldn't send the mute to the UI: {error}");
+    }
+    overlay::show_mute(app, muted);
+}
+
 #[tauri::command]
 pub async fn start_recording(app: AppHandle, meeting_id: i64) -> CommandResult<StartReport> {
     blocking(move || start(&app, meeting_id)).await
@@ -238,6 +276,17 @@ pub fn active_recording(recorder: State<'_, Arc<Recorder>>) -> Option<i64> {
 }
 
 #[tauri::command]
+pub async fn set_recording_muted(app: AppHandle, muted: bool) -> CommandResult<()> {
+    blocking(move || set_muted(&app, muted)).await
+}
+
+#[tauri::command]
+pub async fn recording_muted(recorder: State<'_, Arc<Recorder>>) -> CommandResult<bool> {
+    let recorder = Arc::clone(&recorder);
+    blocking(move || Ok(recorder.muted())).await
+}
+
+#[tauri::command]
 pub async fn list_transcript(
     store: State<'_, Arc<Store>>,
     meeting_id: i64,
@@ -245,3 +294,6 @@ pub async fn list_transcript(
     let store = Arc::clone(&store);
     blocking(move || Ok(store.list_segments(meeting_id)?)).await
 }
+
+#[cfg(test)]
+mod tests;

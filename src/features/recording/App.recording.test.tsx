@@ -17,6 +17,8 @@ async function settleBackendCalls() {
   await act(() => Promise.allSettled(vi.mocked(invoke).mock.results.map((result) => result.value)));
 }
 
+const MUTED = "Your microphone is muted in Earshot Notes.";
+
 beforeEach(resetTauriMocks);
 
 describe("App", () => {
@@ -372,6 +374,50 @@ describe("App", () => {
 
     expect(await screen.findByRole("button", { name: "Start recording" })).toBeInTheDocument();
     expect(screen.getByLabelText("Meeting title")).toHaveValue("Call");
+  });
+
+  it("says your microphone is muted while the recording is muted", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Call")]);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await within(sidebar()).findByRole("button", { name: /Call/ }));
+    await user.click(await screen.findByRole("button", { name: "Start recording" }));
+    await screen.findByRole("button", { name: "Stop recording" });
+    expect(screen.queryByText(MUTED)).not.toBeInTheDocument();
+
+    backend.state.muted = true;
+    emit("recording:muted", { meetingId: 1, muted: true });
+
+    expect(await screen.findByText(MUTED)).toBeInTheDocument();
+  });
+
+  it("stops saying your microphone is muted once the mute turns off", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Call")]);
+    backend.state.recording = 1;
+    backend.state.muted = true;
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await within(sidebar()).findByRole("button", { name: /Call/ }));
+    expect(await screen.findByText(MUTED)).toBeInTheDocument();
+
+    backend.state.muted = false;
+    emit("recording:muted", { meetingId: 1, muted: false });
+
+    await waitFor(() => expect(screen.queryByText(MUTED)).not.toBeInTheDocument());
+  });
+
+  it("says nothing about the mute in a meeting that isn't recording", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Call"), seedMeeting(2, "Other")]);
+    backend.state.recording = 1;
+    backend.state.muted = true;
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await within(sidebar()).findByRole("button", { name: /Other/ }));
+
+    expect(await screen.findByRole("button", { name: "Start recording" })).toBeInTheDocument();
+    await settleBackendCalls();
+    expect(screen.queryByText(MUTED)).not.toBeInTheDocument();
   });
 
   it("shows a problem reported during the recording", async () => {

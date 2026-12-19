@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Manager, State};
 
-use super::{CommandResult, blocking};
+use super::{CommandResult, blocking, recording};
 use crate::overlay;
 use crate::store::Store;
 use crate::store::settings::SHOW_RECORDING_OVERLAY;
@@ -19,6 +19,9 @@ pub async fn set_recording_overlay(app: AppHandle, enabled: bool) -> CommandResu
     blocking(move || {
         let store = app.state::<Arc<Store>>();
         store.set_switch_on_by_default(SHOW_RECORDING_OVERLAY, enabled)?;
+        if !enabled {
+            recording::unmute(&app);
+        }
         overlay::show_status(&app);
         Ok(())
     })

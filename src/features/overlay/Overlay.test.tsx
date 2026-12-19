@@ -31,20 +31,26 @@ async function renderOverlay() {
   const button = await screen.findByRole("button", { name: "Recording. Open Earshot Notes" });
   await vi.waitFor(() => expect(listenerCount("recording:level")).toBe(1));
   await vi.waitFor(() => expect(listenerCount("overlay:hover")).toBe(1));
+  await vi.waitFor(() => expect(listenerCount("recording:muted")).toBe(1));
   return { backend, button };
 }
 
-const [growsDown, growsUp, shrinks, shrinksFromUp] = overlayHover;
+const [hovered, left] = overlayHover;
 
 function stopButton() {
   return screen.queryByRole("button", { name: "Stop recording" });
 }
 
+function muteButton() {
+  return screen.queryByRole("button", { name: "Mute your microphone" });
+}
+
 async function hoverOverlay() {
   const rendered = await renderOverlay();
-  emit("overlay:hover", growsDown);
+  emit("overlay:hover", hovered);
   const stop = await screen.findByRole("button", { name: "Stop recording" });
-  return { ...rendered, stop };
+  const mute = muteButton() as HTMLElement;
+  return { ...rendered, stop, mute };
 }
 
 function comesAfter(later: Element, earlier: Element) {
@@ -154,57 +160,32 @@ describe("Overlay", () => {
     expect(backend.state.mainWindowShown).toBe(1);
   });
 
-  it("shows no stop button until the mouse is over the overlay", async () => {
+  it("shows only the waveform until the mouse is over the overlay", async () => {
     await renderOverlay();
 
     expect(stopButton()).toBeNull();
+    expect(muteButton()).toBeNull();
   });
 
-  it("shows the stop button below the waveform when the overlay grows down", async () => {
+  it("shows mute above and stop below the waveform while the mouse is over the overlay", async () => {
     const { button } = await renderOverlay();
 
-    emit("overlay:hover", growsDown);
+    emit("overlay:hover", hovered);
 
     const stop = await screen.findByRole("button", { name: "Stop recording" });
+    const mute = screen.getByRole("button", { name: "Mute your microphone" });
+    expect(comesAfter(button, mute)).toBe(true);
     expect(comesAfter(stop, button)).toBe(true);
+    expect(mute).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("shows the stop button above the waveform when the overlay grows up", async () => {
-    const { button } = await renderOverlay();
-
-    emit("overlay:hover", growsUp);
-
-    const stop = await screen.findByRole("button", { name: "Stop recording" });
-    expect(comesAfter(button, stop)).toBe(true);
-  });
-
-  it("puts the waveform at the bottom before the overlay first grows up", async () => {
-    await renderOverlay();
-    const overlay = document.querySelector(".overlay") as HTMLElement;
-
-    emit("overlay:hover", shrinksFromUp);
-
-    await vi.waitFor(() => expect(overlay).toHaveClass("overlay-from-bottom"));
-    expect(stopButton()).toBeNull();
-  });
-
-  it("keeps the waveform at the top where the overlay grows down", async () => {
-    await renderOverlay();
-    const overlay = document.querySelector(".overlay") as HTMLElement;
-    emit("overlay:hover", shrinksFromUp);
-    await vi.waitFor(() => expect(overlay).toHaveClass("overlay-from-bottom"));
-
-    emit("overlay:hover", shrinks);
-
-    await vi.waitFor(() => expect(overlay).not.toHaveClass("overlay-from-bottom"));
-  });
-
-  it("hides the stop button when the mouse leaves", async () => {
+  it("hides both buttons when the mouse leaves", async () => {
     await hoverOverlay();
 
-    emit("overlay:hover", shrinks);
+    emit("overlay:hover", left);
 
     await vi.waitFor(() => expect(stopButton()).toBeNull());
+    expect(muteButton()).toBeNull();
   });
 
   it("stops the recording on a click, and doesn't open the main window", async () => {
@@ -264,9 +245,140 @@ describe("Overlay", () => {
     logged.mockRestore();
   });
 
-  it("stops listening for levels and hover when it closes", async () => {
-    const { unmount } = render(<Overlay />);
+  it("mutes your microphone on a click, and doesn't open the main window", async () => {
+    const { backend, mute } = await hoverOverlay();
+    backend.state.recording = 1;
+
+    await userEvent.setup().click(mute);
+
+    await vi.waitFor(() => expect(backend.state.muted).toBe(true));
+    expect(backend.state.muteRequests).toEqual([true]);
+    expect(backend.state.mainWindowShown).toBe(0);
+  });
+
+  it("unmutes your microphone on a click while muted", async () => {
+    const { backend, mute } = await hoverOverlay();
+    backend.state.recording = 1;
+    backend.state.muted = true;
+    emit("recording:muted", { meetingId: 1, muted: true });
+    await vi.waitFor(() => expect(mute).toHaveAttribute("aria-pressed", "true"));
+
+    await userEvent.setup().click(mute);
+
+    await vi.waitFor(() => expect(backend.state.muted).toBe(false));
+    expect(backend.state.muteRequests).toEqual([false]);
+  });
+
+  it("moves the overlay on a drag from the mute button, and doesn't change the mute", async () => {
+    const { backend, mute } = await hoverOverlay();
+    backend.state.recording = 1;
+    const user = userEvent.setup();
+
+    await user.pointer([
+      { keys: "[MouseLeft>]", target: mute, coords: { clientX: 10, clientY: 10 } },
+      { target: mute, coords: { clientX: 10, clientY: 30 } },
+      { keys: "[/MouseLeft]", target: mute, coords: { clientX: 10, clientY: 30 } },
+    ]);
+
+    expect(startDragging).toHaveBeenCalledTimes(1);
+    expect(backend.state.muteRequests).toEqual([]);
+  });
+
+  it("sends one mute while a mute is still running", async () => {
+    const { backend, mute } = await hoverOverlay();
+    backend.state.recording = 1;
+    let finish = () => {};
+    backend.state.muteDone = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const user = userEvent.setup();
+
+    await user.click(mute);
+    await user.click(mute);
+
+    expect(backend.state.muteRequests).toEqual([true]);
+    expect(mute).toBeDisabled();
+    await act(async () => finish());
+    await vi.waitFor(() => expect(mute).toBeEnabled());
+  });
+
+  it("logs a mute that fails and lets you try again", async () => {
+    const { backend, mute } = await hoverOverlay();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = userEvent.setup();
+
+    await user.click(mute);
+    await vi.waitFor(() => expect(mute).toBeEnabled());
+    backend.state.recording = 1;
+    await user.click(mute);
+
+    await vi.waitFor(() => expect(backend.state.muted).toBe(true));
+    expect(logged).toHaveBeenCalledWith("couldn't mute your microphone", expect.anything());
+    logged.mockRestore();
+  });
+
+  it("keeps the mute button showing and pressed while muted", async () => {
+    await renderOverlay();
+
+    emit("recording:muted", { meetingId: 1, muted: true });
+
+    const mute = await screen.findByRole("button", { name: "Mute your microphone" });
+    expect(mute).toHaveAttribute("aria-pressed", "true");
+    expect(stopButton()).toBeNull();
+  });
+
+  it("keeps the mute button showing after the mouse leaves while muted", async () => {
+    await hoverOverlay();
+    emit("recording:muted", { meetingId: 1, muted: true });
+
+    emit("overlay:hover", left);
+
+    await vi.waitFor(() => expect(stopButton()).toBeNull());
+    expect(muteButton()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("hides the mute button once the mute turns off and the mouse is away", async () => {
+    await renderOverlay();
+    emit("recording:muted", { meetingId: 1, muted: true });
+    await screen.findByRole("button", { name: "Mute your microphone" });
+
+    emit("recording:muted", { meetingId: 1, muted: false });
+
+    await vi.waitFor(() => expect(muteButton()).toBeNull());
+  });
+
+  it("shows a mute that was on before it opened", async () => {
+    const backend = fakeBackend();
+    backend.state.recording = 1;
+    backend.state.muted = true;
+
+    render(<Overlay random={() => 1} />);
+
+    const mute = await screen.findByRole("button", { name: "Mute your microphone" });
+    expect(mute).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps a newer mute when the first read answers late", async () => {
+    const backend = fakeBackend();
+    backend.state.recording = 1;
+    backend.state.muted = true;
+    let answer = (_muted: boolean) => {};
+    const read = new Promise<boolean>((resolve) => {
+      answer = resolve;
+    });
+    backend.state.mutedRead = read;
+    render(<Overlay random={() => 1} />);
+    await vi.waitFor(() => expect(listenerCount("recording:muted")).toBe(1));
+
+    emit("recording:muted", { meetingId: 1, muted: false });
+    await act(async () => answer(true));
+
+    expect(muteButton()).toBeNull();
+  });
+
+  it("stops listening for levels, hover, and the mute when it closes", async () => {
     fakeBackend();
+    const { unmount } = render(<Overlay />);
     await vi.waitFor(() => expect(listenerCount("recording:level")).toBe(1));
     await vi.waitFor(() => expect(listenerCount("overlay:hover")).toBe(1));
 
@@ -274,6 +386,7 @@ describe("Overlay", () => {
 
     await vi.waitFor(() => expect(listenerCount("recording:level")).toBe(0));
     await vi.waitFor(() => expect(listenerCount("overlay:hover")).toBe(0));
+    await vi.waitFor(() => expect(listenerCount("recording:muted")).toBe(0));
     expect(vi.mocked(invoke)).not.toHaveBeenCalledWith("show_main_window", undefined);
   });
 });

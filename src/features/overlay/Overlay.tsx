@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { api, type StopButtonPlace } from "../../lib/api";
+import { api } from "../../lib/api";
+import { useRecordingMuted } from "../recording/useRecordingMuted";
 import { addLevel, silentWave, type Random } from "./levels";
 
 const DRAG_DISTANCE = 3;
@@ -8,9 +9,10 @@ export const SILENT_AFTER_MS = 600;
 
 export function Overlay({ random = Math.random }: { random?: Random }) {
   const [wave, setWave] = useState(silentWave);
-  const [stopButton, setStopButton] = useState<StopButtonPlace | null>(null);
+  const [hovered, setHovered] = useState(false);
+  const muted = useRecordingMuted();
+  const [muting, setMuting] = useState(false);
   const [stopping, setStopping] = useState(false);
-  const [waveformAtBottom, setWaveformAtBottom] = useState(false);
   const press = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
   const randomNow = useRef(random);
@@ -33,10 +35,7 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
   }, []);
 
   useEffect(() => {
-    const unlisten = api.onOverlayHover((hover) => {
-      setStopButton(hover.stopButton);
-      setWaveformAtBottom(hover.waveformAt === "bottom");
-    });
+    const unlisten = api.onOverlayHover((hover) => setHovered(hover.hovered));
     return () => {
       unlisten.then((stop) => stop()).catch(() => {});
     };
@@ -77,22 +76,47 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
       .finally(() => setStopping(false));
   }
 
-  const stop = <StopButton disabled={stopping} onClick={stopUnlessDragged} />;
+  function toggleMuteUnlessDragged() {
+    if (!wasClick()) return;
+    setMuting(true);
+    api
+      .setRecordingMuted(!muted)
+      .catch((error: unknown) => console.error("couldn't mute your microphone", error))
+      .finally(() => setMuting(false));
+  }
 
   return (
-    <div className={waveformAtBottom ? "overlay overlay-from-bottom" : "overlay"} onPointerDown={startPress} onPointerMove={dragIfMoved}>
-      {stopButton === "above" && stop}
+    <div className="overlay" onPointerDown={startPress} onPointerMove={dragIfMoved}>
+      {(hovered || muted) && <MuteButton muted={muted} disabled={muting} onClick={toggleMuteUnlessDragged} />}
       <button type="button" className="overlay-open" aria-label="Recording. Open Earshot Notes" onClick={openUnlessDragged}>
         <Waveform bars={wave.bars} />
       </button>
-      {stopButton === "below" && stop}
+      {hovered && <StopButton disabled={stopping} onClick={stopUnlessDragged} />}
     </div>
+  );
+}
+
+function MuteButton({ muted, disabled, onClick }: { muted: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="overlay-button overlay-mute"
+      aria-label="Mute your microphone"
+      aria-pressed={muted}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <svg className="overlay-mute-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
+        <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" />
+      </svg>
+    </button>
   );
 }
 
 function StopButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   return (
-    <button type="button" className="overlay-stop" aria-label="Stop recording" disabled={disabled} onClick={onClick}>
+    <button type="button" className="overlay-button overlay-stop" aria-label="Stop recording" disabled={disabled} onClick={onClick}>
       <span className="overlay-stop-square" aria-hidden="true" />
     </button>
   );

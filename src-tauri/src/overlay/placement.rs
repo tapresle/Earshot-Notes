@@ -59,49 +59,6 @@ pub fn snap_to_edge(position: Point, overlay: Size, margin: u32, screens: &[Scre
         .map_or(position, |(_, point)| point)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Grow {
-    Down,
-    Up,
-}
-
-pub fn grow_direction(anchor: Point, overlay: Size, extra_height: u32, screens: &[Screen]) -> Grow {
-    let Some(screen) = screens
-        .iter()
-        .find(|screen| screen.frame.contains(middle(anchor, overlay)))
-    else {
-        return Grow::Down;
-    };
-    let grown_bottom = anchor.y + overlay.height as i32 + extra_height as i32;
-    if grown_bottom <= screen.work_area.bottom() {
-        Grow::Down
-    } else {
-        Grow::Up
-    }
-}
-
-impl Grow {
-    pub fn window_origin(self, anchor: Point, extra_height: u32) -> Point {
-        match self {
-            Grow::Down => anchor,
-            Grow::Up => Point {
-                x: anchor.x,
-                y: anchor.y - extra_height as i32,
-            },
-        }
-    }
-
-    pub fn anchor(self, window_origin: Point, extra_height: u32) -> Point {
-        match self {
-            Grow::Down => window_origin,
-            Grow::Up => Point {
-                x: window_origin.x,
-                y: window_origin.y + extra_height as i32,
-            },
-        }
-    }
-}
-
 struct Inside {
     left: i32,
     right: i32,

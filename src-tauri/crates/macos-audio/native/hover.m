@@ -6,17 +6,35 @@
 @interface GCHoverTracker : NSObject
 @property(nonatomic) gc_hover_callback callback;
 @property(nonatomic) void *context;
+@property(nonatomic, weak) NSWindow *window;
+@property(nonatomic) BOOL checking;
 @end
 
 @implementation GCHoverTracker
+- (void)checkPointer {
+    NSWindow *window = self.window;
+    BOOL inside = window.isVisible && NSPointInRect(window.mouseLocationOutsideOfEventStream,
+                                                   window.contentView.bounds);
+    self.callback(self.context, inside);
+    if (inside && window.ignoresMouseEvents && !self.checking) {
+        self.checking = YES;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 60), dispatch_get_main_queue(), ^{
+            self.checking = NO;
+            if (self.window.ignoresMouseEvents) {
+                [self checkPointer];
+            }
+        });
+    }
+}
+
 - (void)mouseEntered:(NSEvent *)event {
     (void)event;
-    self.callback(self.context, 1);
+    [self checkPointer];
 }
 
 - (void)mouseExited:(NSEvent *)event {
     (void)event;
-    self.callback(self.context, 0);
+    [self checkPointer];
 }
 @end
 
@@ -40,6 +58,7 @@ int32_t gc_track_hover(void *window, gc_hover_callback callback, void *context) 
         return 0;
     }
     GCHoverTracker *tracker = [GCHoverTracker new];
+    tracker.window = view.window;
     tracker.callback = callback;
     tracker.context = context;
     NSTrackingAreaOptions options = NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways |
