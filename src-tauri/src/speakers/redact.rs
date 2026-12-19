@@ -78,13 +78,18 @@ pub fn redact(nodes: &[AxNode], app: &str, version: &str) -> String {
             let _ = write!(out, " /{}", node.subrole);
         }
         if !node.identifier.is_empty() {
-            let _ = write!(out, " #{}", node.identifier);
+            let _ = write!(out, " #{}", placeholders.ids(&node.identifier));
         }
         if !node.dom_identifier.is_empty() {
             let _ = write!(out, " id=\"{}\"", placeholders.ids(&node.dom_identifier));
         }
         if !node.dom_classes.is_empty() {
-            let _ = write!(out, " class=\"{}\"", node.dom_classes.join(" "));
+            let classes: Vec<String> = node
+                .dom_classes
+                .iter()
+                .map(|class| placeholders.ids(class))
+                .collect();
+            let _ = write!(out, " class=\"{}\"", classes.join(" "));
         }
         for (field, text) in [
             ("title", &node.title),
