@@ -232,19 +232,33 @@ mod worker {
     }
 
     #[test]
-    fn ignores_a_whistle_model_in_the_data_folder() {
+    fn refuses_a_file_that_is_not_a_model_and_names_it() {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
-        let data_dir = tempfile::tempdir().unwrap();
-        let planted = data_dir.path().join("models/whistle.cact");
-        std::fs::create_dir_all(planted.parent().unwrap()).unwrap();
-        std::fs::write(&planted, b"not a Whistle model").unwrap();
-        let model = bundled_model(Path::new("resources"));
+        let folder = tempfile::tempdir().unwrap();
+        let not_a_model = folder.path().join("whistle.cact");
+        std::fs::write(&not_a_model, b"not a Whistle model").unwrap();
 
-        let worker = TranscriptionWorker::spawn(model.clone(), |_, _| {}, |_| {}).unwrap();
+        let error = TranscriptionWorker::spawn(not_a_model.clone(), |_, _| {}, |_| {})
+            .err()
+            .unwrap();
 
-        assert_eq!(model, PathBuf::from(MODEL));
-        assert!(!model.starts_with(data_dir.path()));
-        worker.shutdown(Duration::from_secs(10));
+        assert!(
+            error
+                .to_string()
+                .contains(&not_a_model.display().to_string())
+        );
+    }
+
+    #[test]
+    fn names_the_model_path_when_the_file_is_missing() {
+        let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
+
+        let error =
+            TranscriptionWorker::spawn(PathBuf::from("nowhere/whistle.cact"), |_, _| {}, |_| {})
+                .err()
+                .unwrap();
+
+        assert!(error.to_string().contains("nowhere/whistle.cact"));
     }
 
     #[test]

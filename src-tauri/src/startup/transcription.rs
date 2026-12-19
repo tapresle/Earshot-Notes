@@ -74,10 +74,7 @@ pub(crate) fn spawn_transcription(
     )
     .inspect(|_| log::info!("loaded Whistle from {}", whistle_model.display()))
     .map_err(|error| {
-        log::error!(
-            "transcription is unavailable: couldn't load Whistle from {}: {error}",
-            whistle_model.display()
-        );
+        log::error!("transcription is unavailable: {error}");
         error.to_string()
     })
 }

@@ -132,7 +132,10 @@ impl TranscriptionWorker {
                         whistle
                     }
                     Err(error) => {
-                        let _ = ready_tx.send(Err(error));
+                        let _ = ready_tx.send(Err(WhistleError::Load(format!(
+                            "couldn't load Whistle from {}: {error}",
+                            model.display()
+                        ))));
                         return;
                     }
                 };
