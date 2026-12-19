@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::ffi::{CStr, c_char, c_int};
 use std::marker::PhantomData;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Deserialize;
@@ -12,6 +12,7 @@ pub const MAX_SAMPLES: usize = 30 * SAMPLE_RATE as usize;
 const INITIAL_OUTPUT_CAPACITY: usize = 64 * 1024;
 const MAX_OUTPUT_CAPACITY: usize = 1024 * 1024;
 const LANGUAGE: &CStr = c"en";
+const BUNDLED_MODEL: &str = "models/whistle.cact";
 
 static LOADED: AtomicBool = AtomicBool::new(false);
 
@@ -31,6 +32,10 @@ pub enum WhistleError {
     OutputTooLarge,
     #[error("the engine returned unreadable output: {0}")]
     InvalidOutput(#[from] serde_json::Error),
+}
+
+pub fn bundled_model(resource_dir: &Path) -> PathBuf {
+    resource_dir.join(BUNDLED_MODEL)
 }
 
 #[derive(Debug, Clone, PartialEq)]

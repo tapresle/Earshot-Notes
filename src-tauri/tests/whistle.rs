@@ -2,7 +2,9 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use earshot_lib::transcribe::echo::is_echo;
-use earshot_lib::transcribe::whistle::{MAX_SAMPLES, SAMPLE_RATE, Whistle, WhistleError};
+use earshot_lib::transcribe::whistle::{
+    MAX_SAMPLES, SAMPLE_RATE, Whistle, WhistleError, bundled_model,
+};
 
 const MODEL: &str = "resources/models/whistle.cact";
 
@@ -210,7 +212,7 @@ mod worker {
     use earshot_lib::chunker::Speech;
     use earshot_lib::store::Source;
     use earshot_lib::transcribe::worker::{
-        Engine, Job, Preview, Request, TranscriptionWorker, WorkerOptions, load_first,
+        Engine, Job, Preview, Request, TranscriptionWorker, WorkerOptions,
     };
     use std::path::PathBuf;
     use std::sync::Arc;
@@ -219,43 +221,44 @@ mod worker {
     use std::time::Duration;
 
     #[test]
-    fn prefers_the_first_candidate_and_falls_back_past_bad_ones() {
+    fn loads_whistle_from_the_bundle() {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
-        let candidates = vec![
-            PathBuf::from("resources/models/missing.cact"),
-            PathBuf::from("tests/fixtures/speech-en.wav"),
-            PathBuf::from(MODEL),
-        ];
+        let model = bundled_model(Path::new("resources"));
 
-        let (_whistle, path) = load_first(&candidates).unwrap();
+        let worker = TranscriptionWorker::spawn(model.clone(), |_, _| {}, |_| {}).unwrap();
 
-        assert_eq!(path, PathBuf::from(MODEL));
+        assert_eq!(model, PathBuf::from(MODEL));
+        worker.shutdown(Duration::from_secs(10));
     }
 
     #[test]
-    fn explains_when_no_candidate_exists() {
+    fn ignores_a_whistle_model_in_the_data_folder() {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
+        let data_dir = tempfile::tempdir().unwrap();
+        let planted = data_dir.path().join("models/whistle.cact");
+        std::fs::create_dir_all(planted.parent().unwrap()).unwrap();
+        std::fs::write(&planted, b"not a Whistle model").unwrap();
+        let model = bundled_model(Path::new("resources"));
 
-        let error = load_first(&[PathBuf::from("nowhere/whistle.cact")])
-            .err()
-            .unwrap();
+        let worker = TranscriptionWorker::spawn(model.clone(), |_, _| {}, |_| {}).unwrap();
 
-        assert!(error.to_string().contains("nowhere/whistle.cact"));
+        assert_eq!(model, PathBuf::from(MODEL));
+        assert!(!model.starts_with(data_dir.path()));
+        worker.shutdown(Duration::from_secs(10));
     }
 
     #[test]
     fn transcribes_jobs_in_order_and_skips_silence() {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
         let (results_tx, results) = mpsc::channel();
-        let (worker, loaded) = TranscriptionWorker::spawn(
-            vec![PathBuf::from(MODEL)],
+        let worker = TranscriptionWorker::spawn(
+            PathBuf::from(MODEL),
             move |job, t| {
                 results_tx.send((job.start_ms, t.text)).unwrap();
             },
             |_| {},
         )
         .unwrap();
-        assert_eq!(loaded.path, PathBuf::from(MODEL));
         let job = |start_ms, samples| Job {
             meeting_id: 1,
             source: Source::Me,
@@ -288,8 +291,8 @@ mod worker {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
         let (events_tx, events) = mpsc::channel();
         let results_tx = events_tx.clone();
-        let (worker, _) = TranscriptionWorker::spawn(
-            vec![PathBuf::from(MODEL)],
+        let worker = TranscriptionWorker::spawn(
+            PathBuf::from(MODEL),
             move |job, _| {
                 results_tx
                     .send(format!("segment at {}", job.start_ms))
@@ -327,8 +330,7 @@ mod worker {
     #[test]
     fn skips_a_queued_callback_when_shutting_down() {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
-        let (worker, _) =
-            TranscriptionWorker::spawn(vec![PathBuf::from(MODEL)], |_, _| {}, |_| {}).unwrap();
+        let worker = TranscriptionWorker::spawn(PathBuf::from(MODEL), |_, _| {}, |_| {}).unwrap();
         let (busy_tx, busy) = mpsc::channel();
         let (release, released) = mpsc::channel::<()>();
         let (ran_tx, ran) = mpsc::channel::<()>();
@@ -360,8 +362,8 @@ mod worker {
     fn worker_with_events() -> (TranscriptionWorker, mpsc::Receiver<String>) {
         let (events_tx, events) = mpsc::channel();
         let previews_tx = events_tx.clone();
-        let (worker, _) = TranscriptionWorker::spawn(
-            vec![PathBuf::from(MODEL)],
+        let worker = TranscriptionWorker::spawn(
+            PathBuf::from(MODEL),
             move |job, _| {
                 events_tx
                     .send(format!("segment {:?} {}", job.source, job.start_ms))
@@ -437,8 +439,8 @@ mod worker {
         let (request, pending) = preview(speech_job(Source::Them, 3000));
         let seen = pending.clone();
         let (pending_tx, pending_at_event) = mpsc::channel();
-        let (worker, _) = TranscriptionWorker::spawn(
-            vec![PathBuf::from(MODEL)],
+        let worker = TranscriptionWorker::spawn(
+            PathBuf::from(MODEL),
             |_, _| {},
             move |_: Preview| pending_tx.send(seen.load(Ordering::Acquire)).unwrap(),
         )
@@ -551,8 +553,8 @@ mod worker {
         let options = WorkerOptions {
             use_gpu: std::env::var("EARSHOT_TEST_CPU").as_deref() != Ok("1"),
         };
-        let (worker, _) = TranscriptionWorker::spawn_with(
-            vec![PathBuf::from(MODEL)],
+        let worker = TranscriptionWorker::spawn_with(
+            PathBuf::from(MODEL),
             options,
             move |job, t| {
                 results_tx.send(Some((job.engine, t.text))).unwrap();
@@ -627,8 +629,7 @@ mod worker {
     #[test]
     fn stops_taking_jobs_after_shutting_down() {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
-        let (worker, _) =
-            TranscriptionWorker::spawn(vec![PathBuf::from(MODEL)], |_, _| {}, |_| {}).unwrap();
+        let worker = TranscriptionWorker::spawn(PathBuf::from(MODEL), |_, _| {}, |_| {}).unwrap();
 
         worker.shutdown(Duration::from_secs(10));
 
@@ -655,8 +656,8 @@ mod worker {
         let options = WorkerOptions {
             use_gpu: std::env::var("EARSHOT_TEST_CPU").as_deref() != Ok("1"),
         };
-        let (worker, _) = TranscriptionWorker::spawn_with(
-            vec![PathBuf::from(MODEL)],
+        let worker = TranscriptionWorker::spawn_with(
+            PathBuf::from(MODEL),
             options,
             move |job, t| {
                 results_tx.send((job.engine, t.text)).unwrap();

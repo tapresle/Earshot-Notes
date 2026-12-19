@@ -13,7 +13,7 @@ pub(crate) fn spawn_transcription(
     app: &App,
     store: Arc<Store>,
     names: Arc<SpeakerNames>,
-    candidates: Vec<PathBuf>,
+    whistle_model: PathBuf,
     voice_model: PathBuf,
 ) -> Result<TranscriptionWorker, String> {
     let handle = app.handle().clone();
@@ -21,7 +21,7 @@ pub(crate) fn spawn_transcription(
     let preview_store = store.clone();
     let mut voices = LineEmbedder::new(voice_model);
     TranscriptionWorker::spawn(
-        candidates,
+        whistle_model.clone(),
         move |job, transcription| {
             let meeting_id = job.meeting_id;
             let speaker = match job.source {
@@ -72,12 +72,12 @@ pub(crate) fn spawn_transcription(
             }
         },
     )
-    .map(|(worker, loaded)| {
-        log::info!("loaded Whistle from {}", loaded.path.display());
-        worker
-    })
+    .inspect(|_| log::info!("loaded Whistle from {}", whistle_model.display()))
     .map_err(|error| {
-        log::error!("transcription is unavailable: {error}");
+        log::error!(
+            "transcription is unavailable: couldn't load Whistle from {}: {error}",
+            whistle_model.display()
+        );
         error.to_string()
     })
 }

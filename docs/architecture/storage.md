@@ -15,7 +15,6 @@ flowchart LR
             whisperBin["ggml-large-v3-turbo-q5_0.bin<br/>Whisper, when downloaded"]
             voiceModel["3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx<br/>the voice model, when downloaded"]
             part["*.part<br/>an unfinished download,<br/>resumed next time"]
-            whistleOverride["whistle.cact<br/>only if a future update<br/>places one here"]
         end
         subgraph rec["recordings/&lt;meeting id&gt;/"]
             wav["&lt;offset&gt;-&lt;source&gt;.wav<br/>16 kHz mono, per source<br/>(Keep audio recordings)"]
