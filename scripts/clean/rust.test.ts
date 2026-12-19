@@ -5,10 +5,14 @@ import { DEBUG_LIMIT_BYTES, debugFolder, planClean } from "./rust";
 
 describe("planClean", () => {
   it("cleans when the debug build is over the limit", () => {
-    const plan = planClean(DEBUG_LIMIT_BYTES + 1);
+    const plan = planClean(61_000_000_000);
     expect(plan.kind).toBe("clean");
-    expect(plan.message).toContain("20.0 GB");
+    expect(plan.message).toContain("61.0 GB");
     expect(plan.message).toContain("cargo clean --profile dev");
+  });
+
+  it("cleans a debug build one byte over the limit", () => {
+    expect(planClean(DEBUG_LIMIT_BYTES + 1).kind).toBe("clean");
   });
 
   it("keeps a debug build that is exactly at the limit", () => {
