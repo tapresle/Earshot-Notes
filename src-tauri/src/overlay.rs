@@ -11,6 +11,7 @@ use crate::recording::Recorder;
 use crate::recording::levels::LevelSink;
 use crate::store::settings::SHOW_RECORDING_OVERLAY;
 use crate::store::{Source, Store, StoreError};
+use placement::Grow;
 
 pub use window::{Overlay, create, moved};
 
@@ -21,6 +22,40 @@ pub const LABEL: &str = "overlay";
 struct RecordingLevel {
     source: Source,
     rms: f32,
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OverlayHover {
+    stop_button: Option<StopButton>,
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum StopButton {
+    Below,
+    Above,
+}
+
+impl OverlayHover {
+    fn new(grown: Option<Grow>) -> Self {
+        OverlayHover {
+            stop_button: grown.map(|grow| match grow {
+                Grow::Down => StopButton::Below,
+                Grow::Up => StopButton::Above,
+            }),
+        }
+    }
+}
+
+fn send_stop_button(app: &AppHandle, grown: Option<Grow>) {
+    if let Err(error) = app.emit_to(
+        LABEL,
+        crate::events::OVERLAY_HOVER,
+        OverlayHover::new(grown),
+    ) {
+        log::warn!("couldn't show or hide the stop button on the recording overlay: {error}");
+    }
 }
 
 pub fn level_sink(app: &AppHandle) -> LevelSink {

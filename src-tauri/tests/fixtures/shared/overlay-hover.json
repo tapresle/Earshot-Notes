@@ -1,0 +1,5 @@
+[
+  { "stopButton": "below" },
+  { "stopButton": "above" },
+  { "stopButton": null }
+]

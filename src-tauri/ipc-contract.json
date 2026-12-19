@@ -190,6 +190,7 @@
     "model:download-done",
     "model:download-failed",
     "model:download-progress",
+    "overlay:hover",
     "recording:changed",
     "recording:issue",
     "recording:level",

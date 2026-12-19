@@ -1,3 +1,5 @@
+use std::ffi::c_void;
+
 pub fn hide_dock_icon() {
     imp::hide_dock_icon()
 }
@@ -44,11 +46,19 @@ pub fn mouse_button_down() -> bool {
     imp::mouse_button_down()
 }
 
+pub fn track_hover(window: *mut c_void, on_change: impl Fn(bool) + 'static) -> bool {
+    imp::track_hover(window, Box::new(on_change))
+}
+
+type HoverHandler = Box<dyn Fn(bool)>;
+
 #[cfg(target_os = "macos")]
 mod imp {
     use super::*;
     use crate::c_strings::text;
     use std::ffi::c_char;
+
+    type HoverCallback = unsafe extern "C" fn(*mut c_void, i32);
 
     unsafe extern "C" {
         fn gc_set_app_icon(image: *const u8, len: usize) -> i32;
@@ -58,6 +68,11 @@ mod imp {
         fn gc_login_item_set(enabled: i32, error: *mut c_char, error_len: usize) -> i32;
         fn gc_launched_as_login_item() -> i32;
         fn gc_mouse_button_down() -> i32;
+        fn gc_track_hover(
+            window: *mut c_void,
+            callback: HoverCallback,
+            context: *mut c_void,
+        ) -> i32;
     }
 
     pub fn hide_dock_icon() {
@@ -106,6 +121,27 @@ mod imp {
         // `pressedMouseButtons` is safe to read from any thread.
         unsafe { gc_mouse_button_down() == 1 }
     }
+
+    pub fn track_hover(window: *mut c_void, on_change: HoverHandler) -> bool {
+        let context = Box::into_raw(Box::new(on_change));
+        // SAFETY: the native side uses `window` only when it is the pointer of an
+        // open window, and it keeps `context` for the life of that window.
+        let started = unsafe { gc_track_hover(window, hover_changed, context.cast()) } == 1;
+        if !started {
+            // SAFETY: tracking did not start, so the native side never kept
+            // `context`, and `Box::into_raw` above made it.
+            drop(unsafe { Box::from_raw(context) });
+        }
+        started
+    }
+
+    unsafe extern "C" fn hover_changed(context: *mut c_void, inside: i32) {
+        // SAFETY: `context` is the `Box<HoverHandler>` from `track_hover`. Tracking
+        // started, so it is never freed, and AppKit calls this on the main thread,
+        // the thread that made it.
+        let on_change = unsafe { &*context.cast::<HoverHandler>() };
+        on_change(inside == 1);
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -133,6 +169,10 @@ mod imp {
     }
 
     pub fn mouse_button_down() -> bool {
+        false
+    }
+
+    pub fn track_hover(_window: *mut c_void, _on_change: HoverHandler) -> bool {
         false
     }
 }
