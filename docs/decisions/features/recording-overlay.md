@@ -17,9 +17,9 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 - Earshot Notes hides the overlay when a recording stops, and never closes it. A panel shows again fast. Also, `tauri-nspanel` has a known problem when the last panel closes.
   Code: `Ok(panel) => panel.hide(),`
 - macOS gives each screen in pixels at its own scale, so a Retina screen and a 1x screen do not share one pixel space. The overlay works in points, which all screens share. It saves, sets, and checks its position in points.
-  Code: `window.set_position(LogicalPosition::new(point.x, point.y))`
+  Code: `set_origin(window, self.window_origin(point))`
 - The overlay finds its place again each time it shows, because screens can change between meetings. When it places itself, macOS sends a move event. That move is not a drag, so Earshot Notes does not save it. Otherwise the default position would become a saved position.
-  Code: `if *overlay.placed() == Some(position) {`
+  Code: `if *overlay.placed() == Some(anchor) {`
 - A move event carries the scale of the screen at the time of the move, and the scale can change before the event arrives. So the handler reads the position and the scale of the window again, at the same time.
   Code: `.outer_position()`
 - The move to an edge is not a drag, so Earshot Notes records the new place before the move. Then the move event that macOS sends for it is not sent to the saver again. If the move fails, the old place comes back.
@@ -31,9 +31,13 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 - The room for the stop button is the 6 px gap and the 34 px button in `src/styles.css`. Change them together.
   Code: `const STOP_BUTTON_ROOM: u32 = 40;`
 - Tauri resizes with `setContentSize:`, which keeps the bottom-left corner in place. In the top-left coordinates of Tauri, a taller window so moves up. So the overlay sets the size first and the position second. The position then puts the top-left corner in the right place, both when it grows and when it shrinks.
-  Code: `set_height(window, SIZE.height + STOP_BUTTON_ROOM)?;`
-- A resize also sends a move event, and Tauri can handle it before the overlay sets the position. At that moment the window is 40 points off, so the saver would take it for a drag. So moves are ignored while the overlay resizes. A move that arrives later reads the final position, which is the anchor that the grow or shrink recorded, so it is not sent to the saver either.
-  Code: `if overlay.resizing.load(Ordering::Relaxed) {`
+  Code: `fn resize(window: &WebviewWindow, height: u32, origin: Point) -> tauri::Result<()> {`
+- A resize sends a move event too. Tauri handles window events after the current callback ends, so the handler reads the final position. A grow or a shrink records the anchor before the window moves, so that move is not sent to the saver.
+  Code: `*self.placed() = Some(anchor);`
+- The overlay tells its window where the stop button goes before it resizes. Then the page can draw the button before the window changes size. A shrink clears the grow state and hides the button first, so a shrink that fails still leaves no stale state. If it can't read the position, it uses the last anchor.
+  Code: `.or_else(|error| self.placed().ok_or(error))?;`
+- The move to an edge after a drag runs on the main thread, the same thread as a grow and a shrink. If it ran on the saver thread, a grow or a shrink could happen between its read of the grow state and its move, and the overlay would end up 40 points off.
+  Code: `fn snap_on_main_thread(app: &AppHandle, dropped: Point) -> Point {`
 - The overlay shrinks before it hides. A window that hides under the mouse may never get the mouse exit, so the next recording would show the stop button and the tall window.
   Code: `&& let Err(error) = self.shrink(&window)`
 - If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
@@ -57,7 +61,6 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 - The overlay grows down for the stop button when the grown overlay still ends inside the work area of its screen. Otherwise it grows up, and the stop button shows above the waveform. When the overlay is on no screen, it grows down.
   Code: `pub fn grow_direction(`
-
 - A saved position counts only when the middle of the overlay is on a connected screen. A position on a screen that is now gone, or mostly off the edge, goes back to the right edge of the main screen.
   Code: `fn is_on_a_screen(position: Point, overlay: Size, screens: &[Rect]) -> bool {`
 - After a drag, the overlay moves to the nearest edge of the work area of its screen. The work area leaves out the menu bar and the Dock, so the overlay never goes under them. Earshot Notes finds the screen from its whole frame, not its work area. So an overlay that you drop on the menu bar or the Dock still finds its screen, and moves inside the work area. The overlay keeps its place along that edge, and stays the margin away from the edge. In a corner, it stays inside the margin on both sides. When the middle of the overlay is on no screen, the overlay stays where it is, and the next show puts it back on a screen.
@@ -114,6 +117,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `{stopButton === "above" && stop}`
 - The stop button turns off while its stop runs, so a second click sends no second stop. A stop that fails writes to the console and turns the button on again, so you can try again. A stop needs no confirmation, because a dialog would take focus from the call.
   Code: `.finally(() => setStopping(false));`
+- The waveform stays at the edge of the window that does not move. When the overlay grows up, the waveform is at the bottom. It stays at the bottom while the overlay shrinks back, until the next grow down. The page and the window change size at slightly different times, so otherwise the waveform could show 40 points off for a moment.
+  Code: `if (hover.stopButton) setGrewUp(hover.stopButton === "above");`
 
 ### `src/styles.css`
 

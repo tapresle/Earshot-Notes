@@ -39,7 +39,6 @@ tauri_panel! {
 pub struct Overlay {
     placed: Mutex<Option<Point>>,
     grown: Mutex<Option<Grow>>,
-    resizing: AtomicBool,
     moves: Sender<Point>,
     visible: AtomicBool,
     pub(super) show_decisions: ShowDecisions,
@@ -95,13 +94,12 @@ fn build(app: &App) -> tauri::Result<()> {
                 positions,
                 QUIET_AFTER_DRAG,
                 macos_audio::mouse_button_down,
-                |dropped| save(&store, snap(&handle, dropped)),
+                |dropped| save(&store, snap_on_main_thread(&handle, dropped)),
             )
         })?;
     app.manage(Overlay {
         placed: Mutex::new(None),
         grown: Mutex::new(None),
-        resizing: AtomicBool::new(false),
         moves,
         visible: AtomicBool::new(false),
         show_decisions: ShowDecisions::default(),
@@ -136,6 +134,19 @@ fn hover_changed(app: &AppHandle, inside: bool) {
     if let Err(error) = resized {
         log::warn!("couldn't show or hide the stop button on the recording overlay: {error}");
     }
+}
+
+fn snap_on_main_thread(app: &AppHandle, dropped: Point) -> Point {
+    let (sender, snapped) = channel();
+    let handle = app.clone();
+    let queued = app.run_on_main_thread(move || {
+        let _ = sender.send(snap(&handle, dropped));
+    });
+    if let Err(error) = queued {
+        log::error!("couldn't move the recording overlay to an edge: {error}");
+        return dropped;
+    }
+    snapped.recv().unwrap_or(dropped)
 }
 
 fn snap(app: &AppHandle, dropped: Point) -> Point {
@@ -179,9 +190,6 @@ pub fn moved(window: &tauri::Window) {
     ) else {
         return;
     };
-    if overlay.resizing.load(Ordering::Relaxed) {
-        return;
-    }
     let origin = match origin(&webview) {
         Ok(origin) => origin,
         Err(error) => {
@@ -234,33 +242,26 @@ impl Overlay {
         let grow = placement::grow_direction(anchor, SIZE, STOP_BUTTON_ROOM, &screens);
         *self.placed() = Some(anchor);
         *self.grown() = Some(grow);
-        let height = SIZE.height + STOP_BUTTON_ROOM;
-        if let Err(error) =
-            self.resize(window, height, grow.window_origin(anchor, STOP_BUTTON_ROOM))
-        {
-            *self.grown() = None;
-            return Err(error);
-        }
         send_stop_button(window.app_handle(), Some(grow));
-        Ok(())
+        let height = SIZE.height + STOP_BUTTON_ROOM;
+        let resized = resize(window, height, grow.window_origin(anchor, STOP_BUTTON_ROOM));
+        if resized.is_err() {
+            *self.grown() = None;
+            send_stop_button(window.app_handle(), None);
+        }
+        resized
     }
 
     fn shrink(&self, window: &WebviewWindow) -> tauri::Result<()> {
-        let Some(grow) = *self.grown() else {
+        let Some(grow) = self.grown().take() else {
             return Ok(());
         };
-        let anchor = grow.anchor(origin(window)?, STOP_BUTTON_ROOM);
-        *self.placed() = Some(anchor);
-        *self.grown() = None;
         send_stop_button(window.app_handle(), None);
-        self.resize(window, SIZE.height, anchor)
-    }
-
-    fn resize(&self, window: &WebviewWindow, height: u32, origin: Point) -> tauri::Result<()> {
-        self.resizing.store(true, Ordering::Relaxed);
-        let resized = set_height(window, height).and_then(|()| set_origin(window, origin));
-        self.resizing.store(false, Ordering::Relaxed);
-        resized
+        let anchor = origin(window)
+            .map(|origin| grow.anchor(origin, STOP_BUTTON_ROOM))
+            .or_else(|error| self.placed().ok_or(error))?;
+        *self.placed() = Some(anchor);
+        resize(window, SIZE.height, anchor)
     }
 
     pub(super) fn place(&self, app: &AppHandle, store: &Store) {
@@ -326,6 +327,11 @@ fn origin(window: &WebviewWindow) -> tauri::Result<Point> {
 
 fn set_origin(window: &WebviewWindow, origin: Point) -> tauri::Result<()> {
     window.set_position(LogicalPosition::new(origin.x, origin.y))
+}
+
+fn resize(window: &WebviewWindow, height: u32, origin: Point) -> tauri::Result<()> {
+    set_height(window, height)?;
+    set_origin(window, origin)
 }
 
 fn set_height(window: &WebviewWindow, height: u32) -> tauri::Result<()> {

@@ -1402,6 +1402,10 @@ html.overlay-root #root {
   height: 100%;
 }
 
+.overlay-from-bottom {
+  justify-content: flex-end;
+}
+
 .overlay-open,
 .overlay-stop {
   display: flex;

@@ -10,6 +10,7 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
   const [wave, setWave] = useState(silentWave);
   const [stopButton, setStopButton] = useState<StopButtonPlace | null>(null);
   const [stopping, setStopping] = useState(false);
+  const [grewUp, setGrewUp] = useState(false);
   const press = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
   const randomNow = useRef(random);
@@ -32,7 +33,10 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
   }, []);
 
   useEffect(() => {
-    const unlisten = api.onOverlayHover((hover) => setStopButton(hover.stopButton));
+    const unlisten = api.onOverlayHover((hover) => {
+      setStopButton(hover.stopButton);
+      if (hover.stopButton) setGrewUp(hover.stopButton === "above");
+    });
     return () => {
       unlisten.then((stop) => stop()).catch(() => {});
     };
@@ -76,7 +80,7 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
   const stop = <StopButton disabled={stopping} onClick={stopUnlessDragged} />;
 
   return (
-    <div className="overlay" onPointerDown={startPress} onPointerMove={dragIfMoved}>
+    <div className={grewUp ? "overlay overlay-from-bottom" : "overlay"} onPointerDown={startPress} onPointerMove={dragIfMoved}>
       {stopButton === "above" && stop}
       <button type="button" className="overlay-open" aria-label="Recording. Open Earshot Notes" onClick={openUnlessDragged}>
         <Waveform bars={wave.bars} />

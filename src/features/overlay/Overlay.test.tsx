@@ -178,6 +178,31 @@ describe("Overlay", () => {
     expect(comesAfter(button, stop)).toBe(true);
   });
 
+  it("keeps the waveform at the bottom while the overlay grows up and shrinks back", async () => {
+    await renderOverlay();
+    const overlay = document.querySelector(".overlay") as HTMLElement;
+
+    emit("overlay:hover", growsUp);
+    await screen.findByRole("button", { name: "Stop recording" });
+    expect(overlay).toHaveClass("overlay-from-bottom");
+
+    emit("overlay:hover", shrinks);
+    await vi.waitFor(() => expect(stopButton()).toBeNull());
+    expect(overlay).toHaveClass("overlay-from-bottom");
+  });
+
+  it("keeps the waveform at the top when the overlay grows down", async () => {
+    await renderOverlay();
+    const overlay = document.querySelector(".overlay") as HTMLElement;
+    emit("overlay:hover", growsUp);
+    emit("overlay:hover", shrinks);
+
+    emit("overlay:hover", growsDown);
+
+    await screen.findByRole("button", { name: "Stop recording" });
+    expect(overlay).not.toHaveClass("overlay-from-bottom");
+  });
+
   it("hides the stop button when the mouse leaves", async () => {
     await hoverOverlay();
 
