@@ -6,7 +6,7 @@ use super::{CommandResult, blocking};
 use crate::overlay;
 use crate::store::Store;
 use crate::store::settings::SHOW_RECORDING_OVERLAY;
-use crate::window;
+use crate::{tray, window};
 
 #[tauri::command]
 pub async fn recording_overlay(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
@@ -28,4 +28,17 @@ pub async fn set_recording_overlay(app: AppHandle, enabled: bool) -> CommandResu
 #[tauri::command]
 pub fn show_main_window(app: AppHandle) {
     window::show(&app);
+}
+
+#[tauri::command]
+pub async fn stop_recording_from_overlay(app: AppHandle) -> CommandResult<()> {
+    blocking(move || {
+        tray::stop_and_open_meeting(&app).inspect_err(|error| {
+            log::error!(
+                "couldn't stop recording from the recording overlay: {}",
+                error.message
+            )
+        })
+    })
+    .await
 }

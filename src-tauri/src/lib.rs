@@ -238,6 +238,7 @@ registered_commands![
     overlay::recording_overlay,
     overlay::set_recording_overlay,
     overlay::show_main_window,
+    overlay::stop_recording_from_overlay,
     summary_settings::summarize_on_stop,
     summary_settings::set_summarize_on_stop,
     summary_settings::summary_instructions,

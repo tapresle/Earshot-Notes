@@ -12,7 +12,7 @@ pub use accessibility::{
 };
 pub use app::{
     LoginItem, hide_dock_icon, launched_as_login_item, login_item, mouse_button_down, set_app_icon,
-    set_login_item, show_dock_icon,
+    set_login_item, show_dock_icon, track_hover,
 };
 pub use microphone::{MicUser, mic_users, process_app_name};
 pub use notifications::{

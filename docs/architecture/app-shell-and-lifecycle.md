@@ -65,7 +65,7 @@ stateDiagram-v2
 
 ## Recording overlay
 
-While a meeting records, a small panel at the edge of the screen draws one waveform (#331). Each bar shows the louder of **Me** and **Them**. The panel is an `NSPanel` from `tauri-nspanel`, so it shows over full-screen apps and never takes focus.
+While a meeting records, a small panel at the edge of the screen draws one waveform (#331). Each bar shows the louder of **Me** and **Them**. While the mouse is over the panel, it shows a **Stop recording** button (#332). The panel is an `NSPanel` from `tauri-nspanel`, so it shows over full-screen apps and never takes focus.
 
 ```mermaid
 sequenceDiagram
@@ -83,12 +83,16 @@ sequenceDiagram
         Ov->>Panel: recording:level, only while the panel shows
     end
     Panel->>Panel: click: show_main_window<br/>drag: move the panel
+    Ov->>Panel: mouse enters: grow down (or up at the bottom),<br/>overlay:hover with where the stop button goes
+    Panel->>Cmd: stop button: stop_recording_from_overlay,<br/>the same stop as the menu bar
+    Ov->>Panel: mouse leaves: shrink, overlay:hover with no button
     Panel->>Ov: moved: once the moves stop for 500 ms,<br/>overlay::saver snaps it to the nearest edge<br/>of its screen and saves the position
     Cmd->>Ov: announce: show_status(not recording)
     Ov->>Panel: hide (never close)
 ```
 
 - **Setup creates the panel hidden.** `announce` in `commands/recording.rs` shows and hides it with the menu bar icon. A failed panel build is logged, and the app continues without the overlay.
+- **The stop button shows on hover.** WebKit follows the mouse only in the key window, and the panel never is. So a native tracking area (`macos_audio::track_hover`) tells `overlay/window.rs` when the mouse enters and leaves. The panel then grows by the height of the button, down or, at the bottom of the screen, up. The saved position is always the position of the waveform. The button calls `tray::stop_and_open_meeting`, like **Stop recording** in the menu bar. So the meeting opens, and the overlay hides through `announce`.
 - **Placement works in points.** Each screen reports pixels at its own scale. A saved position whose middle is on no connected screen goes back to the right edge of the main screen. After a drag, `placement::snap_to_edge` moves the panel to the nearest edge of the screen that it is on.
 - **`contentProtected` is on,** but ScreenCaptureKit can still capture the panel. So no text in the app says that a screen share hides it.
 - **The overlay window has its own capability,** `src-tauri/capabilities/overlay.json`, with only event listening and dragging.

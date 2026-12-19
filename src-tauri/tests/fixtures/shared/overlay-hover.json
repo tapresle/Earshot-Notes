@@ -1,0 +1,6 @@
+[
+  { "stopButton": "below", "waveformAt": "top" },
+  { "stopButton": "above", "waveformAt": "bottom" },
+  { "stopButton": null, "waveformAt": "top" },
+  { "stopButton": null, "waveformAt": "bottom" }
+]

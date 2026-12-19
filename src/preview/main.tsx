@@ -23,12 +23,13 @@ const OVERLAY_LEVELS = [
 declare global {
   interface Window {
     showOverlayLevels?: () => Promise<void>;
+    showOverlayStopButton?: () => Promise<void>;
   }
 }
 
 if (name === "crash") {
   ReactDOM.createRoot(root).render(<CrashScreen onReload={() => window.location.reload()} />);
-} else if (name === "overlay") {
+} else if (name === "overlay" || name === "overlay-stop") {
   mockIPC(() => undefined, { shouldMockEvents: true });
   window.showOverlayLevels = async () => {
     for (const { me, them } of OVERLAY_LEVELS) {
@@ -36,8 +37,9 @@ if (name === "crash") {
       await emit("recording:level", { source: "them", rms: them });
     }
   };
+  window.showOverlayStopButton = () => emit("overlay:hover", { stopButton: "below", waveformAt: "top" });
   ReactDOM.createRoot(root).render(
-    <div className="preview-overlay">
+    <div className={name === "overlay-stop" ? "preview-overlay preview-overlay-stop" : "preview-overlay"}>
       <Overlay random={() => 0.75} />
     </div>,
   );
@@ -52,5 +54,5 @@ if (name === "crash") {
     </React.StrictMode>,
   );
 } else {
-  root.textContent = `Unknown scene "${name}". Scenes: ${[...Object.keys(scenes), "crash", "overlay"].join(", ")}.`;
+  root.textContent = `Unknown scene "${name}". Scenes: ${[...Object.keys(scenes), "crash", "overlay", "overlay-stop"].join(", ")}.`;
 }

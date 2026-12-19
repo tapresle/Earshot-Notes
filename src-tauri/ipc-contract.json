@@ -165,6 +165,7 @@
       "meetingId"
     ],
     "stop_recording": [],
+    "stop_recording_from_overlay": [],
     "stop_when_call_ends": [],
     "summarize_meeting": [
       "meetingId"
@@ -189,6 +190,7 @@
     "model:download-done",
     "model:download-failed",
     "model:download-progress",
+    "overlay:hover",
     "recording:changed",
     "recording:issue",
     "recording:level",

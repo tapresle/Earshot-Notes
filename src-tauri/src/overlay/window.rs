@@ -11,10 +11,10 @@ use tauri_nspanel::{
     CollectionBehavior, ManagerExt, PanelBuilder, PanelLevel, StyleMask, tauri_panel,
 };
 
-use super::LABEL;
-use super::placement::{self, Point, Rect, Screens};
+use super::placement::{self, Grow, Point, Rect, Screens};
 use super::saver::save_when_still;
 use super::show_decisions::ShowDecisions;
+use super::{LABEL, send_hover};
 use crate::store::Store;
 use crate::store::settings::RECORDING_OVERLAY_POSITION;
 
@@ -22,6 +22,7 @@ const SIZE: placement::Size = placement::Size {
     width: 34,
     height: 34,
 };
+const STOP_BUTTON_ROOM: u32 = 40;
 const MARGIN: u32 = 8;
 const QUIET_AFTER_DRAG: Duration = Duration::from_millis(500);
 
@@ -37,6 +38,7 @@ tauri_panel! {
 
 pub struct Overlay {
     placed: Mutex<Option<Point>>,
+    grown: Mutex<Option<Grow>>,
     moves: Sender<Point>,
     visible: AtomicBool,
     pub(super) show_decisions: ShowDecisions,
@@ -92,16 +94,59 @@ fn build(app: &App) -> tauri::Result<()> {
                 positions,
                 QUIET_AFTER_DRAG,
                 macos_audio::mouse_button_down,
-                |dropped| save(&store, snap(&handle, dropped)),
+                |dropped| save(&store, snap_on_main_thread(&handle, dropped)),
             )
         })?;
     app.manage(Overlay {
         placed: Mutex::new(None),
+        grown: Mutex::new(None),
         moves,
         visible: AtomicBool::new(false),
         show_decisions: ShowDecisions::default(),
     });
+    track_hover(app.handle())
+}
+
+fn track_hover(app: &AppHandle) -> tauri::Result<()> {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return Ok(());
+    };
+    let handle = app.clone();
+    let started = macos_audio::track_hover(window.ns_window()?, move |inside| {
+        hover_changed(&handle, inside)
+    });
+    if !started {
+        log::error!("couldn't watch the mouse over the recording overlay");
+    }
     Ok(())
+}
+
+fn hover_changed(app: &AppHandle, inside: bool) {
+    let (Some(overlay), Some(window)) = (app.try_state::<Overlay>(), app.get_webview_window(LABEL))
+    else {
+        return;
+    };
+    let resized = if inside {
+        overlay.grow(&window)
+    } else {
+        overlay.shrink(&window)
+    };
+    if let Err(error) = resized {
+        log::warn!("couldn't show or hide the stop button on the recording overlay: {error}");
+    }
+}
+
+fn snap_on_main_thread(app: &AppHandle, dropped: Point) -> Point {
+    let (sender, snapped) = channel();
+    let handle = app.clone();
+    let queued = app.run_on_main_thread(move || {
+        let _ = sender.send(snap(&handle, dropped));
+    });
+    if let Err(error) = queued {
+        log::error!("couldn't move the recording overlay to an edge: {error}");
+        return dropped;
+    }
+    snapped.recv().unwrap_or(dropped)
 }
 
 fn snap(app: &AppHandle, dropped: Point) -> Point {
@@ -109,14 +154,8 @@ fn snap(app: &AppHandle, dropped: Point) -> Point {
     else {
         return dropped;
     };
-    let screens = match window.available_monitors() {
-        Ok(monitors) => monitors
-            .iter()
-            .map(|monitor| placement::Screen {
-                frame: screen(monitor),
-                work_area: work_area(monitor),
-            })
-            .collect::<Vec<_>>(),
+    let screens = match screens_with_work_areas(&window) {
+        Ok(screens) => screens,
         Err(error) => {
             log::warn!(
                 "couldn't read the screens to move the recording overlay to an edge: {error}"
@@ -125,16 +164,19 @@ fn snap(app: &AppHandle, dropped: Point) -> Point {
         }
     };
     let snapped = placement::snap_to_edge(dropped, SIZE, MARGIN, &screens);
-    if snapped == dropped {
-        return dropped;
-    }
-    let before = overlay.placed().replace(snapped);
-    if let Err(error) = window.set_position(LogicalPosition::new(snapped.x, snapped.y)) {
-        log::error!("couldn't move the recording overlay to an edge: {error}");
-        *overlay.placed() = before;
-        return dropped;
-    }
-    snapped
+    let anchor = if snapped == dropped {
+        dropped
+    } else {
+        let before = overlay.placed().replace(snapped);
+        if let Err(error) = set_origin(&window, overlay.window_origin(snapped)) {
+            log::error!("couldn't move the recording overlay to an edge: {error}");
+            *overlay.placed() = before;
+            return dropped;
+        }
+        snapped
+    };
+    overlay.settle(&window, anchor, &screens);
+    anchor
 }
 
 fn save(store: &Store, position: Point) {
@@ -145,24 +187,24 @@ fn save(store: &Store, position: Point) {
 }
 
 pub fn moved(window: &tauri::Window) {
-    let Some(overlay) = window.try_state::<Overlay>() else {
+    let (Some(overlay), Some(webview)) = (
+        window.try_state::<Overlay>(),
+        window.get_webview_window(LABEL),
+    ) else {
         return;
     };
-    let now = window
-        .outer_position()
-        .and_then(|pixels| Ok((pixels, window.scale_factor()?)));
-    let (pixels, scale) = match now {
-        Ok(now) => now,
+    let origin = match origin(&webview) {
+        Ok(origin) => origin,
         Err(error) => {
             log::warn!("couldn't read where the recording overlay moved: {error}");
             return;
         }
     };
-    let position = Point::from_pixels(pixels.x, pixels.y, scale);
-    if *overlay.placed() == Some(position) {
+    let anchor = overlay.anchor(origin);
+    if *overlay.placed() == Some(anchor) {
         return;
     }
-    if overlay.moves.send(position).is_err() {
+    if overlay.moves.send(anchor).is_err() {
         log::error!("couldn't save where the recording overlay is: the saver stopped");
     }
 }
@@ -174,6 +216,69 @@ impl Overlay {
 
     fn placed(&self) -> MutexGuard<'_, Option<Point>> {
         self.placed.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn grown(&self) -> MutexGuard<'_, Option<Grow>> {
+        self.grown.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn anchor(&self, window_origin: Point) -> Point {
+        match *self.grown() {
+            Some(grow) => grow.anchor(window_origin, STOP_BUTTON_ROOM),
+            None => window_origin,
+        }
+    }
+
+    fn window_origin(&self, anchor: Point) -> Point {
+        match *self.grown() {
+            Some(grow) => grow.window_origin(anchor, STOP_BUTTON_ROOM),
+            None => anchor,
+        }
+    }
+
+    fn grow(&self, window: &WebviewWindow) -> tauri::Result<()> {
+        if self.grown().is_some() {
+            return Ok(());
+        }
+        let anchor = origin(window)?;
+        let screens = screens_with_work_areas(window)?;
+        let grow = placement::grow_direction(anchor, SIZE, STOP_BUTTON_ROOM, &screens);
+        *self.placed() = Some(anchor);
+        *self.grown() = Some(grow);
+        send_hover(window.app_handle(), grow, true);
+        let height = SIZE.height + STOP_BUTTON_ROOM;
+        if let Err(error) = resize(window, height, grow.window_origin(anchor, STOP_BUTTON_ROOM)) {
+            *self.grown() = None;
+            send_hover(window.app_handle(), grow, false);
+            if let Err(restore) = resize(window, SIZE.height, anchor) {
+                log::warn!("couldn't put the recording overlay back: {restore}");
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    fn shrink(&self, window: &WebviewWindow) -> tauri::Result<()> {
+        let Some(grow) = self.grown().take() else {
+            return Ok(());
+        };
+        send_hover(window.app_handle(), grow, false);
+        let anchor = origin(window)
+            .map(|origin| grow.anchor(origin, STOP_BUTTON_ROOM))
+            .or_else(|error| self.placed().ok_or(error))?;
+        *self.placed() = Some(anchor);
+        resize(window, SIZE.height, anchor)
+    }
+
+    fn settle(&self, window: &WebviewWindow, anchor: Point, screens: &[placement::Screen]) {
+        if self.grown().is_some() {
+            if let Err(error) = self.shrink(window).and_then(|()| self.grow(window)) {
+                log::warn!("couldn't move the stop button on the recording overlay: {error}");
+            }
+            return;
+        }
+        let grow = placement::grow_direction(anchor, SIZE, STOP_BUTTON_ROOM, screens);
+        send_hover(window.app_handle(), grow, false);
     }
 
     pub(super) fn place(&self, app: &AppHandle, store: &Store) {
@@ -206,10 +311,24 @@ impl Overlay {
             .and_then(placement::parse);
         let point = placement::place(saved, SIZE, MARGIN, &screens);
         *self.placed() = Some(point);
-        window.set_position(LogicalPosition::new(point.x, point.y))
+        set_origin(window, self.window_origin(point))?;
+        let grow = placement::grow_direction(
+            point,
+            SIZE,
+            STOP_BUTTON_ROOM,
+            &screens_with_work_areas(window)?,
+        );
+        send_hover(window.app_handle(), grow, false);
+        Ok(())
     }
 
     pub(super) fn show_on_main_thread(&self, app: &AppHandle, show: bool) {
+        if !show
+            && let Some(window) = app.get_webview_window(LABEL)
+            && let Err(error) = self.shrink(&window)
+        {
+            log::warn!("couldn't hide the stop button on the recording overlay: {error}");
+        }
         match app.get_webview_panel(LABEL) {
             Ok(panel) if show => panel.show(),
             Ok(panel) => panel.hide(),
@@ -220,6 +339,42 @@ impl Overlay {
         }
         self.visible.store(show, Ordering::Relaxed);
     }
+}
+
+fn origin(window: &WebviewWindow) -> tauri::Result<Point> {
+    let pixels = window.outer_position()?;
+    Ok(Point::from_pixels(
+        pixels.x,
+        pixels.y,
+        window.scale_factor()?,
+    ))
+}
+
+fn set_origin(window: &WebviewWindow, origin: Point) -> tauri::Result<()> {
+    window.set_position(LogicalPosition::new(origin.x, origin.y))
+}
+
+fn resize(window: &WebviewWindow, height: u32, origin: Point) -> tauri::Result<()> {
+    set_height(window, height)?;
+    set_origin(window, origin)
+}
+
+fn set_height(window: &WebviewWindow, height: u32) -> tauri::Result<()> {
+    window.set_size(Size::Logical(LogicalSize::new(
+        SIZE.width.into(),
+        height.into(),
+    )))
+}
+
+fn screens_with_work_areas(window: &WebviewWindow) -> tauri::Result<Vec<placement::Screen>> {
+    Ok(window
+        .available_monitors()?
+        .iter()
+        .map(|monitor| placement::Screen {
+            frame: screen(monitor),
+            work_area: work_area(monitor),
+        })
+        .collect())
 }
 
 fn screen(monitor: &Monitor) -> Rect {

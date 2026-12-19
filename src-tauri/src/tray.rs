@@ -5,7 +5,7 @@ use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{App, AppHandle, Emitter, Manager, Wry};
 
-use crate::commands::recording;
+use crate::commands::{CommandResult, recording};
 use crate::recording::{Recorder, SourceProblem};
 use crate::store::Source;
 use crate::window;
@@ -186,12 +186,11 @@ struct MeetingOpen {
 
 fn toggle_recording(app: &AppHandle) {
     if app.state::<Arc<Recorder>>().active_meeting().is_some() {
-        match recording::stop(app) {
-            Ok(stopped) => open_stopped_meeting(app, stopped),
-            Err(error) => log::error!(
+        if let Err(error) = stop_and_open_meeting(app) {
+            log::error!(
                 "couldn't stop recording from the menu bar: {}",
                 error.message
-            ),
+            );
         }
         return;
     }
@@ -202,6 +201,12 @@ fn toggle_recording(app: &AppHandle) {
             show_status(app, Status::Failed(message));
         }
     }
+}
+
+pub(crate) fn stop_and_open_meeting(app: &AppHandle) -> CommandResult<()> {
+    let stopped = recording::stop(app)?;
+    open_stopped_meeting(app, stopped);
+    Ok(())
 }
 
 fn open_stopped_meeting(app: &AppHandle, stopped: Option<i64>) {
