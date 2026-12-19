@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit --composite false",
     "screenshots": "playwright test --update-snapshots=changed",
     "screenshots:check": "playwright test",
-    "benchmark": "node scripts/benchmark/run.ts"
+    "benchmark": "node scripts/benchmark/run.ts",
+    "clean:rust": "node scripts/clean/rust.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.13.0",
