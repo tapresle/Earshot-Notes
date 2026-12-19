@@ -146,9 +146,8 @@
     2. The first "Developer ID Application" certificate in your keychain.
     3. The first "Apple Development" certificate in your keychain.
     4. Ad-hoc signing (`-`). The app runs on this Mac, but macOS asks for the microphone and audio permissions again after each new build.
-  - Notarization needs a Developer ID identity and one of these sets of credentials:
-    - An App Store Connect API key (recommended): `APPLE_API_KEY` (the key ID), `APPLE_API_ISSUER` (the issuer ID), and `APPLE_API_KEY_PATH` (the `.p8` file).
-    - An Apple ID: `APPLE_ID`, `APPLE_PASSWORD` (an app-specific password), and `APPLE_TEAM_ID`.
+  - Notarization needs a Developer ID identity and an App Store Connect API key: `APPLE_API_KEY` (the key ID), `APPLE_API_ISSUER` (the issuer ID), and `APPLE_API_KEY_PATH` (the `.p8` file).
+  - The script stops before it builds when `APPLE_ID` or `APPLE_PASSWORD` is set. With an Apple ID, Tauri and `notarytool` put the password in the command line, where other processes can read it (#367).
   - Tauri notarizes and staples the app. Then this script signs, notarizes, and staples the disk image, and checks both with Gatekeeper. Without credentials, the build is signed but not notarized, and the script tells you so.
 
   Code: the whole file

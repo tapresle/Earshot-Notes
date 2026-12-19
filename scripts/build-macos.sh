@@ -17,6 +17,13 @@ fi
 export APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
 echo "Signing with: $APPLE_SIGNING_IDENTITY"
 
+if [[ -n "${APPLE_ID:-}${APPLE_PASSWORD:-}" ]]; then
+  echo "APPLE_ID and APPLE_PASSWORD are no longer used, because they put the password in the notarytool command line, where other processes can read it." >&2
+  echo "Unset them, and notarize with an App Store Connect API key: set APPLE_API_KEY, APPLE_API_ISSUER, and APPLE_API_KEY_PATH." >&2
+  echo "See docs/building.md." >&2
+  exit 1
+fi
+
 NOTARY_AUTH=()
 if [[ -n "${APPLE_API_KEY:-}${APPLE_API_ISSUER:-}${APPLE_API_KEY_PATH:-}" ]]; then
   : "${APPLE_API_KEY:?set APPLE_API_KEY, APPLE_API_ISSUER, and APPLE_API_KEY_PATH together}"
@@ -27,11 +34,6 @@ if [[ -n "${APPLE_API_KEY:-}${APPLE_API_ISSUER:-}${APPLE_API_KEY_PATH:-}" ]]; th
     exit 1
   fi
   NOTARY_AUTH=(--key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
-elif [[ -n "${APPLE_ID:-}${APPLE_PASSWORD:-}${APPLE_TEAM_ID:-}" ]]; then
-  : "${APPLE_ID:?set APPLE_ID, APPLE_PASSWORD, and APPLE_TEAM_ID together}"
-  : "${APPLE_PASSWORD:?set APPLE_ID, APPLE_PASSWORD, and APPLE_TEAM_ID together}"
-  : "${APPLE_TEAM_ID:?set APPLE_ID, APPLE_PASSWORD, and APPLE_TEAM_ID together}"
-  NOTARY_AUTH=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
 fi
 
 NOTARIZE=false
@@ -86,5 +88,5 @@ if [[ "$NOTARIZE" == true ]]; then
   echo "Notarized and stapled: the app and the disk image."
 else
   echo "Not notarized: Gatekeeper blocks this build on other Macs until you choose Open Anyway."
-  echo "To notarize, sign with a Developer ID Application certificate and set the credentials described at the top of $0."
+  echo "To notarize, sign with a Developer ID Application certificate and set APPLE_API_KEY, APPLE_API_ISSUER, and APPLE_API_KEY_PATH, as docs/building.md describes."
 fi
