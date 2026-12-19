@@ -94,22 +94,25 @@ impl Recorder {
         self.lock().as_ref().map(|a| a.meeting_id)
     }
 
-    pub fn set_muted(&self, muted: bool) -> Result<i64, NotRecording> {
+    pub fn set_muted(&self, muted: bool, announce: impl FnOnce(i64)) -> Result<(), NotRecording> {
         let active = self.lock();
         let active = active.as_ref().ok_or(NotRecording)?;
         active.mute.set(muted);
-        Ok(active.meeting_id)
+        announce(active.meeting_id);
+        Ok(())
     }
 
     pub fn muted(&self) -> bool {
         self.lock().as_ref().is_some_and(|a| a.mute.is_on())
     }
 
-    pub fn unmute(&self) -> Option<i64> {
+    pub fn unmute(&self, announce: impl FnOnce(i64)) {
         let active = self.lock();
-        let active = active.as_ref().filter(|a| a.mute.is_on())?;
+        let Some(active) = active.as_ref().filter(|a| a.mute.is_on()) else {
+            return;
+        };
         active.mute.set(false);
-        Some(active.meeting_id)
+        announce(active.meeting_id);
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<Active>> {

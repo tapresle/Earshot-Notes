@@ -1095,7 +1095,12 @@ fn start_both(store: &Store, recorder: &Recorder, meeting_id: i64, me: &[f32], t
 fn refuses_to_mute_while_nothing_records() {
     let recorder = Recorder::default();
 
-    assert!(matches!(recorder.set_muted(true), Err(NotRecording)));
+    let mut told = None;
+
+    let result = recorder.set_muted(true, |id| told = Some(id));
+
+    assert!(matches!(result, Err(NotRecording)));
+    assert_eq!(told, None);
     assert!(!recorder.muted());
 }
 
@@ -1106,10 +1111,14 @@ fn mutes_the_recording_and_names_its_meeting() {
     let recorder = Recorder::default();
     start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
 
-    assert_eq!(recorder.set_muted(true).unwrap(), meeting.id);
+    let mut told = Vec::new();
+
+    recorder.set_muted(true, |id| told.push(id)).unwrap();
     assert!(recorder.muted());
-    assert_eq!(recorder.set_muted(false).unwrap(), meeting.id);
+    recorder.set_muted(false, |id| told.push(id)).unwrap();
+
     assert!(!recorder.muted());
+    assert_eq!(told, [meeting.id, meeting.id]);
 
     stop_recording(&store, &recorder).unwrap();
 }
@@ -1120,7 +1129,7 @@ fn a_new_recording_starts_unmuted() {
     let meeting = store.create_meeting("Sync").unwrap();
     let recorder = Recorder::default();
     start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
-    recorder.set_muted(true).unwrap();
+    recorder.set_muted(true, |_| {}).unwrap();
     stop_recording(&store, &recorder).unwrap();
 
     start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
@@ -1171,7 +1180,7 @@ fn muting_silences_only_the_microphone() {
     )
     .unwrap();
 
-    recorder.set_muted(true).unwrap();
+    recorder.set_muted(true, |_| {}).unwrap();
     release.send(()).unwrap();
     release_them.send(()).unwrap();
     let first = jobs.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -1187,9 +1196,13 @@ fn unmutes_a_muted_recording_and_names_its_meeting() {
     let meeting = store.create_meeting("Sync").unwrap();
     let recorder = Recorder::default();
     start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
-    recorder.set_muted(true).unwrap();
+    recorder.set_muted(true, |_| {}).unwrap();
 
-    assert_eq!(recorder.unmute(), Some(meeting.id));
+    let mut told = None;
+
+    recorder.unmute(|id| told = Some(id));
+
+    assert_eq!(told, Some(meeting.id));
 
     assert!(!recorder.muted());
     stop_recording(&store, &recorder).unwrap();
@@ -1200,10 +1213,42 @@ fn unmutes_nothing_when_the_recording_is_not_muted_or_nothing_records() {
     let store = Store::open_in_memory().unwrap();
     let meeting = store.create_meeting("Sync").unwrap();
     let recorder = Recorder::default();
-    assert_eq!(recorder.unmute(), None);
+    let mut told = Vec::new();
+    recorder.unmute(|id| told.push(id));
     start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
 
-    assert_eq!(recorder.unmute(), None);
+    recorder.unmute(|id| told.push(id));
+
+    assert!(told.is_empty());
 
     stop_recording(&store, &recorder).unwrap();
+}
+
+#[test]
+fn a_stop_waits_until_the_mute_is_announced() {
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Arc::new(Recorder::default());
+    start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
+    let (announcing_tx, announcing) = mpsc::channel();
+    let announced = Arc::new(std::sync::atomic::AtomicBool::new(false));
+
+    let muting = {
+        let recorder = recorder.clone();
+        let announced = announced.clone();
+        thread::spawn(move || {
+            recorder
+                .set_muted(true, |_| {
+                    announcing_tx.send(()).unwrap();
+                    thread::sleep(Duration::from_millis(200));
+                    announced.store(true, Ordering::SeqCst);
+                })
+                .unwrap();
+        })
+    };
+    announcing.recv_timeout(Duration::from_secs(5)).unwrap();
+    stop_recording(&store, &recorder).unwrap();
+
+    assert!(announced.load(Ordering::SeqCst));
+    muting.join().unwrap();
 }

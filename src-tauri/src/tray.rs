@@ -152,7 +152,8 @@ pub fn show_status(app: &AppHandle, status: Status) {
     tray.show_status(status);
 }
 
-pub fn show_mute(app: &AppHandle, muted: bool) {
+pub fn show_mute(app: &AppHandle) {
+    let muted = app.state::<Arc<Recorder>>().muted();
     let Some(tray) = app.try_state::<Mutex<Tray>>() else {
         return;
     };

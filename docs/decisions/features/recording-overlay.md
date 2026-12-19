@@ -93,6 +93,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `pub(crate) fn stop_and_open_meeting(app: &AppHandle) -> CommandResult<()> {`
 - The menu bar says when the microphone is muted. A mute changes only that line, so the tray keeps the status it shows, and a reason that a side is missing stays.
   Code: `let status = tray.shown.clone().with_mute(muted);`
+- The menu bar changes its text on the main thread and waits for it. The main thread can wait for the recorder lock, so the menu bar never updates under that lock. It updates after, and reads the mute from the recorder, so a late update still shows the current mute.
+  Code: `let muted = app.state::<Arc<Recorder>>().muted();`
 
 ### `src-tauri/src/recording/pipeline.rs`
 
@@ -105,6 +107,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `Source::Me => mute.clone(),`
 - Each recording gets a new mute switch, so a new recording always starts unmuted.
   Code: `let mute = Mute::default();`
+- A mute is announced while the recorder lock is held. A stop needs that lock first, so the `muted: false` of a stop always comes after the last mute. Otherwise a late mute could show a pressed mute button in the next recording.
+  Code: `announce(active.meeting_id);`
 
 ### `src-tauri/src/commands/overlay.rs`
 
