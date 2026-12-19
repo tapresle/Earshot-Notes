@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { api } from "../../lib/api";
+import { useRecordingMuted } from "../recording/useRecordingMuted";
 import { addLevel, silentWave, type Random } from "./levels";
 
 const DRAG_DISTANCE = 3;
@@ -9,7 +10,7 @@ export const SILENT_AFTER_MS = 600;
 export function Overlay({ random = Math.random }: { random?: Random }) {
   const [wave, setWave] = useState(silentWave);
   const [hovered, setHovered] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const muted = useRecordingMuted();
   const [muting, setMuting] = useState(false);
   const [stopping, setStopping] = useState(false);
   const press = useRef<{ x: number; y: number } | null>(null);
@@ -35,23 +36,6 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
 
   useEffect(() => {
     const unlisten = api.onOverlayHover((hover) => setHovered(hover.hovered));
-    return () => {
-      unlisten.then((stop) => stop()).catch(() => {});
-    };
-  }, []);
-
-  useEffect(() => {
-    let heardMute = false;
-    const unlisten = api.onRecordingMuted((change) => {
-      heardMute = true;
-      setMuted(change.muted);
-    });
-    api
-      .recordingMuted()
-      .then((current) => {
-        if (!heardMute) setMuted(current);
-      })
-      .catch((error: unknown) => console.error("couldn't read whether your microphone is muted", error));
     return () => {
       unlisten.then((stop) => stop()).catch(() => {});
     };

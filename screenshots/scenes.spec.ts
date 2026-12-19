@@ -171,6 +171,13 @@ test("recording", async ({ page }) => {
   await expect(page).toHaveScreenshot("recording.png");
 });
 
+test("recording-muted", async ({ page }) => {
+  await open(page, "recording-muted");
+  await openMeeting(page, "Customer call");
+  await expect(page.getByText("Your microphone is muted in Earshot Notes.")).toBeVisible();
+  await expect(page).toHaveScreenshot("recording-muted.png");
+});
+
 test("recording-scrolled", async ({ page }) => {
   await open(page, "recording-scrolled");
   await openMeeting(page, "Customer call");

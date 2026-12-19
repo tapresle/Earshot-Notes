@@ -3,6 +3,7 @@ import { api, errorMessage, type Source, type SourceProblem } from "../../lib/ap
 import { sentence } from "../../lib/sentence";
 import { CONSENT_NOTICE } from "./consent";
 import { startRecording, type StartOutcome } from "./startRecording";
+import { useRecordingMuted } from "./useRecordingMuted";
 
 interface RecordingControlsProps {
   meetingId: number;
@@ -27,6 +28,7 @@ export function RecordingControls({
   const [pending, setPending] = useState(start !== undefined);
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<SourceProblem[]>([]);
+  const muted = useRecordingMuted();
   const isRecording = recordingMeetingId === meetingId;
 
   useEffect(() => {
@@ -111,6 +113,11 @@ export function RecordingControls({
           </p>
           <p className="recording-hint">{CONSENT_NOTICE}</p>
         </>
+      )}
+      {isRecording && muted && (
+        <p className="field-warning" role="status">
+          Your microphone is muted in Earshot Notes.
+        </p>
       )}
       {isRecording &&
         problems.map((problem) => (
