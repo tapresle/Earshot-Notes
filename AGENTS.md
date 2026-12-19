@@ -11,6 +11,7 @@ macOS (Apple Silicon) is the first target. Windows and Linux follow.
 ## Overrides
 
 - **Comment exceptions (stricter):** the list of comment exceptions in **Comments** under **Conventions** is closed. It is narrower than the baseline list. Earshot permits no license or copyright headers. The license is in `LICENSE`, the README, and the package manifests. Earshot permits a version label only after a pinned action SHA, not after a digest. Its only interface contracts are its two native C headers.
+- **Deleting the Rust debug build (relaxed):** the baseline says to ask before you delete files. Before you record the Rust baseline, run `npm run clean:rust` without asking. It deletes only `src-tauri/target/debug/`, and only when that folder is over 20 GB. Cargo makes those build outputs again in about a minute. **Rust debug build size** under **Commands** has the full rule.
 
 ## Stack
 
@@ -42,6 +43,7 @@ Run all commands from the repository root unless noted.
 | Rust lint | `cargo clippy --workspace --all-targets -- -D warnings` (in `src-tauri/`) |
 | Rust format check | `cargo fmt --check` (in `src-tauri/`) |
 | Rust tests | `cargo test --workspace` (in `src-tauri/`) |
+| Delete the Rust debug build when `src-tauri/target/debug/` is over 20 GB (before the Rust baseline; see **Rust debug build size**) | `npm run clean:rust` |
 | Update `src-tauri/ipc-contract.json` after you add or rename a command, an argument, or an event (in `src-tauri/`; see **Frontend data access**) | `EARSHOT_UPDATE_CONTRACT=1 cargo test contract` |
 | Update the UI screenshots (needs `npx playwright install chromium` once) | `npm run screenshots` |
 | Check the UI screenshots are current | `npm run screenshots:check` |
@@ -69,6 +71,8 @@ cp -c "$MAIN"/src-tauri/tests/models/* src-tauri/tests/models/
 ```
 
 Without a main checkout, run `./scripts/fetch-native.sh` instead. It downloads the same files again and builds whisper.cpp from source.
+
+**Rust debug build size:** Cargo never deletes old build outputs. Each change of branch, profile, feature, toolchain, or `Cargo.lock` adds a copy of a build unit. Each copy of `earshot_lib` holds a static library of about 470 MB. Before you record the Rust baseline, run `npm run clean:rust`. When `src-tauri/target/debug/` is over 20 GB, it runs `cargo clean --profile dev` in `src-tauri/`, with `--target-dir` set to `src-tauri/target/`, so `CARGO_TARGET_DIR` can't send it to another folder. Otherwise it deletes nothing. It prints the size it measured and what it did. It never touches `target/release/`, which `scripts/build-macos.sh` makes. A worktree runs the same command in its own root. The command measures and cleans the `src-tauri/target/debug/` folder of the checkout that holds the script. Run it without asking first. It deletes only debug build outputs, and a full build makes them again in about a minute.
 
 **Screenshots after every UI change:** whenever a change can alter what the app draws, run `npm run screenshots` and commit the updated images in the same change. That includes components, CSS, UI text, the preview scenes in `src/preview/`, and updates to Playwright, which bring a new Chromium, even in a Dependabot pull request. Render them on macOS 27, the version CI checks them on (see **Continuous integration**), so text edges match exactly. Run `npm run screenshots:check` before you start, as part of your baseline, so a mismatch already on `main` isn't mistaken for yours.
 

@@ -60,6 +60,8 @@ Every check must pass before a pull request is reviewed. CI runs them too.
 | Rust tests (in `src-tauri/`) | `cargo test --workspace` |
 | UI screenshots (needs `npx playwright install chromium` once) | `npm run screenshots:check` |
 
+Cargo never deletes old build outputs, so `src-tauri/target/debug/` can grow to tens of GB. Before you run the Rust checks, run `npm run clean:rust`. When that folder is over 20 GB, the command runs `cargo clean --profile dev`. Otherwise it deletes nothing.
+
 When you change the UI on purpose, run `npm run screenshots` and commit the updated images with the change.
 
 ## Conventions
