@@ -11,6 +11,7 @@ export const overlayApi = {
   recordingOverlay: () => invoke<boolean>("recording_overlay"),
   setRecordingOverlay: (enabled: boolean) => invoke<void>("set_recording_overlay", { enabled }),
   showMainWindow: () => invoke<void>("show_main_window"),
+  stopRecordingFromOverlay: () => invoke<void>("stop_recording_from_overlay"),
   onRecordingLevel: (handler: (level: RecordingLevel) => void): Promise<UnlistenFn> =>
     listen<RecordingLevel>("recording:level", (event) => handler(event.payload)),
 };
