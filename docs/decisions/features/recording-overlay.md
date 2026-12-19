@@ -195,7 +195,9 @@ The overlay must show during a full-screen call. Only the panel can do that.
 
 #### Decision
 
-On first use, the overlay is at the right edge of the main screen, at the vertical center. You can drag it. When you release it, it moves to the nearest edge of its screen, and Earshot Notes saves that position. When the middle of a saved position is on no connected screen, the overlay goes back to the right edge.
+On first use, the overlay is at the right edge of the main screen, at the vertical center. You can drag it. When you release it, it moves to the nearest edge of its screen, and Earshot Notes saves that position. If the center of the saved waveform falls outside all connected screens, the overlay returns to the right edge of the main screen.
+
+Each time the overlay appears, Earshot Notes moves it to the nearest edge of the work area and reserves space for both buttons. At the top and bottom, the waveform sits 48 points from the edge: 40 points for a button and its gap, plus an 8-point margin. This also moves older saved positions inward if they leave too little room.
 
 #### Why
 
@@ -245,7 +247,9 @@ The owner chose one waveform on 2026-12-17. The overlay is a cue that a meeting 
 
 #### Decision
 
-The **Stop recording** button shows below the waveform only while the mouse is over the overlay (#332). When the work area has no room below, the overlay grows up, and the button shows above the waveform. A native tracking area in `macos-audio` tells Rust when the mouse enters and leaves. Rust then resizes the panel.
+When you move the pointer over the overlay, **Mute your microphone** appears above the waveform and **Stop recording** appears below it (#332, #333). The panel reserves 40 points on each side of the waveform, even at the bottom of the screen. The waveform stays in place. When the pointer leaves, the stop button disappears. The mute button stays visible only if the microphone is muted.
+
+A native tracking area in `macos-audio` tells Rust when the pointer enters and leaves. Rust then resizes the panel.
 
 #### Options
 
@@ -258,6 +262,22 @@ The **Stop recording** button shows below the waveform only while the mouse is o
 
 The owner chose a button on hover on 2026-12-18, so the overlay stays small. Only a native tracking area of its own reports the mouse in a panel that is never the key window and keeps drags working.
 
+### How mute works in the recording overlay
+
+#### Decision
+
+Use the overlay to mute or unmute **Me** in Earshot Notes (#333). While muted, the microphone icon stays red, and the menu bar and main window show the mute status as text. Each recording starts unmuted. Turning off **Show recording overlay** also unmutes the microphone so you never need a hidden button to unmute it.
+
+#### Options
+
+- **Mute the system input.** This would mute your microphone in the call app too.
+- **Stop capturing the microphone.** This would leave gaps in saved audio and put later speech out of sync with **Meeting Participants**.
+- **Replace microphone audio with silence of the same length.** This keeps both tracks in sync without changing what the call app hears.
+
+#### Why
+
+Earshot Notes substitutes silence before it saves audio, measures levels, or sends speech for transcription. **Meeting Participants** continues recording, and the call app still hears you. The menu bar and main window show when you are muted so you can spot a forgotten mute without adding a second set of controls.
+
 ## Changes
 
 - 2026-12-15: Added "Window type for the recording overlay".
@@ -267,3 +287,6 @@ The owner chose a button on hover on 2026-12-18, so the overlay stays small. Onl
 - 2026-12-17: Added "Waveforms in the recording overlay".
 - 2026-12-17: Changed "Where the recording overlay starts": the overlay moves to the nearest edge of its screen after a drag.
 - 2026-12-18: Added "How the recording overlay shows its stop button".
+- 2026-12-19: Changed "Where the recording overlay starts": each time the overlay appears, it moves to an edge with room for both buttons.
+- 2026-12-19: Changed "How the recording overlay shows its stop button": stop stays below the waveform on hover, even at the bottom edge, because mute needs the space above it.
+- 2026-12-19: Added "How mute works in the recording overlay".
