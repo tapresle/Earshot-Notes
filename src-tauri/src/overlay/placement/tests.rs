@@ -351,14 +351,19 @@ fn reads_the_bottom_from_the_screen_the_overlay_is_on() {
         work_area: rect(3024, 0, 2560, 2880),
     };
     let screens = [main_screen_with_work_area(), tall];
-    let below_the_main_screen = Point { x: 4000, y: 2000 };
+    let lower_than_the_main_screen_ends = Point { x: 4000, y: 2000 };
     let at_the_bottom_of_the_tall_screen = Point {
         x: 4000,
         y: 2880 - 192 - 8,
     };
 
     assert_eq!(
-        grow_direction(below_the_main_screen, OVERLAY, EXTRA_HEIGHT, &screens),
+        grow_direction(
+            lower_than_the_main_screen_ends,
+            OVERLAY,
+            EXTRA_HEIGHT,
+            &screens
+        ),
         Grow::Down
     );
     assert_eq!(

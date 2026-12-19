@@ -39,6 +39,7 @@ tauri_panel! {
 pub struct Overlay {
     placed: Mutex<Option<Point>>,
     grown: Mutex<Option<Grow>>,
+    resizing: AtomicBool,
     moves: Sender<Point>,
     visible: AtomicBool,
     pub(super) show_decisions: ShowDecisions,
@@ -100,6 +101,7 @@ fn build(app: &App) -> tauri::Result<()> {
     app.manage(Overlay {
         placed: Mutex::new(None),
         grown: Mutex::new(None),
+        resizing: AtomicBool::new(false),
         moves,
         visible: AtomicBool::new(false),
         show_decisions: ShowDecisions::default(),
@@ -177,6 +179,9 @@ pub fn moved(window: &tauri::Window) {
     ) else {
         return;
     };
+    if overlay.resizing.load(Ordering::Relaxed) {
+        return;
+    }
     let origin = match origin(&webview) {
         Ok(origin) => origin,
         Err(error) => {
@@ -229,8 +234,13 @@ impl Overlay {
         let grow = placement::grow_direction(anchor, SIZE, STOP_BUTTON_ROOM, &screens);
         *self.placed() = Some(anchor);
         *self.grown() = Some(grow);
-        set_height(window, SIZE.height + STOP_BUTTON_ROOM)?;
-        set_origin(window, grow.window_origin(anchor, STOP_BUTTON_ROOM))?;
+        let height = SIZE.height + STOP_BUTTON_ROOM;
+        if let Err(error) =
+            self.resize(window, height, grow.window_origin(anchor, STOP_BUTTON_ROOM))
+        {
+            *self.grown() = None;
+            return Err(error);
+        }
         send_stop_button(window.app_handle(), Some(grow));
         Ok(())
     }
@@ -243,8 +253,14 @@ impl Overlay {
         *self.placed() = Some(anchor);
         *self.grown() = None;
         send_stop_button(window.app_handle(), None);
-        set_height(window, SIZE.height)?;
-        set_origin(window, anchor)
+        self.resize(window, SIZE.height, anchor)
+    }
+
+    fn resize(&self, window: &WebviewWindow, height: u32, origin: Point) -> tauri::Result<()> {
+        self.resizing.store(true, Ordering::Relaxed);
+        let resized = set_height(window, height).and_then(|()| set_origin(window, origin));
+        self.resizing.store(false, Ordering::Relaxed);
+        resized
     }
 
     pub(super) fn place(&self, app: &AppHandle, store: &Store) {

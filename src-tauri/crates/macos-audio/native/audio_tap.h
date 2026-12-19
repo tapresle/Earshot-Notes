@@ -152,8 +152,9 @@ typedef void (*gc_hover_callback)(void *context, int32_t inside);
 // Calls `callback` with `context` on the main thread, with 1 when the mouse
 // moves over the content view of `window` and 0 when it leaves, even while the
 // window is not the key window. `window` is the NSWindow pointer of an open
-// window; for any other pointer it returns 0 and never uses the pointer. A window tracks one callback;
-// a second call for the same window does nothing. Call on the main thread.
+// window; for any other pointer it returns 0 and never uses the pointer. A
+// window tracks one callback; a second call for the same window does nothing.
+// Call on the main thread.
 // Returns 1 when tracking started, else 0, and then never calls `callback`.
 int32_t gc_track_hover(void *window, gc_hover_callback callback, void *context);
 

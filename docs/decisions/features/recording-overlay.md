@@ -32,8 +32,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `const STOP_BUTTON_ROOM: u32 = 40;`
 - Tauri resizes with `setContentSize:`, which keeps the bottom-left corner in place. In the top-left coordinates of Tauri, a taller window so moves up. So the overlay sets the size first and the position second. The position then puts the top-left corner in the right place, both when it grows and when it shrinks.
   Code: `set_height(window, SIZE.height + STOP_BUTTON_ROOM)?;`
-- A grow or a shrink records the anchor before the window moves. Then the move event that macOS sends for it is not sent to the saver.
-  Code: `*self.placed() = Some(anchor);`
+- A resize also sends a move event, and Tauri can handle it before the overlay sets the position. At that moment the window is 40 points off, so the saver would take it for a drag. So moves are ignored while the overlay resizes. A move that arrives later reads the final position, which is the anchor that the grow or shrink recorded, so it is not sent to the saver either.
+  Code: `if overlay.resizing.load(Ordering::Relaxed) {`
 - The overlay shrinks before it hides. A window that hides under the mouse may never get the mouse exit, so the next recording would show the stop button and the tall window.
   Code: `&& let Err(error) = self.shrink(&window)`
 - If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
