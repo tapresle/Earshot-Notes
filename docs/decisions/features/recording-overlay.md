@@ -2,7 +2,7 @@
 
 ## Notes
 
-While a meeting records, Earshot Notes shows a small floating overlay at the edge of the screen (#331). It draws one live waveform. Each bar shows the louder of **Me** and **Meeting Participants**. The overlay is a second window, `overlay.html`. **Show recording overlay** in **Settings** turns it off.
+While a meeting records, Earshot Notes shows a small floating overlay at the edge of the screen (#331). It draws one live waveform. Each bar shows the louder of **Me** and **Meeting Participants**. While the mouse is over the overlay, a **Stop recording** button shows below the waveform (#332). The overlay is a second window, `overlay.html`. **Show recording overlay** in **Settings** turns it off.
 
 ### `src-tauri/src/overlay/window.rs`
 
@@ -24,6 +24,18 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `.outer_position()`
 - The move to an edge is not a drag, so Earshot Notes records the new place before the move. Then the move event that macOS sends for it is not sent to the saver again. If the move fails, the old place comes back.
   Code: `let before = overlay.placed().replace(snapped);`
+- WebKit follows the mouse only while its window is the key window, and the overlay never is. So CSS `:hover` never works in the overlay. A native tracking area that is always active tells Rust when the mouse enters and leaves. Rust then resizes the panel and sends `overlay:hover` to the overlay window. `tauri-nspanel` has its own mouse tracking, but its callbacks come through a new window delegate. That delegate replaces the delegate of Tauri, and Tauri then sends no `Moved` events, so drags would stop being saved.
+  Code: `macos_audio::track_hover(window.ns_window()?, move |inside| {`
+- The saved position, the placed position, and the position that the saver gets are always the position of the waveform square, the anchor. When the overlay grows up, the window moves up, but the anchor stays. `Overlay::anchor` and `Overlay::window_origin` change between the two. So a drag while the stop button shows still saves where the waveform is.
+  Code: `fn anchor(&self, window_origin: Point) -> Point {`
+- The room for the stop button is the 6 px gap and the 34 px button in `src/styles.css`. Change them together.
+  Code: `const STOP_BUTTON_ROOM: u32 = 40;`
+- Tauri resizes with `setContentSize:`, which keeps the bottom-left corner in place. In the top-left coordinates of Tauri, a taller window so moves up. So the overlay sets the size first and the position second. The position then puts the top-left corner in the right place, both when it grows and when it shrinks.
+  Code: `set_height(window, SIZE.height + STOP_BUTTON_ROOM)?;`
+- A grow or a shrink records the anchor before the window moves. Then the move event that macOS sends for it is not sent to the saver.
+  Code: `*self.placed() = Some(anchor);`
+- The overlay shrinks before it hides. A window that hides under the mouse may never get the mouse exit, so the next recording would show the stop button and the tall window.
+  Code: `&& let Err(error) = self.shrink(&window)`
 - If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
   Code: `pub fn create(app: &App) {`
 - `contentProtected` hides the overlay from older capture tools only. On macOS 15.4 and later, ScreenCaptureKit can still capture it. So the app and the docs never say that a screen share hides the overlay.
@@ -43,10 +55,30 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 ### `src-tauri/src/overlay/placement.rs`
 
+- The overlay grows down for the stop button when the grown overlay still ends inside the work area of its screen. Otherwise it grows up, and the stop button shows above the waveform. When the overlay is on no screen, it grows down.
+  Code: `pub fn grow_direction(`
+
 - A saved position counts only when the middle of the overlay is on a connected screen. A position on a screen that is now gone, or mostly off the edge, goes back to the right edge of the main screen.
   Code: `fn is_on_a_screen(position: Point, overlay: Size, screens: &[Rect]) -> bool {`
 - After a drag, the overlay moves to the nearest edge of the work area of its screen. The work area leaves out the menu bar and the Dock, so the overlay never goes under them. Earshot Notes finds the screen from its whole frame, not its work area. So an overlay that you drop on the menu bar or the Dock still finds its screen, and moves inside the work area. The overlay keeps its place along that edge, and stays the margin away from the edge. In a corner, it stays inside the margin on both sides. When the middle of the overlay is on no screen, the overlay stays where it is, and the next show puts it back on a screen.
   Code: `pub fn snap_to_edge(`
+
+### `src-tauri/crates/macos-audio/native/hover.m`
+
+- The function uses the window pointer only when it is the pointer of an open window. So any pointer is safe to pass, and the Rust function `track_hover` does not need to be `unsafe`.
+  Code: `static NSWindow *open_window(void *pointer) {`
+- A tracking area does not keep its owner. The content view keeps the tracker, so the tracker lives as long as the window. A second tracker on the same window would free the first while its tracking area still uses it, so a second call does nothing.
+  Code: `objc_setAssociatedObject(view, &tracker_key, tracker, OBJC_ASSOCIATION_RETAIN_NONATOMIC);`
+
+### `src-tauri/crates/macos-audio/src/app.rs`
+
+- When tracking starts, the native side keeps the handler for the life of the window, so Rust never frees it. The overlay window lives as long as the app, so this is one small handler. When tracking does not start, Rust frees the handler at once.
+  Code: `drop(unsafe { Box::from_raw(context) });`
+
+### `src-tauri/src/tray.rs`
+
+- The stop button on the overlay and **Stop recording** in the menu bar stop through the same function. It stops the recording, then shows the main window and opens the meeting that stopped. So transcription and the summary after a stop are the same for both.
+  Code: `pub(crate) fn stop_and_open_meeting(app: &AppHandle) -> CommandResult<()> {`
 
 ### `src-tauri/src/recording/levels.rs`
 
@@ -76,8 +108,12 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 - A source sends levels only while audio arrives. If both devices go away, the bars would stop on their last values and still look like sound. So the bars fall to silence when no level comes for 600 ms. That is three times the 200 ms between levels, so one late level does not drop the bars. When only one source stops, the other source moves the waveform.
   Code: `export const SILENT_AFTER_MS = 600;`
-- One button both opens Earshot Notes and moves the overlay. A press that moves 3 pixels or more starts a drag, and the click after it does nothing. A smaller movement is a click, because a hand moves a little during a click.
+- The waveform button opens Earshot Notes, and the stop button stops the recording. A press on either button can also move the overlay. A press that moves 3 pixels or more starts a drag, and the click after it does nothing. A smaller movement is a click, because a hand moves a little during a click.
   Code: `const DRAG_DISTANCE = 3;`
+- The stop button shows where Rust says, below or above the waveform, in the order of the page. Rust knows the screen, so it decides the direction.
+  Code: `{stopButton === "above" && stop}`
+- The stop button turns off while its stop runs, so a second click sends no second stop. A stop that fails writes to the console and turns the button on again, so you can try again. A stop needs no confirmation, because a dialog would take focus from the call.
+  Code: `.finally(() => setStopping(false));`
 
 ### `src/styles.css`
 
