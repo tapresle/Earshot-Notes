@@ -268,7 +268,8 @@ impl Overlay {
             log::warn!("couldn't find the main screen; the recording overlay stays where it was");
             return Ok(());
         };
-        let all: Vec<Rect> = window.available_monitors()?.iter().map(screen).collect();
+        let monitors = window.available_monitors()?;
+        let all: Vec<Rect> = monitors.iter().map(screen).collect();
         let screens = Screens {
             main_work_area: work_area(&main),
             all: &all,
@@ -281,7 +282,7 @@ impl Overlay {
             })
             .as_deref()
             .and_then(placement::parse);
-        let point = shape::place(saved, MARGIN, &screens, &screens_with_work_areas(window)?);
+        let point = shape::place(saved, MARGIN, &screens, &with_work_areas(&monitors));
         *self.placed() = Some(point);
         set_origin(window, self.window_origin(point))
     }
@@ -340,14 +341,17 @@ fn set_height(window: &WebviewWindow, height: u32) -> tauri::Result<()> {
 }
 
 fn screens_with_work_areas(window: &WebviewWindow) -> tauri::Result<Vec<placement::Screen>> {
-    Ok(window
-        .available_monitors()?
+    Ok(with_work_areas(&window.available_monitors()?))
+}
+
+fn with_work_areas(monitors: &[Monitor]) -> Vec<placement::Screen> {
+    monitors
         .iter()
         .map(|monitor| placement::Screen {
             frame: screen(monitor),
             work_area: work_area(monitor),
         })
-        .collect())
+        .collect()
 }
 
 fn screen(monitor: &Monitor) -> Rect {

@@ -351,6 +351,7 @@ describe("Overlay", () => {
 
   it("shows a mute that was on before it opened", async () => {
     const backend = fakeBackend();
+    backend.state.recording = 1;
     backend.state.muted = true;
 
     render(<Overlay random={() => 1} />);
@@ -361,6 +362,7 @@ describe("Overlay", () => {
 
   it("keeps a newer mute when the first read answers late", async () => {
     const backend = fakeBackend();
+    backend.state.recording = 1;
     backend.state.muted = true;
     let answer = (_muted: boolean) => {};
     const read = new Promise<boolean>((resolve) => {

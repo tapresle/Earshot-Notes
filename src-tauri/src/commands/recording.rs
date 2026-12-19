@@ -281,8 +281,9 @@ pub async fn set_recording_muted(app: AppHandle, muted: bool) -> CommandResult<(
 }
 
 #[tauri::command]
-pub fn recording_muted(recorder: State<'_, Arc<Recorder>>) -> bool {
-    recorder.muted()
+pub async fn recording_muted(recorder: State<'_, Arc<Recorder>>) -> CommandResult<bool> {
+    let recorder = Arc::clone(&recorder);
+    blocking(move || Ok(recorder.muted())).await
 }
 
 #[tauri::command]

@@ -153,11 +153,11 @@ pub fn show_status(app: &AppHandle, status: Status) {
 }
 
 pub fn show_mute(app: &AppHandle) {
-    let muted = app.state::<Arc<Recorder>>().muted();
     let Some(tray) = app.try_state::<Mutex<Tray>>() else {
         return;
     };
     let mut tray = tray.lock().unwrap_or_else(|e| e.into_inner());
+    let muted = app.state::<Arc<Recorder>>().muted();
     let status = tray.shown.clone().with_mute(muted);
     tray.show_status(status);
 }

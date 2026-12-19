@@ -1286,7 +1286,11 @@ fn keeps_silence_of_the_same_length_for_a_muted_microphone() {
 
     let (_, me) = read_wav(&recordings.file_path(meeting.id, 0, Source::Me));
     let (_, them) = read_wav(&recordings.file_path(meeting.id, 0, Source::Them));
-    assert!(me.len().abs_diff(1000 * 16) <= KEPT_TOLERANCE, "{}", me.len());
+    assert!(
+        me.len().abs_diff(1000 * 16) <= KEPT_TOLERANCE,
+        "{}",
+        me.len()
+    );
     assert!(me.iter().all(|&s| s == 0));
     assert!(them.iter().any(|&s| s != 0));
 }

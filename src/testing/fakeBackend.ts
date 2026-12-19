@@ -197,7 +197,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       if (!meetings.delete(id as number)) throw notFound;
     },
     active_recording: () => state.recording,
-    recording_muted: () => state.mutedRead ?? state.muted,
+    recording_muted: () => (state.recording === null ? false : (state.mutedRead ?? state.muted)),
     set_recording_muted: async ({ muted }) => {
       state.muteRequests.push(Boolean(muted));
       await state.muteDone;
