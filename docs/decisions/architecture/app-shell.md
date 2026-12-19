@@ -92,7 +92,7 @@
   Code: `fn logger() -> tauri::plugin::TauriPlugin<tauri::Wry>`
 - Libraries that Earshot Notes uses write only problems to the log. Earshot Notes itself also writes what it did.
   Code: `.level(log::LevelFilter::Warn)`
-- Earshot Notes loads Whistle only from the app bundle. The signature of the app covers that file. Nothing checks a file in your data folder, so Earshot Notes never loads Whistle from there (#366). A new Whistle model comes in a new version of the app.
+- Earshot Notes loads Whistle only from the app bundle. The signature of the app covers that file. Nothing checks a file in your data folder. So Earshot Notes never loads Whistle from your data folder (#366). A new Whistle model comes in a new version of the app.
   Code: `let whistle_model = transcribe::whistle::bundled_model(&app.path().resource_dir()?);`
 - The window starts hidden (see `tauri.conf.json`). So when the app opens at login, it can stay in the menu bar, and the window does not show for a moment.
   Code: `if macos_audio::launched_as_login_item()`

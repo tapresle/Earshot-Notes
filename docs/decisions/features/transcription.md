@@ -108,7 +108,7 @@
   Code: `pending: Arc<AtomicBool>,`
 - This tells if Whisper runs on the GPU. Tests on CI turn it off.
   Code: `pub use_gpu: bool,`
-- This loads Whistle from `model`, then starts the worker. If Whistle does not load, the worker does not start. `on_result` runs on the worker thread for every segment with speech in it, after the fillers are removed (see `cleanup`). It does not run for segments with only fillers, or for phrases that were probably invented (see `phantom`). `on_preview` runs for every preview that is shown or cleared, cleaned in the same way.
+- This loads Whistle from `model`, then starts the worker. If Whistle does not load, the worker does not start. The error names the path of `model`. `on_result` runs on the worker thread for every segment with speech in it, after the fillers are removed (see `cleanup`). It does not run for segments with only fillers, or for phrases that were probably invented (see `phantom`). `on_preview` runs for every preview that is shown or cleared, cleaned in the same way.
   Code: `pub fn spawn<F, P>(`
 - After a shutdown is in the queue, the worker skips the jobs before it. That is what would happen if the app closed while they waited.
   Code: `if shutting_down.load(Ordering::Acquire)`
