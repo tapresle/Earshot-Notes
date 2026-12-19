@@ -1180,3 +1180,30 @@ fn muting_silences_only_the_microphone() {
     assert_eq!(first.source, Source::Them);
     assert!(jobs.recv_timeout(Duration::from_millis(100)).is_err());
 }
+
+#[test]
+fn unmutes_a_muted_recording_and_names_its_meeting() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Recorder::default();
+    start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
+    recorder.set_muted(true).unwrap();
+
+    assert_eq!(recorder.unmute(), Some(meeting.id));
+
+    assert!(!recorder.muted());
+    stop_recording(&store, &recorder).unwrap();
+}
+
+#[test]
+fn unmutes_nothing_when_the_recording_is_not_muted_or_nothing_records() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Recorder::default();
+    assert_eq!(recorder.unmute(), None);
+    start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
+
+    assert_eq!(recorder.unmute(), None);
+
+    stop_recording(&store, &recorder).unwrap();
+}

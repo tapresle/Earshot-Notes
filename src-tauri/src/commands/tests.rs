@@ -27,6 +27,14 @@ fn maps_a_missing_model_to_not_found() {
 }
 
 #[test]
+fn maps_a_mute_with_nothing_recording_to_conflict() {
+    let error = CommandError::from(NotRecording);
+
+    assert_eq!(error.kind, ErrorKind::Conflict);
+    assert_eq!(error.message, "nothing is recording");
+}
+
+#[test]
 fn maps_recording_errors_to_kinds() {
     let conflict = CommandError::from(RecordingError::AlreadyRecording(3));
     let unavailable =

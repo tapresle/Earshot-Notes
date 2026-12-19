@@ -50,7 +50,10 @@ fn offers_to_start_when_idle() {
 
 #[test]
 fn offers_to_stop_and_shows_the_recording_icon_while_recording() {
-    let both = view(&Status::Recording { missing: vec![] });
+    let both = view(&Status::Recording {
+        missing: vec![],
+        muted: false,
+    });
     assert_eq!(
         (
             both.status.as_str(),
@@ -69,6 +72,7 @@ fn says_which_side_is_missing_and_why() {
             Source::Them,
             "system audio recording is off, so only your side is transcribed",
         )],
+        muted: false,
     });
     assert_eq!(without_system.status, "Recording your microphone only");
     assert_eq!(
@@ -77,6 +81,7 @@ fn says_which_side_is_missing_and_why() {
     );
     let without_mic = view(&Status::Recording {
         missing: vec![problem(Source::Me, "no microphone is available")],
+        muted: false,
     });
     assert_eq!(without_mic.status, "Recording system audio only");
     assert_eq!(
@@ -93,5 +98,54 @@ fn explains_a_failed_start_and_offers_to_try_again() {
     assert_eq!(
         (failed.toggle, failed.recording),
         ("Start recording", false)
+    );
+}
+
+#[test]
+fn says_the_microphone_is_muted_while_muted() {
+    let muted = view(&Status::Recording {
+        missing: vec![],
+        muted: true,
+    });
+
+    assert_eq!(
+        muted.status,
+        "Recording. Your microphone is muted in Earshot Notes"
+    );
+    assert!(muted.recording);
+}
+
+#[test]
+fn keeps_the_reason_a_side_is_missing_while_muted() {
+    let muted = view(&Status::Recording {
+        missing: vec![problem(Source::Them, "no system audio")],
+        muted: true,
+    });
+
+    assert_eq!(
+        muted.status,
+        "Recording. Your microphone is muted in Earshot Notes"
+    );
+    assert_eq!(muted.detail.as_deref(), Some("No system audio."));
+}
+
+#[test]
+fn a_mute_changes_only_a_recording_status() {
+    let recording = Status::Recording {
+        missing: vec![problem(Source::Them, "no system audio")],
+        muted: false,
+    };
+
+    assert_eq!(
+        recording.with_mute(true),
+        Status::Recording {
+            missing: vec![problem(Source::Them, "no system audio")],
+            muted: true,
+        }
+    );
+    assert_eq!(Status::Idle.with_mute(true), Status::Idle);
+    assert_eq!(
+        Status::Failed("x".into()).with_mute(true),
+        Status::Failed("x".into())
     );
 }

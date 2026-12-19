@@ -20,7 +20,10 @@ const RECORDING_ICON: Image<'static> = tauri::include_image!("icons/tray/recordi
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
     Idle,
-    Recording { missing: Vec<SourceProblem> },
+    Recording {
+        missing: Vec<SourceProblem>,
+        muted: bool,
+    },
     Failed(String),
 }
 
@@ -45,6 +48,15 @@ fn sentence(message: &str) -> String {
     text
 }
 
+impl Status {
+    fn with_mute(self, muted: bool) -> Status {
+        match self {
+            Status::Recording { missing, .. } => Status::Recording { missing, muted },
+            other => other,
+        }
+    }
+}
+
 fn view(status: &Status) -> View {
     match status {
         Status::Idle => View {
@@ -53,10 +65,12 @@ fn view(status: &Status) -> View {
             toggle: "Start recording",
             recording: false,
         },
-        Status::Recording { missing } => {
+        Status::Recording { missing, muted } => {
             let lacks = |source| missing.iter().any(|p: &SourceProblem| p.source == source);
             View {
-                status: if lacks(Source::Them) {
+                status: if *muted {
+                    "Recording. Your microphone is muted in Earshot Notes".into()
+                } else if lacks(Source::Them) {
                     "Recording your microphone only".into()
                 } else if lacks(Source::Me) {
                     "Recording system audio only".into()
@@ -90,6 +104,7 @@ struct Tray {
     detail: MenuItem<Wry>,
     detail_shown: bool,
     toggle: MenuItem<Wry>,
+    shown: Status,
 }
 
 pub fn create(app: &App) -> tauri::Result<()> {
@@ -124,6 +139,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
         detail,
         detail_shown: false,
         toggle,
+        shown: Status::Idle,
     }));
     Ok(())
 }
@@ -133,13 +149,26 @@ pub fn show_status(app: &AppHandle, status: Status) {
         return;
     };
     let mut tray = tray.lock().unwrap_or_else(|e| e.into_inner());
-    let view = view(&status);
-    if let Err(error) = tray.show(&view) {
-        log::warn!("couldn't update the menu bar icon: {error}");
-    }
+    tray.show_status(status);
+}
+
+pub fn show_mute(app: &AppHandle, muted: bool) {
+    let Some(tray) = app.try_state::<Mutex<Tray>>() else {
+        return;
+    };
+    let mut tray = tray.lock().unwrap_or_else(|e| e.into_inner());
+    let status = tray.shown.clone().with_mute(muted);
+    tray.show_status(status);
 }
 
 impl Tray {
+    fn show_status(&mut self, status: Status) {
+        if let Err(error) = self.show(&view(&status)) {
+            log::warn!("couldn't update the menu bar icon: {error}");
+        }
+        self.shown = status;
+    }
+
     fn show(&mut self, view: &View) -> tauri::Result<()> {
         self.status.set_text(&view.status)?;
         match (&view.detail, self.detail_shown) {

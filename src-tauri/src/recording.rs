@@ -105,6 +105,13 @@ impl Recorder {
         self.lock().as_ref().is_some_and(|a| a.mute.is_on())
     }
 
+    pub fn unmute(&self) -> Option<i64> {
+        let active = self.lock();
+        let active = active.as_ref().filter(|a| a.mute.is_on())?;
+        active.mute.set(false);
+        Some(active.meeting_id)
+    }
+
     fn lock(&self) -> MutexGuard<'_, Option<Active>> {
         self.active.lock().unwrap_or_else(|e| e.into_inner())
     }

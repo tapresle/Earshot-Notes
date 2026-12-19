@@ -179,6 +179,8 @@ registered_commands![
     recording::start_recording,
     recording::stop_recording,
     recording::active_recording,
+    recording::set_recording_muted,
+    recording::recording_muted,
     recordings::keep_audio,
     recordings::set_keep_audio,
     recordings::recordings_size,
