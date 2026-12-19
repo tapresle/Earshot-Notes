@@ -83,7 +83,7 @@
   Code: `fn placeholder(&mut self, text: &str) -> String`
 - The redaction keeps only the phrases that the parser also knows. A bug report can show a new Zoom or Slack phrase as a placeholder. Then add the phrase to the lists in `zoom.rs` or to `INTERFACE_PHRASES`. The parser then reads it, and the next copy shows it.
   Code: `fn known(part: &str) -> bool`
-- The HTML IDs of Slack hold user IDs and channel IDs, which point to real people. They become **ID1**, **ID2**, and so on. The rest of the ID and the HTML classes stay. Slack writes them, not people, and they show the structure.
+- The HTML IDs of Slack hold user IDs and channel IDs, which point to real people. They become **ID1**, **ID2**, and so on. The HTML classes come from the same Slack code, so they can hold these IDs too. The Accessibility identifier can hold them too. Each class and the identifier go through the same replacement. In one copy, the same ID gets the same number in all three places. The other text in these fields stays. Slack writes it, not people, and it shows the structure.
   Code: `fn ids(&mut self, identifier: &str) -> String`
 
 ## Changes
