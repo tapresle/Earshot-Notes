@@ -7,6 +7,12 @@ export interface RecordingLevel {
   rms: number;
 }
 
+export type StopButtonPlace = "below" | "above";
+
+export interface OverlayHover {
+  stopButton: StopButtonPlace | null;
+}
+
 export const overlayApi = {
   recordingOverlay: () => invoke<boolean>("recording_overlay"),
   setRecordingOverlay: (enabled: boolean) => invoke<void>("set_recording_overlay", { enabled }),
@@ -14,4 +20,6 @@ export const overlayApi = {
   stopRecordingFromOverlay: () => invoke<void>("stop_recording_from_overlay"),
   onRecordingLevel: (handler: (level: RecordingLevel) => void): Promise<UnlistenFn> =>
     listen<RecordingLevel>("recording:level", (event) => handler(event.payload)),
+  onOverlayHover: (handler: (hover: OverlayHover) => void): Promise<UnlistenFn> =>
+    listen<OverlayHover>("overlay:hover", (event) => handler(event.payload)),
 };

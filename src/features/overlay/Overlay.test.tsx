@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import overlayHover from "../../../src-tauri/tests/fixtures/shared/overlay-hover.json";
 import { emit, fakeBackend, listenerCount, resetTauriMocks } from "../../testing/appSetup";
 import { BAR_COUNT, MIN_HEIGHT } from "./levels";
 import { Overlay, SILENT_AFTER_MS } from "./Overlay";
@@ -29,7 +30,25 @@ async function renderOverlay() {
   render(<Overlay random={() => 1} />);
   const button = await screen.findByRole("button", { name: "Recording. Open Earshot Notes" });
   await vi.waitFor(() => expect(listenerCount("recording:level")).toBe(1));
+  await vi.waitFor(() => expect(listenerCount("overlay:hover")).toBe(1));
   return { backend, button };
+}
+
+const [growsDown, growsUp, shrinks] = overlayHover;
+
+function stopButton() {
+  return screen.queryByRole("button", { name: "Stop recording" });
+}
+
+async function hoverOverlay() {
+  const rendered = await renderOverlay();
+  emit("overlay:hover", growsDown);
+  const stop = await screen.findByRole("button", { name: "Stop recording" });
+  return { ...rendered, stop };
+}
+
+function comesAfter(later: Element, earlier: Element) {
+  return Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
 describe("Overlay", () => {
@@ -135,14 +154,105 @@ describe("Overlay", () => {
     expect(backend.state.mainWindowShown).toBe(1);
   });
 
-  it("stops listening for levels when it closes", async () => {
+  it("shows no stop button until the mouse is over the overlay", async () => {
+    await renderOverlay();
+
+    expect(stopButton()).toBeNull();
+  });
+
+  it("shows the stop button below the waveform when the overlay grows down", async () => {
+    const { button } = await renderOverlay();
+
+    emit("overlay:hover", growsDown);
+
+    const stop = await screen.findByRole("button", { name: "Stop recording" });
+    expect(comesAfter(stop, button)).toBe(true);
+  });
+
+  it("shows the stop button above the waveform when the overlay grows up", async () => {
+    const { button } = await renderOverlay();
+
+    emit("overlay:hover", growsUp);
+
+    const stop = await screen.findByRole("button", { name: "Stop recording" });
+    expect(comesAfter(button, stop)).toBe(true);
+  });
+
+  it("hides the stop button when the mouse leaves", async () => {
+    await hoverOverlay();
+
+    emit("overlay:hover", shrinks);
+
+    await vi.waitFor(() => expect(stopButton()).toBeNull());
+  });
+
+  it("stops the recording on a click, and doesn't open the main window", async () => {
+    const { backend, stop } = await hoverOverlay();
+    backend.state.recording = 1;
+
+    await userEvent.setup().click(stop);
+
+    await vi.waitFor(() => expect(backend.state.overlayStops).toBe(1));
+    expect(backend.state.recording).toBeNull();
+    expect(backend.state.mainWindowShown).toBe(0);
+  });
+
+  it("moves the overlay on a drag from the stop button, and doesn't stop the recording", async () => {
+    const { backend, stop } = await hoverOverlay();
+    const user = userEvent.setup();
+
+    await user.pointer([
+      { keys: "[MouseLeft>]", target: stop, coords: { clientX: 10, clientY: 50 } },
+      { target: stop, coords: { clientX: 10, clientY: 70 } },
+      { keys: "[/MouseLeft]", target: stop, coords: { clientX: 10, clientY: 70 } },
+    ]);
+
+    expect(startDragging).toHaveBeenCalledTimes(1);
+    expect(backend.state.overlayStops).toBe(0);
+  });
+
+  it("sends one stop while a stop is still running", async () => {
+    const { backend, stop } = await hoverOverlay();
+    let finish = () => {};
+    backend.state.overlayStopDone = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const user = userEvent.setup();
+
+    await user.click(stop);
+    await user.click(stop);
+
+    expect(backend.state.overlayStops).toBe(1);
+    expect(stop).toBeDisabled();
+    await act(async () => finish());
+  });
+
+  it("lets you stop again after a stop fails", async () => {
+    const { backend, stop } = await hoverOverlay();
+    backend.state.overlayStopError = { kind: "internal", message: "the recorder is stuck" };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = userEvent.setup();
+
+    await user.click(stop);
+    await vi.waitFor(() => expect(stop).toBeEnabled());
+    backend.state.overlayStopError = null;
+    await user.click(stop);
+
+    await vi.waitFor(() => expect(backend.state.overlayStops).toBe(2));
+    expect(logged).toHaveBeenCalledWith("couldn't stop the recording", expect.anything());
+    logged.mockRestore();
+  });
+
+  it("stops listening for levels and hover when it closes", async () => {
     const { unmount } = render(<Overlay />);
     fakeBackend();
     await vi.waitFor(() => expect(listenerCount("recording:level")).toBe(1));
+    await vi.waitFor(() => expect(listenerCount("overlay:hover")).toBe(1));
 
     unmount();
 
     await vi.waitFor(() => expect(listenerCount("recording:level")).toBe(0));
+    await vi.waitFor(() => expect(listenerCount("overlay:hover")).toBe(0));
     expect(vi.mocked(invoke)).not.toHaveBeenCalledWith("show_main_window", undefined);
   });
 });

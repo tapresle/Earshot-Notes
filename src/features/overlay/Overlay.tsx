@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { api } from "../../lib/api";
+import { api, type StopButtonPlace } from "../../lib/api";
 import { addLevel, silentWave, type Random } from "./levels";
 
 const DRAG_DISTANCE = 3;
@@ -8,6 +8,8 @@ export const SILENT_AFTER_MS = 600;
 
 export function Overlay({ random = Math.random }: { random?: Random }) {
   const [wave, setWave] = useState(silentWave);
+  const [stopButton, setStopButton] = useState<StopButtonPlace | null>(null);
+  const [stopping, setStopping] = useState(false);
   const press = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
   const randomNow = useRef(random);
@@ -29,6 +31,13 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
     };
   }, []);
 
+  useEffect(() => {
+    const unlisten = api.onOverlayHover((hover) => setStopButton(hover.stopButton));
+    return () => {
+      unlisten.then((stop) => stop()).catch(() => {});
+    };
+  }, []);
+
   function startPress(event: PointerEvent) {
     dragged.current = false;
     press.current = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
@@ -45,22 +54,42 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
       .catch((error: unknown) => console.error("couldn't move the recording overlay", error));
   }
 
-  function openUnlessDragged() {
+  function wasClick() {
     press.current = null;
-    if (dragged.current) return;
+    return !dragged.current;
+  }
+
+  function openUnlessDragged() {
+    if (!wasClick()) return;
     api.showMainWindow().catch((error: unknown) => console.error("couldn't open Earshot Notes", error));
   }
 
+  function stopUnlessDragged() {
+    if (!wasClick()) return;
+    setStopping(true);
+    api
+      .stopRecordingFromOverlay()
+      .catch((error: unknown) => console.error("couldn't stop the recording", error))
+      .finally(() => setStopping(false));
+  }
+
+  const stop = <StopButton disabled={stopping} onClick={stopUnlessDragged} />;
+
   return (
-    <button
-      type="button"
-      className="overlay"
-      aria-label="Recording. Open Earshot Notes"
-      onPointerDown={startPress}
-      onPointerMove={dragIfMoved}
-      onClick={openUnlessDragged}
-    >
-      <Waveform bars={wave.bars} />
+    <div className="overlay" onPointerDown={startPress} onPointerMove={dragIfMoved}>
+      {stopButton === "above" && stop}
+      <button type="button" className="overlay-open" aria-label="Recording. Open Earshot Notes" onClick={openUnlessDragged}>
+        <Waveform bars={wave.bars} />
+      </button>
+      {stopButton === "below" && stop}
+    </div>
+  );
+}
+
+function StopButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="overlay-stop" aria-label="Stop recording" disabled={disabled} onClick={onClick}>
+      <span className="overlay-stop-square" aria-hidden="true" />
     </button>
   );
 }

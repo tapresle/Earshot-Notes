@@ -42,6 +42,18 @@ test("recording overlay", async ({ page }) => {
   await expect(overlay).toHaveScreenshot("overlay.png");
 });
 
+test("recording overlay with its stop button", async ({ page }) => {
+  await open(page, "overlay-stop");
+  const stop = page.getByRole("button", { name: "Stop recording" });
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => (window as { showOverlayStopButton?: () => Promise<void> }).showOverlayStopButton?.());
+      return stop.isVisible();
+    })
+    .toBe(true);
+  await expect(page.locator(".preview-overlay")).toHaveScreenshot("overlay-stop.png");
+});
+
 test("setup", async ({ page }) => {
   await open(page, "setup");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

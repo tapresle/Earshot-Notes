@@ -1395,10 +1395,21 @@ html.overlay-root #root {
 
 .overlay {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
   width: 100%;
   height: 100%;
+}
+
+.overlay-open,
+.overlay-stop {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
   margin: 0;
   padding: 0;
   border: 1px solid var(--border-strong);
@@ -1409,9 +1420,21 @@ html.overlay-root #root {
   cursor: default;
 }
 
-.overlay:focus-visible {
+.overlay-open:focus-visible,
+.overlay-stop:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -4px;
+}
+
+.overlay-stop:disabled {
+  opacity: 0.5;
+}
+
+.overlay-stop-square {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background-color: var(--danger);
 }
 
 .overlay-wave {
@@ -1432,4 +1455,8 @@ html.overlay-root #root {
   width: 34px;
   height: 34px;
   margin: 24px;
+}
+
+.preview-overlay-stop {
+  height: 74px;
 }
