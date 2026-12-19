@@ -89,7 +89,7 @@ sequenceDiagram
     Cmd->>Panel: recording:muted, and the room above stays while muted
     Panel->>Cmd: stop button: stop_recording_from_overlay,<br/>the same stop as the menu bar
     Ov->>Panel: mouse leaves: back to the waveform,<br/>overlay:hover not hovered
-    Panel->>Ov: moved: once the moves stop for 500 ms,<br/>overlay::saver snaps it to the nearest edge<br/>of its screen and saves the position
+    Panel->>Ov: moved: after you release the mouse button,<br/>overlay::saver snaps it to the nearest edge<br/>of its screen and saves the position
     Cmd->>Ov: announce: show_status(not recording)
     Ov->>Panel: hide (never close)
 ```
