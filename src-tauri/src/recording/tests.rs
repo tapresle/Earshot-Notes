@@ -1138,6 +1138,26 @@ fn a_new_recording_starts_unmuted() {
     stop_recording(&store, &recorder).unwrap();
 }
 
+fn gated_capture(audio: Vec<f32>, gate: mpsc::Receiver<()>) -> CaptureStarter {
+    Box::new(move |tx, _on_error| {
+        thread::spawn(move || {
+            let _ = gate.recv();
+            for buffer in stereo_buffers(&audio) {
+                if tx.send(buffer).is_err() {
+                    break;
+                }
+            }
+        });
+        Ok((
+            Box::new(FakeCapture),
+            CaptureFormat {
+                sample_rate: RATE,
+                channels: 2,
+            },
+        ))
+    })
+}
+
 #[test]
 fn muting_silences_only_the_microphone() {
     let store = Store::open_in_memory().unwrap();
@@ -1146,25 +1166,6 @@ fn muting_silences_only_the_microphone() {
     let (worker, jobs) = worker();
     let (release, gate) = mpsc::channel::<()>();
     let speech = [silence(1000), tone(1500), silence(2500)].concat();
-    let gated = |audio: Vec<f32>, gate: mpsc::Receiver<()>| -> CaptureStarter {
-        Box::new(move |tx, _on_error| {
-            thread::spawn(move || {
-                let _ = gate.recv();
-                for buffer in stereo_buffers(&audio) {
-                    if tx.send(buffer).is_err() {
-                        break;
-                    }
-                }
-            });
-            Ok((
-                Box::new(FakeCapture),
-                CaptureFormat {
-                    sample_rate: RATE,
-                    channels: 2,
-                },
-            ))
-        })
-    };
     let (release_them, gate_them) = mpsc::channel::<()>();
     start_recording(
         &store,
@@ -1172,8 +1173,8 @@ fn muting_silences_only_the_microphone() {
         Ok((&worker, Engine::Whistle)),
         meeting.id,
         vec![
-            (Source::Me, gated(speech.clone(), gate)),
-            (Source::Them, gated(speech, gate_them)),
+            (Source::Me, gated_capture(speech.clone(), gate)),
+            (Source::Them, gated_capture(speech, gate_them)),
         ],
         ignore_issues(),
         &no_recordings(),
@@ -1251,4 +1252,41 @@ fn a_stop_waits_until_the_mute_is_announced() {
 
     assert!(announced.load(Ordering::SeqCst));
     muting.join().unwrap();
+}
+
+#[test]
+fn keeps_silence_of_the_same_length_for_a_muted_microphone() {
+    let dir = tempfile::tempdir().unwrap();
+    let recordings = Recordings::new(dir.path().join("recordings"));
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Kept").unwrap();
+    store.set_setting(KEEP_AUDIO, Some(ON)).unwrap();
+    let recorder = Recorder::default();
+    let (worker, _jobs) = worker();
+    let (release_me, gate_me) = mpsc::channel::<()>();
+    let (release_them, gate_them) = mpsc::channel::<()>();
+    start_recording(
+        &store,
+        &recorder,
+        Ok((&worker, Engine::Whistle)),
+        meeting.id,
+        vec![
+            (Source::Me, gated_capture(tone(1000), gate_me)),
+            (Source::Them, gated_capture(tone(1000), gate_them)),
+        ],
+        ignore_issues(),
+        &recordings,
+    )
+    .unwrap();
+
+    recorder.set_muted(true, |_| {}).unwrap();
+    release_me.send(()).unwrap();
+    release_them.send(()).unwrap();
+    stop_recording(&store, &recorder).unwrap();
+
+    let (_, me) = read_wav(&recordings.file_path(meeting.id, 0, Source::Me));
+    let (_, them) = read_wav(&recordings.file_path(meeting.id, 0, Source::Them));
+    assert!(me.len().abs_diff(1000 * 16) <= KEPT_TOLERANCE, "{}", me.len());
+    assert!(me.iter().all(|&s| s == 0));
+    assert!(them.iter().any(|&s| s != 0));
 }
