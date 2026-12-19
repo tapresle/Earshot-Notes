@@ -201,6 +201,23 @@ The overlay draws one waveform. Each bar shows the louder of **Me** and **Meetin
 
 The owner chose one waveform on 2026-12-17. The overlay is a cue that a meeting records, and one waveform is enough for that cue.
 
+### How the recording overlay shows its stop button
+
+#### Decision
+
+The **Stop recording** button shows below the waveform only while the mouse is over the overlay (#332). When the work area has no room below, the overlay grows up, and the button shows above the waveform. A native tracking area in `macos-audio` tells Rust when the mouse enters and leaves. Rust then resizes the panel.
+
+#### Options
+
+- **A button that always shows, beside the waveform.** It needs no mouse tracking. But the overlay is always larger, and the owner wants the overlay to stay small.
+- **A button that shows on hover, with CSS `:hover`.** It needs no native code. But WebKit follows the mouse only in the key window, and the panel is never the key window, so the hover never comes.
+- **A button that shows on hover, with the mouse tracking of `tauri-nspanel`.** It needs no new native code. But its event handler replaces the window delegate of Tauri. Tauri then sends no `Moved` events, so drags stop being saved.
+- **A button that shows on hover, with a native tracking area of its own.** It needs a small Objective-C file. It works while the panel is not the key window, and it keeps the window delegate of Tauri.
+
+#### Why
+
+The owner chose a button on hover on 2026-12-18, so the overlay stays small. Only a native tracking area of its own reports the mouse in a panel that is never the key window and keeps drags working.
+
 ## Changes
 
 - 2026-12-15: Added "Window type for the recording overlay".
@@ -209,3 +226,4 @@ The owner chose one waveform on 2026-12-17. The overlay is a cue that a meeting 
 - 2026-12-15: Added "Recording overlay setting default".
 - 2026-12-17: Added "Waveforms in the recording overlay".
 - 2026-12-17: Changed "Where the recording overlay starts": the overlay moves to the nearest edge of its screen after a drag.
+- 2026-12-18: Added "How the recording overlay shows its stop button".
