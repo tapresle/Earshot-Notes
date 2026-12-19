@@ -256,6 +256,7 @@ fn announce_mute(app: &AppHandle, meeting_id: i64, muted: bool) {
     ) {
         log::warn!("couldn't send the mute to the UI: {error}");
     }
+    overlay::show_mute(app, muted);
     tray::show_mute(app, muted);
 }
 

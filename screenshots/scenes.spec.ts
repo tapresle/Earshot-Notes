@@ -42,16 +42,29 @@ test("recording overlay", async ({ page }) => {
   await expect(overlay).toHaveScreenshot("overlay.png");
 });
 
-test("recording overlay with its stop button", async ({ page }) => {
-  await open(page, "overlay-stop");
+test("recording overlay under the mouse", async ({ page }) => {
+  await open(page, "overlay-hover");
   const stop = page.getByRole("button", { name: "Stop recording" });
   await expect
     .poll(async () => {
-      await page.evaluate(() => (window as { showOverlayStopButton?: () => Promise<void> }).showOverlayStopButton?.());
+      await page.evaluate(() => (window as { showOverlayHover?: () => Promise<void> }).showOverlayHover?.());
       return stop.isVisible();
     })
     .toBe(true);
-  await expect(page.locator(".preview-overlay")).toHaveScreenshot("overlay-stop.png");
+  await expect(page.getByRole("button", { name: "Mute your microphone" })).toBeVisible();
+  await expect(page.locator(".preview-overlay")).toHaveScreenshot("overlay-hover.png");
+});
+
+test("recording overlay while muted", async ({ page }) => {
+  await open(page, "overlay-muted");
+  const mute = page.getByRole("button", { name: "Mute your microphone" });
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => (window as { showOverlayMuted?: () => Promise<void> }).showOverlayMuted?.());
+      return mute.getAttribute("aria-pressed");
+    })
+    .toBe("true");
+  await expect(page.locator(".preview-overlay")).toHaveScreenshot("overlay-muted.png");
 });
 
 test("setup", async ({ page }) => {
