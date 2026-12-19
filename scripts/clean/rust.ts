@@ -9,18 +9,32 @@ export interface CleanPlan {
   message: string;
 }
 
+export interface CleanCommand {
+  file: string;
+  args: string[];
+  cwd: string;
+}
+
 export function debugFolder(root: string): string {
   return join(root, "src-tauri", "target", "debug");
 }
 
+export function cleanCommand(root: string): CleanCommand {
+  const crate = join(root, "src-tauri");
+  return { file: "cargo", args: ["clean", "--profile", "dev", "--target-dir", join(crate, "target")], cwd: crate };
+}
+
 function gigabytes(bytes: number): string {
-  return `${(bytes / 1000 ** 3).toFixed(1)} GB`;
+  return `${(bytes / 1000 ** 3).toFixed(2)} GB`;
 }
 
 export function planClean(debugBytes: number | undefined): CleanPlan {
   const limit = gigabytes(DEBUG_LIMIT_BYTES);
   if (debugBytes === undefined) {
     return { kind: "keep", message: "No debug build in src-tauri/target/debug. Nothing to delete." };
+  }
+  if (!Number.isFinite(debugBytes)) {
+    return { kind: "keep", message: "Could not read the size of src-tauri/target/debug. Nothing to delete." };
   }
   const measured = `src-tauri/target/debug is ${gigabytes(debugBytes)}`;
   if (debugBytes <= DEBUG_LIMIT_BYTES) {
@@ -42,7 +56,8 @@ function main() {
   const plan = planClean(measureBytes(debugFolder(root)));
   console.log(plan.message);
   if (plan.kind === "clean") {
-    execFileSync("cargo", ["clean", "--profile", "dev"], { cwd: join(root, "src-tauri"), stdio: "inherit" });
+    const command = cleanCommand(root);
+    execFileSync(command.file, command.args, { cwd: command.cwd, stdio: "inherit" });
   }
 }
 
