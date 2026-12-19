@@ -15,29 +15,23 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 - The builder of `tauri-nspanel` has `no_activate`, which changes the activation policy of the app while it builds the panel. Earshot Notes does not use it. A change of the activation policy makes the Dock icon and the whole menu bar jump. The overlay starts hidden and not focused, so it takes no focus anyway.
   Code: `.focused(false)`
 - Earshot Notes hides the overlay when a recording stops, and never closes it. A panel shows again fast. Also, `tauri-nspanel` has a known problem when the last panel closes.
-  Code: `Ok(panel) => panel.hide(),`
+  Code: `panel.hide();`
 - macOS gives each screen in pixels at its own scale, so a Retina screen and a 1x screen do not share one pixel space. The overlay works in points, which all screens share. It saves, sets, and checks its position in points.
-  Code: `set_origin(window, self.window_origin(point))`
+  Code: `set_origin(window, shape::window_origin(point))`
 - The overlay finds its place again each time it shows, because screens can change between meetings. When it places itself, macOS sends a move event. That move is not a drag, so Earshot Notes does not save it. Otherwise the default position would become a saved position.
   Code: `if *overlay.placed() == Some(anchor) {`
 - A move event carries the scale of the screen at the time of the move, and the scale can change before the event arrives. So the handler reads the position and the scale of the window again, at the same time.
   Code: `.outer_position()`
 - The move to an edge is not a drag, so Earshot Notes records the new place before the move. Then the move event that macOS sends for it is not sent to the saver again. If the move fails, the old place comes back.
   Code: `let before = overlay.placed().replace(snapped);`
-- WebKit follows the mouse only while its window is the key window, and the overlay never is. So CSS `:hover` never works in the overlay. A native tracking area that is always active tells Rust when the mouse enters and leaves. Rust then resizes the panel and sends `overlay:hover` to the overlay window. `tauri-nspanel` has its own mouse tracking, but its callbacks come through a new window delegate. That delegate replaces the delegate of Tauri, and Tauri then sends no `Moved` events, so drags would stop being saved.
+- WebKit follows the mouse only while its window is the key window, and the overlay never is. So CSS `:hover` never works in the overlay. A native tracking area that is always active tells Rust when the mouse enters and leaves. Rust sends `overlay:hover` only when the pointer enters a visible control or leaves the panel. `tauri-nspanel` has its own mouse tracking, but its callbacks come through a new window delegate. That delegate replaces the delegate of Tauri, and Tauri then sends no `Moved` events, so drags would stop being saved.
   Code: `macos_audio::track_hover(window.ns_window()?, move |inside| {`
-- The saved position, the placed position, and the position that the saver gets are always the position of the waveform square, the anchor. When the mute button shows, the window moves up, but the anchor stays. `Overlay::anchor` and `Overlay::window_origin` change between the two. So a drag while the buttons show still saves where the waveform is.
-  Code: `fn anchor(&self, window_origin: Point) -> Point {`
-- Tauri resizes with `setContentSize:`, which keeps the bottom-left corner in place. In the top-left coordinates of Tauri, a taller window so moves up. So the overlay sets the size first and the position second. The position then puts the top-left corner in the right place, both when it grows and when it shrinks.
-  Code: `fn resize(window: &WebviewWindow, shape: Shape, anchor: Point) -> tauri::Result<()> {`
-- A resize sends a move event too. Tauri handles window events after the current callback ends, so the handler reads the final position. A change of shape records the anchor before the window moves, so that move is not sent to the saver.
-  Code: `*self.placed() = Some(anchor);`
-- Hover and mute both change the shape through one function. If a resize fails, the overlay goes back to its old shape and size at the anchor, so the size and the shape agree. If it can't read the position, it uses the last anchor.
-  Code: `.or_else(|error| self.placed().ok_or(error))?;`
-- The move to an edge after a drag runs on the main thread, the same thread as hover and mute. If it ran on the saver thread, a change of shape could happen between its read of the shape and its move, and the overlay would end up 40 points off.
-  Code: `fn snap_on_main_thread(app: &AppHandle, dropped: Point) -> Point {`
-- The overlay goes back to the plain shape before it hides. A window that hides under the mouse may never get the mouse exit, so the next recording would show the buttons and the tall window.
-  Code: `&& let Err(error) = self.reshape(&window, |_| Shape::default())`
+- The panel always measures 34 by 114 points. The saved position refers to the waveform. Subtracting 40 points from the saved vertical position keeps the waveform in the same place, even for positions saved before the fixed panel.
+  Code: `let anchor = shape::anchor(origin);`
+- When the pointer enters a hidden button area, the panel passes clicks to the window underneath. Once the buttons appear, the whole panel stays active so you can cross the gaps to reach them.
+  Code: `panel.setIgnoresMouseEvents(inside && !hovered);`
+- Hiding the panel can prevent the mouse exit event. Resetting the controls and mouse handling on hide keeps the next recording from inheriting hover or ignoring clicks.
+  Code: `let previous = std::mem::take(&mut *self.controls());`
 - If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
   Code: `pub fn create(app: &App) {`
 - `contentProtected` hides the overlay from older capture tools only. On macOS 15.4 and later, ScreenCaptureKit can still capture it. So the app and the docs never say that a screen share hides the overlay.
@@ -49,19 +43,19 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `&& overlay.show_decisions.is_newest(decision)`
 - Levels go to the overlay only while it shows. A hidden or turned-off overlay costs no events.
   Code: `if !shown {`
-- A mute comes from a command on a background thread. The overlay changes its shape for the mute on the main thread, the same thread as hover and the move to an edge.
-  Code: `overlay.mute_on_main_thread(&handle, muted);`
+- A mute comes from a background thread. The main thread updates which controls can start hover, so a muted microphone remains clickable when the pointer returns.
+  Code: `overlay.mute_on_main_thread(muted);`
 
 ### `src-tauri/src/overlay/shape.rs`
 
-- The window has three shapes. With no hover and no mute, it is the 34 by 34 waveform. While muted, it adds room above the waveform for the mute button. While hovered, it adds room above for mute and below for stop. The shape never depends on where the overlay is.
-  Code: `pub const fn height(self) -> u32 {`
+- AppKit measures the pointer from the bottom of the panel. The waveform starts 40 points up, and the microphone starts 80 points up. Only visible controls can start hover.
+  Code: `pub fn accepts_pointer(self, y_from_bottom: f64) -> bool {`
 - The room for each button is the 6 px gap and the 34 px button in `src/styles.css`. Change them together.
   Code: `const BUTTON_ROOM: u32 = 40;`
-- The move to an edge keeps the tallest shape inside the work area, so neither button can go off the screen. At the top and bottom edges, the waveform so sits 48 points from the edge: the 8 point margin and the 40 point room.
-  Code: `pub fn snap_to_edge(anchor: Point, margin: u32, screens: &[Screen]) -> Point {`
+- The entire panel stays inside the work area after a drag. At the top and bottom edges, the waveform sits 48 points from the edge: the 8-point margin plus 40 points for a button and its gap.
+  Code: `pub fn snap_to_edge(point: Point, margin: u32, screens: &[Screen]) -> Point {`
 - Placing the overlay also moves it to an edge. A position saved before #333 can be closer than 48 points to the top or the bottom, and the next show moves it in.
-  Code: `snap_to_edge(FULL.anchor(reach), margin, edges)`
+  Code: `snap_to_edge(anchor(reach), margin, edges)`
 
 ### `src-tauri/src/overlay/saver.rs`
 
@@ -76,6 +70,9 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `pub fn snap_to_edge(`
 
 ### `src-tauri/crates/macos-audio/native/hover.m`
+
+- A panel that ignores mouse events can miss the pointer moving from an empty row onto the waveform. Only while the pointer is in a hidden row, the tracker checks again after one sixtieth of a second. It stops when the pointer leaves, the panel hides, or a visible control accepts the pointer.
+  Code: `if (inside && window.ignoresMouseEvents && !self.checking) {`
 
 - The function uses the window pointer only when it is the pointer of an open window. So any pointer is safe to pass, and the Rust function `track_hover` does not need to be `unsafe`.
   Code: `static NSWindow *open_window(void *pointer) {`
@@ -156,8 +153,6 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `.finally(() => setStopping(false));`
 - The mute button works the same way: it turns off while its request runs, and a request that fails writes to the console. The button changes only when `recording:muted` arrives, so it never shows a mute that did not happen.
   Code: `.finally(() => setMuting(false));`
-- The window resizes before the page draws, so the page must keep the waveform where the window expects it. Without mute, the page centers its column, and on hover the window grows by the same room above and below. While muted, the mute button is always above the waveform, so the page aligns the column to the top. Otherwise the waveform could show 20 points off for a moment.
-  Code: `<div className={muted ? "overlay overlay-muted" : "overlay"} onPointerDown={startPress} onPointerMove={dragIfMoved}>`
 
 ### `src/features/recording/useRecordingMuted.ts`
 
@@ -165,6 +160,9 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `if (!heardMute && !cancelled) setMuted(current);`
 
 ### `src/styles.css`
+
+- The overlay has one fixed row per control. Hiding either button leaves its row empty, so the waveform never moves.
+  Code: `grid-template-rows: repeat(3, 34px);`
 
 - The bars have their own color, `--overlay-bar`. It is the violet of the website and the app icon. The app accent is blue, and a change to it changes every control in the app.
   Code: `--overlay-bar: #6d28d9;`

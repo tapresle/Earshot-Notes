@@ -23,7 +23,7 @@ const OVERLAY_LEVELS = [
 declare global {
   interface Window {
     showOverlayLevels?: () => Promise<void>;
-    showOverlayHover?: () => Promise<void>;
+    showOverlayHover?: (hovered?: boolean) => Promise<void>;
     showOverlayMuted?: () => Promise<void>;
   }
 }
@@ -38,10 +38,10 @@ if (name === "crash") {
       await emit("recording:level", { source: "them", rms: them });
     }
   };
-  window.showOverlayHover = () => emit("overlay:hover", { hovered: true });
+  window.showOverlayHover = (hovered = true) => emit("overlay:hover", { hovered });
   window.showOverlayMuted = () => emit("recording:muted", { meetingId: 1, muted: true });
   ReactDOM.createRoot(root).render(
-    <div className={`preview-overlay preview-${name}`}>
+    <div className="preview-overlay">
       <Overlay random={() => 0.75} />
     </div>,
   );

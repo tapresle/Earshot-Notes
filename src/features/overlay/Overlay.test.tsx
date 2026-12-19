@@ -325,7 +325,6 @@ describe("Overlay", () => {
     const mute = await screen.findByRole("button", { name: "Mute your microphone" });
     expect(mute).toHaveAttribute("aria-pressed", "true");
     expect(stopButton()).toBeNull();
-    expect(document.querySelector(".overlay")).toHaveClass("overlay-muted");
   });
 
   it("keeps the mute button showing after the mouse leaves while muted", async () => {
@@ -346,7 +345,6 @@ describe("Overlay", () => {
     emit("recording:muted", { meetingId: 1, muted: false });
 
     await vi.waitFor(() => expect(muteButton()).toBeNull());
-    expect(document.querySelector(".overlay")).not.toHaveClass("overlay-muted");
   });
 
   it("shows a mute that was on before it opened", async () => {

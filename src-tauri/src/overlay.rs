@@ -43,7 +43,7 @@ pub fn show_mute(app: &AppHandle, muted: bool) {
     let handle = app.clone();
     let result = app.run_on_main_thread(move || {
         if let Some(overlay) = handle.try_state::<Overlay>() {
-            overlay.mute_on_main_thread(&handle, muted);
+            overlay.mute_on_main_thread(muted);
         }
     });
     if let Err(error) = result {

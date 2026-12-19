@@ -13,7 +13,7 @@ use tauri_nspanel::{
 
 use super::placement::{self, Point, Rect, Screens};
 use super::saver::save_when_still;
-use super::shape::{self, Shape, WAVEFORM};
+use super::shape::{self, Controls, PANEL};
 use super::show_decisions::ShowDecisions;
 use super::{LABEL, send_hover};
 use crate::store::Store;
@@ -34,7 +34,7 @@ tauri_panel! {
 
 pub struct Overlay {
     placed: Mutex<Option<Point>>,
-    shape: Mutex<Shape>,
+    controls: Mutex<Controls>,
     moves: Sender<Point>,
     visible: AtomicBool,
     pub(super) show_decisions: ShowDecisions,
@@ -51,8 +51,8 @@ fn build(app: &App) -> tauri::Result<()> {
         .url(WebviewUrl::App("overlay.html".into()))
         .title("Earshot Notes recording")
         .size(Size::Logical(LogicalSize::new(
-            WAVEFORM.width.into(),
-            WAVEFORM.height.into(),
+            PANEL.width.into(),
+            PANEL.height.into(),
         )))
         .level(PanelLevel::Status)
         .floating(true)
@@ -95,7 +95,7 @@ fn build(app: &App) -> tauri::Result<()> {
         })?;
     app.manage(Overlay {
         placed: Mutex::new(None),
-        shape: Mutex::default(),
+        controls: Mutex::default(),
         moves,
         visible: AtomicBool::new(false),
         show_decisions: ShowDecisions::default(),
@@ -118,15 +118,20 @@ fn track_hover(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn hover_changed(app: &AppHandle, inside: bool) {
-    let (Some(overlay), Some(window)) = (app.try_state::<Overlay>(), app.get_webview_window(LABEL))
+    let (Some(overlay), Ok(panel)) = (app.try_state::<Overlay>(), app.get_webview_panel(LABEL))
     else {
         return;
     };
-    if let Err(error) = overlay.reshape(&window, |shape| Shape {
-        hovered: inside,
-        ..shape
-    }) {
-        log::warn!("couldn't show or hide the buttons on the recording overlay: {error}");
+    let panel = panel.as_panel();
+    let y = panel.mouseLocationOutsideOfEventStream().y;
+    let mut controls = overlay.controls();
+    let hovered = inside && controls.accepts_pointer(y);
+    let changed = controls.hovered != hovered;
+    controls.hovered = hovered;
+    drop(controls);
+    panel.setIgnoresMouseEvents(inside && !hovered);
+    if changed {
+        send_hover(app, hovered);
     }
 }
 
@@ -162,7 +167,7 @@ fn snap(app: &AppHandle, dropped: Point) -> Point {
         return dropped;
     }
     let before = overlay.placed().replace(snapped);
-    if let Err(error) = set_origin(&window, overlay.window_origin(snapped)) {
+    if let Err(error) = set_origin(&window, shape::window_origin(snapped)) {
         log::error!("couldn't move the recording overlay to an edge: {error}");
         *overlay.placed() = before;
         return dropped;
@@ -191,7 +196,7 @@ pub fn moved(window: &tauri::Window) {
             return;
         }
     };
-    let anchor = overlay.anchor(origin);
+    let anchor = shape::anchor(origin);
     if *overlay.placed() == Some(anchor) {
         return;
     }
@@ -209,48 +214,8 @@ impl Overlay {
         self.placed.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn shape(&self) -> MutexGuard<'_, Shape> {
-        self.shape.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    fn anchor(&self, window_origin: Point) -> Point {
-        self.shape().anchor(window_origin)
-    }
-
-    fn window_origin(&self, anchor: Point) -> Point {
-        self.shape().window_origin(anchor)
-    }
-
-    fn reshape(
-        &self,
-        window: &WebviewWindow,
-        change: impl FnOnce(Shape) -> Shape,
-    ) -> tauri::Result<()> {
-        let before = *self.shape();
-        let after = change(before);
-        if after == before {
-            return Ok(());
-        }
-        let anchor = origin(window)
-            .map(|origin| before.anchor(origin))
-            .or_else(|error| self.placed().ok_or(error))?;
-        *self.placed() = Some(anchor);
-        self.show_shape(window, before, after);
-        if let Err(error) = resize(window, after, anchor) {
-            self.show_shape(window, after, before);
-            if let Err(restore) = resize(window, before, anchor) {
-                log::warn!("couldn't put the recording overlay back: {restore}");
-            }
-            return Err(error);
-        }
-        Ok(())
-    }
-
-    fn show_shape(&self, window: &WebviewWindow, before: Shape, after: Shape) {
-        *self.shape() = after;
-        if after.hovered != before.hovered {
-            send_hover(window.app_handle(), after.hovered);
-        }
+    fn controls(&self) -> MutexGuard<'_, Controls> {
+        self.controls.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub(super) fn place(&self, app: &AppHandle, store: &Store) {
@@ -284,28 +249,24 @@ impl Overlay {
             .and_then(placement::parse);
         let point = shape::place(saved, MARGIN, &screens, &with_work_areas(&monitors));
         *self.placed() = Some(point);
-        set_origin(window, self.window_origin(point))
+        set_origin(window, shape::window_origin(point))
     }
 
-    pub(super) fn mute_on_main_thread(&self, app: &AppHandle, muted: bool) {
-        let Some(window) = app.get_webview_window(LABEL) else {
-            return;
-        };
-        if let Err(error) = self.reshape(&window, |shape| Shape { muted, ..shape }) {
-            log::warn!("couldn't show the mute on the recording overlay: {error}");
-        }
+    pub(super) fn mute_on_main_thread(&self, muted: bool) {
+        self.controls().muted = muted;
     }
 
     pub(super) fn show_on_main_thread(&self, app: &AppHandle, show: bool) {
-        if !show
-            && let Some(window) = app.get_webview_window(LABEL)
-            && let Err(error) = self.reshape(&window, |_| Shape::default())
-        {
-            log::warn!("couldn't hide the buttons on the recording overlay: {error}");
-        }
         match app.get_webview_panel(LABEL) {
             Ok(panel) if show => panel.show(),
-            Ok(panel) => panel.hide(),
+            Ok(panel) => {
+                panel.hide();
+                panel.set_ignores_mouse_events(false);
+                let previous = std::mem::take(&mut *self.controls());
+                if previous.hovered {
+                    send_hover(app, false);
+                }
+            }
             Err(error) => {
                 log::error!("the recording overlay panel is missing: {error:?}");
                 return;
@@ -326,18 +287,6 @@ fn origin(window: &WebviewWindow) -> tauri::Result<Point> {
 
 fn set_origin(window: &WebviewWindow, origin: Point) -> tauri::Result<()> {
     window.set_position(LogicalPosition::new(origin.x, origin.y))
-}
-
-fn resize(window: &WebviewWindow, shape: Shape, anchor: Point) -> tauri::Result<()> {
-    set_height(window, shape.height())?;
-    set_origin(window, shape.window_origin(anchor))
-}
-
-fn set_height(window: &WebviewWindow, height: u32) -> tauri::Result<()> {
-    window.set_size(Size::Logical(LogicalSize::new(
-        WAVEFORM.width.into(),
-        height.into(),
-    )))
 }
 
 fn screens_with_work_areas(window: &WebviewWindow) -> tauri::Result<Vec<placement::Screen>> {

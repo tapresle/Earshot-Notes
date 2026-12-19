@@ -86,7 +86,7 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
   }
 
   return (
-    <div className={muted ? "overlay overlay-muted" : "overlay"} onPointerDown={startPress} onPointerMove={dragIfMoved}>
+    <div className="overlay" onPointerDown={startPress} onPointerMove={dragIfMoved}>
       {(hovered || muted) && <MuteButton muted={muted} disabled={muting} onClick={toggleMuteUnlessDragged} />}
       <button type="button" className="overlay-open" aria-label="Recording. Open Earshot Notes" onClick={openUnlessDragged}>
         <Waveform bars={wave.bars} />

@@ -55,6 +55,44 @@ test("recording overlay under the mouse", async ({ page }) => {
   await expect(page.locator(".preview-overlay")).toHaveScreenshot("overlay-hover.png");
 });
 
+test("the overlay keeps three fixed slots across hover and mute changes", async ({ page }) => {
+  await open(page, "overlay");
+  const panel = page.locator(".preview-overlay");
+  const wave = page.locator(".overlay-open");
+  const mute = page.locator(".overlay-mute");
+  const stop = page.locator(".overlay-stop");
+  await expect(panel).toHaveCSS("height", "114px");
+  const frame = (await panel.boundingBox())!;
+  const slot = (offset: number) => ({ x: frame.x, y: frame.y + offset, width: 34, height: 34 });
+  expect(await wave.boundingBox()).toEqual(slot(40));
+  await expect(mute).toBeHidden();
+  await expect(stop).toBeHidden();
+
+  const hover = (inside: boolean) =>
+    page.evaluate((value) => (window as { showOverlayHover?: (hovered: boolean) => Promise<void> }).showOverlayHover?.(value), inside);
+  await expect.poll(async () => {
+    await hover(true);
+    return stop.isVisible();
+  }).toBe(true);
+  expect(await mute.boundingBox()).toEqual(slot(0));
+  expect(await wave.boundingBox()).toEqual(slot(40));
+  expect(await stop.boundingBox()).toEqual(slot(80));
+  await hover(false);
+  await expect(mute).toBeHidden();
+  await expect(stop).toBeHidden();
+  expect(await wave.boundingBox()).toEqual(slot(40));
+  await hover(true);
+  await expect(stop).toBeVisible();
+
+  await page.evaluate(() => (window as { showOverlayMuted?: () => Promise<void> }).showOverlayMuted?.());
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await hover(false);
+  await expect(stop).toBeHidden();
+  expect(await mute.boundingBox()).toEqual(slot(0));
+  expect(await wave.boundingBox()).toEqual(slot(40));
+  expect(await panel.boundingBox()).toEqual(frame);
+});
+
 test("recording overlay while muted", async ({ page }) => {
   await open(page, "overlay-muted");
   const mute = page.getByRole("button", { name: "Mute your microphone" });

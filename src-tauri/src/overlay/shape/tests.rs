@@ -17,63 +17,62 @@ fn screen() -> Screen {
     }
 }
 
-const PLAIN: Shape = Shape {
+const PLAIN: Controls = Controls {
     hovered: false,
     muted: false,
 };
-const MUTED: Shape = Shape {
+const MUTED: Controls = Controls {
     hovered: false,
     muted: true,
 };
-const HOVERED: Shape = Shape {
+const HOVERED: Controls = Controls {
     hovered: true,
     muted: false,
 };
-const HOVERED_AND_MUTED: Shape = Shape {
+const HOVERED_AND_MUTED: Controls = Controls {
     hovered: true,
     muted: true,
 };
 
 #[test]
-fn shows_only_the_waveform_when_not_hovered_or_muted() {
-    let anchor = Point { x: 1470, y: 400 };
-
-    assert_eq!(PLAIN.height(), 34);
-    assert_eq!(PLAIN.window_origin(anchor), anchor);
+fn the_panel_always_centers_the_waveform() {
+    let point = Point { x: 1470, y: 400 };
+    assert_eq!(
+        PANEL,
+        Size {
+            width: 34,
+            height: 114
+        }
+    );
+    assert_eq!(window_origin(point), Point { x: 1470, y: 360 });
+    assert_eq!(anchor(window_origin(point)), point);
 }
 
 #[test]
-fn adds_room_above_the_waveform_for_the_mute_button_while_muted() {
-    let anchor = Point { x: 1470, y: 400 };
-
-    assert_eq!(MUTED.height(), 74);
-    assert_eq!(MUTED.window_origin(anchor), Point { x: 1470, y: 360 });
-}
-
-#[test]
-fn adds_room_above_and_below_the_waveform_while_hovered() {
-    let anchor = Point { x: 1470, y: 400 };
-
-    for shape in [HOVERED, HOVERED_AND_MUTED] {
-        assert_eq!(shape.height(), 114, "{shape:?}");
-        assert_eq!(
-            shape.window_origin(anchor),
-            Point { x: 1470, y: 360 },
-            "{shape:?}"
-        );
+fn entering_a_hidden_slot_does_not_reveal_the_controls_or_take_clicks() {
+    for y in [0.0, 33.0, 39.5, 74.0, 79.5, 80.0, 113.5] {
+        assert!(!PLAIN.accepts_pointer(y));
+    }
+    for y in [40.0, 57.0, 73.5] {
+        assert!(PLAIN.accepts_pointer(y));
     }
 }
 
 #[test]
-fn finds_the_waveform_from_the_window_of_each_shape() {
-    let anchor = Point { x: 1470, y: 400 };
+fn the_visible_muted_microphone_can_start_hover_but_the_stop_slot_cannot() {
+    assert!(MUTED.accepts_pointer(80.0));
+    assert!(MUTED.accepts_pointer(113.5));
+    assert!(MUTED.accepts_pointer(57.0));
+    assert!(!MUTED.accepts_pointer(78.0));
+    assert!(!MUTED.accepts_pointer(16.0));
+}
 
-    for shape in [PLAIN, MUTED, HOVERED, HOVERED_AND_MUTED] {
-        assert_eq!(
-            shape.anchor(shape.window_origin(anchor)),
-            anchor,
-            "{shape:?}"
-        );
+#[test]
+fn hover_survives_crossing_the_gaps_to_both_buttons() {
+    for controls in [HOVERED, HOVERED_AND_MUTED] {
+        for y in [0.0, 36.5, 57.0, 77.0, 113.5] {
+            assert!(controls.accepts_pointer(y));
+        }
     }
 }
 
