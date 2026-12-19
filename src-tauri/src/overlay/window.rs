@@ -91,7 +91,7 @@ fn build(app: &App) -> tauri::Result<()> {
             save_when_still(
                 positions,
                 QUIET_AFTER_DRAG,
-                || false,
+                macos_audio::mouse_button_down,
                 |dropped| save(&store, snap(&handle, dropped)),
             )
         })?;
