@@ -976,3 +976,321 @@ fn a_recorder_with_a_level_sink_sends_levels_while_it_records() {
     assert!(!heard.is_empty());
     assert!(heard.iter().all(|(source, _)| *source == Source::Me));
 }
+
+fn run_configured(pipeline: Pipeline, audio: &[f32]) -> Vec<Job> {
+    let buffers = stereo_buffers(audio);
+    let (tx, rx) = sync_channel(buffers.len());
+    for buffer in buffers {
+        tx.send(buffer).unwrap();
+    }
+    drop(tx);
+    let mut jobs = Vec::new();
+
+    run_pipeline(
+        rx,
+        CaptureFormat {
+            sample_rate: RATE,
+            channels: 2,
+        },
+        To16k::new(RATE).unwrap(),
+        pipeline,
+        None,
+        |request| {
+            if let Request::Segment(job) = request {
+                jobs.push(job);
+            }
+        },
+    );
+    jobs
+}
+
+fn recording_levels() -> (LevelSink, Arc<Mutex<Vec<f32>>>) {
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let sink = {
+        let heard = heard.clone();
+        LevelSink(Arc::new(move |_, rms| heard.lock().unwrap().push(rms)))
+    };
+    (sink, heard)
+}
+
+#[test]
+fn a_muted_microphone_sends_no_speech_and_a_level_near_zero() {
+    let audio = [silence(1000), tone(1500), silence(2500)].concat();
+    let mute = Mute::default();
+    mute.set(true);
+    let (levels, heard) = recording_levels();
+    let pipeline = Pipeline::new(Source::Me, 7, 60_000, Sensitivity::Normal)
+        .with_levels(Some(levels))
+        .with_mute(mute);
+
+    let jobs = run_configured(pipeline, &audio);
+
+    assert!(jobs.is_empty(), "{} jobs", jobs.len());
+    let heard = heard.lock().unwrap();
+    assert!(!heard.is_empty());
+    assert!(heard.iter().all(|&rms| rms < 0.001), "{heard:?}");
+}
+
+#[test]
+fn an_unmuted_microphone_sends_its_speech() {
+    let audio = [silence(1000), tone(1500), silence(2500)].concat();
+    let pipeline =
+        Pipeline::new(Source::Me, 7, 60_000, Sensitivity::Normal).with_mute(Mute::default());
+
+    let jobs = run_configured(pipeline, &audio);
+
+    assert_eq!(jobs.len(), 1);
+}
+
+#[test]
+fn speech_after_an_unmute_keeps_its_place_in_time() {
+    let audio = [silence(1000), tone(3000), silence(2500)].concat();
+    let mute = Mute::default();
+    mute.set(true);
+    let unmute_after_two_seconds = {
+        let mute = mute.clone();
+        let levels = Arc::new(Mutex::new(0));
+        LevelSink(Arc::new(move |_, _| {
+            let mut levels = levels.lock().unwrap();
+            *levels += 1;
+            if *levels == 10 {
+                mute.set(false);
+            }
+        }))
+    };
+    let pipeline = Pipeline::new(Source::Me, 7, 60_000, Sensitivity::Normal)
+        .with_levels(Some(unmute_after_two_seconds))
+        .with_mute(mute);
+
+    let jobs = run_configured(pipeline, &audio);
+
+    assert_eq!(jobs.len(), 1);
+    assert!(
+        (61_780..=61_800).contains(&jobs[0].start_ms),
+        "{}",
+        jobs[0].start_ms
+    );
+    let pitch = pitch_hz(&jobs[0], 60_000, 2050);
+    assert!((pitch - PITCH_HZ).abs() <= 10.0, "{pitch}");
+}
+
+fn start_both(store: &Store, recorder: &Recorder, meeting_id: i64, me: &[f32], them: &[f32]) {
+    let (worker, _jobs) = worker();
+    start_recording(
+        store,
+        recorder,
+        Ok((&worker, Engine::Whistle)),
+        meeting_id,
+        vec![
+            (Source::Me, fake_capture(stereo_buffers(me))),
+            (Source::Them, fake_capture(stereo_buffers(them))),
+        ],
+        ignore_issues(),
+        &no_recordings(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn refuses_to_mute_while_nothing_records() {
+    let recorder = Recorder::default();
+
+    let mut told = None;
+
+    let result = recorder.set_muted(true, |id| told = Some(id));
+
+    assert!(matches!(result, Err(NotRecording)));
+    assert_eq!(told, None);
+    assert!(!recorder.muted());
+}
+
+#[test]
+fn mutes_the_recording_and_names_its_meeting() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Recorder::default();
+    start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
+
+    let mut told = Vec::new();
+
+    recorder.set_muted(true, |id| told.push(id)).unwrap();
+    assert!(recorder.muted());
+    recorder.set_muted(false, |id| told.push(id)).unwrap();
+
+    assert!(!recorder.muted());
+    assert_eq!(told, [meeting.id, meeting.id]);
+
+    stop_recording(&store, &recorder).unwrap();
+}
+
+#[test]
+fn a_new_recording_starts_unmuted() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Recorder::default();
+    start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
+    recorder.set_muted(true, |_| {}).unwrap();
+    stop_recording(&store, &recorder).unwrap();
+
+    start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
+
+    assert!(!recorder.muted());
+    stop_recording(&store, &recorder).unwrap();
+}
+
+fn gated_capture(audio: Vec<f32>, gate: mpsc::Receiver<()>) -> CaptureStarter {
+    Box::new(move |tx, _on_error| {
+        thread::spawn(move || {
+            let _ = gate.recv();
+            for buffer in stereo_buffers(&audio) {
+                if tx.send(buffer).is_err() {
+                    break;
+                }
+            }
+        });
+        Ok((
+            Box::new(FakeCapture),
+            CaptureFormat {
+                sample_rate: RATE,
+                channels: 2,
+            },
+        ))
+    })
+}
+
+#[test]
+fn muting_silences_only_the_microphone() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Recorder::default();
+    let (worker, jobs) = worker();
+    let (release, gate) = mpsc::channel::<()>();
+    let speech = [silence(1000), tone(1500), silence(2500)].concat();
+    let (release_them, gate_them) = mpsc::channel::<()>();
+    start_recording(
+        &store,
+        &recorder,
+        Ok((&worker, Engine::Whistle)),
+        meeting.id,
+        vec![
+            (Source::Me, gated_capture(speech.clone(), gate)),
+            (Source::Them, gated_capture(speech, gate_them)),
+        ],
+        ignore_issues(),
+        &no_recordings(),
+    )
+    .unwrap();
+
+    recorder.set_muted(true, |_| {}).unwrap();
+    release.send(()).unwrap();
+    release_them.send(()).unwrap();
+    let first = jobs.recv_timeout(Duration::from_secs(5)).unwrap();
+    stop_recording(&store, &recorder).unwrap();
+
+    assert_eq!(first.source, Source::Them);
+    assert!(jobs.recv_timeout(Duration::from_millis(100)).is_err());
+}
+
+#[test]
+fn unmutes_a_muted_recording_and_names_its_meeting() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Recorder::default();
+    start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
+    recorder.set_muted(true, |_| {}).unwrap();
+
+    let mut told = None;
+
+    recorder.unmute(|id| told = Some(id));
+
+    assert_eq!(told, Some(meeting.id));
+
+    assert!(!recorder.muted());
+    stop_recording(&store, &recorder).unwrap();
+}
+
+#[test]
+fn unmutes_nothing_when_the_recording_is_not_muted_or_nothing_records() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Recorder::default();
+    let mut told = Vec::new();
+    recorder.unmute(|id| told.push(id));
+    start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
+
+    recorder.unmute(|id| told.push(id));
+
+    assert!(told.is_empty());
+
+    stop_recording(&store, &recorder).unwrap();
+}
+
+#[test]
+fn a_stop_waits_until_the_mute_is_announced() {
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Arc::new(Recorder::default());
+    start_both(&store, &recorder, meeting.id, &silence(200), &silence(200));
+    let (announcing_tx, announcing) = mpsc::channel();
+    let announced = Arc::new(std::sync::atomic::AtomicBool::new(false));
+
+    let muting = {
+        let recorder = recorder.clone();
+        let announced = announced.clone();
+        thread::spawn(move || {
+            recorder
+                .set_muted(true, |_| {
+                    announcing_tx.send(()).unwrap();
+                    thread::sleep(Duration::from_millis(200));
+                    announced.store(true, Ordering::SeqCst);
+                })
+                .unwrap();
+        })
+    };
+    announcing.recv_timeout(Duration::from_secs(5)).unwrap();
+    stop_recording(&store, &recorder).unwrap();
+
+    assert!(announced.load(Ordering::SeqCst));
+    muting.join().unwrap();
+}
+
+#[test]
+fn keeps_silence_of_the_same_length_for_a_muted_microphone() {
+    let dir = tempfile::tempdir().unwrap();
+    let recordings = Recordings::new(dir.path().join("recordings"));
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Kept").unwrap();
+    store.set_setting(KEEP_AUDIO, Some(ON)).unwrap();
+    let recorder = Recorder::default();
+    let (worker, _jobs) = worker();
+    let (release_me, gate_me) = mpsc::channel::<()>();
+    let (release_them, gate_them) = mpsc::channel::<()>();
+    start_recording(
+        &store,
+        &recorder,
+        Ok((&worker, Engine::Whistle)),
+        meeting.id,
+        vec![
+            (Source::Me, gated_capture(tone(1000), gate_me)),
+            (Source::Them, gated_capture(tone(1000), gate_them)),
+        ],
+        ignore_issues(),
+        &recordings,
+    )
+    .unwrap();
+
+    recorder.set_muted(true, |_| {}).unwrap();
+    release_me.send(()).unwrap();
+    release_them.send(()).unwrap();
+    stop_recording(&store, &recorder).unwrap();
+
+    let (_, me) = read_wav(&recordings.file_path(meeting.id, 0, Source::Me));
+    let (_, them) = read_wav(&recordings.file_path(meeting.id, 0, Source::Them));
+    assert!(
+        me.len().abs_diff(1000 * 16) <= KEPT_TOLERANCE,
+        "{}",
+        me.len()
+    );
+    assert!(me.iter().all(|&s| s == 0));
+    assert!(them.iter().any(|&s| s != 0));
+}

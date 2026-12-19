@@ -7,11 +7,8 @@ export interface RecordingLevel {
   rms: number;
 }
 
-export type StopButtonPlace = "below" | "above";
-
 export interface OverlayHover {
-  stopButton: StopButtonPlace | null;
-  waveformAt: "top" | "bottom";
+  hovered: boolean;
 }
 
 export const overlayApi = {

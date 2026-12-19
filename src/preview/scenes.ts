@@ -239,6 +239,14 @@ export const scenes: Record<string, () => FakeBackend> = {
     return backend;
   },
 
+  "recording-muted": () => {
+    const call = meeting(6, "Customer call", 4, null, "- Import from Markdown transcripts\n- ");
+    const backend = withHistory([call], transcript(6, CALL_TRANSCRIPT, 100));
+    backend.state.recording = 6;
+    backend.state.muted = true;
+    return backend;
+  },
+
   "recording-scrolled": () => {
     const call = meeting(6, "Customer call", 4, null, "- Import from Markdown transcripts\n- ");
     const backend = withHistory([call], transcript(6, LONG_CALL_TRANSCRIPT, 100));

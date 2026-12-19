@@ -1,4 +1,5 @@
 pub mod levels;
+mod mute;
 mod pipeline;
 mod previews;
 
@@ -17,6 +18,7 @@ use crate::store::settings::{KEEP_AUDIO, ON, sensitivity_key};
 use crate::store::{Source, Store, StoreError};
 use crate::transcribe::worker::{Engine, Request, TranscriptionWorker};
 use levels::LevelSink;
+use mute::Mute;
 
 pub use pipeline::{Pipeline, run_pipeline};
 
@@ -35,6 +37,10 @@ pub enum RecordingError {
     #[error(transparent)]
     Store(#[from] StoreError),
 }
+
+#[derive(Debug, thiserror::Error)]
+#[error("nothing is recording")]
+pub struct NotRecording;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,6 +79,7 @@ struct Active {
     meeting_id: i64,
     captures: Vec<Box<dyn Capture>>,
     pipelines: Vec<JoinHandle<()>>,
+    mute: Mute,
 }
 
 impl Recorder {
@@ -85,6 +92,27 @@ impl Recorder {
 
     pub fn active_meeting(&self) -> Option<i64> {
         self.lock().as_ref().map(|a| a.meeting_id)
+    }
+
+    pub fn set_muted(&self, muted: bool, announce: impl FnOnce(i64)) -> Result<(), NotRecording> {
+        let active = self.lock();
+        let active = active.as_ref().ok_or(NotRecording)?;
+        active.mute.set(muted);
+        announce(active.meeting_id);
+        Ok(())
+    }
+
+    pub fn muted(&self) -> bool {
+        self.lock().as_ref().is_some_and(|a| a.mute.is_on())
+    }
+
+    pub fn unmute(&self, announce: impl FnOnce(i64)) {
+        let active = self.lock();
+        let Some(active) = active.as_ref().filter(|a| a.mute.is_on()) else {
+            return;
+        };
+        active.mute.set(false);
+        announce(active.meeting_id);
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<Active>> {
@@ -150,11 +178,16 @@ pub fn start_recording(
 
     let mut captures = Vec::new();
     let mut pipelines = Vec::new();
+    let mute = Mute::default();
     for (source, capture, format, resampler, frames, sensitivity) in started {
         let config = Pipeline::new(source, meeting_id, offset_ms, sensitivity)
             .with_keywords(keywords.clone())
             .with_engine(engine.clone())
-            .with_levels(recorder.levels.clone());
+            .with_levels(recorder.levels.clone())
+            .with_mute(match source {
+                Source::Me => mute.clone(),
+                Source::Them => Mute::default(),
+            });
         log::info!(
             "{source:?} speech sensitivity is {sensitivity:?} (floor {} RMS)",
             config.min_speech_rms
@@ -209,6 +242,7 @@ pub fn start_recording(
         meeting_id,
         captures,
         pipelines,
+        mute,
     });
     Ok(report)
 }

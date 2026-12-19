@@ -14,6 +14,7 @@ events! {
     RECORDING_ISSUE = "recording:issue",
     RECORDING_CHANGED = "recording:changed",
     RECORDING_LEVEL = "recording:level",
+    RECORDING_MUTED = "recording:muted",
     OVERLAY_HOVER = "overlay:hover",
     MEETING_OPEN = "meeting:open",
     SUMMARY_PROGRESS = "summary:progress",

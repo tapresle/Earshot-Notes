@@ -75,6 +75,7 @@
     ],
     "record_calls": [],
     "record_new_meetings": [],
+    "recording_muted": [],
     "recording_overlay": [],
     "recordings_size": [],
     "remove_model": [
@@ -127,6 +128,9 @@
     ],
     "set_record_new_meetings": [
       "enabled"
+    ],
+    "set_recording_muted": [
+      "muted"
     ],
     "set_recording_overlay": [
       "enabled"
@@ -194,6 +198,7 @@
     "recording:changed",
     "recording:issue",
     "recording:level",
+    "recording:muted",
     "summary:done",
     "summary:failed",
     "summary:progress",

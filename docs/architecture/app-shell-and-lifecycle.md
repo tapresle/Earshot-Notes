@@ -65,7 +65,7 @@ stateDiagram-v2
 
 ## Recording overlay
 
-While a meeting records, a small panel at the edge of the screen draws one waveform (#331). Each bar shows the louder of **Me** and **Them**. While the mouse is over the panel, it shows a **Stop recording** button (#332). The panel is an `NSPanel` from `tauri-nspanel`, so it shows over full-screen apps and never takes focus.
+While a meeting records, a small panel at the edge of the screen draws one waveform (#331). Each bar shows the louder of **Me** and **Them**. While the mouse is over the panel, it shows a **Mute your microphone** button above the waveform and a **Stop recording** button below it (#332, #333). While mute is on, the mute button stays, with a red microphone. The panel is an `NSPanel` from `tauri-nspanel`, so it shows over full-screen apps and never takes focus.
 
 ```mermaid
 sequenceDiagram
@@ -83,17 +83,21 @@ sequenceDiagram
         Ov->>Panel: recording:level, only while the panel shows
     end
     Panel->>Panel: click: show_main_window<br/>drag: move the panel
-    Ov->>Panel: mouse enters: grow down (or up at the bottom),<br/>overlay:hover with where the stop button goes
+    Ov->>Panel: mouse enters: room above and below,<br/>overlay:hover hovered
+    Panel->>Cmd: mute button: set_recording_muted
+    Cmd->>Pipe: Me hears silence of the same length
+    Cmd->>Panel: recording:muted, and the room above stays while muted
     Panel->>Cmd: stop button: stop_recording_from_overlay,<br/>the same stop as the menu bar
-    Ov->>Panel: mouse leaves: shrink, overlay:hover with no button
+    Ov->>Panel: mouse leaves: back to the waveform,<br/>overlay:hover not hovered
     Panel->>Ov: moved: once the moves stop for 500 ms,<br/>overlay::saver snaps it to the nearest edge<br/>of its screen and saves the position
     Cmd->>Ov: announce: show_status(not recording)
     Ov->>Panel: hide (never close)
 ```
 
 - **Setup creates the panel hidden.** `announce` in `commands/recording.rs` shows and hides it with the menu bar icon. A failed panel build is logged, and the app continues without the overlay.
-- **The stop button shows on hover.** WebKit follows the mouse only in the key window, and the panel never is. So a native tracking area (`macos_audio::track_hover`) tells `overlay/window.rs` when the mouse enters and leaves. The panel then grows by the height of the button, down or, at the bottom of the screen, up. The saved position is always the position of the waveform. The button calls `tray::stop_and_open_meeting`, like **Stop recording** in the menu bar. So the meeting opens, and the overlay hides through `announce`.
-- **Placement works in points.** Each screen reports pixels at its own scale. A saved position whose middle is on no connected screen goes back to the right edge of the main screen. After a drag, `placement::snap_to_edge` moves the panel to the nearest edge of the screen that it is on.
+- **The buttons show on hover.** WebKit follows the mouse only in the key window, and the panel never is. So a native tracking area (`macos_audio::track_hover`) tells `overlay/window.rs` when the mouse enters and leaves. `overlay::shape::Shape` then gives the size of the panel: 40 points of room above the waveform while hovered or muted, and 40 below while hovered. The saved position is always the position of the waveform. The stop button calls `tray::stop_and_open_meeting`, like **Stop recording** in the menu bar. So the meeting opens, and the overlay hides through `announce`.
+- **Mute is only in Earshot Notes.** `set_recording_muted` turns a switch that only the **Me** pipeline reads. The pipeline then sends silence of the same length, so transcript times stay exact. The system input volume never changes. The menu bar and the main window say when the microphone is muted. Each recording starts unmuted, and turning off **Show recording overlay** turns mute off.
+- **Placement works in points.** Each screen reports pixels at its own scale. A saved position whose middle is on no connected screen goes back to the right edge of the main screen. After a drag, `shape::snap_to_edge` moves the panel to the nearest edge of the screen that it is on. It keeps the tallest shape inside the work area, so both buttons always fit.
 - **`contentProtected` is on,** but ScreenCaptureKit can still capture the panel. So no text in the app says that a screen share hides it.
 - **The overlay window has its own capability,** `src-tauri/capabilities/overlay.json`, with only event listening and dragging.
 
