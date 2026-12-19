@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::ffi::CString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(test)]
@@ -81,11 +81,6 @@ impl Default for WorkerOptions {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct LoadedModel {
-    pub path: PathBuf,
-}
-
 #[derive(Clone)]
 pub struct TranscriptionWorker {
     inbox: Sender<Message>,
@@ -105,24 +100,20 @@ enum Message {
 pub struct WorkerStopped;
 
 impl TranscriptionWorker {
-    pub fn spawn<F, P>(
-        candidates: Vec<PathBuf>,
-        on_result: F,
-        on_preview: P,
-    ) -> Result<(Self, LoadedModel), WhistleError>
+    pub fn spawn<F, P>(model: PathBuf, on_result: F, on_preview: P) -> Result<Self, WhistleError>
     where
         F: FnMut(Job, Transcription) + Send + 'static,
         P: FnMut(Preview) + Send + 'static,
     {
-        Self::spawn_with(candidates, WorkerOptions::default(), on_result, on_preview)
+        Self::spawn_with(model, WorkerOptions::default(), on_result, on_preview)
     }
 
     pub fn spawn_with<F, P>(
-        candidates: Vec<PathBuf>,
+        model: PathBuf,
         options: WorkerOptions,
         mut on_result: F,
         mut on_preview: P,
-    ) -> Result<(Self, LoadedModel), WhistleError>
+    ) -> Result<Self, WhistleError>
     where
         F: FnMut(Job, Transcription) + Send + 'static,
         P: FnMut(Preview) + Send + 'static,
@@ -135,13 +126,16 @@ impl TranscriptionWorker {
         thread::Builder::new()
             .name("transcription".into())
             .spawn(move || {
-                let whistle = match load_first(&candidates) {
-                    Ok((whistle, path)) => {
-                        let _ = ready_tx.send(Ok(LoadedModel { path }));
+                let whistle = match Whistle::load(&model) {
+                    Ok(whistle) => {
+                        let _ = ready_tx.send(Ok(()));
                         whistle
                     }
                     Err(error) => {
-                        let _ = ready_tx.send(Err(error));
+                        let _ = ready_tx.send(Err(WhistleError::Load(format!(
+                            "couldn't load Whistle from {}: {error}",
+                            model.display()
+                        ))));
                         return;
                     }
                 };
@@ -222,16 +216,13 @@ impl TranscriptionWorker {
             })
             .map_err(WhistleError::Io)?;
 
-        let loaded = ready_rx
+        ready_rx
             .recv()
             .map_err(|_| WhistleError::Load("the transcription thread exited".into()))??;
-        Ok((
-            Self {
-                inbox: sender,
-                shutting_down: flag,
-            },
-            loaded,
-        ))
+        Ok(Self {
+            inbox: sender,
+            shutting_down: flag,
+        })
     }
 
     #[cfg(test)]
@@ -495,27 +486,4 @@ fn cleaned(transcription: Transcription) -> Transcription {
         text: clean(&transcription.text),
         ..transcription
     }
-}
-
-pub fn load_first(candidates: &[PathBuf]) -> Result<(Whistle, PathBuf), WhistleError> {
-    let mut last_error = None;
-    for path in candidates.iter().filter(|p| Path::exists(p)) {
-        match Whistle::load(path) {
-            Ok(whistle) => return Ok((whistle, path.clone())),
-            Err(error) => {
-                log::warn!("couldn't load Whistle from {}: {error}", path.display());
-                last_error = Some(error);
-            }
-        }
-    }
-    Err(last_error.unwrap_or_else(|| {
-        WhistleError::Load(format!(
-            "no Whistle model found (looked in {})",
-            candidates
-                .iter()
-                .map(|p| p.display().to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
-        ))
-    }))
 }

@@ -22,7 +22,7 @@ sequenceDiagram
     Tauri->>Store: open earshot.db, apply migrations
     Tauri->>Store: close_interrupted_recordings
     Tauri->>Store: delete voiceprints older than a day
-    Tauri->>TW: spawn: load Whistle (app data copy, else bundled)
+    Tauri->>TW: spawn: load Whistle from the app bundle
     Note over TW: If Whistle won't load, recording<br/>is unavailable, but the rest still works.
     Tauri->>Store: read transcription_model
     Tauri->>TW: preload(engine): load Whisper if chosen

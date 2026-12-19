@@ -41,7 +41,6 @@ use speakers::SpeakerNames;
 use store::Store;
 
 const DATABASE_FILE: &str = "earshot.db";
-const WHISTLE_FILE: &str = "models/whistle.cact";
 const RECORDINGS_DIR: &str = "recordings";
 const EXIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 const MAX_LOG_BYTES: u128 = 1_000_000;
@@ -97,15 +96,14 @@ pub fn run() {
             }
             voices::job::delete_expired(&store, jiff::Timestamp::now().as_millisecond());
 
-            let bundled_whistle = app.path().resource_dir()?.join(WHISTLE_FILE);
-            let candidates = vec![data_dir.join(WHISTLE_FILE), bundled_whistle];
+            let whistle_model = transcribe::whistle::bundled_model(&app.path().resource_dir()?);
             let names = Arc::new(SpeakerNames::default());
             let voice_model = models::voices::voice_model_path(&data_dir.join("models"));
             let worker = startup::spawn_transcription(
                 app,
                 store.clone(),
                 names.clone(),
-                candidates,
+                whistle_model,
                 voice_model,
             );
             if let Ok(worker) = &worker {

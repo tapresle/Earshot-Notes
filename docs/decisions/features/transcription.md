@@ -108,7 +108,7 @@
   Code: `pending: Arc<AtomicBool>,`
 - This tells if Whisper runs on the GPU. Tests on CI turn it off.
   Code: `pub use_gpu: bool,`
-- This loads the first model in the list that works, then starts the worker. `on_result` runs on the worker thread for every segment with speech in it, after the fillers are removed (see `cleanup`). It does not run for segments with only fillers, or for phrases that were probably invented (see `phantom`). `on_preview` runs for every preview that is shown or cleared, cleaned in the same way.
+- This loads Whistle from `model`, then starts the worker. If Whistle does not load, the worker does not start. The error names the path of `model`. `on_result` runs on the worker thread for every segment with speech in it, after the fillers are removed (see `cleanup`). It does not run for segments with only fillers, or for phrases that were probably invented (see `phantom`). `on_preview` runs for every preview that is shown or cleared, cleaned in the same way.
   Code: `pub fn spawn<F, P>(`
 - After a shutdown is in the queue, the worker skips the jobs before it. That is what would happen if the app closed while they waited.
   Code: `if shutting_down.load(Ordering::Acquire)`
@@ -124,8 +124,6 @@
   Code: `failed: Option<Arc<PathBuf>>,`
 - This transcribes with the engine of the job. If the Whisper model does not load, the job runs on Whistle instead, so the meeting still gets a transcript. `job.engine` then says Whistle.
   Code: `fn transcribe(&mut self, job: &mut Job) -> Result<Transcription, String>`
-- This tries each model in the list that exists, in order. So a newer model in your models folder comes first. If that model is damaged, Earshot Notes uses the copy that comes with the app.
-  Code: `pub fn load_first(candidates: &[PathBuf]) -> Result<(Whistle, PathBuf), WhistleError>`
 
 ### `src-tauri/tests/whisper.rs`
 
