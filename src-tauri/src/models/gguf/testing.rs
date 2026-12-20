@@ -15,6 +15,13 @@ pub(crate) enum HeadCountKvSpec {
 }
 
 pub(crate) fn header_bytes(spec: &ShapeSpec) -> Vec<u8> {
+    raw_header_with_tokenizer(&entries_for(spec), 2, usize::MAX)
+}
+
+pub(crate) fn header_bytes_split(spec: &ShapeSpec) -> Vec<u8> {
+    raw_header_with_tokenizer(&entries_for(spec), 2, 2)
+}
+fn entries_for(spec: &ShapeSpec) -> Vec<(String, u32, Vec<u8>)> {
     let arch = spec.architecture;
     let mut entries: Vec<(String, u32, Vec<u8>)> = vec![
         ("general.architecture".to_owned(), 8, string_payload(arch)),
@@ -80,27 +87,44 @@ pub(crate) fn header_bytes(spec: &ShapeSpec) -> Vec<u8> {
             u32_payload(u32::try_from(value_length).expect("fits in u32")),
         ));
     }
-    raw_header(&entries, 2)
+    entries
 }
 
 pub(crate) fn raw_header(entries: &[(String, u32, Vec<u8>)], version: u32) -> Vec<u8> {
+    raw_header_with_tokenizer(entries, version, usize::MAX)
+}
+
+fn raw_header_with_tokenizer(
+    entries: &[(String, u32, Vec<u8>)],
+    version: u32,
+    tokenizer_index: usize,
+) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"GGUF");
     bytes.extend_from_slice(&version.to_le_bytes());
     bytes.extend_from_slice(&0u64.to_le_bytes());
     bytes.extend_from_slice(&(entries.len() as u64 + 1).to_le_bytes());
-    for (key, value_type, payload) in entries {
+    for (index, (key, value_type, payload)) in entries.iter().enumerate() {
+        if index == tokenizer_index {
+            push_tokenizer_entry(&mut bytes);
+        }
         push_string(&mut bytes, key);
         bytes.extend_from_slice(&value_type.to_le_bytes());
         bytes.extend_from_slice(payload);
     }
-    push_string(&mut bytes, "tokenizer.ggml.tokens");
+    if tokenizer_index >= entries.len() {
+        push_tokenizer_entry(&mut bytes);
+    }
+    bytes.extend_from_slice(b"trailing bytes after the tokenizer entry");
+    bytes
+}
+
+fn push_tokenizer_entry(bytes: &mut Vec<u8>) {
+    push_string(bytes, "tokenizer.ggml.tokens");
     bytes.extend_from_slice(&9u32.to_le_bytes());
     bytes.extend_from_slice(&8u32.to_le_bytes());
     bytes.extend_from_slice(&1u64.to_le_bytes());
-    push_string(&mut bytes, "x");
-    bytes.extend_from_slice(b"trailing bytes after the tokenizer entry");
-    bytes
+    push_string(bytes, "x");
 }
 
 pub(crate) fn string_payload(text: &str) -> Vec<u8> {
@@ -110,6 +134,10 @@ pub(crate) fn string_payload(text: &str) -> Vec<u8> {
 }
 
 pub(crate) fn u32_payload(value: u32) -> Vec<u8> {
+    value.to_le_bytes().to_vec()
+}
+
+pub(crate) fn u64_payload(value: u64) -> Vec<u8> {
     value.to_le_bytes().to_vec()
 }
 

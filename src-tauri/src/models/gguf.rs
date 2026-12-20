@@ -4,9 +4,16 @@ use std::io::{self, Read};
 use std::path::Path;
 
 pub const UNKNOWN_MODEL_MEMORY_BUDGET_BYTES: u64 = 10 * 1024 * 1024 * 1024;
+pub const UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES: u64 = 512 * 1024 * 1024;
 pub const MIN_UNKNOWN_CONTEXT: usize = 4096;
 
-const MAX_HEADER_BYTES: usize = 8 * 1024 * 1024;
+const MAX_HEADER_BYTES: usize = 64 * 1024 * 1024;
+const CONTEXT_ALIGNMENT: usize = 256;
+const MAX_BLOCK_COUNT: u64 = 512;
+const MAX_HEAD_COUNT: u64 = 512;
+const MAX_EMBEDDING_LENGTH: u64 = 32_768;
+const MAX_KEY_VALUE_LENGTH: u64 = 32_768;
+const MAX_CONTEXT_LENGTH: u64 = 16_777_216;
 
 #[derive(Debug, thiserror::Error)]
 pub enum GgufError {
@@ -14,7 +21,7 @@ pub enum GgufError {
     Io(#[from] io::Error),
     #[error("the file isn't a GGUF model")]
     NotAGguf,
-    #[error("the GGUF header is truncated or needs more than 8 MiB")]
+    #[error("the GGUF header is truncated or needs more than 64 MiB")]
     Truncated,
     #[error("GGUF version {0} is too old to read")]
     OldVersion(u32),
@@ -48,15 +55,6 @@ pub struct AttentionShape {
 pub enum HeadCountKv {
     Scalar(u64),
     PerLayer(Vec<u64>),
-}
-
-impl HeadCountKv {
-    fn for_layer(&self, layer: usize) -> u64 {
-        match self {
-            Self::Scalar(heads) => *heads,
-            Self::PerLayer(heads) => heads[layer],
-        }
-    }
 }
 
 enum Value {
@@ -99,10 +97,11 @@ fn parse(bytes: &[u8]) -> Result<AttentionShape, GgufError> {
     let mut metadata: HashMap<String, Value> = HashMap::new();
     for _ in 0..metadata_count {
         let key = reader.string()?;
-        if key.starts_with("tokenizer.") {
-            break;
-        }
         let value_type = reader.u32()?;
+        if key.starts_with("tokenizer.") {
+            skip_value(&mut reader, value_type)?;
+            continue;
+        }
         let value = read_value(&mut reader, value_type)?;
         metadata.insert(key, value);
     }
@@ -148,6 +147,31 @@ fn read_value(reader: &mut Reader<'_>, value_type: u32) -> Result<Value, GgufErr
     }
 }
 
+fn skip_value(reader: &mut Reader<'_>, value_type: u32) -> Result<(), GgufError> {
+    match value_type {
+        0 | 1 | 7 => reader.skip(1),
+        2 | 3 => reader.skip(2),
+        4..=6 => reader.skip(4),
+        10..=12 => reader.skip(8),
+        8 => {
+            let length = usize::try_from(reader.u64()?).map_err(|_| GgufError::Truncated)?;
+            reader.skip(length)
+        }
+        9 => {
+            let item_type = reader.u32()?;
+            let count = reader.u64()?;
+            if count > reader.remaining() as u64 {
+                return Err(GgufError::Truncated);
+            }
+            for _ in 0..count {
+                skip_value(reader, item_type)?;
+            }
+            Ok(())
+        }
+        other => Err(GgufError::UnknownValueType(other)),
+    }
+}
+
 fn shape_from_metadata(metadata: HashMap<String, Value>) -> Result<AttentionShape, GgufError> {
     let architecture = match metadata.get("general.architecture") {
         Some(Value::Text(text)) if !text.is_empty() => text.clone(),
@@ -169,14 +193,29 @@ fn shape_from_metadata(metadata: HashMap<String, Value>) -> Result<AttentionShap
             None => Err(GgufError::Missing(name)),
         }
     };
-    let block_count = positive("block_count")?;
-    let head_count = positive("attention.head_count")?;
-    let embedding_length = positive("embedding_length")?;
-    let context_length = positive("context_length")?;
+    let bounded = |suffix: &str, maximum: u64| -> Result<u64, GgufError> {
+        let name = key(suffix);
+        let value = positive(suffix)?;
+        if value > maximum {
+            return Err(GgufError::Malformed(
+                name,
+                format!("expected an integer of at most {maximum}"),
+            ));
+        }
+        Ok(value)
+    };
+    let block_count = bounded("block_count", MAX_BLOCK_COUNT)?;
+    let head_count = bounded("attention.head_count", MAX_HEAD_COUNT)?;
+    let embedding_length = bounded("embedding_length", MAX_EMBEDDING_LENGTH)?;
+    let context_length = bounded("context_length", MAX_CONTEXT_LENGTH)?;
     let head_count_kv = match metadata.get(&key("attention.head_count_kv")) {
         None => HeadCountKv::Scalar(head_count),
-        Some(Value::Unsigned(heads)) if *heads > 0 => HeadCountKv::Scalar(*heads),
-        Some(Value::Signed(heads)) if *heads > 0 => {
+        Some(Value::Unsigned(heads)) if *heads > 0 && *heads <= MAX_HEAD_COUNT => {
+            HeadCountKv::Scalar(*heads)
+        }
+        Some(Value::Signed(heads))
+            if *heads > 0 && u64::try_from(*heads).is_ok_and(|v| v <= MAX_HEAD_COUNT) =>
+        {
             HeadCountKv::Scalar(u64::try_from(*heads).expect("positive"))
         }
         Some(Value::Array(items)) => {
@@ -188,12 +227,19 @@ fn shape_from_metadata(metadata: HashMap<String, Value>) -> Result<AttentionShap
             }
             let mut heads = Vec::with_capacity(items.len());
             for item in items {
-                heads.push(item.positive_int().ok_or_else(|| {
+                let heads_for_layer = item.positive_int().ok_or_else(|| {
                     GgufError::Malformed(
                         key("attention.head_count_kv"),
                         "expected positive integers".to_owned(),
                     )
-                })?);
+                })?;
+                if heads_for_layer > MAX_HEAD_COUNT {
+                    return Err(GgufError::Malformed(
+                        key("attention.head_count_kv"),
+                        format!("expected an integer of at most {MAX_HEAD_COUNT}"),
+                    ));
+                }
+                heads.push(heads_for_layer);
             }
             HeadCountKv::PerLayer(heads)
         }
@@ -204,12 +250,21 @@ fn shape_from_metadata(metadata: HashMap<String, Value>) -> Result<AttentionShap
             ));
         }
     };
-    let optional = |suffix: &str| -> Result<Option<u64>, GgufError> {
+    let optional_bounded = |suffix: &str| -> Result<Option<u64>, GgufError> {
         let name = key(suffix);
         match metadata.get(&name) {
-            Some(value) => value.positive_int().map(Some).ok_or_else(|| {
-                GgufError::Malformed(name, "expected a positive integer".to_owned())
-            }),
+            Some(value) => {
+                let length = value.positive_int().ok_or_else(|| {
+                    GgufError::Malformed(name.clone(), "expected a positive integer".to_owned())
+                })?;
+                if length > MAX_KEY_VALUE_LENGTH {
+                    return Err(GgufError::Malformed(
+                        name,
+                        format!("expected an integer of at most {MAX_KEY_VALUE_LENGTH}"),
+                    ));
+                }
+                Ok(Some(length))
+            }
             None => Ok(None),
         }
     };
@@ -219,22 +274,49 @@ fn shape_from_metadata(metadata: HashMap<String, Value>) -> Result<AttentionShap
         head_count,
         head_count_kv,
         embedding_length,
-        key_length: optional("attention.key_length")?,
-        value_length: optional("attention.value_length")?,
+        key_length: optional_bounded("attention.key_length")?,
+        value_length: optional_bounded("attention.value_length")?,
         context_length,
     })
 }
 
-pub fn kv_bytes_per_token(shape: &AttentionShape) -> u128 {
+pub fn kv_bytes_per_token(shape: &AttentionShape) -> Result<u128, GgufError> {
     let head_length = shape.embedding_length.div_ceil(shape.head_count);
     let key_length = u128::from(shape.key_length.unwrap_or(head_length));
     let value_length = u128::from(shape.value_length.unwrap_or(head_length));
-    (0..shape.block_count).fold(0u128, |total, layer| {
-        total
-            + u128::from(shape.head_count_kv.for_layer(layer as usize))
-                * (key_length + value_length)
-                * 2
-    })
+    let layer_bytes = |heads: u64| -> Result<u128, GgufError> {
+        u128::from(heads)
+            .checked_mul(key_length + value_length)
+            .and_then(|bytes| bytes.checked_mul(2))
+            .ok_or_else(|| {
+                GgufError::Malformed(
+                    "attention shape".to_owned(),
+                    "the key-value cache size overflows".to_owned(),
+                )
+            })
+    };
+    match &shape.head_count_kv {
+        HeadCountKv::Scalar(heads) => layer_bytes(*heads).and_then(|per_layer| {
+            per_layer
+                .checked_mul(u128::from(shape.block_count))
+                .ok_or_else(|| {
+                    GgufError::Malformed(
+                        "attention shape".to_owned(),
+                        "the key-value cache size overflows".to_owned(),
+                    )
+                })
+        }),
+        HeadCountKv::PerLayer(heads) => heads.iter().try_fold(0u128, |total, &layer_heads| {
+            layer_bytes(layer_heads).and_then(|per_layer| {
+                total.checked_add(per_layer).ok_or_else(|| {
+                    GgufError::Malformed(
+                        "attention shape".to_owned(),
+                        "the key-value cache size overflows".to_owned(),
+                    )
+                })
+            })
+        }),
+    }
 }
 
 pub fn unknown_context_limit(
@@ -249,19 +331,28 @@ pub fn unknown_context_limit(
             budget: budget_bytes,
         });
     }
-    let per_token = kv_bytes_per_token(shape);
+    let per_token = kv_bytes_per_token(shape)?;
     if per_token == 0 {
         return Err(GgufError::Malformed(
             "attention shape".to_owned(),
             "the key-value cache uses zero bytes per token".to_owned(),
         ));
     }
-    let by_budget = usize::try_from((u128::from(budget_bytes - file_size_bytes)) / per_token)
-        .unwrap_or(usize::MAX);
+    let available = budget_bytes
+        .saturating_sub(file_size_bytes)
+        .saturating_sub(UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES);
+    if available == 0 {
+        return Err(GgufError::TooSmall {
+            limit: 0,
+            minimum: MIN_UNKNOWN_CONTEXT,
+        });
+    }
+    let by_budget = usize::try_from(u128::from(available) / per_token).unwrap_or(usize::MAX);
     let limit = usize::try_from(shape.context_length)
         .unwrap_or(usize::MAX)
         .min(max_context)
         .min(by_budget);
+    let limit = limit - limit % CONTEXT_ALIGNMENT;
     if limit < MIN_UNKNOWN_CONTEXT {
         return Err(GgufError::TooSmall {
             limit,
@@ -292,6 +383,11 @@ impl Reader<'_> {
         let slice = &self.bytes[self.offset..end];
         self.offset = end;
         Ok(slice)
+    }
+
+    fn skip(&mut self, length: usize) -> Result<(), GgufError> {
+        self.take(length)?;
+        Ok(())
     }
 
     fn u8(&mut self) -> Result<u8, GgufError> {

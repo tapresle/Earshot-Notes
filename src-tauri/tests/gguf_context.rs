@@ -23,7 +23,7 @@ fn a_retired_ministral_14b_is_capped_below_the_app_maximum() {
     }
     let limit = resolve_context_limit(path, UNKNOWN_SHA256).unwrap();
 
-    assert_eq!(limit, 15_248);
+    assert_eq!(limit, 11_776);
 }
 
 #[test]
@@ -34,7 +34,7 @@ fn a_high_key_value_gemma_12b_is_capped_below_the_app_maximum() {
     }
     let limit = resolve_context_limit(path, UNKNOWN_SHA256).unwrap();
 
-    assert_eq!(limit, 5_986);
+    assert_eq!(limit, 5_120);
 }
 
 #[test]

@@ -1,9 +1,10 @@
 use super::testing::{
-    HeadCountKvSpec, ShapeSpec, header_bytes, raw_header, string_payload, u32_payload,
+    HeadCountKvSpec, ShapeSpec, header_bytes, header_bytes_split, raw_header, string_payload,
+    u32_payload, u64_payload,
 };
 use super::{
-    GgufError, HeadCountKv, UNKNOWN_MODEL_MEMORY_BUDGET_BYTES, kv_bytes_per_token, read_header,
-    unknown_context_limit,
+    GgufError, HeadCountKv, UNKNOWN_MODEL_MEMORY_BUDGET_BYTES, UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES,
+    kv_bytes_per_token, read_header, unknown_context_limit,
 };
 
 const MAX_CONTEXT: usize = 32_768;
@@ -52,7 +53,7 @@ fn explicit_key_and_value_lengths_change_the_bytes_per_token() {
     spec.value_length = Some(32);
     let shape = parse(&spec).unwrap();
 
-    assert_eq!(kv_bytes_per_token(&shape), 384);
+    assert_eq!(kv_bytes_per_token(&shape).unwrap(), 384);
 }
 
 #[test]
@@ -62,7 +63,7 @@ fn bytes_per_token_uses_the_derived_head_length_without_key_lengths() {
     spec.head_count_kv = Some(HeadCountKvSpec::PerLayer(vec![1, 2, 4]));
     let shape = parse(&spec).unwrap();
 
-    assert_eq!(kv_bytes_per_token(&shape), (1 + 2 + 4) * 512 * 2);
+    assert_eq!(kv_bytes_per_token(&shape).unwrap(), (1 + 2 + 4) * 512 * 2);
 }
 
 #[test]
@@ -216,7 +217,7 @@ fn a_high_key_value_shape_is_capped_by_the_budget() {
             MAX_CONTEXT,
         )
         .unwrap(),
-        32_767
+        29_440
     );
 }
 
@@ -238,7 +239,8 @@ fn a_file_at_or_over_the_budget_fails() {
 #[test]
 fn a_budget_allowance_below_the_minimum_fails() {
     let shape = parse(&ShapeSpec::base()).unwrap();
-    let file_size = UNKNOWN_MODEL_MEMORY_BUDGET_BYTES - 4096 * 4096 + 1;
+    let file_size =
+        UNKNOWN_MODEL_MEMORY_BUDGET_BYTES - UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES - 4096 * 4096 + 1;
 
     assert!(matches!(
         unknown_context_limit(
@@ -247,14 +249,15 @@ fn a_budget_allowance_below_the_minimum_fails() {
             UNKNOWN_MODEL_MEMORY_BUDGET_BYTES,
             MAX_CONTEXT,
         ),
-        Err(GgufError::TooSmall { limit: 4095, .. })
+        Err(GgufError::TooSmall { limit: 3840, .. })
     ));
 }
 
 #[test]
 fn a_budget_allowance_at_the_minimum_passes() {
     let shape = parse(&ShapeSpec::base()).unwrap();
-    let file_size = UNKNOWN_MODEL_MEMORY_BUDGET_BYTES - 4096 * 4096;
+    let file_size =
+        UNKNOWN_MODEL_MEMORY_BUDGET_BYTES - UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES - 4096 * 4096;
 
     assert_eq!(
         unknown_context_limit(
@@ -265,5 +268,62 @@ fn a_budget_allowance_at_the_minimum_passes() {
         )
         .unwrap(),
         4096
+    );
+}
+
+#[test]
+fn shape_metadata_after_a_tokenizer_entry_is_read() {
+    let mut spec = ShapeSpec::base();
+    spec.block_count = 1;
+    spec.key_length = Some(64);
+    spec.value_length = Some(32);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.gguf");
+    std::fs::write(&path, header_bytes_split(&spec)).unwrap();
+
+    let shape = read_header(&path).unwrap();
+
+    assert_eq!(shape.block_count, 1);
+    assert_eq!(shape.key_length, Some(64));
+    assert_eq!(shape.value_length, Some(32));
+    assert_eq!(kv_bytes_per_token(&shape).unwrap(), 384);
+}
+
+#[test]
+fn an_absurd_block_count_is_rejected_instead_of_looping() {
+    let entries: Vec<(String, u32, Vec<u8>)> = vec![
+        (
+            "general.architecture".to_owned(),
+            8,
+            string_payload("llama"),
+        ),
+        ("llama.context_length".to_owned(), 10, u64_payload(262_144)),
+        ("llama.block_count".to_owned(), 10, u64_payload(u64::MAX)),
+        ("llama.attention.head_count".to_owned(), 4, u32_payload(4)),
+        ("llama.embedding_length".to_owned(), 4, u32_payload(1024)),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.gguf");
+    std::fs::write(&path, raw_header(&entries, 2)).unwrap();
+
+    assert!(matches!(
+        read_header(&path),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn a_limit_that_is_not_a_multiple_of_256_rounds_down() {
+    let shape = parse(&ShapeSpec::base().with_context(Some(8_449))).unwrap();
+
+    assert_eq!(
+        unknown_context_limit(
+            &shape,
+            1_000_000,
+            UNKNOWN_MODEL_MEMORY_BUDGET_BYTES,
+            MAX_CONTEXT,
+        )
+        .unwrap(),
+        8_448
     );
 }

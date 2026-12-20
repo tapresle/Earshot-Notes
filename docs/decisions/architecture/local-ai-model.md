@@ -107,11 +107,13 @@
 
 ### `src-tauri/src/models/gguf.rs`
 
-- This reads only the metadata header of a GGUF file, up to 8 MiB and stopping at the first `tokenizer.` key. It takes the architecture, its native context length, and the layer and head counts that set the size of the key-value cache.
+- This reads only the metadata header of a GGUF file, up to 64 MiB. It skips `tokenizer.` values without building them, so shape entries after the tokenizer still count and a large vocabulary does not use memory. It takes the architecture, its native context length, and the layer and head counts that set the size of the key-value cache. Dimensions above generous maxima are rejected, and a scalar key-value head count is multiplied once instead of looping per layer.
   Code: `pub fn read_header(path: &Path) -> Result<AttentionShape, GgufError>`
 - This is the memory budget for a model that is not in the list of known models. The estimate is the file size plus the key-value cache at 16-bit precision for every layer, as if every layer used full attention. So it is an upper limit: models with linear attention or sliding windows use less.
   Code: `pub const UNKNOWN_MODEL_MEMORY_BUDGET_BYTES: u64 = 10 * 1024 * 1024 * 1024;`
-- This gives the limit for a model that is not in the list: the smallest of its native window, `MAX_CONTEXT`, and the largest context that fits the file plus the key-value cache in the budget. A file at or over the budget, or an allowance below 4096 tokens, fails instead of loading.
+- This reserves part of that budget for the runtime's compute buffers, which the file-plus-cache estimate does not count. Measured peaks for full-attention models run a few hundred megabytes over the estimate.
+  Code: `pub const UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES: u64 = 512 * 1024 * 1024;`
+- This gives the limit for a model that is not in the list: the smallest of its native window, `MAX_CONTEXT`, and the largest context that fits the file plus the key-value cache in the budget after the reserve, rounded down to a multiple of 256 tokens, the alignment llama.cpp applies. A file at or over the budget, or an allowance below 4096 tokens, fails instead of loading.
   Code: `pub fn unknown_context_limit(`
 
 ### `src-tauri/tests/summarize.rs`
