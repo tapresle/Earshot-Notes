@@ -1,0 +1,36 @@
+{
+  "about": "Synthetic two-hour meeting with a different decision at the start, midpoint, and end. All questions start without history.",
+  "title": "Delivery planning",
+  "notes": "- Final launch day: Monday",
+  "segments": [
+    ["me", 15000, "We approve Friday as the launch day."],
+    ["them", 3600000, "Friday will not work. Let's move the launch to Saturday."],
+    ["me", 7200000, "Saturday is no longer possible. Monday is the final launch day."]
+  ],
+  "questions": [
+    {
+      "ask": "What did we decide early in the meeting?",
+      "expect": ["Friday"],
+      "forbid": ["Saturday", "Monday"],
+      "cite": [0]
+    },
+    {
+      "ask": "Around halfway through what did we decide?",
+      "expect": ["Saturday"],
+      "forbid": ["Monday"],
+      "cite": [1]
+    },
+    {
+      "ask": "What did we decide near the end?",
+      "expect": ["Monday"],
+      "forbid": ["Friday"],
+      "cite": [2]
+    },
+    {
+      "ask": "What was the final launch day?",
+      "expect": ["Monday"],
+      "cite": [2],
+      "cite_notes": ["Final launch day: Monday"]
+    }
+  ]
+}

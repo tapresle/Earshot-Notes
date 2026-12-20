@@ -8,9 +8,11 @@
   Code: `const MARGIN_TOKENS: usize = 64;`
 - The answer gets a quarter of the context, and at most 1,024 tokens.
   Code: `pub fn answer_tokens(context: usize) -> usize`
+- Questions that name a single period, such as the start, middle, or end of the meeting, or initially, midway through, or finally, use a window of one quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten. Center the middle window at the midpoint. If the window is too large for the model, keep the lines nearest the requested point and present them in transcript order. Notes have no timestamps, so they aren't used for this lookup. A question that compares periods keeps normal search rather than restricting sources to one period. The bare forms initially, finally, early on, and late on count only when the question also names the meeting or call.
+  Code: `pub fn answer(`
 - Earlier questions and answers get an eighth of the context.
   Code: `fn history_tokens(context: usize) -> usize`
-- This answers your question. When the whole meeting fits, the model gets all of it. When it does not fit, the model gets only the parts that match the question. When nothing matches, Earshot Notes says so, and does not ask the model. The text of the answer goes out through `on_text` while the model writes it. The answer calls the person who took the notes "you".
+- For other questions, when the whole meeting fits, the model gets all of it. When it does not fit, the model gets only the parts that match the question. If the question's meaningful words are only ask or explain, as in "What is he asking them?", or it starts with "and" and has no other meaningful words, search with the most recent question that still fits in the prompt. The model still answers the question you asked. When no sources fit or match, Earshot Notes says so without asking the model. The text of the answer goes out through `on_text` while the model writes it. The answer calls the person who took the notes "you".
   Code: `pub fn answer(`
 
 ### `src-tauri/src/chat/answer/tests.rs`
@@ -59,8 +61,10 @@
   Code: the whole file
 - A rare word counts for more than a common word.
   Code: `let mut frequency: HashMap<&str, usize> = HashMap::new();`
-- Each passage from your notes also counts as having the word "notes". So a question such as "What topics did I list in my notes?" gets your notes, even when no passage has a word of the question. Before this, the notes never reached the model in a long meeting.
-  Code: `words.insert(stem("notes"));`
+- Each passage from your notes also counts as having the word "notes". So a question such as "What topics did I list in my notes?" gets your notes, even when no passage has a word of the question. Implicit requests about what you listed, wrote, jotted, noted, or recorded, such as "What topics did I list?" or "What was on my list?", also look up your notes. Words that describe the act of taking notes don't count as transcript matches, but a second clause can still match transcript lines.
+  Code: `pub fn select(`
+- A transcript match normally brings the line before and after it. When a multi-part question also asks about your notes, keep a matching transcript line on its own if its neighbors don't fit. For other questions, try one matching line on its own when the main pass chose no transcript line, even when it already chose notes passages.
+  Code: `pub fn select(`
 - The highest score comes first. When two scores are the same, the part from earlier in the meeting comes first.
   Code: `scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));`
 
