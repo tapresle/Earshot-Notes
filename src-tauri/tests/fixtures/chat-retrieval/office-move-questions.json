@@ -1,0 +1,27 @@
+[
+  {
+    "ask": "What topics did I list?",
+    "expect": ["budget", "move date", "Elm Court"],
+    "cite_notes": ["budget", "move date", "Elm Court"]
+  },
+  {
+    "ask": "Which subjects did I write down?",
+    "expect": ["budget", "move date", "Elm Court"],
+    "cite_notes": ["budget", "move date", "Elm Court"]
+  },
+  {
+    "ask": "What did I jot down, and who is booking the movers?",
+    "expect": ["budget", "move date", "Elm Court", "Priyanka"],
+    "cite_notes": ["budget", "move date", "Elm Court"],
+    "cite": [14, 16, 25]
+  },
+  {
+    "ask": "Who is booking the movers?",
+    "expect": ["Priyanka"],
+    "cite": [14, 16, 25]
+  },
+  {
+    "ask": "Who is the landlord at Harbor Street?",
+    "answerable": false
+  }
+]

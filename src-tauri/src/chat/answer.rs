@@ -1,15 +1,18 @@
+use std::ops::Range;
 use std::sync::atomic::AtomicBool;
 
 use super::citations::{cited_labels, rewrite};
 use super::passages::passages;
 use super::prompt::{self, NOT_COVERED, Turn, passage_source, segment_source};
-use super::retrieve::{self, Doc, Selection};
+use super::retrieve::{self, Doc, MeetingTimeframe, Selection};
 use crate::llm::generator::{GenerateError, Generator};
 use crate::llm::template::Message;
 use crate::store::{ChatMessage, ChatRole, Citation, TranscriptSegment};
 use crate::summarize::note_taker::{NoteTaker, you_for_me};
 
 const MARGIN_TOKENS: usize = 64;
+const MIN_TIMEFRAME_MS: i64 = 60_000;
+const MAX_TIMEFRAME_MS: i64 = 10 * 60_000;
 
 pub fn answer_tokens(context: usize) -> usize {
     (context / 4).min(1024)
@@ -39,6 +42,32 @@ struct Sent {
     citation: Citation,
 }
 
+struct TimeWindow {
+    bounds: Range<i64>,
+    anchor: i64,
+}
+
+impl TimeWindow {
+    fn for_transcript(timeframe: MeetingTimeframe, segments: &[TranscriptSegment]) -> Self {
+        let end = segments
+            .iter()
+            .map(|segment| segment.end_ms)
+            .max()
+            .unwrap_or(0)
+            .max(0);
+        let width = (end / 4).clamp(MIN_TIMEFRAME_MS, MAX_TIMEFRAME_MS).min(end);
+        let (start, anchor) = match timeframe {
+            MeetingTimeframe::Opening => (0, 0),
+            MeetingTimeframe::Middle => ((end - width) / 2, end / 2),
+            MeetingTimeframe::Closing => (end - width, end),
+        };
+        Self {
+            bounds: start..start + width,
+            anchor,
+        }
+    }
+}
+
 pub fn answer(
     generator: &mut dyn Generator,
     ask: &Ask,
@@ -48,13 +77,31 @@ pub fn answer(
     let context = generator.context_size();
     let answer_room = answer_tokens(context);
     let turns = recent_turns(generator, ask.history, history_tokens(context))?;
-    let passages = passages(ask.notes_markdown);
-
-    let all = Selection {
-        passages: (0..passages.len()).collect(),
-        segments: (0..ask.segments.len()).collect(),
+    let window = retrieve::meeting_timeframe(ask.question)
+        .map(|timeframe| TimeWindow::for_transcript(timeframe, ask.segments));
+    let passages = if window.is_some() {
+        Vec::new()
+    } else {
+        passages(ask.notes_markdown)
     };
-    let everything = label(&passages, ask.segments, &all);
+
+    let candidates = Selection {
+        passages: (0..passages.len()).collect(),
+        segments: ask
+            .segments
+            .iter()
+            .enumerate()
+            .filter(|(_, segment)| {
+                window.as_ref().is_none_or(|window| {
+                    segment.start_ms < window.bounds.end
+                        && (segment.start_ms >= window.bounds.start
+                            || segment.end_ms > window.bounds.start)
+                })
+            })
+            .map(|(index, _)| index)
+            .collect(),
+    };
+    let everything = label(&passages, ask.segments, &candidates);
     let messages = build(ask, &turns, &everything);
     let sent = if generator.prompt_tokens(&messages)? + answer_room + MARGIN_TOKENS <= context {
         everything
@@ -64,9 +111,8 @@ pub fn answer(
             .checked_sub(overhead + answer_room + MARGIN_TOKENS)
             .filter(|b| *b > 0)
             .ok_or(GenerateError::ContextTooSmall)?;
-        let texts: Vec<&str> = ask.segments.iter().map(|s| s.text.as_str()).collect();
         let mut failed = None;
-        let selection = retrieve::select(ask.question, &passages, &texts, budget, &mut |doc| {
+        let mut cost = |doc| {
             let line = match doc {
                 Doc::Passage(i) => passage_source("N000", passages[i]),
                 Doc::Segment(i) => segment_source("S0000", &ask.segments[i]),
@@ -78,7 +124,35 @@ pub fn answer(
                     failed = Some(e);
                     usize::MAX / 4
                 })
-        });
+        };
+        let selection = if let Some(window) = window {
+            let mut remaining = budget;
+            let mut segments = candidates.segments;
+            segments.sort_by_key(|&i| ask.segments[i].start_ms.abs_diff(window.anchor));
+            let mut segments: Vec<_> = segments
+                .into_iter()
+                .filter(|&index| {
+                    if remaining == 0 {
+                        return false;
+                    }
+                    let Some(left) = remaining.checked_sub(cost(Doc::Segment(index))) else {
+                        return false;
+                    };
+                    remaining = left;
+                    true
+                })
+                .collect();
+            segments.sort_unstable();
+            Selection {
+                passages: Vec::new(),
+                segments,
+            }
+        } else {
+            let texts: Vec<&str> = ask.segments.iter().map(|s| s.text.as_str()).collect();
+            let previous_question = turns.last().map(|turn| turn.question);
+            let query = retrieve::question_for_search(ask.question, previous_question);
+            retrieve::select(query, &passages, &texts, budget, &mut cost)
+        };
         if let Some(error) = failed {
             return Err(error);
         }

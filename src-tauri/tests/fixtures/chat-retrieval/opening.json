@@ -1,0 +1,36 @@
+{
+  "about": "Synthetic two-hour planning meeting. The opening decision is reversed at the end. There is no question history.",
+  "title": "Delivery planning",
+  "notes": "- Final launch day: Monday",
+  "segments": [
+    ["me", 0, "Let's make the first decision before we review the work."],
+    ["them", 15000, "The launch date is Friday. Let's approve Friday as the plan."],
+    ["me", 23000, "Agreed. We are shipping on Friday."],
+    ["them", 7200000, "The original plan is no longer possible. We have decided to move the launch from Friday to Monday instead."]
+  ],
+  "questions": [
+    {
+      "ask": "What did we decide at the start?",
+      "expect": ["Friday"],
+      "forbid": ["Monday"],
+      "cite": [1, 2]
+    },
+    {
+      "ask": "At the beginning of the meeting, what did we decide?",
+      "expect": ["Friday"],
+      "forbid": ["Monday"],
+      "cite": [1, 2]
+    },
+    {
+      "ask": "What day did the launch ultimately move to?",
+      "expect": ["Monday"],
+      "cite": [3]
+    },
+    {
+      "ask": "At the start what did we decide?",
+      "expect": ["Friday"],
+      "forbid": ["Monday"],
+      "cite": [1, 2]
+    }
+  ]
+}

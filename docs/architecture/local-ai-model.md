@@ -168,16 +168,16 @@ The notes come from one pass over the transcript or its condensed parts. A first
 
 ## Chat
 
-When the whole meeting fits in the context, the model reads all of it. When it does not fit, the app picks the parts that best match your question. Each part has a label, and the answer cites the labels.
+A question about the beginning, middle, or end of the meeting uses transcript near that point, without needing a topic or a previous question. The window is a quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten minutes. For other questions, when the whole meeting fits in the context, the model reads all of it. Otherwise, the app picks the parts that best match your question. Questions such as "What topics did I list?" look for notes even without the word "notes". A follow-up whose meaningful words are only ask or explain, such as "What is he asking them?", can search using the previous question. Each selected part has a label, and the answer cites the labels.
 
 ```mermaid
 flowchart TB
     start["chat::job::run"]
     load["Resident::get, then Stage::Writing"]
     history["recent_turns: the latest questions<br/>and answers that fit an eighth<br/>of the context, without citations"]
-    label["Label every source:<br/>transcript lines S1, S2, ...<br/>notes passages N1, N2, ...<br/>(chat::passages: paragraphs,<br/>list items, headings)"]
-    fitsAll{"Whole meeting fits?"}
-    retrieve["chat::retrieve::select<br/>score segments and passages against<br/>the question in memory (stop words,<br/>simple stemming, rarer words weigh more,<br/>a notes passage also matches the word notes),<br/>keep the best within the budget,<br/>add the segment on either side"]
+    label["Label every source in scope:<br/>transcript in the requested time window;<br/>otherwise transcript and notes"]
+    fitsAll{"All in-scope sources fit?"}
+    retrieve["Timeframe question: keep the closest<br/>lines that fit; otherwise<br/>chat::retrieve::select scores matches<br/>and keeps the best within budget"]
     empty{"Anything selected?"}
     notCovered["NOT_COVERED, without<br/>calling the model"]
     prompt["chat::prompt::messages<br/>sources are data, cite labels<br/>in brackets, such as [S2, N1]"]
