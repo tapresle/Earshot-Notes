@@ -169,6 +169,14 @@ fn rejects_a_per_layer_head_count_kv_with_the_wrong_number_of_entries() {
 }
 
 #[test]
+fn rejects_a_per_layer_head_count_kv_with_too_few_entries() {
+    let error =
+        parse(&ShapeSpec::base().with_kv(Some(HeadCountKvSpec::PerLayer(vec![1])))).unwrap_err();
+
+    assert!(matches!(&error, GgufError::Malformed(_, _)), "{error:?}");
+}
+
+#[test]
 fn a_native_window_below_the_app_maximum_wins() {
     let shape = parse(&ShapeSpec::base().with_context(Some(8_192))).unwrap();
 
@@ -404,4 +412,197 @@ fn a_limit_that_is_not_a_multiple_of_256_rounds_down() {
         .unwrap(),
         8_448
     );
+}
+
+fn array_header(item_type: u32, count: u64) -> Vec<u8> {
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&item_type.to_le_bytes());
+    payload.extend_from_slice(&count.to_le_bytes());
+    payload
+}
+
+fn bytes_and_entries(parts: &[(&str, u32, Vec<u8>)]) -> (Vec<u8>, Vec<super::Entry>) {
+    let mut bytes = Vec::new();
+    let mut entries = Vec::new();
+    for (key, value_type, payload) in parts {
+        entries.push(super::Entry {
+            key: (*key).to_owned(),
+            value_type: *value_type,
+            offset: bytes.len(),
+        });
+        bytes.extend_from_slice(payload);
+    }
+    (bytes, entries)
+}
+
+fn base_scalar_parts() -> Vec<(&'static str, u32, Vec<u8>)> {
+    vec![
+        ("general.architecture", 8, string_payload("llama")),
+        ("llama.context_length", 4, u32_payload(262_144)),
+        ("llama.block_count", 4, u32_payload(2)),
+        ("llama.attention.head_count", 4, u32_payload(4)),
+        ("llama.embedding_length", 4, u32_payload(1024)),
+    ]
+}
+
+fn parse_raw(entries: &[(String, u32, Vec<u8>)]) -> Result<super::AttentionShape, GgufError> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.gguf");
+    std::fs::write(&path, raw_header(entries, 2)).unwrap();
+    read_header(&path)
+}
+
+#[test]
+fn decode_at_rejects_an_array_without_reading_its_items() {
+    let entry = super::Entry {
+        key: "llama.block_count".to_owned(),
+        value_type: 9,
+        offset: 0,
+    };
+
+    assert!(matches!(
+        super::decode_at(&array_header(0, u64::MAX), &entry),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn shape_from_entries_rejects_an_array_architecture_without_decoding_it() {
+    let parts = vec![("general.architecture", 9, array_header(0, u64::MAX))];
+    let (bytes, entries) = bytes_and_entries(&parts);
+
+    assert!(matches!(
+        super::shape_from_entries(&bytes, &entries),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn shape_from_entries_rejects_an_array_block_count_without_decoding_it() {
+    let mut parts = base_scalar_parts();
+    parts.remove(2);
+    parts.push(("llama.block_count", 9, array_header(0, u64::MAX)));
+    let (bytes, entries) = bytes_and_entries(&parts);
+
+    assert!(matches!(
+        super::shape_from_entries(&bytes, &entries),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn shape_from_entries_rejects_a_nested_head_count_kv_array_without_decoding_it() {
+    let mut parts = base_scalar_parts();
+    let mut payload = array_header(9, 2);
+    payload.extend_from_slice(&array_header(0, u64::MAX));
+    parts.push(("llama.attention.head_count_kv", 9, payload));
+    let (bytes, entries) = bytes_and_entries(&parts);
+
+    assert!(matches!(
+        super::shape_from_entries(&bytes, &entries),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn shape_from_entries_rejects_a_non_integer_head_count_kv_array_without_decoding_it() {
+    let mut parts = base_scalar_parts();
+    parts.push(("llama.attention.head_count_kv", 9, array_header(8, 2)));
+    let (bytes, entries) = bytes_and_entries(&parts);
+
+    assert!(matches!(
+        super::shape_from_entries(&bytes, &entries),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn shape_from_entries_rejects_a_string_head_count_kv_without_decoding_it() {
+    let mut parts = base_scalar_parts();
+    parts.push(("llama.attention.head_count_kv", 8, Vec::new()));
+    let (bytes, entries) = bytes_and_entries(&parts);
+
+    assert!(matches!(
+        super::shape_from_entries(&bytes, &entries),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn rejects_a_nested_per_layer_head_count_kv() {
+    let mut payload = array_header(9, 2);
+    payload.extend_from_slice(&array_header(4, 1));
+    payload.extend_from_slice(&u32_payload(1));
+    payload.extend_from_slice(&array_header(4, 1));
+    payload.extend_from_slice(&u32_payload(4));
+    let mut entries = vec![(
+        "general.architecture".to_owned(),
+        8,
+        string_payload("llama"),
+    )];
+    entries.extend(shape_entries());
+    entries.push(("llama.attention.head_count_kv".to_owned(), 9, payload));
+
+    assert!(matches!(
+        parse_raw(&entries),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn rejects_a_string_array_head_count_kv() {
+    let mut payload = array_header(8, 2);
+    payload.extend_from_slice(&string_payload("1"));
+    payload.extend_from_slice(&string_payload("4"));
+    let mut entries = vec![(
+        "general.architecture".to_owned(),
+        8,
+        string_payload("llama"),
+    )];
+    entries.extend(shape_entries());
+    entries.push(("llama.attention.head_count_kv".to_owned(), 9, payload));
+
+    assert!(matches!(
+        parse_raw(&entries),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn reads_a_signed_per_layer_head_count_kv() {
+    let mut payload = array_header(5, 2);
+    payload.extend_from_slice(&1i32.to_le_bytes());
+    payload.extend_from_slice(&4i32.to_le_bytes());
+    let mut entries = vec![(
+        "general.architecture".to_owned(),
+        8,
+        string_payload("llama"),
+    )];
+    entries.extend(shape_entries());
+    entries.push(("llama.attention.head_count_kv".to_owned(), 9, payload));
+
+    assert_eq!(
+        parse_raw(&entries).unwrap().head_count_kv,
+        HeadCountKv::PerLayer(vec![1, 4])
+    );
+}
+
+#[test]
+fn rejects_an_array_block_count() {
+    let mut payload = array_header(0, 3);
+    payload.extend_from_slice(&[1, 2, 3]);
+    let mut entries = vec![
+        (
+            "general.architecture".to_owned(),
+            8,
+            string_payload("llama"),
+        ),
+        ("llama.block_count".to_owned(), 9, payload),
+    ];
+    entries.extend(shape_entries());
+
+    assert!(matches!(
+        parse_raw(&entries),
+        Err(GgufError::Malformed(_, _))
+    ));
 }

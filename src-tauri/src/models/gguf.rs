@@ -63,7 +63,10 @@ enum Value {
     Float,
     Bool,
     Text(String),
-    Array(Vec<Value>),
+}
+
+fn is_integer_type(value_type: u32) -> bool {
+    matches!(value_type, 0 | 1 | 2 | 3 | 4 | 5 | 10 | 11)
 }
 
 impl Value {
@@ -116,31 +119,59 @@ fn parse(bytes: &[u8]) -> Result<AttentionShape, GgufError> {
     shape_from_entries(bytes, &entries)
 }
 
-fn decode_at(
-    bytes: &[u8],
-    entry: &Entry,
-    max_array_items: Option<u64>,
-) -> Result<Value, GgufError> {
+fn decode_at(bytes: &[u8], entry: &Entry) -> Result<Value, GgufError> {
     let mut reader = Reader {
         bytes,
         offset: entry.offset,
     };
-    read_value(
-        &mut reader,
-        entry.value_type,
-        0,
-        &entry.key,
-        max_array_items,
-    )
+    read_value(&mut reader, entry.value_type, &entry.key)
 }
 
-fn read_value(
-    reader: &mut Reader<'_>,
-    value_type: u32,
-    depth: usize,
-    label: &str,
-    max_array_items: Option<u64>,
-) -> Result<Value, GgufError> {
+fn decode_head_count_kv_array(
+    bytes: &[u8],
+    entry: &Entry,
+    block_count: u64,
+) -> Result<Vec<u64>, GgufError> {
+    let mut reader = Reader {
+        bytes,
+        offset: entry.offset,
+    };
+    let item_type = reader.u32()?;
+    let count = reader.u64()?;
+    if !is_integer_type(item_type) {
+        return Err(GgufError::Malformed(
+            entry.key.clone(),
+            "expected an array of positive integers".to_owned(),
+        ));
+    }
+    if count != block_count {
+        return Err(GgufError::Malformed(
+            entry.key.clone(),
+            "expected one entry per layer".to_owned(),
+        ));
+    }
+    if count > reader.remaining() as u64 {
+        return Err(GgufError::Truncated);
+    }
+    let mut heads = Vec::with_capacity(usize::try_from(count).expect("block_count is bounded"));
+    for _ in 0..count {
+        let heads_for_layer = read_value(&mut reader, item_type, &entry.key)?
+            .positive_int()
+            .ok_or_else(|| {
+                GgufError::Malformed(entry.key.clone(), "expected positive integers".to_owned())
+            })?;
+        if heads_for_layer > MAX_HEAD_COUNT {
+            return Err(GgufError::Malformed(
+                entry.key.clone(),
+                format!("expected an integer of at most {MAX_HEAD_COUNT}"),
+            ));
+        }
+        heads.push(heads_for_layer);
+    }
+    Ok(heads)
+}
+
+fn read_value(reader: &mut Reader<'_>, value_type: u32, label: &str) -> Result<Value, GgufError> {
     match value_type {
         0 => Ok(Value::Unsigned(u64::from(reader.u8()?))),
         1 => Ok(Value::Signed(i64::from(reader.i8()?))),
@@ -157,33 +188,10 @@ fn read_value(
             Ok(Value::Bool)
         }
         8 => Ok(Value::Text(reader.string()?)),
-        9 => {
-            if depth >= MAX_ARRAY_DEPTH {
-                return Err(GgufError::Malformed(
-                    label.to_owned(),
-                    format!("array nesting exceeds {MAX_ARRAY_DEPTH} levels"),
-                ));
-            }
-            let item_type = reader.u32()?;
-            let count = reader.u64()?;
-            if let Some(maximum) = max_array_items
-                && count > maximum
-            {
-                return Err(GgufError::Malformed(
-                    label.to_owned(),
-                    format!("expected at most {maximum} entries"),
-                ));
-            }
-            if count > reader.remaining() as u64 {
-                return Err(GgufError::Truncated);
-            }
-            let mut items =
-                Vec::with_capacity(usize::try_from(count).unwrap_or(usize::MAX).min(256));
-            for _ in 0..count {
-                items.push(read_value(reader, item_type, depth + 1, label, None)?);
-            }
-            Ok(Value::Array(items))
-        }
+        9 => Err(GgufError::Malformed(
+            label.to_owned(),
+            "expected a scalar value".to_owned(),
+        )),
         10 => Ok(Value::Unsigned(reader.u64()?)),
         11 => Ok(Value::Signed(reader.i64()?)),
         12 => {
@@ -228,26 +236,40 @@ fn skip_value(reader: &mut Reader<'_>, value_type: u32, depth: usize) -> Result<
 fn shape_from_entries(bytes: &[u8], entries: &[Entry]) -> Result<AttentionShape, GgufError> {
     let find = |name: &str| -> Option<&Entry> { entries.iter().find(|entry| entry.key == name) };
     let architecture = match find("general.architecture") {
-        Some(entry) => match decode_at(bytes, entry, None)? {
-            Value::Text(text) if !text.is_empty() => text,
-            _ => {
+        Some(entry) => {
+            if entry.value_type != 8 {
                 return Err(GgufError::Malformed(
                     "general.architecture".to_owned(),
                     "expected a non-empty string".to_owned(),
                 ));
             }
-        },
+            match decode_at(bytes, entry)? {
+                Value::Text(text) if !text.is_empty() => text,
+                _ => {
+                    return Err(GgufError::Malformed(
+                        "general.architecture".to_owned(),
+                        "expected a non-empty string".to_owned(),
+                    ));
+                }
+            }
+        }
         None => return Err(GgufError::Missing("general.architecture".to_owned())),
     };
     let key = |suffix: &str| format!("{architecture}.{suffix}");
     let positive = |suffix: &str| -> Result<u64, GgufError> {
         let name = key(suffix);
         match find(&name) {
-            Some(entry) => decode_at(bytes, entry, None)?
-                .positive_int()
-                .ok_or_else(|| {
+            Some(entry) => {
+                if !is_integer_type(entry.value_type) {
+                    return Err(GgufError::Malformed(
+                        name,
+                        "expected a positive integer".to_owned(),
+                    ));
+                }
+                decode_at(bytes, entry)?.positive_int().ok_or_else(|| {
                     GgufError::Malformed(name, "expected a positive integer".to_owned())
-                }),
+                })
+            }
             None => Err(GgufError::Missing(name)),
         }
     };
@@ -268,60 +290,44 @@ fn shape_from_entries(bytes: &[u8], entries: &[Entry]) -> Result<AttentionShape,
     let context_length = bounded("context_length", MAX_CONTEXT_LENGTH)?;
     let head_count_kv = match find(&key("attention.head_count_kv")) {
         None => HeadCountKv::Scalar(head_count),
-        Some(entry) => {
-            let value = decode_at(bytes, entry, Some(MAX_BLOCK_COUNT))?;
-            match value {
-                Value::Unsigned(heads) if heads > 0 && heads <= MAX_HEAD_COUNT => {
-                    HeadCountKv::Scalar(heads)
-                }
-                Value::Signed(heads)
-                    if heads > 0 && u64::try_from(heads).is_ok_and(|v| v <= MAX_HEAD_COUNT) =>
-                {
-                    HeadCountKv::Scalar(u64::try_from(heads).expect("positive"))
-                }
-                Value::Array(items) => {
-                    if items.len() as u64 != block_count {
-                        return Err(GgufError::Malformed(
-                            key("attention.head_count_kv"),
-                            "expected one entry per layer".to_owned(),
-                        ));
-                    }
-                    let mut heads = Vec::with_capacity(items.len());
-                    for item in &items {
-                        let heads_for_layer = item.positive_int().ok_or_else(|| {
-                            GgufError::Malformed(
-                                key("attention.head_count_kv"),
-                                "expected positive integers".to_owned(),
-                            )
-                        })?;
-                        if heads_for_layer > MAX_HEAD_COUNT {
-                            return Err(GgufError::Malformed(
-                                key("attention.head_count_kv"),
-                                format!("expected an integer of at most {MAX_HEAD_COUNT}"),
-                            ));
-                        }
-                        heads.push(heads_for_layer);
-                    }
-                    HeadCountKv::PerLayer(heads)
-                }
-                _ => {
-                    return Err(GgufError::Malformed(
+        Some(entry) => match entry.value_type {
+            9 => HeadCountKv::PerLayer(decode_head_count_kv_array(bytes, entry, block_count)?),
+            _ if is_integer_type(entry.value_type) => {
+                let heads = decode_at(bytes, entry)?.positive_int().ok_or_else(|| {
+                    GgufError::Malformed(
                         key("attention.head_count_kv"),
                         "expected a positive integer or an array of positive integers".to_owned(),
+                    )
+                })?;
+                if heads > MAX_HEAD_COUNT {
+                    return Err(GgufError::Malformed(
+                        key("attention.head_count_kv"),
+                        format!("expected an integer of at most {MAX_HEAD_COUNT}"),
                     ));
                 }
+                HeadCountKv::Scalar(heads)
             }
-        }
+            _ => {
+                return Err(GgufError::Malformed(
+                    key("attention.head_count_kv"),
+                    "expected a positive integer or an array of positive integers".to_owned(),
+                ));
+            }
+        },
     };
     let optional_bounded = |suffix: &str| -> Result<Option<u64>, GgufError> {
         let name = key(suffix);
         match find(&name) {
             Some(entry) => {
-                let length = decode_at(bytes, entry, None)?
-                    .positive_int()
-                    .ok_or_else(|| {
-                        GgufError::Malformed(name.clone(), "expected a positive integer".to_owned())
-                    })?;
+                if !is_integer_type(entry.value_type) {
+                    return Err(GgufError::Malformed(
+                        name.clone(),
+                        "expected a positive integer".to_owned(),
+                    ));
+                }
+                let length = decode_at(bytes, entry)?.positive_int().ok_or_else(|| {
+                    GgufError::Malformed(name.clone(), "expected a positive integer".to_owned())
+                })?;
                 if length > MAX_KEY_VALUE_LENGTH {
                     return Err(GgufError::Malformed(
                         name,
