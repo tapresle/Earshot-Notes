@@ -93,9 +93,30 @@ The context is how much text the model can read and write in one job. A longer c
 
 - the length that the model was trained on
 - `llm::llama::MAX_CONTEXT` (32,768 tokens)
-- the `context_limit` of the model in the list of known models. Some models need memory that grows fast with the context (the key-value cache), and they set a lower limit. A model that is not in the list, such as an imported model or a model removed from the list, gets 32K.
+- the `context_limit` of the model in the list of known models. Some models need memory that grows fast with the context (the key-value cache), and they set a lower limit.
+- for a model that is not in the list, such as an imported model or a model removed from the list, the smallest of its native window, `MAX_CONTEXT`, and the largest context that fits the file plus an estimate of the key-value cache in a 10 GiB budget, after reserving 512 MiB for runtime buffers and rounding down to a multiple of 256 tokens. The estimate reads the GGUF header before loading, and assumes full attention at 16-bit precision in every layer, so it is an upper limit. If the header cannot be read, or the budget allows fewer than 4096 tokens, the load fails instead of using 32K.
 
 Each call to `generate` makes a new llama.cpp context. Its size is the prompt plus the room for the output. So short meetings use less memory than long meetings.
+
+The table below gives the resolved limit for each GGUF file in `src-tauri/tests/models/`, computed from its header with that estimate and treated as unlisted, after reserving 512 MiB of the budget for runtime buffers and rounding down to a multiple of 256 tokens, the alignment llama.cpp applies. These are estimates of the file plus cache total, not measured peak memory. The two rows well below 32,768 show why an imported or retired model needs the measurement: Ministral 3 14B would use more than the budget at 32K, and Gemma 4 12B uses far more per token.
+
+| File | Native window | File size (GiB) | KV cache (MB / 1K tokens) | Resolved limit |
+| --- | ---: | ---: | ---: | ---: |
+| Ministral-3-14B-Instruct-2512-Q4_K_M.gguf | 262,144 | 7.67 | 160 | 11,776 |
+| Ministral-3-8B-Instruct-2512-Q4_K_M.gguf | 262,144 | 4.84 | 136 | 32,768 |
+| Phi-4-mini-instruct-Q4_K_M.gguf | 131,072 | 2.32 | 128 | 32,768 |
+| Qwen3-4B-Instruct-2507-Q4_K_M.gguf | 262,144 | 2.33 | 144 | 32,768 |
+| Qwen3-8B-Q4_K_M.gguf | 40,960 | 4.68 | 144 | 32,768 |
+| Qwen3.5-4B-Q4_K_M.gguf | 262,144 | 2.55 | 128 | 32,768 |
+| Qwen3.5-9B-Q4_K_M.gguf | 262,144 | 5.29 | 128 | 32,768 |
+| gemma-4-12B-it-qat-UD-Q4_K_XL.gguf | 262,144 | 6.26 | 656 | 5,120 |
+| gemma-4-E2B-it-Q4_K_M.gguf | 131,072 | 2.89 | 70 | 32,768 |
+| gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf | 131,072 | 2.44 | 70 | 32,768 |
+| gemma-4-E4B-it-Q4_K_M.gguf | 131,072 | 4.64 | 168 | 30,208 |
+| gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf | 131,072 | 3.93 | 168 | 32,768 |
+| granite-4.1-3b-Q4_K_M.gguf | 131,072 | 1.96 | 80 | 32,768 |
+| granite-4.1-8b-Q4_K_M.gguf | 131,072 | 4.98 | 160 | 29,440 |
+| smollm2-135m-instruct-q4_k_m.gguf | 8,192 | 0.10 | 22 | 8,192 |
 
 | Output room | Size |
 |---|---|

@@ -1,4 +1,5 @@
 pub mod download;
+pub mod gguf;
 pub mod manager;
 pub mod transcription;
 pub mod voices;
@@ -9,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
+use crate::llm::generator::GenerateError;
 use crate::llm::llama::MAX_CONTEXT;
 use crate::store::{ModelRecord, ModelSource, Store, StoreError};
 
@@ -151,11 +153,41 @@ pub fn known_by_id(id: &str) -> Option<&'static KnownModel> {
         .find(|k| k.id == id)
 }
 
-pub fn context_limit(sha256: &str) -> usize {
+fn known_context_limit(sha256: &str) -> Option<usize> {
     KNOWN_MODELS
         .iter()
         .find(|k| k.sha256 == sha256)
-        .map_or(MAX_CONTEXT, |k| k.context_limit)
+        .map(|k| k.context_limit)
+}
+
+pub fn resolve_context_limit(path: &Path, sha256: &str) -> Result<usize, GenerateError> {
+    if let Some(limit) = known_context_limit(sha256) {
+        return Ok(limit);
+    }
+    let file_size = std::fs::metadata(path).map_err(|e| {
+        GenerateError::Model(format!(
+            "couldn't read the model file {}: {e}",
+            path.display()
+        ))
+    })?;
+    let shape = gguf::read_header(path).map_err(|e| {
+        GenerateError::Model(format!(
+            "couldn't use the unlisted model {}: {e}",
+            path.display()
+        ))
+    })?;
+    gguf::unknown_context_limit(
+        &shape,
+        file_size.len(),
+        gguf::UNKNOWN_MODEL_MEMORY_BUDGET_BYTES,
+        MAX_CONTEXT,
+    )
+    .map_err(|e| {
+        GenerateError::Model(format!(
+            "couldn't use the unlisted model {}: {e}",
+            path.display()
+        ))
+    })
 }
 
 #[derive(Debug, thiserror::Error)]
