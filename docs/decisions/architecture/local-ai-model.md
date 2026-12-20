@@ -96,14 +96,23 @@
   Code: `pub const WHISPER_TURBO: KnownModel = KnownModel`
 - The app lists the recommended model first. Then it lists the others from smallest to largest.
   Code: `pub fn display_order(id: &str, size_bytes: u64) -> (bool, u64)`
-- This gives the context limit for an installed model. For a known model, it is the limit in the list. For an imported model, it is the limit for the whole app.
-  Code: `pub fn context_limit(sha256: &str) -> usize`
+- This gives the context limit for an installed model. For a known model, it is the limit in the list and the file is not read. For any other checksum, it reads the GGUF header of the file and measures a safe limit from it.
+  Code: `pub fn resolve_context_limit(path: &Path, sha256: &str) -> Result<usize, GenerateError>`
 - This copies a GGUF file into `models_dir` and records it. It becomes the summary model only when no other model is installed. If the file is already installed, this returns the record that is there.
   Code: `pub fn import(`
 - This deletes the file of an installed model, and forgets the model. Earshot Notes deletes only a file inside `models_dir`. If the record points to a file anywhere else, Earshot Notes only forgets the record.
   Code: `pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord, Remove...`
 - This tells if `path` is a file under `dir`. It follows symlinks and `..` to find out.
   Code: `fn is_inside(path: &Path, dir: &Path) -> bool`
+
+### `src-tauri/src/models/gguf.rs`
+
+- This reads only the metadata header of a GGUF file, up to 8 MiB and stopping at the first `tokenizer.` key. It takes the architecture, its native context length, and the layer and head counts that set the size of the key-value cache.
+  Code: `pub fn read_header(path: &Path) -> Result<AttentionShape, GgufError>`
+- This is the memory budget for a model that is not in the list of known models. The estimate is the file size plus the key-value cache at 16-bit precision for every layer, as if every layer used full attention. So it is an upper limit: models with linear attention or sliding windows use less.
+  Code: `pub const UNKNOWN_MODEL_MEMORY_BUDGET_BYTES: u64 = 10 * 1024 * 1024 * 1024;`
+- This gives the limit for a model that is not in the list: the smallest of its native window, `MAX_CONTEXT`, and the largest context that fits the file plus the key-value cache in the budget. A file at or over the budget, or an allowance below 4096 tokens, fails instead of loading.
+  Code: `pub fn unknown_context_limit(`
 
 ### `src-tauri/tests/summarize.rs`
 

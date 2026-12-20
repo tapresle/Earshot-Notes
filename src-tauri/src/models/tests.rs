@@ -293,10 +293,45 @@ fn links_to_the_repository_page() {
 }
 
 #[test]
-fn context_limit_uses_the_registry_and_falls_back_for_imports() {
-    assert_eq!(context_limit(MINISTRAL_3_8B.sha256), 16_384);
-    assert_eq!(context_limit(QWEN_3_5_4B.sha256), MAX_CONTEXT);
-    assert_eq!(context_limit("0".repeat(64).as_str()), MAX_CONTEXT);
+fn resolve_context_limit_uses_the_registry_without_reading_the_file() {
+    let missing = Path::new("/definitely/not/a/model.gguf");
+
+    assert_eq!(
+        resolve_context_limit(missing, MINISTRAL_3_8B.sha256).unwrap(),
+        16_384
+    );
+    assert_eq!(
+        resolve_context_limit(missing, QWEN_3_5_4B.sha256).unwrap(),
+        MAX_CONTEXT
+    );
+}
+
+#[test]
+fn resolve_context_limit_measures_an_unlisted_file() {
+    use crate::models::gguf::testing::{HeadCountKvSpec, ShapeSpec, header_bytes};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("imported.gguf");
+    let mut spec = ShapeSpec::base();
+    spec.block_count = 40;
+    spec.head_count = 32;
+    spec.head_count_kv = Some(HeadCountKvSpec::Scalar(8));
+    spec.embedding_length = 4096;
+    std::fs::write(&path, header_bytes(&spec)).unwrap();
+
+    assert_eq!(
+        resolve_context_limit(&path, &"0".repeat(64)).unwrap(),
+        MAX_CONTEXT
+    );
+}
+
+#[test]
+fn resolve_context_limit_refuses_a_file_without_a_gguf_header() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("not-a-model.gguf");
+    std::fs::write(&path, b"hello").unwrap();
+
+    assert!(resolve_context_limit(&path, &"0".repeat(64)).is_err());
 }
 
 #[test]

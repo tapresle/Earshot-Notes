@@ -21,7 +21,7 @@ flowchart TB
         order["display_order: the recommended model first,<br/>then by size"]
         turbo["WHISPER_TURBO<br/>pinned the same way,<br/>kept out of KNOWN_MODELS"]
         voice["VOICE_CAMPPLUS<br/>pinned the same way,<br/>kept out of KNOWN_MODELS"]
-        limit["context_limit(sha256)<br/>registry limit, or 32K for<br/>any model not in the registry"]
+        limit["resolve_context_limit(path, sha256)<br/>registry limit for known models;<br/>header-measured budget cap otherwise"]
     end
     url["KnownModel::url()<br/>huggingface.co/{repo}/resolve/{revision}/{file}"]
     known --> url

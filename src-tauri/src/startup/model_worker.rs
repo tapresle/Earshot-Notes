@@ -15,11 +15,14 @@ use crate::summarize::job::SummaryEvent;
 pub(crate) fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
     let handle = app.handle().clone();
     let load = Box::new(|model: &store::ModelRecord| {
-        LlamaGenerator::load_with_context_limit(
-            std::path::Path::new(&model.file_path),
-            models::context_limit(&model.sha256),
-        )
-        .map(|generator| Box::new(generator) as Box<dyn Generator>)
+        models::resolve_context_limit(std::path::Path::new(&model.file_path), &model.sha256)
+            .and_then(|context_limit| {
+                LlamaGenerator::load_with_context_limit(
+                    std::path::Path::new(&model.file_path),
+                    context_limit,
+                )
+            })
+            .map(|generator| Box::new(generator) as Box<dyn Generator>)
     });
     let chat_handle = handle.clone();
     let on_summary = move |event: SummaryEvent| {
