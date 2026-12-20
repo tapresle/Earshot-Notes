@@ -312,6 +312,84 @@ fn an_absurd_block_count_is_rejected_instead_of_looping() {
     ));
 }
 
+fn nested_array_payload(depth: usize) -> Vec<u8> {
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&0u32.to_le_bytes());
+    payload.extend_from_slice(&1u64.to_le_bytes());
+    payload.push(42);
+    for _ in 1..depth {
+        let mut wrapped = Vec::new();
+        wrapped.extend_from_slice(&9u32.to_le_bytes());
+        wrapped.extend_from_slice(&1u64.to_le_bytes());
+        wrapped.extend_from_slice(&payload);
+        payload = wrapped;
+    }
+    payload
+}
+
+fn shape_entries() -> Vec<(String, u32, Vec<u8>)> {
+    vec![
+        ("llama.context_length".to_owned(), 4, u32_payload(262_144)),
+        ("llama.block_count".to_owned(), 4, u32_payload(2)),
+        ("llama.attention.head_count".to_owned(), 4, u32_payload(4)),
+        ("llama.embedding_length".to_owned(), 4, u32_payload(1024)),
+    ]
+}
+
+#[test]
+fn a_deeply_nested_array_in_unrelated_metadata_is_rejected() {
+    let mut entries = vec![(
+        "general.architecture".to_owned(),
+        8,
+        string_payload("llama"),
+    )];
+    entries.push(("general.tags".to_owned(), 9, nested_array_payload(10)));
+    entries.extend(shape_entries());
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.gguf");
+    std::fs::write(&path, raw_header(&entries, 2)).unwrap();
+
+    assert!(matches!(
+        read_header(&path),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn a_deeply_nested_array_under_tokenizer_is_rejected() {
+    let mut entries = vec![(
+        "general.architecture".to_owned(),
+        8,
+        string_payload("llama"),
+    )];
+    entries.push(("tokenizer.ggml.foo".to_owned(), 9, nested_array_payload(10)));
+    entries.extend(shape_entries());
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.gguf");
+    std::fs::write(&path, raw_header(&entries, 2)).unwrap();
+
+    assert!(matches!(
+        read_header(&path),
+        Err(GgufError::Malformed(_, _))
+    ));
+}
+
+#[test]
+fn an_array_of_arrays_in_unrelated_metadata_is_skipped() {
+    let mut entries = vec![(
+        "general.architecture".to_owned(),
+        8,
+        string_payload("llama"),
+    )];
+    entries.push(("general.tags".to_owned(), 9, nested_array_payload(2)));
+    entries.extend(shape_entries());
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("model.gguf");
+    std::fs::write(&path, raw_header(&entries, 2)).unwrap();
+
+    assert_eq!(read_header(&path).unwrap().block_count, 2);
+}
+
 #[test]
 fn a_limit_that_is_not_a_multiple_of_256_rounds_down() {
     let shape = parse(&ShapeSpec::base().with_context(Some(8_449))).unwrap();

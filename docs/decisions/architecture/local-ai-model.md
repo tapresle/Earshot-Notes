@@ -107,7 +107,7 @@
 
 ### `src-tauri/src/models/gguf.rs`
 
-- This reads only the metadata header of a GGUF file, up to 64 MiB. It skips `tokenizer.` values without building them, so shape entries after the tokenizer still count and a large vocabulary does not use memory. It takes the architecture, its native context length, and the layer and head counts that set the size of the key-value cache. Dimensions above generous maxima are rejected, and a scalar key-value head count is multiplied once instead of looping per layer.
+- This reads only the metadata header of a GGUF file, up to 64 MiB. It records each non-tokenizer entry's offset and skips its value without building it, then decodes only the fields the estimator needs, so shape entries after the tokenizer still count and unrelated values never use memory. Array nesting is capped, and the per-layer key-value array is capped at the block count. Dimensions above generous maxima are rejected, and a scalar key-value head count is multiplied once instead of looping per layer.
   Code: `pub fn read_header(path: &Path) -> Result<AttentionShape, GgufError>`
 - This is the memory budget for a model that is not in the list of known models. The estimate is the file size plus the key-value cache at 16-bit precision for every layer, as if every layer used full attention. So it is an upper limit: models with linear attention or sliding windows use less.
   Code: `pub const UNKNOWN_MODEL_MEMORY_BUDGET_BYTES: u64 = 10 * 1024 * 1024 * 1024;`
