@@ -105,9 +105,13 @@ erDiagram
         TEXT key PK
         TEXT value
     }
+    meeting_ids {
+        INTEGER last_id "last meeting ID used"
+    }
 ```
 
-- When you delete a meeting, the database also deletes every row that belongs to it. The app also deletes the folder of its kept audio. While the meeting records, the app refuses to delete it.
+- When you delete a meeting, the database also deletes every row that belongs to it. The app also deletes the folder of its kept audio. While the meeting records, the app refuses to delete it. If a summary or a chat answer of the meeting runs, the app cancels it.
+- A new meeting never gets the ID of a deleted meeting. `meeting_ids` has one row, which holds the last ID that a meeting got. `Store::create_meeting` adds one to it in the same transaction that saves the meeting.
 - No table points to `models`. So summaries and answers keep the ID of the model after you remove the model.
 - Whisper has no row in `models`. It counts as installed when its file is in `models/`.
 - Voiceprints in `voice_embeddings` stay for one day. At app start and after each stop, `voices::job::delete_expired` deletes the voiceprints of meetings that started more than a day before. Turning off **Group speakers by voice** deletes all of them.

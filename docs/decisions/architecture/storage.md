@@ -2,12 +2,19 @@
 
 ## Notes
 
+### `src-tauri/src/commands/meetings.rs`
+
+- This deletes the meeting first, and then cancels its summary or chat answer. If the delete fails, the job continues. If the job saves between the two steps, the database refuses the save, because the meeting is gone. The cancel comes before the delete of the kept audio, so it also happens when that delete fails.
+  Code: `fn delete_meeting_in(`
+
 ### `src-tauri/src/store/meetings.rs`
 
 - This makes a page from up to `limit + 1` rows. The extra row only shows that there is another page after this one.
   Code: `pub(super) fn from_rows(mut meetings: Vec<Meeting>, limit: u32) -> Self`
 - This gives one page of meetings, newest first. It starts after `after`, or at the newest meeting. Each page starts from the last meeting of the page before, found by `(created_at, id)`, not by a count of rows to skip. So the database finds each page fast with its index. Also, when you add or delete a meeting between pages, the next page does not move.
   Code: `pub fn list_meetings(`
+- This gives each new meeting an ID that no meeting had before. SQLite uses the highest ID again after you delete the newest meeting. Then a summary, a chat answer, or kept audio of the deleted meeting could go into a new meeting. So the table `meeting_ids` holds the last ID, and each new meeting takes the next one. The ID and the meeting are saved together. If one fails, neither is saved.
+  Code: `fn next_meeting_id(conn: &Connection) -> rusqlite::Result<i64>`
 - This gives a name to a meeting that still has the default title, and returns the stored title. It returns `None` when the meeting already has its own title, for example after you renamed it. It also returns `None` when `title`, after cleanup, is the same as the default.
   Code: `pub fn name_untitled_meeting(`
 
