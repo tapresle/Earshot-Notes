@@ -72,6 +72,19 @@
 - The terms go to needle as a C string, one term on each line. So a term cannot hold a NUL or a line break.
   Code: `if entry.chars().any(char::is_control)`
 
+## Decisions
+
+### How meetings get their IDs
+
+Meetings use integer IDs, and the app never uses an ID twice. The table `meeting_ids` holds the last ID.
+
+Options considered:
+
+- **The default IDs of SQLite.** SQLite uses the ID of the newest meeting again after you delete it.
+- **`AUTOINCREMENT`.** This needs a rebuild of `meetings`. With foreign keys on, that can delete all notes and transcripts.
+- **UUIDs.** The search indexes need integer row IDs. The app has one local database and no sync, so UUIDs add work and no gain.
+
 ## Changes
 
 - 2026-12-16: Merged from `20261202-storage-notes.md`.
+- 2026-12-23: Added "How meetings get their IDs".
