@@ -308,6 +308,15 @@ fn selects_every_note_when_a_notes_request_has_only_filler_words() {
         "What things did I list?",
         "What did I jot down earlier today?",
         "Did I note something?",
+        "What did I write in the last few minutes?",
+        "What did I write in the first part of the meeting?",
+        "What did I jot down in the closing minutes?",
+        "What did I write down later in the meeting?",
+        "What did I write down during the call?",
+        "What did I write at the end of the call?",
+        "What did I write down so far?",
+        "What did I write down for myself?",
+        "What is the first thing on my list?",
     ] {
         let chosen = pick(
             question,

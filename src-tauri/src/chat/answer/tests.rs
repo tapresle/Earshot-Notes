@@ -449,6 +449,31 @@ fn sends_only_the_period_of_a_short_meeting_for_a_clear_time_question() {
 }
 
 #[test]
+fn uses_the_named_period_of_a_long_meeting_when_the_search_finds_nothing() {
+    let mut segments = long_meeting();
+    segments[199].text = "Priya: the final decision is to ship Monday.".into();
+    let mut model = FakeModel::new(1024, "Ship Monday [S1].");
+    let question = "Which action items came up at the end?";
+    let (result, _) = run(&mut model, &ask("- budget", &segments, &[], question));
+    result.unwrap();
+    assert!(model.sent().contains("ship Monday"));
+    assert!(!model.sent().contains("The launch moves to May 4"));
+    let messages = model.prompts[0].clone();
+    let tokens = model.prompt_tokens(&messages).unwrap();
+    assert!(tokens + answer_tokens(model.context) + MARGIN_TOKENS <= model.context);
+}
+
+#[test]
+fn prefers_search_results_to_the_named_period_for_a_topic() {
+    let segments = long_meeting();
+    let mut model = FakeModel::new(1024, "May 4 [S2].");
+    let question = "What was said about the launch at the end?";
+    let (result, _) = run(&mut model, &ask("", &segments, &[], question));
+    result.unwrap();
+    assert!(model.sent().contains("The launch moves to May 4"));
+}
+
+#[test]
 fn sends_only_the_matching_parts_of_a_long_meeting() {
     let segments = long_meeting();
     let mut model = FakeModel::new(1024, "May 4 [S2].");

@@ -177,3 +177,107 @@ fn limits_general_questions_about_one_period() {
         assert_eq!(meeting_timeframe(question), Some(expected), "{question}");
     }
 }
+
+#[test]
+fn does_not_limit_a_question_that_refers_back_to_an_earlier_statement() {
+    for question in [
+        "Did we reverse what we decided at the start of the meeting?",
+        "Did we stick with what we agreed at the start of the meeting?",
+        "Did we keep the date we agreed at the start of the meeting?",
+        "What replaced the launch date we agreed at the start of the meeting?",
+        "Does the final date match what we said at the start of the meeting?",
+        "Is it the same as what we said at the start of the meeting?",
+        "Did the price go up from what they said at the start of the meeting?",
+        "What did we decide at the start of the meeting, and what happened after?",
+    ] {
+        assert_eq!(meeting_timeframe(question), None, "{question}");
+    }
+}
+
+#[test]
+fn limits_one_period_when_a_question_only_sounds_like_a_comparison() {
+    for question in [
+        "What changes did we agree on at the end of the meeting?",
+        "What did we decide about the schedule change at the end of the meeting?",
+        "What is still open at the end of the meeting?",
+        "What did we agree to do after the launch at the end of the meeting?",
+        "What different options came up at the end of the meeting?",
+        "What was the date we agreed at the end of the meeting?",
+    ] {
+        assert_eq!(
+            meeting_timeframe(question),
+            Some(MeetingTimeframe::Closing),
+            "{question}"
+        );
+    }
+}
+
+#[test]
+fn limits_everyday_wordings_of_a_general_question() {
+    for question in [
+        "What decisions were made at the end?",
+        "What did the team decide at the end?",
+        "Tell me what happened at the end.",
+        "Remind me what we decided at the end.",
+        "Can you summarize what we discussed at the end?",
+        "What was decided right at the end?",
+        "What was the main topic at the end?",
+        "What was the first thing we discussed at the end?",
+        "What did people talk about at the end?",
+        "What was being discussed at the end?",
+        "Ok, what did we decide at the end?",
+    ] {
+        assert_eq!(
+            meeting_timeframe(question),
+            Some(MeetingTimeframe::Closing),
+            "{question}"
+        );
+    }
+}
+
+#[test]
+fn only_the_note_takers_own_notes_keep_a_period_from_limiting_the_question() {
+    for question in [
+        "Did we discuss the release notes at the end of the meeting?",
+        "What did Kofi note at the end of the meeting?",
+    ] {
+        assert_eq!(
+            meeting_timeframe(question),
+            Some(MeetingTimeframe::Closing),
+            "{question}"
+        );
+    }
+    for question in [
+        "What do my notes say about the end of the meeting?",
+        "What is in my notes at the end of the meeting?",
+        "What did I note at the end of the meeting?",
+    ] {
+        assert_eq!(meeting_timeframe(question), None, "{question}");
+    }
+}
+
+#[test]
+fn does_not_read_the_verb_call_as_the_meeting() {
+    for question in [
+        "Did we finally decide who should call?",
+        "What did we finally decide to call it?",
+        "What did we initially call it?",
+    ] {
+        assert_eq!(meeting_timeframe(question), None, "{question}");
+    }
+}
+
+#[test]
+fn mentions_a_period_even_when_the_question_is_not_clearly_about_it() {
+    assert_eq!(
+        mentioned_timeframe("What did Priyanka say at the end?"),
+        Some(MeetingTimeframe::Closing)
+    );
+    for question in [
+        "What did Priyanka say?",
+        "What did we decide at the end of the launch?",
+        "What do my notes say at the end?",
+    ] {
+        assert_eq!(mentioned_timeframe(question), None, "{question}");
+    }
+}

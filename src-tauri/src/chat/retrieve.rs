@@ -1,5 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
+use super::timeframe::period_words;
+
 const STOP_WORDS: &[&str] = &[
     "a", "about", "after", "all", "also", "am", "an", "and", "any", "are", "as", "at", "be",
     "been", "before", "but", "by", "can", "could", "did", "do", "does", "for", "from", "get",
@@ -10,11 +12,11 @@ const STOP_WORDS: &[&str] = &[
     "what", "when", "where", "which", "who", "whom", "why", "will", "with", "would", "you", "your",
 ];
 
-const NOTES_REQUEST_WORDS: &str = "topics subjects items points list write jot down note record \
-    start beginning opening early initially middle midpoint halfway midway end late finally near";
+const NOTES_REQUEST_WORDS: &str =
+    "topics subjects items points list write jot down note record call";
 
-pub const FILLER_WORDS: &str =
-    "anything something everything anyone someone everyone thing else other during earlier today";
+pub const FILLER_WORDS: &str = "anything something everything anyone someone everyone thing else other during earlier \
+    later today far myself";
 
 pub fn terms(text: &str) -> HashSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
@@ -58,10 +60,12 @@ pub fn question_for_search<'a>(question: &'a str, previous: Option<&'a str>) -> 
 }
 
 pub fn asks_about_notes(question: &str) -> bool {
-    lowercase_words(question)
-        .iter()
-        .any(|word| matches!(word.as_str(), "note" | "notes"))
-        || asks_what_i_wrote(question)
+    let words = lowercase_words(question);
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let names_the_notes = words
+        .windows(2)
+        .any(|pair| matches!(pair, ["my" | "the" | "meeting", "note" | "notes"]));
+    names_the_notes || asks_what_i_wrote(question)
 }
 
 pub fn lowercase_words(text: &str) -> Vec<String> {
@@ -153,7 +157,8 @@ pub fn select(
             .iter()
             .any(|clause| asks_what_i_wrote(clause));
     if implicit_notes {
-        let notes_request = &terms(NOTES_REQUEST_WORDS) | &terms(FILLER_WORDS);
+        let mut notes_request = terms(&[NOTES_REQUEST_WORDS, FILLER_WORDS].join(" "));
+        notes_request.extend(period_words());
         let mut bare_asks_clause = false;
         wanted = clauses(question)
             .into_iter()
