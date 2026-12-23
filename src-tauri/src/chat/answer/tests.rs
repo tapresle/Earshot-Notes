@@ -383,6 +383,33 @@ fn keeps_normal_search_for_the_start_of_a_topic_or_multiple_times() {
     }
 }
 
+fn short_meeting_with_a_reversal() -> [TranscriptSegment; 4] {
+    [
+        segment(3, "We approve Friday."),
+        segment(100, "The save button in the middle of the page is broken."),
+        segment(700, "Pricing goes up ten percent, says Priyanka."),
+        segment(1440, "We reversed it. Ship Monday."),
+    ]
+}
+
+#[test]
+fn keeps_the_notes_for_a_notes_question_with_a_time_phrase() {
+    let short = short_meeting_with_a_reversal();
+    let long = long_meeting();
+    for question in [
+        "What did I write in my notes at the start?",
+        "What was on my list at the start?",
+        "What did I jot down near the end?",
+    ] {
+        for (segments, context) in [(&short[..], 8192), (&long[..], 1024)] {
+            let mut model = FakeModel::new(context, "Budget [N1].");
+            let (result, _) = run(&mut model, &ask("- budget", segments, &[], question));
+            assert!(model.sent().contains("budget"), "{question}");
+            assert_eq!(result.unwrap().sources.len(), 1, "{question}");
+        }
+    }
+}
+
 #[test]
 fn sends_only_the_matching_parts_of_a_long_meeting() {
     let segments = long_meeting();

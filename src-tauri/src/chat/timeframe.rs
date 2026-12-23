@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 
+use super::retrieve::asks_about_notes;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MeetingTimeframe {
     Opening,
@@ -39,6 +41,9 @@ impl MeetingTimeframe {
 }
 
 pub fn meeting_timeframe(question: &str) -> Option<MeetingTimeframe> {
+    if asks_about_notes(question) {
+        return None;
+    }
     let question = question.to_lowercase();
     let words: Vec<_> = question
         .split(|c: char| !c.is_alphanumeric())
