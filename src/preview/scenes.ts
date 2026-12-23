@@ -211,6 +211,12 @@ export const scenes: Record<string, () => FakeBackend> = {
 
   summary: () => withHistory(),
 
+  "summary-partial": () => {
+    const backend = withHistory();
+    backend.state.summaries.set(1, savedSummary(1, DESIGN_SUMMARY, false));
+    return backend;
+  },
+
   chat: () => {
     const backend = withHistory();
     backend.state.chats.set(1, [

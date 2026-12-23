@@ -5,7 +5,7 @@ import { copySummary } from "./summaryCopy";
 const CONFIRMATION_MS = 2_000;
 
 export function CopySummaryButton({ summary }: { summary: Summary }) {
-  const [result, setResult] = useState<"none" | "copied" | "failed">("none");
+  const [result, setResult] = useState<"none" | "copying" | "copied" | "failed">("none");
 
   useEffect(() => {
     if (result !== "copied") return;
@@ -14,7 +14,8 @@ export function CopySummaryButton({ summary }: { summary: Summary }) {
   }, [result]);
 
   async function copy() {
-    setResult("none");
+    if (result === "copying") return;
+    setResult("copying");
     try {
       await copySummary(summary);
       setResult("copied");

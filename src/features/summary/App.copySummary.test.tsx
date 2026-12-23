@@ -61,6 +61,22 @@ describe("copying a summary", () => {
     expect(await summaryTab().findByText("Copied")).toBeInTheDocument();
   });
 
+  it("ignores a second click while a copy is still running", async () => {
+    const { user, clipboard } = await openSummary();
+    let finish = () => {};
+    clipboard.write.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    const button = await copyButton();
+
+    await user.click(button);
+    await user.click(button);
+
+    expect(clipboard.write).toHaveBeenCalledOnce();
+    await act(async () => finish());
+    expect(await summaryTab().findByText("Copied")).toBeInTheDocument();
+    await user.click(button);
+    expect(clipboard.write).toHaveBeenCalledTimes(2);
+  });
+
   it("uses the new title after you rename the meeting", async () => {
     const { user, clipboard } = await openSummary();
     const field = screen.getByLabelText("Meeting title");
@@ -121,7 +137,9 @@ describe("copying a summary", () => {
     await user.click(await copyButton());
     await summaryTab().findByText("Copied");
 
-    act(() => vi.advanceTimersByTime(2_000));
+    act(() => vi.advanceTimersByTime(1_500));
+    expect(summaryTab().getByText("Copied")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(500));
 
     expect(summaryTab().queryByText("Copied")).not.toBeInTheDocument();
   });

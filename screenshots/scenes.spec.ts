@@ -187,6 +187,33 @@ test("summary", async ({ page }) => {
   await expect(page).toHaveScreenshot("summary.png");
 });
 
+test("copied summary", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.clock.install({ time: NOW });
+  await open(page, "summary");
+  await openMeeting(page, "Design sync");
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(page.getByText("Copied", { exact: true })).toBeVisible();
+  const markdown = await page.evaluate(() => navigator.clipboard.readText());
+  expect(markdown).toMatch(/^# Design sync, October 6, 2026\n\n## Decisions\n/);
+  await expect(page).toHaveScreenshot("summary-copied.png");
+});
+
+test("partial summary that can't be copied", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.write = () => Promise.reject(new Error("denied"));
+  });
+  await open(page, "summary-partial");
+  await openMeeting(page, "Design sync");
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await expect(page.getByText("Partial summary, up to 00:12:34 into the meeting.")).toBeVisible();
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Earshot Notes couldn't copy the summary. Try again.");
+  await expect(page).toHaveScreenshot("summary-copy-failed.png");
+});
+
 test("chat", async ({ page }) => {
   await open(page, "chat");
   await openMeeting(page, "Design sync");

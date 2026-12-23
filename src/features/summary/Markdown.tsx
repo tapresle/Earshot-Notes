@@ -62,7 +62,7 @@ function isParagraphLine(line: string): boolean {
 
 function parseList(lines: string[], from: number, first: RegExpExecArray): [Block, number] {
   const [, indent = "", bullet = ""] = first;
-  const ordered = /\d/.test(bullet);
+  const ordered = isNumber(bullet);
   const start = ordered ? startNumber(bullet) : undefined;
   const items: ListItem[] = [];
   let i = from;
@@ -74,7 +74,7 @@ function parseList(lines: string[], from: number, first: RegExpExecArray): [Bloc
       continue;
     }
     if (!marker) break;
-    const [, markerIndent = "", , text = ""] = marker;
+    const [, markerIndent = "", markerBullet = "", text = ""] = marker;
     if (markerIndent.length < indent.length) break;
     const parent = items.at(-1);
     if (markerIndent.length > indent.length && parent) {
@@ -83,10 +83,15 @@ function parseList(lines: string[], from: number, first: RegExpExecArray): [Bloc
       i = next;
       continue;
     }
+    if (isNumber(markerBullet) !== ordered) break;
     items.push({ text, children: [] });
     i++;
   }
   return [{ kind: "list", ordered, start, items }, i];
+}
+
+function isNumber(bullet: string): boolean {
+  return /\d/.test(bullet);
 }
 
 function startNumber(bullet: string): number | undefined {
