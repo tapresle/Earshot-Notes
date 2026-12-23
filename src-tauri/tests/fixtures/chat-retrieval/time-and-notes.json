@@ -47,6 +47,16 @@
       "cite_notes": ["contractor budget", "save button bug"]
     },
     {
+      "ask": "Did we keep the launch day we approved at the start of the meeting?",
+      "expect": ["Monday"],
+      "cite": [4]
+    },
+    {
+      "ask": "What did I write in the last few minutes of the call?",
+      "expect": ["contractor budget", "save button"],
+      "cite_notes": ["contractor budget", "save button bug"]
+    },
+    {
       "ask": "What did we decide at the start?",
       "expect": ["Friday"],
       "forbid": ["Monday"],
