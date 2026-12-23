@@ -1,6 +1,26 @@
 use std::collections::HashSet;
+use std::ops::Range;
 
-use super::retrieve::asks_about_notes;
+use super::retrieve::{asks_about_notes, lowercase_words, terms};
+
+const DISCUSSION_WORDS: &str = "decide decided decision agree agreed discuss discussion talk \
+    happen cover mention topics come came call around";
+const CHANGE_WORDS: &str = "change changed";
+const COMPARISON_WORDS: &[&str] = &[
+    "later",
+    "after",
+    "afterward",
+    "afterwards",
+    "earlier",
+    "beforehand",
+    "since",
+    "still",
+    "now",
+    "compare",
+    "compared",
+    "differ",
+    "different",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MeetingTimeframe {
@@ -44,11 +64,70 @@ pub fn meeting_timeframe(question: &str) -> Option<MeetingTimeframe> {
     if asks_about_notes(question) {
         return None;
     }
-    let question = question.to_lowercase();
-    let words: Vec<_> = question
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .collect();
+    let words = lowercase_words(question);
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    phrase_timeframe(&words).filter(|timeframe| {
+        let phrases = PeriodPhrases::find(&words, *timeframe);
+        let other_words = phrases.words_outside(&words);
+        !compares_times(&other_words)
+            && (phrases.name_the_meeting(&words) || has_no_topic(&other_words))
+    })
+}
+
+struct PeriodPhrases {
+    spans: Vec<Range<usize>>,
+}
+
+impl PeriodPhrases {
+    fn find(words: &[&str], timeframe: MeetingTimeframe) -> Self {
+        let spans = MeetingTimeframe::PHRASES
+            .iter()
+            .filter(|(period, _)| *period == timeframe)
+            .flat_map(|(_, phrase)| {
+                (0..words.len())
+                    .filter(|&start| words[start..].starts_with(phrase))
+                    .map(|start| start..start + phrase.len())
+            })
+            .collect();
+        Self { spans }
+    }
+
+    fn words_outside<'a>(&self, words: &[&'a str]) -> Vec<&'a str> {
+        words
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !self.spans.iter().any(|span| span.contains(i)))
+            .map(|(_, word)| *word)
+            .collect()
+    }
+
+    fn name_the_meeting(&self, words: &[&str]) -> bool {
+        self.spans.iter().any(|span| {
+            words[span.clone()]
+                .iter()
+                .any(|word| matches!(*word, "meeting" | "call"))
+                || matches!(
+                    &words[span.end..],
+                    ["of" | "in", "the" | "this" | "our", "meeting" | "call", ..]
+                        | ["the" | "this" | "our", "meeting" | "call", ..]
+                )
+        })
+    }
+}
+
+fn compares_times(words: &[&str]) -> bool {
+    let found = terms(&words.join(" "));
+    let mentions = |list: &str| !found.is_disjoint(&terms(list));
+    words.iter().any(|word| COMPARISON_WORDS.contains(word))
+        || (mentions(CHANGE_WORDS) && mentions(DISCUSSION_WORDS))
+}
+
+fn has_no_topic(words: &[&str]) -> bool {
+    let general: HashSet<String> = &terms(DISCUSSION_WORDS) | &terms(CHANGE_WORDS);
+    terms(&words.join(" ")).is_subset(&general)
+}
+
+fn phrase_timeframe(words: &[&str]) -> Option<MeetingTimeframe> {
     let compares_periods = words.windows(3).any(|phrase| match phrase {
         [
             "between",
@@ -62,16 +141,7 @@ pub fn meeting_timeframe(question: &str) -> Option<MeetingTimeframe> {
         ] => words.contains(&"to"),
         _ => false,
     });
-    if compares_periods
-        || words.split(|word| *word == "and").skip(1).any(|clause| {
-            clause.iter().any(|word| {
-                matches!(
-                    *word,
-                    "later" | "after" | "afterward" | "afterwards" | "earlier" | "beforehand"
-                )
-            })
-        })
-    {
+    if compares_periods {
         return None;
     }
 
@@ -112,8 +182,10 @@ pub fn meeting_timeframe(question: &str) -> Option<MeetingTimeframe> {
                 return false;
             }
             occurs = true;
+            let only_opens_the_question = i == 0 && phrase == ["finally"];
             let tail = &words[i + phrase.len()..];
-            if (i > 0 && matches!(words[i - 1], "not" | "never"))
+            if only_opens_the_question
+                || (i > 0 && matches!(words[i - 1], "not" | "never"))
                 || tail.first() == Some(&"but")
             {
                 return false;

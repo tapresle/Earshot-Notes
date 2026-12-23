@@ -93,3 +93,72 @@ fn does_not_limit_a_topic_period_paired_with_a_meeting_period() {
         Some(MeetingTimeframe::Opening)
     );
 }
+
+#[test]
+fn does_not_limit_a_topic_that_only_sits_near_a_time_phrase() {
+    for question in [
+        "What did they say about the button in the middle?",
+        "What happens at the end if the migration fails?",
+        "Is there a quiz at the end for new hires?",
+        "Who finally agreed to call the vendor?",
+        "What was initially proposed for the meeting room?",
+        "Finally, who is running the next meeting?",
+        "Finally, what did we discuss in the meeting?",
+        "What did we say about pricing at the start?",
+    ] {
+        assert_eq!(meeting_timeframe(question), None, "{question}");
+    }
+}
+
+#[test]
+fn limits_a_topic_when_the_time_phrase_names_the_meeting() {
+    for (question, expected) in [
+        (
+            "What did we say about pricing at the start of the meeting?",
+            MeetingTimeframe::Opening,
+        ),
+        (
+            "What did Priyanka say about pricing midway through the call?",
+            MeetingTimeframe::Middle,
+        ),
+        (
+            "What did Priyanka promise late in the meeting?",
+            MeetingTimeframe::Closing,
+        ),
+    ] {
+        assert_eq!(meeting_timeframe(question), Some(expected), "{question}");
+    }
+}
+
+#[test]
+fn does_not_limit_a_question_that_compares_a_period_with_another_time() {
+    for question in [
+        "What did we decide at the start that we later reversed?",
+        "What did we decide at the start of the meeting that we later reversed?",
+        "Did we change what we agreed at the start?",
+        "Did we change what we agreed at the start of the meeting?",
+        "What have we decided since we talked at the start of the meeting?",
+        "Do we still want what we agreed at the start of the meeting?",
+        "How does the price now compare with the price at the start of the meeting?",
+        "Is the date different from what we agreed at the start of the meeting?",
+    ] {
+        assert_eq!(meeting_timeframe(question), None, "{question}");
+    }
+}
+
+#[test]
+fn limits_general_questions_about_one_period() {
+    for (question, expected) in [
+        ("What changed at the end?", MeetingTimeframe::Closing),
+        (
+            "What topics came up at the start?",
+            MeetingTimeframe::Opening,
+        ),
+        (
+            "What did we discuss later in the meeting?",
+            MeetingTimeframe::Closing,
+        ),
+    ] {
+        assert_eq!(meeting_timeframe(question), Some(expected), "{question}");
+    }
+}
