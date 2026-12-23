@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { SummaryStage } from "../../lib/api";
-import { formatOffset } from "../transcript/formatOffset";
+import { CopySummaryButton } from "./CopySummaryButton";
 import { Markdown } from "./Markdown";
 import { ModelSetup } from "../models/ModelSetup";
+import { partialSummaryLine } from "./partialSummary";
 import type { SummaryState } from "./useSummary";
 
 const stageText = (stage: SummaryStage): string => {
@@ -56,11 +57,12 @@ export function SummaryPanel({ state }: { state: SummaryState }) {
         <ModelSetup onReady={state.setModel} />
       ) : summary ? (
         <>
-          <p className="summary-meta">
-            {summary.isFinal
-              ? "Summary of the whole meeting"
-              : `Partial summary, up to ${formatOffset(summary.uptoMs)} into the meeting`}
-          </p>
+          <div className="summary-header">
+            <p className="summary-meta">
+              {summary.isFinal ? "Summary of the whole meeting" : partialSummaryLine(summary.uptoMs)}
+            </p>
+            <CopySummaryButton summary={summary} />
+          </div>
           <Markdown source={summary.bodyMarkdown} />
         </>
       ) : (

@@ -159,6 +159,8 @@ flowchart LR
     render --> write["Folder exports never overwrite:<br/>a numeric suffix is added"]
 ```
 
+**Copy** in the **Summary** tab copies only the summary. The window does this without a dialog or a command of its own. It reads the meeting with `get_meeting`, then writes HTML and Markdown to the clipboard (`src/features/summary/summaryCopy.tsx`).
+
 ## The network boundary
 
 The window cannot use the network. Only the Rust core can, for two things that you start. Links to Hugging Face and to release pages open in your browser, and the app does not fetch them.

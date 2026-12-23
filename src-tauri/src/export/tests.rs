@@ -148,6 +148,29 @@ fn marks_a_partial_summary() {
 }
 
 #[test]
+fn writes_the_partial_summary_line_as_the_window_does() {
+    let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../tests/fixtures/shared/partial-summary.json"
+    ))
+    .unwrap();
+
+    for case in cases {
+        let mut partial = summary("- so far", false);
+        partial.upto_ms = case["uptoMs"].as_i64().unwrap();
+        let mut m = meeting();
+        m.summary = Some(partial);
+
+        let out = render_meeting(&m, &new_york());
+
+        let line = case["line"].as_str().unwrap();
+        assert!(
+            out.contains(&format!("## Summary\n\n_{line}_\n\n")),
+            "{line}"
+        );
+    }
+}
+
+#[test]
 fn keeps_the_same_shape_when_sections_are_empty() {
     let mut m = meeting();
     m.summary = None;

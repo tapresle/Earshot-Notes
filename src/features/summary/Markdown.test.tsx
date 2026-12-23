@@ -17,6 +17,35 @@ describe("Markdown", () => {
     expect(html("1. first\n2. second")).toBe("<ol><li>first</li><li>second</li></ol>");
   });
 
+  it("continues the numbers of a list that a paragraph splits", () => {
+    expect(html("1. first\n\nA note.\n\n2. second\n3. third")).toBe(
+      '<ol><li>first</li></ol><p>A note.</p><ol start="2"><li>second</li><li>third</li></ol>',
+    );
+    expect(html("- parent\n  4) child")).toBe('<ul><li>parent<ol start="4"><li>child</li></ol></li></ul>');
+  });
+
+  it("starts a new list when bullets and numbers change at the same indent", () => {
+    expect(html("1. Book room\n- Ask Dana\n2. Send invite")).toBe(
+      '<ol><li>Book room</li></ol><ul><li>Ask Dana</li></ul><ol start="2"><li>Send invite</li></ol>',
+    );
+    expect(html("- Plan\n  - Notes\n  1. Book room\n- Next")).toBe(
+      "<ul><li>Plan<ul><li>Notes</li></ul><ol><li>Book room</li></ol></li><li>Next</li></ul>",
+    );
+  });
+
+  it("keeps bullets with different marks in one list", () => {
+    expect(html("- one\n* two")).toBe("<ul><li>one</li><li>two</li></ul>");
+  });
+
+  it("keeps a list that starts at zero", () => {
+    expect(html("0. setup\n1. run")).toBe('<ol start="0"><li>setup</li><li>run</li></ol>');
+  });
+
+  it("gives a bulleted list and a list from one no start number", () => {
+    expect(html("- one")).toBe("<ul><li>one</li></ul>");
+    expect(html("1. one")).toBe("<ol><li>one</li></ol>");
+  });
+
   it("nests indented list items", () => {
     expect(html("- parent\n  - child\n- next")).toBe("<ul><li>parent<ul><li>child</li></ul></li><li>next</li></ul>");
   });

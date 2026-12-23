@@ -107,6 +107,11 @@
 - Transcription turns some technical terms into everyday words, such as "async" into "a sink" or "params" into "palms". This list adds those terms to the vocabulary in one step (#104). It has terms only, never mishearings. A rule such as "a sink" to "async" would be wrong outside meetings about software. The list was tested on a real call and on speech about other things before it shipped. Common words that transcription gets right, such as "commit" and "branch", are not in the list. They gain nothing, and they could cause wrong matches. "Docker" turned "document" into "docker", and "undefined" damaged a sentence about something else. So neither is in the list.
   Code: the whole file
 
+### `src/features/summary/CopySummaryButton.tsx`
+
+- This button copies the summary, then shows "Copied" for 2 seconds. If the copy fails, it shows an error and never shows "Copied". It ignores a click while a copy still runs. It logs nothing, because a summary is private.
+  Code: `export function CopySummaryButton({ summary }: { summary: Summary })`
+
 ### `src/features/summary/Markdown.tsx`
 
 - This shows the part of Markdown that summaries and chat answers use: headings, bulleted and numbered lists (nested by indent), paragraphs, bold, and inline code. It builds React elements and never adds HTML. So the output of the model cannot add markup to the page. With `citation`, it shows groups such as `[S3, N1]` as citations, not as text.
@@ -117,6 +122,31 @@
   Code: `const ESCAPABLE =`
 - This shows bold (`**text**`), inline code (`` `text` ``), and backslash escapes such as `\$48,000`. Everything else is plain text. A backslash before punctuation is dropped, except inside code. So escaped asterisks never start bold text.
   Code: `function inline(text: string, citation?: RenderCitation): ReactNode`
+
+- A list starts at the number that the text gives. So when a paragraph splits a list of steps, step 2 stays step 2. A list that starts at 1 needs no start number.
+  Code: `function startNumber(bullet: string): number | undefined`
+- A list ends when bullets change to numbers, or numbers to bullets, at the same indent. So a bullet between two steps does not count as a step.
+  Code: `if (isNumber(markerBullet) !== ordered) break;`
+
+### `src/features/summary/partialSummary.ts`
+
+- This is the line that says a summary is partial. The **Summary** tab and a copied summary both use it. The export has the same line in Rust. The two sides share a test fixture, `partial-summary.json`, so they cannot differ.
+  Code: `export function partialSummaryLine(uptoMs: number): string`
+
+### `src/features/summary/summaryCopy.tsx`
+
+- This reads the meeting again when you copy. The open view keeps the title and the start time from when it loaded, and both can change after that.
+  Code: `const markdown = api.getMeeting(summary.meetingId)`
+- WebKit lets a page write to the clipboard only during a click. So the write starts at once, and the clipboard item holds promises for the text. If the code waited for the meeting first, WebKit could refuse the write.
+  Code: `const item = new ClipboardItem({`
+- The clipboard gets two formats. An app that accepts formatting takes the HTML. A plain text field takes the Markdown.
+  Code: `"text/html": markdown.then(`
+- This is the title of a meeting that you did not name. The core has the same value. Tests on both sides compare it with the fixture `default-title.json`. A copied summary leaves this title out.
+  Code: `const DEFAULT_TITLE = "Untitled meeting";`
+- A title is plain text, but the copied text is Markdown. So this puts a backslash before the marks that `Markdown` would read as formatting. A plain text field shows that backslash, but few titles have these marks.
+  Code: `function escapeMarkdown(text: string): string`
+- This makes the HTML with the same `Markdown` component that the screen uses. So text from the model that looks like HTML stays text. It draws into an element that is not on the page. `react-dom/server` could do the same, but it would add a second renderer to the app.
+  Code: `export function summaryHtml(markdown: string): string`
 
 ### `src/features/summary/useSummary.ts`
 
