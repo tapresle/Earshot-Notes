@@ -29,6 +29,16 @@ fn normalizes_titles() {
 }
 
 #[test]
+fn names_an_untitled_meeting_as_the_window_does() {
+    let window: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/shared/default-title.json"
+    ))
+    .unwrap();
+
+    assert_eq!(window["title"], DEFAULT_TITLE);
+}
+
+#[test]
 fn lists_meetings_newest_first() {
     let store = store();
     let first = store.create_meeting("First").unwrap();

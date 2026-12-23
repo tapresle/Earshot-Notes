@@ -885,10 +885,30 @@ body {
   outline-offset: 2px;
 }
 
+.summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
 .summary-meta {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+.copy-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.copy-summary .field-error {
+  margin: 0;
 }
 
 .markdown {

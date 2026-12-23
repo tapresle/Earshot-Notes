@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { SummaryStage } from "../../lib/api";
+import { CopySummaryButton } from "./CopySummaryButton";
 import { Markdown } from "./Markdown";
 import { ModelSetup } from "../models/ModelSetup";
 import { partialSummaryLine } from "./partialSummary";
@@ -56,11 +57,12 @@ export function SummaryPanel({ state }: { state: SummaryState }) {
         <ModelSetup onReady={state.setModel} />
       ) : summary ? (
         <>
-          <p className="summary-meta">
-            {summary.isFinal
-              ? "Summary of the whole meeting"
-              : partialSummaryLine(summary.uptoMs)}
-          </p>
+          <div className="summary-header">
+            <p className="summary-meta">
+              {summary.isFinal ? "Summary of the whole meeting" : partialSummaryLine(summary.uptoMs)}
+            </p>
+            <CopySummaryButton summary={summary} />
+          </div>
           <Markdown source={summary.bodyMarkdown} />
         </>
       ) : (
