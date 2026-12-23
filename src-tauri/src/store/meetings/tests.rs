@@ -1,5 +1,5 @@
 use super::*;
-use crate::store::NewSummary;
+use crate::store::{NewExchange, NewSummary};
 
 fn store() -> Store {
     Store::open_in_memory().unwrap()
@@ -323,7 +323,7 @@ fn remembers_deleted_ids_after_the_database_reopens() {
 }
 
 #[test]
-fn a_late_summary_of_a_deleted_meeting_stays_out_of_a_new_meeting() {
+fn late_results_of_a_deleted_meeting_stay_out_of_a_new_meeting() {
     let store = store();
     let deleted = store.create_meeting("").unwrap();
     store.delete_meeting(deleted.id).unwrap();
@@ -336,12 +336,21 @@ fn a_late_summary_of_a_deleted_meeting_stays_out_of_a_new_meeting() {
         body_markdown: "Old summary".into(),
         model_id: "test-model".into(),
     });
+    let answered = store.insert_chat_exchange(NewExchange {
+        meeting_id: deleted.id,
+        question: "Old question".into(),
+        answer_markdown: "Old answer".into(),
+        sources: Vec::new(),
+        model_id: "test-model".into(),
+    });
     let named = store
         .name_untitled_meeting(deleted.id, "Old title")
         .unwrap();
 
     assert!(matches!(saved, Err(StoreError::MeetingNotFound(id)) if id == deleted.id));
+    assert!(matches!(answered, Err(StoreError::MeetingNotFound(id)) if id == deleted.id));
     assert_eq!(named, None);
+    assert!(store.chat_messages(created.id).unwrap().is_empty());
     assert_eq!(store.latest_summary(created.id).unwrap(), None);
     let title = store.get_meeting(created.id).unwrap().meeting.title;
     assert_eq!(title, DEFAULT_TITLE);
