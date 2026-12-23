@@ -183,6 +183,7 @@ test("summary", async ({ page }) => {
   await openMeeting(page, "Design sync");
   await page.getByRole("tab", { name: "Summary" }).click();
   await expect(page.getByRole("heading", { name: "Decisions" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy", exact: true })).toBeVisible();
   await expect(page).toHaveScreenshot("summary.png");
 });
 
