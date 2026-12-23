@@ -4,7 +4,8 @@ use std::sync::atomic::AtomicBool;
 use super::citations::{cited_labels, rewrite};
 use super::passages::passages;
 use super::prompt::{self, NOT_COVERED, Turn, passage_source, segment_source};
-use super::retrieve::{self, Doc, MeetingTimeframe, Selection};
+use super::retrieve::{self, Doc, Selection};
+use super::timeframe::{MeetingTimeframe, meeting_timeframe};
 use crate::llm::generator::{GenerateError, Generator};
 use crate::llm::template::Message;
 use crate::store::{ChatMessage, ChatRole, Citation, TranscriptSegment};
@@ -77,7 +78,7 @@ pub fn answer(
     let context = generator.context_size();
     let answer_room = answer_tokens(context);
     let turns = recent_turns(generator, ask.history, history_tokens(context))?;
-    let window = retrieve::meeting_timeframe(ask.question)
+    let window = meeting_timeframe(ask.question)
         .map(|timeframe| TimeWindow::for_transcript(timeframe, ask.segments));
     let passages = if window.is_some() {
         Vec::new()
