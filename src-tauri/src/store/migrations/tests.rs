@@ -70,3 +70,56 @@ fn refuses_a_database_from_a_newer_version() {
         Err(StoreError::SchemaTooNew { found, .. }) if found == newer
     ));
 }
+
+#[test]
+fn keeps_every_meeting_and_continues_from_its_highest_id() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    conn.pragma_update(None, "foreign_keys", true).unwrap();
+    for sql in &MIGRATIONS[..9] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.pragma_update(None, "user_version", 9).unwrap();
+    conn.execute_batch(
+        "INSERT INTO meetings (id, title, created_at) VALUES (3, 'Kickoff', 0), (7, 'Review', 0);
+         INSERT INTO notes (meeting_id, body_markdown, updated_at) VALUES (3, 'Agenda', 0), (7, 'Budget', 0);
+         INSERT INTO transcript_segments (meeting_id, source, start_ms, end_ms, text)
+         VALUES (7, 'me', 0, 1000, 'hello there');
+         INSERT INTO summaries (meeting_id, upto_ms, is_final, body_markdown, model_id, created_at)
+         VALUES (7, 1000, 1, 'Approved', 'test-model', 0);
+         INSERT INTO chat_messages (meeting_id, role, body_markdown, created_at)
+         VALUES (7, 'user', 'Approved?', 0);",
+    )
+    .unwrap();
+    let rows = |conn: &Connection| -> Vec<String> {
+        [
+            "SELECT group_concat(id || title) FROM meetings",
+            "SELECT group_concat(meeting_id || body_markdown) FROM notes",
+            "SELECT group_concat(meeting_id || text) FROM transcript_segments",
+            "SELECT group_concat(meeting_id || body_markdown) FROM summaries",
+            "SELECT group_concat(meeting_id || body_markdown) FROM chat_messages",
+        ]
+        .iter()
+        .map(|sql| conn.query_row(sql, [], |row| row.get(0)).unwrap())
+        .collect()
+    };
+    let before = rows(&conn);
+
+    apply(&mut conn).unwrap();
+
+    assert_eq!(rows(&conn), before);
+    assert_eq!(last_meeting_id(&conn), 7);
+}
+
+#[test]
+fn starts_a_database_without_meetings_at_zero() {
+    let mut conn = Connection::open_in_memory().unwrap();
+
+    apply(&mut conn).unwrap();
+
+    assert_eq!(last_meeting_id(&conn), 0);
+}
+
+fn last_meeting_id(conn: &Connection) -> i64 {
+    conn.query_row("SELECT last_id FROM meeting_ids", [], |row| row.get(0))
+        .unwrap()
+}
