@@ -9,7 +9,7 @@ export function Markdown({ source, citation }: { source: string; citation?: Rend
 
 type Block =
   | { kind: "heading"; level: number; text: string }
-  | { kind: "list"; ordered: boolean; items: ListItem[] }
+  | { kind: "list"; ordered: boolean; start: number | undefined; items: ListItem[] }
   | { kind: "paragraph"; text: string };
 
 interface ListItem {
@@ -60,11 +60,12 @@ function isParagraphLine(line: string): boolean {
   return line.trim() !== "" && !listMarker.test(line) && !/^#{1,6}\s/.test(line.trim());
 }
 
-function parseList(lines: string[], start: number, first: RegExpExecArray): [Block, number] {
+function parseList(lines: string[], from: number, first: RegExpExecArray): [Block, number] {
   const [, indent = "", bullet = ""] = first;
   const ordered = /\d/.test(bullet);
+  const start = ordered ? startNumber(bullet) : undefined;
   const items: ListItem[] = [];
-  let i = start;
+  let i = from;
   while (i < lines.length) {
     const line = lineAt(lines, i);
     const marker = listMarker.exec(line);
@@ -85,7 +86,12 @@ function parseList(lines: string[], start: number, first: RegExpExecArray): [Blo
     items.push({ text, children: [] });
     i++;
   }
-  return [{ kind: "list", ordered, items }, i];
+  return [{ kind: "list", ordered, start, items }, i];
+}
+
+function startNumber(bullet: string): number | undefined {
+  const number = Number.parseInt(bullet, 10);
+  return number === 1 ? undefined : number;
 }
 
 function renderBlocks(source: string, citation?: RenderCitation): ReactNode {
@@ -102,16 +108,18 @@ function renderBlock(block: Block, key: number, citation?: RenderCitation): Reac
     case "paragraph":
       return <p key={key}>{inline(block.text, citation)}</p>;
     case "list": {
-      const Tag = block.ordered ? "ol" : "ul";
-      return (
-        <Tag key={key}>
-          {block.items.map((item, i) => (
-            <li key={i}>
-              {inline(item.text, citation)}
-              {item.children.map((child, i) => renderBlock(child, i, citation))}
-            </li>
-          ))}
-        </Tag>
+      const items = block.items.map((item, i) => (
+        <li key={i}>
+          {inline(item.text, citation)}
+          {item.children.map((child, i) => renderBlock(child, i, citation))}
+        </li>
+      ));
+      return block.ordered ? (
+        <ol key={key} start={block.start}>
+          {items}
+        </ol>
+      ) : (
+        <ul key={key}>{items}</ul>
       );
     }
   }

@@ -51,6 +51,12 @@ describe("summaryHtml", () => {
     expect(html).toContain("<ol><li>Book room<ul><li>Ask Dana</li></ul></li><li>Send invite</li></ol>");
   });
 
+  it("keeps the number of a step after a paragraph", () => {
+    expect(summaryHtml("1. Book room\n\nDana has the list.\n\n2. Send invite")).toContain(
+      '<ol start="2"><li>Send invite</li></ol>',
+    );
+  });
+
   it("keeps HTML from the model and the title as text", () => {
     const html = summaryHtml(markdown("<b>Q1</b>", '- <img src=x onerror="alert(1)">'));
 
