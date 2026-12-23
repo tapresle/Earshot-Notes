@@ -411,6 +411,44 @@ fn keeps_the_notes_for_a_notes_question_with_a_time_phrase() {
 }
 
 #[test]
+fn sends_a_short_meeting_whole_when_a_time_phrase_does_not_name_a_period() {
+    let segments = short_meeting_with_a_reversal();
+    for question in [
+        "What did I write in my notes at the start?",
+        "Finally, what did Priyanka say in the meeting about pricing?",
+        "What did we decide at the start that we later reversed?",
+        "What did they say about the button in the middle?",
+    ] {
+        let mut model = FakeModel::new(8192, "Yes [S1].");
+        let (result, _) = run(&mut model, &ask("- budget", &segments, &[], question));
+        result.unwrap();
+        for segment in &segments {
+            assert!(model.sent().contains(&segment.text), "{question}");
+        }
+        assert!(model.sent().contains("budget"), "{question}");
+    }
+}
+
+#[test]
+fn sends_only_the_period_of_a_short_meeting_for_a_clear_time_question() {
+    let segments = short_meeting_with_a_reversal();
+    let mut model = FakeModel::new(8192, "Friday [S1].");
+    let (result, _) = run(
+        &mut model,
+        &ask(
+            "- budget",
+            &segments,
+            &[],
+            "What did we decide at the start?",
+        ),
+    );
+    result.unwrap();
+    assert!(model.sent().contains("We approve Friday."));
+    assert!(!model.sent().contains("Ship Monday"));
+    assert!(!model.sent().contains("budget"));
+}
+
+#[test]
 fn sends_only_the_matching_parts_of_a_long_meeting() {
     let segments = long_meeting();
     let mut model = FakeModel::new(1024, "May 4 [S2].");

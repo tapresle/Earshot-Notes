@@ -298,3 +298,44 @@ fn selects_nothing_for_a_question_of_stop_words() {
 
     assert!(chosen.is_empty());
 }
+
+#[test]
+fn selects_every_note_when_a_notes_request_has_only_filler_words() {
+    for question in [
+        "Did I write anything down?",
+        "What else did I write down?",
+        "What did I write down during the meeting?",
+        "What things did I list?",
+        "What did I jot down earlier today?",
+        "Did I note something?",
+    ] {
+        let chosen = pick(
+            question,
+            &["- budget", "- move date"],
+            &[
+                "Anything else during the day?",
+                "Priyanka booked the movers.",
+            ],
+            100,
+        );
+        assert_eq!(chosen.passages, [0, 1], "{question}");
+        assert!(chosen.segments.is_empty(), "{question}");
+    }
+}
+
+#[test]
+fn keeps_the_topic_of_a_notes_request_that_also_has_filler_words() {
+    for question in [
+        "What else did I note about the budget?",
+        "Did I write anything down about the budget during the meeting?",
+        "What did I write about the budget at the start?",
+    ] {
+        let chosen = pick(
+            question,
+            &["- budget", "- move date"],
+            &["Priyanka booked the movers."],
+            100,
+        );
+        assert_eq!(chosen.passages, [0], "{question}");
+    }
+}

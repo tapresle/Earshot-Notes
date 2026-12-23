@@ -11,7 +11,8 @@ const STOP_WORDS: &[&str] = &[
 ];
 
 const NOTES_REQUEST_WORDS: &str = "topics subjects items points list write jot down note record \
-    start beginning opening early initially middle midpoint halfway midway end late finally near";
+    start beginning opening early initially middle midpoint halfway midway end late finally near \
+    anything something everything thing else other during earlier today";
 
 pub fn terms(text: &str) -> HashSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
