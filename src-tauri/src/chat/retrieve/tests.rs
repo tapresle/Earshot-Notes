@@ -364,3 +364,67 @@ fn keeps_a_notes_topic_that_shares_a_word_with_a_time_phrase() {
         assert_eq!(chosen.passages, [1], "{question}");
     }
 }
+
+#[test]
+fn does_not_match_your_notes_or_other_lines_because_a_question_says_not() {
+    let chosen = pick(
+        "Why did we not ship?",
+        &["- budget", "- ship crates"],
+        &[
+            "Hello all.",
+            "The tests failed, so we could not ship.",
+            "Okay.",
+            "Filler.",
+            "Filler.",
+            "Lunch is not here yet.",
+        ],
+        100,
+    );
+    assert_eq!(chosen.passages, [1]);
+    assert_eq!(chosen.segments, [0, 1, 2]);
+}
+
+#[test]
+fn does_not_match_a_line_that_says_not_for_a_question_about_your_notes() {
+    let segments = [
+        "Lunch is not here yet.",
+        "Filler.",
+        "Filler.",
+        "I sent the notes to Kofi.",
+        "Filler.",
+    ];
+    for question in ["What do my notes say?", "What topics are in my notes?"] {
+        let chosen = pick(question, &["- budget", "- move date"], &segments, 100);
+        assert_eq!(chosen.passages, [0, 1], "{question}");
+        assert_eq!(chosen.segments, [2, 3, 4], "{question}");
+    }
+}
+
+#[test]
+fn selects_every_note_for_a_question_about_my_note() {
+    for question in ["What does my note say?", "What is in my note?"] {
+        let chosen = pick(
+            question,
+            &["- budget", "- move date"],
+            &["Priyanka booked the movers."],
+            100,
+        );
+        assert_eq!(chosen.passages, [0, 1], "{question}");
+    }
+}
+
+#[test]
+fn does_not_select_every_note_when_someone_else_notes_something() {
+    for question in [
+        "What did Kofi note about the budget?",
+        "Did Kofi note the budget in my office?",
+    ] {
+        let chosen = pick(
+            question,
+            &["- budget", "- move date"],
+            &["Priyanka booked the movers."],
+            100,
+        );
+        assert_eq!(chosen.passages, [0], "{question}");
+    }
+}

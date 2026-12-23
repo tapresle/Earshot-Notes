@@ -478,6 +478,22 @@ fn prefers_search_results_to_the_named_period_for_a_topic() {
 }
 
 #[test]
+fn sends_the_shipping_line_and_not_the_notes_for_a_question_that_says_not() {
+    let mut segments = long_meeting();
+    segments[50].text = "Lunch is not here yet.".into();
+    segments[150].text = "The tests failed, so we could not ship.".into();
+    let mut model = FakeModel::new(1024, "The tests failed [S2].");
+    let (result, _) = run(
+        &mut model,
+        &ask("- budget", &segments, &[], "Why did we not ship?"),
+    );
+    result.unwrap();
+    assert!(model.sent().contains("so we could not ship"));
+    assert!(!model.sent().contains("Lunch is not here"));
+    assert!(!model.sent().contains("budget"));
+}
+
+#[test]
 fn sends_only_the_matching_parts_of_a_long_meeting() {
     let segments = long_meeting();
     let mut model = FakeModel::new(1024, "May 4 [S2].");

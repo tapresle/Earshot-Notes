@@ -6,10 +6,11 @@ const STOP_WORDS: &[&str] = &[
     "a", "about", "after", "all", "also", "am", "an", "and", "any", "are", "as", "at", "be",
     "been", "before", "but", "by", "can", "could", "did", "do", "does", "for", "from", "get",
     "got", "had", "has", "have", "he", "her", "him", "his", "how", "i", "if", "in", "into", "is",
-    "it", "its", "just", "let", "me", "meet", "meeting", "my", "of", "on", "or", "our", "out",
-    "said", "say", "says", "she", "should", "so", "some", "than", "that", "the", "their", "them",
-    "then", "there", "these", "they", "this", "those", "to", "up", "us", "was", "we", "were",
-    "what", "when", "where", "which", "who", "whom", "why", "will", "with", "would", "you", "your",
+    "it", "its", "just", "let", "me", "meet", "meeting", "my", "not", "of", "on", "or", "our",
+    "out", "said", "say", "says", "she", "should", "so", "some", "than", "that", "the", "their",
+    "them", "then", "there", "these", "they", "this", "those", "to", "up", "us", "was", "we",
+    "were", "what", "when", "where", "which", "who", "whom", "why", "will", "with", "would", "you",
+    "your",
 ];
 
 const NOTES_REQUEST_WORDS: &str = "topics subjects items points list write jot down note record call \
@@ -79,6 +80,14 @@ pub fn lowercase_words(text: &str) -> Vec<String> {
         .collect()
 }
 
+fn names_your_notes(question: &str) -> bool {
+    let words = lowercase_words(question);
+    let names_one_note = words
+        .windows(2)
+        .any(|pair| pair[0] == "my" && pair[1] == "note");
+    names_one_note || words.iter().any(|word| word == "notes")
+}
+
 fn asks_what_i_wrote(question: &str) -> bool {
     let words = lowercase_words(question);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -113,6 +122,9 @@ fn clauses(question: &str) -> Vec<&str> {
 }
 
 fn stem(word: &str) -> String {
+    if word == "notes" {
+        return "note".to_owned();
+    }
     let n = word.chars().count();
     for (suffix, min, replacement) in [
         ("ies", 5, "y"),
@@ -156,13 +168,14 @@ pub fn select(
 ) -> Selection {
     let notes_word = stem("notes");
     let mut wanted = terms(question);
-    let implicit_notes = !wanted.contains(&notes_word)
+    let names_notes = names_your_notes(question);
+    let implicit_notes = !names_notes
         && clauses(question)
             .iter()
             .any(|clause| asks_what_i_wrote(clause));
+    let mut asks_for_every_note = names_notes;
     if implicit_notes {
         let notes_request = terms(&[NOTES_REQUEST_WORDS, FILLER_WORDS].join(" "));
-        let mut bare_asks_clause = false;
         wanted = clauses(question)
             .into_iter()
             .flat_map(|clause| {
@@ -171,11 +184,11 @@ pub fn select(
                 }
                 let mut words = terms(&without_period_phrases(clause));
                 words.retain(|word| !notes_request.contains(word));
-                bare_asks_clause |= words.is_empty();
+                asks_for_every_note |= words.is_empty();
                 words
             })
             .collect();
-        if bare_asks_clause {
+        if asks_for_every_note {
             wanted.insert(notes_word.clone());
         }
     }
@@ -184,7 +197,9 @@ pub fn select(
         .enumerate()
         .map(|(i, text)| {
             let mut words = terms(text);
-            words.insert(notes_word.clone());
+            if asks_for_every_note {
+                words.insert(notes_word.clone());
+            }
             (Doc::Passage(i), words)
         })
         .chain(segments.iter().enumerate().map(|(i, text)| {
@@ -216,7 +231,7 @@ pub fn select(
         .collect();
     scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
 
-    let mixed_notes_question = wanted.contains(&notes_word) && clauses(question).len() > 1;
+    let mixed_notes_question = asks_for_every_note && clauses(question).len() > 1;
     let mut chosen_passages = HashSet::new();
     let mut chosen_segments = HashSet::new();
     let mut spent = 0;
