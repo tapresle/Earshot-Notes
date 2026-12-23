@@ -1,0 +1,7 @@
+[
+  { "uptoMs": 754000, "line": "Partial summary, up to 00:12:34 into the meeting." },
+  { "uptoMs": 59999, "line": "Partial summary, up to 00:00:59 into the meeting." },
+  { "uptoMs": 3723000, "line": "Partial summary, up to 01:02:03 into the meeting." },
+  { "uptoMs": 0, "line": "Partial summary, up to 00:00:00 into the meeting." },
+  { "uptoMs": -500, "line": "Partial summary, up to 00:00:00 into the meeting." }
+]

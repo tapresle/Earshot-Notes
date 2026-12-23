@@ -134,7 +134,7 @@ describe("App", () => {
       expect(screen.getByRole("button", { name: "Summarize so far" })).toBeInTheDocument();
       await user.click(screen.getByRole("tab", { name: "Summary" }));
 
-      expect(await screen.findByText("Partial summary, up to 12:34 into the meeting")).toBeInTheDocument();
+      expect(await screen.findByText("Partial summary, up to 00:12:34 into the meeting.")).toBeInTheDocument();
     });
 
     it("cancels a running summary", async () => {
