@@ -310,3 +310,18 @@ fn searches_for_the_topic_without_the_time_phrase() {
         assert_eq!(search_text(question), expected, "{question}");
     }
 }
+
+#[test]
+fn does_not_limit_a_question_about_what_did_not_happen() {
+    for question in [
+        "What did we not decide at the start?",
+        "Why did we not agree at the end?",
+        "What did we decide not to do at the end?",
+    ] {
+        assert_eq!(meeting_timeframe(question), None, "{question}");
+    }
+    assert_eq!(
+        meeting_timeframe("What did we not decide at the start of the meeting?"),
+        Some(MeetingTimeframe::Opening)
+    );
+}

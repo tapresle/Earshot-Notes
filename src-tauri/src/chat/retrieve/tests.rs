@@ -428,3 +428,62 @@ fn does_not_select_every_note_when_someone_else_notes_something() {
         assert_eq!(chosen.passages, [0], "{question}");
     }
 }
+
+#[test]
+fn selects_every_note_for_what_i_noted() {
+    for question in [
+        "What have I noted?",
+        "What have I noted so far?",
+        "Anything I noted during the meeting?",
+        "Did I not write anything down?",
+    ] {
+        let chosen = pick(
+            question,
+            &["- budget", "- move date"],
+            &["Kofi noted that rent went up.", "We did not ship."],
+            100,
+        );
+        assert_eq!(chosen.passages, [0, 1], "{question}");
+        assert!(chosen.segments.is_empty(), "{question}");
+    }
+    let chosen = pick(
+        "What have I noted about the budget?",
+        &["- budget", "- move date"],
+        &["Priyanka booked the movers."],
+        100,
+    );
+    assert_eq!(chosen.passages, [0]);
+}
+
+#[test]
+fn finds_a_line_about_a_note_only_when_a_second_part_asks_for_it() {
+    let segments = ["Hello.", "The landlord has the note.", "Okay."];
+    let notes = ["- budget"];
+    let both = pick(
+        "What did I write down, and who has the note?",
+        &notes,
+        &segments,
+        100,
+    );
+    assert_eq!(both.passages, [0]);
+    assert_eq!(both.segments, [0, 1, 2]);
+    let only_notes = pick("What did I write down?", &notes, &segments, 100);
+    assert_eq!(only_notes.passages, [0]);
+    assert!(only_notes.segments.is_empty());
+}
+
+#[test]
+fn treats_a_two_part_question_with_the_verb_note_as_a_normal_question() {
+    let segments = [
+        "Kofi spoke.",
+        "Badge update.",
+        "Thanks.",
+        "A long stretch of unrelated discussion before the answer.",
+        "Priyanka has the badge.",
+        "Another long stretch of unrelated discussion after the answer.",
+    ];
+    let question = "What did Kofi note, and who has the badge?";
+    let chosen = pick(question, &["- budget"], &segments, 10);
+    assert!(chosen.passages.is_empty());
+    assert_eq!(chosen.segments, [0, 1, 2]);
+}

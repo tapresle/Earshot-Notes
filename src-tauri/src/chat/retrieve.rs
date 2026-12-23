@@ -13,8 +13,8 @@ const STOP_WORDS: &[&str] = &[
     "your",
 ];
 
-const NOTES_REQUEST_WORDS: &str = "topics subjects items points list write jot down note record call \
-    first last";
+const NOTES_REQUEST_WORDS: &str = "topics subjects items points list write jot down note noted \
+    record call first last";
 
 pub const FILLER_WORDS: &str = "anything something everything anyone someone everyone thing else other during earlier \
     later today far myself";
@@ -80,7 +80,7 @@ pub fn lowercase_words(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn names_your_notes(question: &str) -> bool {
+fn says_notes_or_my_note(question: &str) -> bool {
     let words = lowercase_words(question);
     let names_one_note = words
         .windows(2)
@@ -90,13 +90,20 @@ fn names_your_notes(question: &str) -> bool {
 
 fn asks_what_i_wrote(question: &str) -> bool {
     let words = lowercase_words(question);
-    let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    words.windows(3).any(|words| {
-        matches!(
-            words,
-            ["did", "i", "list" | "write" | "jot" | "note" | "record"]
-        ) || matches!(words, ["on" | "in", "my", "list"])
-    })
+    let words: Vec<&str> = words
+        .iter()
+        .map(String::as_str)
+        .filter(|word| *word != "not")
+        .collect();
+    let says_i_noted = words.windows(2).any(|pair| pair == ["i", "noted"]);
+    says_i_noted
+        || words.windows(3).any(|words| {
+            matches!(
+                words,
+                ["did", "i", "list" | "write" | "jot" | "note" | "record"]
+                    | ["on" | "in", "my", "list"]
+            )
+        })
 }
 
 fn find_and(text: &str, from: usize) -> Option<usize> {
@@ -168,12 +175,13 @@ pub fn select(
 ) -> Selection {
     let notes_word = stem("notes");
     let mut wanted = terms(question);
-    let names_notes = names_your_notes(question);
+    let names_notes = says_notes_or_my_note(question);
     let implicit_notes = !names_notes
         && clauses(question)
             .iter()
             .any(|clause| asks_what_i_wrote(clause));
     let mut asks_for_every_note = names_notes;
+    let mut note_lines_match = true;
     if implicit_notes {
         let notes_request = terms(&[NOTES_REQUEST_WORDS, FILLER_WORDS].join(" "));
         wanted = clauses(question)
@@ -188,6 +196,7 @@ pub fn select(
                 words
             })
             .collect();
+        note_lines_match = wanted.contains(&notes_word);
         if asks_for_every_note {
             wanted.insert(notes_word.clone());
         }
@@ -204,7 +213,7 @@ pub fn select(
         })
         .chain(segments.iter().enumerate().map(|(i, text)| {
             let mut words = terms(text);
-            if implicit_notes {
+            if !note_lines_match {
                 words.remove(&notes_word);
             }
             (Doc::Segment(i), words)

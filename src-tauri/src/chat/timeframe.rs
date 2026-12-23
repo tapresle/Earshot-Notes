@@ -293,7 +293,7 @@ fn ends_with_a_noun_phrase(words: &[&str]) -> bool {
 }
 
 fn has_no_topic(words: &[&str]) -> bool {
-    terms(&words.join(" ")).is_subset(&general_terms())
+    !words.contains(&"not") && terms(&words.join(" ")).is_subset(&general_terms())
 }
 
 fn general_terms() -> HashSet<String> {
