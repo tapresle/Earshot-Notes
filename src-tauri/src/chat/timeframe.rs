@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use super::retrieve::{asks_about_notes, lowercase_words, terms};
+use super::retrieve::{FILLER_WORDS, asks_about_notes, lowercase_words, terms};
 
 const DISCUSSION_WORDS: &str = "decide decided decision agree agreed discuss discussion talk \
-    happen cover mention topics come came call around";
+    happen cover mention topics come came call around go going conclude speak spoke raise bring \
+    brought";
 const CHANGE_WORDS: &str = "change changed";
 const COMPARISON_WORDS: &[&str] = &[
     "later",
@@ -123,7 +124,7 @@ fn compares_times(words: &[&str]) -> bool {
 }
 
 fn has_no_topic(words: &[&str]) -> bool {
-    let general: HashSet<String> = &terms(DISCUSSION_WORDS) | &terms(CHANGE_WORDS);
+    let general = terms(&[DISCUSSION_WORDS, CHANGE_WORDS, FILLER_WORDS].join(" "));
     terms(&words.join(" ")).is_subset(&general)
 }
 

@@ -11,8 +11,10 @@ const STOP_WORDS: &[&str] = &[
 ];
 
 const NOTES_REQUEST_WORDS: &str = "topics subjects items points list write jot down note record \
-    start beginning opening early initially middle midpoint halfway midway end late finally near \
-    anything something everything thing else other during earlier today";
+    start beginning opening early initially middle midpoint halfway midway end late finally near";
+
+pub const FILLER_WORDS: &str =
+    "anything something everything anyone someone everyone thing else other during earlier today";
 
 pub fn terms(text: &str) -> HashSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
@@ -151,7 +153,7 @@ pub fn select(
             .iter()
             .any(|clause| asks_what_i_wrote(clause));
     if implicit_notes {
-        let notes_request = terms(NOTES_REQUEST_WORDS);
+        let notes_request = &terms(NOTES_REQUEST_WORDS) | &terms(FILLER_WORDS);
         let mut bare_asks_clause = false;
         wanted = clauses(question)
             .into_iter()

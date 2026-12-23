@@ -150,6 +150,21 @@ fn does_not_limit_a_question_that_compares_a_period_with_another_time() {
 fn limits_general_questions_about_one_period() {
     for (question, expected) in [
         ("What changed at the end?", MeetingTimeframe::Closing),
+        ("Did anything change at the end?", MeetingTimeframe::Closing),
+        ("What was going on at the end?", MeetingTimeframe::Closing),
+        (
+            "What things did we discuss at the start?",
+            MeetingTimeframe::Opening,
+        ),
+        (
+            "Did anyone raise anything else at the end?",
+            MeetingTimeframe::Closing,
+        ),
+        (
+            "What did we conclude at the end?",
+            MeetingTimeframe::Closing,
+        ),
+        ("Who spoke at the start?", MeetingTimeframe::Opening),
         (
             "What topics came up at the start?",
             MeetingTimeframe::Opening,
