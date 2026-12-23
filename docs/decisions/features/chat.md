@@ -61,7 +61,7 @@
   Code: the whole file
 - A rare word counts for more than a common word.
   Code: `let mut frequency: HashMap<&str, usize> = HashMap::new();`
-- Each passage from your notes also counts as having the word "notes". So a question such as "What topics did I list in my notes?" gets your notes, even when no passage has a word of the question. Implicit requests about what you listed, wrote, jotted, noted, or recorded, such as "What topics did I list?" or "What was on my list?", also look up your notes. Words that describe the act of taking notes don't count as transcript matches, but a second clause can still match transcript lines. Filler words, such as "anything", "else", and "during", and the words of the time phrases in `timeframe.rs` don't count as a topic. So "Did I write anything down?" gets all your notes, but "What did I note about the budget?" gets only the notes about the budget.
+- Each passage from your notes also counts as having the word "notes". So a question such as "What topics did I list in my notes?" gets your notes, even when no passage has a word of the question. Implicit requests about what you listed, wrote, jotted, noted, or recorded, such as "What topics did I list?" or "What was on my list?", also look up your notes. Words that describe the act of taking notes don't count as transcript matches, but a second clause can still match transcript lines. Filler words, such as "anything", "else", and "during", and the time phrases in `timeframe.rs` don't count as a topic. So "Did I write anything down?" gets all your notes, but "What did I note about the budget?" gets only the notes about the budget.
   Code: `pub fn select(`
 - A transcript match normally brings the line before and after it. When a multi-part question also asks about your notes, keep a matching transcript line on its own if its neighbors don't fit. For other questions, try one matching line on its own when the main pass chose no transcript line, even when it already chose notes passages.
   Code: `pub fn select(`
@@ -74,10 +74,12 @@
   Code: `pub fn meeting_timeframe(`
 - A question can mention a period and still be unclear, such as "What did Priyanka say at the end?". Then chat uses normal search. In a long meeting, the search can find nothing. Then chat uses the period, because some lines from the right time are better than no answer.
   Code: `pub fn mentioned_timeframe(`
+- When a question mentions a period but is unclear, the search uses only its topic words. Without this, "at the end" matches a line such as "by the end of the month", and the search looks like it found something.
+  Code: `pub fn search_text(`
 - A question about your notes gets no window, because the window leaves the notes out. "The release notes" and "What did Kofi note?" are not about your notes.
   Code: `if asks_about_notes(question)`
 - A question that compares a period with another time gets no window, because it needs lines from both times. Some words show this, such as "later" and "since".
-  Code: `fn compares_times(`
+  Code: `fn names_a_second_time(`
 - The word order also shows a comparison. "Did we keep the date we agreed at the start of the meeting?" refers back to an earlier statement and asks about something else. "What did we agree at the start of the meeting?" asks for the statement itself. In a direct question, a word such as "did" comes before "we". Requests such as "Remind me what we agreed" and "What was the date we agreed" also ask for the statement itself.
   Code: `fn refers_back_to_a_statement(`
 - The time phrase must name the meeting or call, as in "at the start of the meeting", or the question must have no topic. In "What did they say about the button in the middle?", the button is in the middle, not the talk about it.

@@ -348,3 +348,19 @@ fn keeps_the_topic_of_a_notes_request_that_also_has_filler_words() {
         assert_eq!(chosen.passages, [0], "{question}");
     }
 }
+
+#[test]
+fn keeps_a_notes_topic_that_shares_a_word_with_a_time_phrase() {
+    for question in [
+        "What did I note about the closing?",
+        "What did I note about the closing at the start?",
+    ] {
+        let chosen = pick(
+            question,
+            &["- budget", "- closing costs for the office"],
+            &["Priyanka booked the movers."],
+            100,
+        );
+        assert_eq!(chosen.passages, [1], "{question}");
+    }
+}

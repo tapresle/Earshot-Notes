@@ -226,6 +226,10 @@ fn limits_everyday_wordings_of_a_general_question() {
         "What did people talk about at the end?",
         "What was being discussed at the end?",
         "Ok, what did we decide at the end?",
+        "Give me a summary of what we discussed at the end of the meeting",
+        "List what we decided at the end of the meeting.",
+        "I want to know what we agreed at the end of the meeting.",
+        "What did we say at the end of the meeting about the date we picked?",
     ] {
         assert_eq!(
             meeting_timeframe(question),
@@ -251,6 +255,9 @@ fn only_the_note_takers_own_notes_keep_a_period_from_limiting_the_question() {
         "What do my notes say about the end of the meeting?",
         "What is in my notes at the end of the meeting?",
         "What did I note at the end of the meeting?",
+        "What notes did I take at the end of the meeting?",
+        "Did I take any notes at the end of the meeting?",
+        "Have I taken notes at the end of the call?",
     ] {
         assert_eq!(meeting_timeframe(question), None, "{question}");
     }
@@ -279,5 +286,27 @@ fn mentions_a_period_even_when_the_question_is_not_clearly_about_it() {
         "What do my notes say at the end?",
     ] {
         assert_eq!(mentioned_timeframe(question), None, "{question}");
+    }
+}
+
+#[test]
+fn searches_for_the_topic_without_the_time_phrase() {
+    for (question, expected) in [
+        (
+            "What action items came up at the end?",
+            "what action items up",
+        ),
+        ("What did Dana say at the end?", "what did dana say"),
+        (
+            "Did we change what we agreed at the start?",
+            "did we change what we agreed",
+        ),
+        (
+            "What is due at the end of the month?",
+            "What is due at the end of the month?",
+        ),
+        ("What did Dana say?", "What did Dana say?"),
+    ] {
+        assert_eq!(search_text(question), expected, "{question}");
     }
 }

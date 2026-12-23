@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use super::timeframe::period_words;
+use super::timeframe::without_period_phrases;
 
 const STOP_WORDS: &[&str] = &[
     "a", "about", "after", "all", "also", "am", "an", "and", "any", "are", "as", "at", "be",
@@ -12,8 +12,8 @@ const STOP_WORDS: &[&str] = &[
     "what", "when", "where", "which", "who", "whom", "why", "will", "with", "would", "you", "your",
 ];
 
-const NOTES_REQUEST_WORDS: &str =
-    "topics subjects items points list write jot down note record call";
+const NOTES_REQUEST_WORDS: &str = "topics subjects items points list write jot down note record call \
+    first last";
 
 pub const FILLER_WORDS: &str = "anything something everything anyone someone everyone thing else other during earlier \
     later today far myself";
@@ -65,7 +65,11 @@ pub fn asks_about_notes(question: &str) -> bool {
     let names_the_notes = words
         .windows(2)
         .any(|pair| matches!(pair, ["my" | "the" | "meeting", "note" | "notes"]));
-    names_the_notes || asks_what_i_wrote(question)
+    let asks_for_notes_i_took = words.iter().any(|word| matches!(*word, "note" | "notes"))
+        && words
+            .windows(2)
+            .any(|pair| matches!(pair, ["i", "take" | "took" | "taken" | "make" | "made"]));
+    names_the_notes || asks_for_notes_i_took || asks_what_i_wrote(question)
 }
 
 pub fn lowercase_words(text: &str) -> Vec<String> {
@@ -157,17 +161,17 @@ pub fn select(
             .iter()
             .any(|clause| asks_what_i_wrote(clause));
     if implicit_notes {
-        let mut notes_request = terms(&[NOTES_REQUEST_WORDS, FILLER_WORDS].join(" "));
-        notes_request.extend(period_words());
+        let notes_request = terms(&[NOTES_REQUEST_WORDS, FILLER_WORDS].join(" "));
         let mut bare_asks_clause = false;
         wanted = clauses(question)
             .into_iter()
             .flat_map(|clause| {
-                let mut words = terms(clause);
-                if asks_what_i_wrote(clause) {
-                    words.retain(|word| !notes_request.contains(word));
-                    bare_asks_clause |= words.is_empty();
+                if !asks_what_i_wrote(clause) {
+                    return terms(clause);
                 }
+                let mut words = terms(&without_period_phrases(clause));
+                words.retain(|word| !notes_request.contains(word));
+                bare_asks_clause |= words.is_empty();
                 words
             })
             .collect();

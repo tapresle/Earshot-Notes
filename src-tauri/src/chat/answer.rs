@@ -5,7 +5,7 @@ use super::citations::{cited_labels, rewrite};
 use super::passages::passages;
 use super::prompt::{self, NOT_COVERED, Turn, passage_source, segment_source};
 use super::retrieve::{self, Doc, Selection};
-use super::timeframe::{MeetingTimeframe, meeting_timeframe, mentioned_timeframe};
+use super::timeframe::{MeetingTimeframe, meeting_timeframe, mentioned_timeframe, search_text};
 use crate::llm::generator::{GenerateError, Generator};
 use crate::llm::template::Message;
 use crate::store::{ChatMessage, ChatRole, Citation, TranscriptSegment};
@@ -159,7 +159,7 @@ pub fn answer(
             let texts: Vec<&str> = ask.segments.iter().map(|s| s.text.as_str()).collect();
             let previous_question = turns.last().map(|turn| turn.question);
             let query = retrieve::question_for_search(ask.question, previous_question);
-            let found = retrieve::select(query, &passages, &texts, budget, &mut cost);
+            let found = retrieve::select(&search_text(query), &passages, &texts, budget, &mut cost);
             match mentioned_timeframe(ask.question) {
                 Some(timeframe) if found.is_empty() => TimeWindow::for_transcript(
                     timeframe,

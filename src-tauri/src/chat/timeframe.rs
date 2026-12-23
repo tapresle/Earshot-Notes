@@ -33,6 +33,17 @@ const REQUEST_WORDS: &[&str] = &[
     "explain",
     "remember",
     "know",
+    "give",
+    "list",
+    "recap",
+    "summary",
+    "a",
+    "the",
+    "of",
+    "i",
+    "want",
+    "like",
+    "to",
 ];
 const QUESTION_WORDS: &[&str] = &[
     "what",
@@ -99,10 +110,11 @@ impl MeetingTimeframe {
 pub fn meeting_timeframe(question: &str) -> Option<MeetingTimeframe> {
     let words = lowercase_words(question);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    mentioned_timeframe(question).filter(|timeframe| {
-        let phrases = PeriodPhrases::find(&words, *timeframe);
+    mentioned_timeframe(question).filter(|_| {
+        let phrases = PeriodPhrases::find(&words);
         let other_words = phrases.words_outside(&words);
-        !compares_times(&other_words)
+        !names_a_second_time(&other_words)
+            && !refers_back_to_a_statement(phrases.words_before(&words))
             && (phrases.name_the_meeting(&words) || has_no_topic(&other_words))
     })
 }
@@ -132,11 +144,28 @@ pub fn mentioned_timeframe(question: &str) -> Option<MeetingTimeframe> {
     about_the_meeting.into_iter().next()
 }
 
-pub fn period_words() -> HashSet<String> {
-    MeetingTimeframe::PHRASES
-        .iter()
-        .flat_map(|(_, phrase)| terms(&phrase.join(" ")))
-        .collect()
+pub fn search_text(question: &str) -> String {
+    if mentioned_timeframe(question).is_none() {
+        return question.to_owned();
+    }
+    let question = without_period_phrases(question);
+    let general = general_terms();
+    let topic: Vec<&str> = question
+        .split(' ')
+        .filter(|word| terms(word).is_disjoint(&general))
+        .collect();
+    let topic = topic.join(" ");
+    if terms(&topic).is_empty() {
+        question
+    } else {
+        topic
+    }
+}
+
+pub fn without_period_phrases(text: &str) -> String {
+    let words = lowercase_words(text);
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    PeriodPhrases::find(&words).words_outside(&words).join(" ")
 }
 
 struct PeriodPhrases {
@@ -144,15 +173,19 @@ struct PeriodPhrases {
 }
 
 impl PeriodPhrases {
-    fn find(words: &[&str], timeframe: MeetingTimeframe) -> Self {
+    fn find(words: &[&str]) -> Self {
         let spans = MeetingTimeframe::PHRASES
             .iter()
-            .filter(|(period, _)| *period == timeframe)
             .flat_map(|(_, phrase)| {
                 starts_of(phrase, words).map(|start| start..start + phrase.len())
             })
             .collect();
         Self { spans }
+    }
+
+    fn words_before<'a>(&self, words: &'a [&'a str]) -> &'a [&'a str] {
+        let last_start = self.spans.iter().map(|span| span.start).max();
+        &words[..last_start.unwrap_or(0)]
     }
 
     fn words_outside<'a>(&self, words: &[&'a str]) -> Vec<&'a str> {
@@ -225,14 +258,12 @@ fn names_a_range(words: &[&str]) -> bool {
     })
 }
 
-fn compares_times(words: &[&str]) -> bool {
-    let has_a_second_time = words
+fn names_a_second_time(words: &[&str]) -> bool {
+    let asks_what_came_after = words
         .split(|word| *word == "and")
         .skip(1)
         .any(|clause| clause.contains(&"after") || clause.contains(&"earlier"));
-    has_a_second_time
-        || words.iter().any(|word| COMPARING_WORDS.contains(word))
-        || refers_back_to_a_statement(words)
+    asks_what_came_after || words.iter().any(|word| COMPARING_WORDS.contains(word))
 }
 
 fn refers_back_to_a_statement(words: &[&str]) -> bool {
@@ -262,8 +293,11 @@ fn ends_with_a_noun_phrase(words: &[&str]) -> bool {
 }
 
 fn has_no_topic(words: &[&str]) -> bool {
-    let general = &terms(GENERAL_WORDS) | &terms(FILLER_WORDS);
-    terms(&words.join(" ")).is_subset(&general)
+    terms(&words.join(" ")).is_subset(&general_terms())
+}
+
+fn general_terms() -> HashSet<String> {
+    &terms(GENERAL_WORDS) | &terms(FILLER_WORDS)
 }
 
 #[cfg(test)]
