@@ -168,7 +168,7 @@ The notes come from one pass over the transcript or its condensed parts. A first
 
 ## Chat
 
-A question about the beginning, middle, or end of the meeting uses transcript near that point, without needing a topic or a previous question. The window is a quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten minutes. For other questions, when the whole meeting fits in the context, the model reads all of it. Otherwise, the app picks the parts that best match your question. Questions such as "What topics did I list?" look for notes even without the word "notes". A follow-up whose meaningful words are only ask or explain, such as "What is he asking them?", can search using the previous question. Each selected part has a label, and the answer cites the labels.
+A clear question about the beginning, middle, or end of the meeting, such as "What did we decide at the start?", uses transcript near that point. It does not need a topic or a previous question. The window is a quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten minutes. A question about your notes never uses the window. A comparison of two times, or a topic near a time word, such as "the button in the middle", does not use it at first. For these and all other questions, when the whole meeting fits in the context, the model reads all of it. Otherwise, the app picks the parts that best match your question. When nothing matches and the question mentions a period, the app uses the transcript near that point. Questions such as "What topics did I list?" look for notes even without the word "notes". A follow-up whose meaningful words are only ask or explain, such as "What is he asking them?", can search using the previous question. Each selected part has a label, and the answer cites the labels.
 
 ```mermaid
 flowchart TB
@@ -177,7 +177,7 @@ flowchart TB
     history["recent_turns: the latest questions<br/>and answers that fit an eighth<br/>of the context, without citations"]
     label["Label every source in scope:<br/>transcript in the requested time window;<br/>otherwise transcript and notes"]
     fitsAll{"All in-scope sources fit?"}
-    retrieve["Timeframe question: keep the closest<br/>lines that fit; otherwise<br/>chat::retrieve::select scores matches<br/>and keeps the best within budget"]
+    retrieve["Timeframe question: keep the closest<br/>lines that fit; otherwise<br/>chat::retrieve::select scores matches<br/>and keeps the best within budget,<br/>or uses a mentioned period<br/>when nothing matches"]
     empty{"Anything selected?"}
     notCovered["NOT_COVERED, without<br/>calling the model"]
     prompt["chat::prompt::messages<br/>sources are data, cite labels<br/>in brackets, such as [S2, N1]"]

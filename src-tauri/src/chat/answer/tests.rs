@@ -383,6 +383,100 @@ fn keeps_normal_search_for_the_start_of_a_topic_or_multiple_times() {
     }
 }
 
+fn short_meeting_with_a_reversal() -> [TranscriptSegment; 4] {
+    [
+        segment(3, "We approve Friday."),
+        segment(100, "The save button in the middle of the page is broken."),
+        segment(700, "Pricing goes up ten percent, says Priyanka."),
+        segment(1440, "We reversed it. Ship Monday."),
+    ]
+}
+
+#[test]
+fn keeps_the_notes_for_a_notes_question_with_a_time_phrase() {
+    let short = short_meeting_with_a_reversal();
+    let long = long_meeting();
+    for question in [
+        "What did I write in my notes at the start?",
+        "What was on my list at the start?",
+        "What did I jot down near the end?",
+    ] {
+        for (segments, context) in [(&short[..], 8192), (&long[..], 1024)] {
+            let mut model = FakeModel::new(context, "Budget [N1].");
+            let (result, _) = run(&mut model, &ask("- budget", segments, &[], question));
+            assert!(model.sent().contains("budget"), "{question}");
+            assert_eq!(result.unwrap().sources.len(), 1, "{question}");
+        }
+    }
+}
+
+#[test]
+fn sends_a_short_meeting_whole_when_a_time_phrase_does_not_name_a_period() {
+    let segments = short_meeting_with_a_reversal();
+    for question in [
+        "What did I write in my notes at the start?",
+        "Finally, what did Priyanka say in the meeting about pricing?",
+        "What did we decide at the start that we later reversed?",
+        "What did they say about the button in the middle?",
+    ] {
+        let mut model = FakeModel::new(8192, "Yes [S1].");
+        let (result, _) = run(&mut model, &ask("- budget", &segments, &[], question));
+        result.unwrap();
+        for segment in &segments {
+            assert!(model.sent().contains(&segment.text), "{question}");
+        }
+        assert!(model.sent().contains("budget"), "{question}");
+    }
+}
+
+#[test]
+fn sends_only_the_period_of_a_short_meeting_for_a_clear_time_question() {
+    let segments = short_meeting_with_a_reversal();
+    let mut model = FakeModel::new(8192, "Friday [S1].");
+    let (result, _) = run(
+        &mut model,
+        &ask(
+            "- budget",
+            &segments,
+            &[],
+            "What did we decide at the start?",
+        ),
+    );
+    result.unwrap();
+    assert!(model.sent().contains("We approve Friday."));
+    assert!(!model.sent().contains("Ship Monday"));
+    assert!(!model.sent().contains("budget"));
+}
+
+#[test]
+fn uses_the_named_period_of_a_long_meeting_when_the_search_finds_nothing() {
+    let mut segments = long_meeting();
+    segments[199].text = "Priya: the final decision is to ship Monday.".into();
+    let mut model = FakeModel::new(1024, "Ship Monday [S1].");
+    segments[60].text = "We need this by the end of the month.".into();
+    segments[90].text = "That came from the old plan.".into();
+    let question = "Which action items came up at the end?";
+    let (result, _) = run(&mut model, &ask("- budget", &segments, &[], question));
+    result.unwrap();
+    assert!(model.sent().contains("ship Monday"));
+    assert!(!model.sent().contains("The launch moves to May 4"));
+    assert!(!model.sent().contains("end of the month"));
+    assert!(!model.sent().contains("old plan"));
+    let messages = model.prompts[0].clone();
+    let tokens = model.prompt_tokens(&messages).unwrap();
+    assert!(tokens + answer_tokens(model.context) + MARGIN_TOKENS <= model.context);
+}
+
+#[test]
+fn prefers_search_results_to_the_named_period_for_a_topic() {
+    let segments = long_meeting();
+    let mut model = FakeModel::new(1024, "May 4 [S2].");
+    let question = "What was said about the launch at the end?";
+    let (result, _) = run(&mut model, &ask("", &segments, &[], question));
+    result.unwrap();
+    assert!(model.sent().contains("The launch moves to May 4"));
+}
+
 #[test]
 fn sends_only_the_matching_parts_of_a_long_meeting() {
     let segments = long_meeting();

@@ -4,7 +4,8 @@ use std::sync::atomic::AtomicBool;
 use super::citations::{cited_labels, rewrite};
 use super::passages::passages;
 use super::prompt::{self, NOT_COVERED, Turn, passage_source, segment_source};
-use super::retrieve::{self, Doc, MeetingTimeframe, Selection};
+use super::retrieve::{self, Doc, Selection};
+use super::timeframe::{MeetingTimeframe, meeting_timeframe, mentioned_timeframe, search_text};
 use crate::llm::generator::{GenerateError, Generator};
 use crate::llm::template::Message;
 use crate::store::{ChatMessage, ChatRole, Citation, TranscriptSegment};
@@ -66,6 +67,42 @@ impl TimeWindow {
             anchor,
         }
     }
+
+    fn segments_inside(&self, segments: &[TranscriptSegment]) -> Vec<usize> {
+        (0..segments.len())
+            .filter(|&i| {
+                let segment = &segments[i];
+                segment.start_ms < self.bounds.end
+                    && (segment.start_ms >= self.bounds.start || segment.end_ms > self.bounds.start)
+            })
+            .collect()
+    }
+
+    fn nearest_that_fit(
+        &self,
+        segments: &[TranscriptSegment],
+        budget: usize,
+        cost: &mut dyn FnMut(Doc) -> usize,
+    ) -> Selection {
+        let mut nearest = self.segments_inside(segments);
+        nearest.sort_by_key(|&i| segments[i].start_ms.abs_diff(self.anchor));
+        let mut remaining = budget;
+        let mut chosen = Vec::new();
+        for index in nearest {
+            if remaining == 0 {
+                break;
+            }
+            if let Some(left) = remaining.checked_sub(cost(Doc::Segment(index))) {
+                remaining = left;
+                chosen.push(index);
+            }
+        }
+        chosen.sort_unstable();
+        Selection {
+            passages: Vec::new(),
+            segments: chosen,
+        }
+    }
 }
 
 pub fn answer(
@@ -77,7 +114,7 @@ pub fn answer(
     let context = generator.context_size();
     let answer_room = answer_tokens(context);
     let turns = recent_turns(generator, ask.history, history_tokens(context))?;
-    let window = retrieve::meeting_timeframe(ask.question)
+    let window = meeting_timeframe(ask.question)
         .map(|timeframe| TimeWindow::for_transcript(timeframe, ask.segments));
     let passages = if window.is_some() {
         Vec::new()
@@ -87,19 +124,10 @@ pub fn answer(
 
     let candidates = Selection {
         passages: (0..passages.len()).collect(),
-        segments: ask
-            .segments
-            .iter()
-            .enumerate()
-            .filter(|(_, segment)| {
-                window.as_ref().is_none_or(|window| {
-                    segment.start_ms < window.bounds.end
-                        && (segment.start_ms >= window.bounds.start
-                            || segment.end_ms > window.bounds.start)
-                })
-            })
-            .map(|(index, _)| index)
-            .collect(),
+        segments: match &window {
+            Some(window) => window.segments_inside(ask.segments),
+            None => (0..ask.segments.len()).collect(),
+        },
     };
     let everything = label(&passages, ask.segments, &candidates);
     let messages = build(ask, &turns, &everything);
@@ -126,32 +154,20 @@ pub fn answer(
                 })
         };
         let selection = if let Some(window) = window {
-            let mut remaining = budget;
-            let mut segments = candidates.segments;
-            segments.sort_by_key(|&i| ask.segments[i].start_ms.abs_diff(window.anchor));
-            let mut segments: Vec<_> = segments
-                .into_iter()
-                .filter(|&index| {
-                    if remaining == 0 {
-                        return false;
-                    }
-                    let Some(left) = remaining.checked_sub(cost(Doc::Segment(index))) else {
-                        return false;
-                    };
-                    remaining = left;
-                    true
-                })
-                .collect();
-            segments.sort_unstable();
-            Selection {
-                passages: Vec::new(),
-                segments,
-            }
+            window.nearest_that_fit(ask.segments, budget, &mut cost)
         } else {
             let texts: Vec<&str> = ask.segments.iter().map(|s| s.text.as_str()).collect();
             let previous_question = turns.last().map(|turn| turn.question);
             let query = retrieve::question_for_search(ask.question, previous_question);
-            retrieve::select(query, &passages, &texts, budget, &mut cost)
+            let found = retrieve::select(&search_text(query), &passages, &texts, budget, &mut cost);
+            match mentioned_timeframe(ask.question) {
+                Some(timeframe) if found.is_empty() => TimeWindow::for_transcript(
+                    timeframe,
+                    ask.segments,
+                )
+                .nearest_that_fit(ask.segments, budget, &mut cost),
+                _ => found,
+            }
         };
         if let Some(error) = failed {
             return Err(error);
