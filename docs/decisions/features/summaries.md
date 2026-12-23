@@ -164,7 +164,12 @@ What the notes showed:
 - The plan helped in one real way: `## Next steps` (from 13 to as many as 23 of 24 runs, and from 2 to 6 of 6 single passes). This probably comes from a clear list of tasks for the writer, not from the extra call. So it is worth a try as a change to the prompt of the one pass.
 - `summary_eval` uses a fixed seed for sampling (`LlamaSampler::dist(1234)` in `src/llm/llama.rs`). So when you run it again, you get the same notes. To measure a change to a prompt, compare more configurations or fixtures. Do not run the same one again.
 
+### Contents of a copied summary
+
+A copy has the title, the date, and the whole summary.
+
 ## Changes
 
 - 2026-10-16: Added "Number of passes for a summary".
 - 2026-12-16: Merged from `20261202-summaries-notes.md`, `20261016-one-pass-summaries.md`.
+- 2026-12-23: Added "Contents of a copied summary".
