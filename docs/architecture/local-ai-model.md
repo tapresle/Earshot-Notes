@@ -168,7 +168,7 @@ The notes come from one pass over the transcript or its condensed parts. A first
 
 ## Chat
 
-A question about the beginning, middle, or end of the meeting uses transcript near that point, without needing a topic or a previous question. The window is a quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten minutes. For other questions, when the whole meeting fits in the context, the model reads all of it. Otherwise, the app picks the parts that best match your question. Questions such as "What topics did I list?" look for notes even without the word "notes". A follow-up whose meaningful words are only ask or explain, such as "What is he asking them?", can search using the previous question. Each selected part has a label, and the answer cites the labels.
+A clear question about the beginning, middle, or end of the meeting, such as "What did we decide at the start?", uses transcript near that point. It does not need a topic or a previous question. The window is a quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten minutes. A question about your notes, a comparison of two times, or a topic near a time word, such as "the button in the middle", does not use the window. For these and all other questions, when the whole meeting fits in the context, the model reads all of it. Otherwise, the app picks the parts that best match your question. Questions such as "What topics did I list?" look for notes even without the word "notes". A follow-up whose meaningful words are only ask or explain, such as "What is he asking them?", can search using the previous question. Each selected part has a label, and the answer cites the labels.
 
 ```mermaid
 flowchart TB

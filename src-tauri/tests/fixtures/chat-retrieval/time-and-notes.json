@@ -1,0 +1,60 @@
+{
+  "about": "Synthetic planning meeting. The opening decision is reversed at the end, and some questions use time words without asking about one period.",
+  "title": "Checkout planning",
+  "notes": "- contractor budget\n- save button bug",
+  "segments": [
+    ["me", 15000, "We approve Friday as the launch day."],
+    ["them", 500000, "The save button in the middle of the checkout page is broken on tablets."],
+    ["them", 3500000, "Priyanka says pricing goes up ten percent in June."],
+    ["them", 5000000, "If the migration fails, we restore the backup from Tuesday."],
+    ["me", 7200000, "Friday is no longer possible. We reversed it, and the launch is now Monday."]
+  ],
+  "questions": [
+    {
+      "ask": "What did I write in my notes at the start?",
+      "expect": ["contractor budget", "save button"],
+      "cite_notes": ["contractor budget", "save button bug"]
+    },
+    {
+      "ask": "Finally, what did Priyanka say in the meeting about pricing?",
+      "expect": ["ten percent|10%|10 percent"],
+      "cite": [2]
+    },
+    {
+      "ask": "What launch day did we approve at the start that we later reversed?",
+      "expect": ["Friday", "Monday"],
+      "cite": [0, 4]
+    },
+    {
+      "ask": "What did they say about the button in the middle?",
+      "expect": ["broken|not working", "tablet"],
+      "cite": [1],
+      "cite_notes": ["save button bug"]
+    },
+    {
+      "ask": "What happens at the end if the migration fails?",
+      "expect": ["backup"],
+      "cite": [3]
+    },
+    {
+      "ask": "What else did I write down?",
+      "expect": ["contractor budget", "save button"],
+      "cite_notes": ["contractor budget", "save button bug"]
+    },
+    {
+      "ask": "Did I write anything down during the meeting?",
+      "expect": ["contractor budget", "save button"],
+      "cite_notes": ["contractor budget", "save button bug"]
+    },
+    {
+      "ask": "What did we decide at the start?",
+      "expect": ["Friday"],
+      "forbid": ["Monday"],
+      "cite": [0]
+    },
+    {
+      "ask": "Who is the landlord of the office at the end?",
+      "answerable": false
+    }
+  ]
+}

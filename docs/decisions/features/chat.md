@@ -8,8 +8,8 @@
   Code: `const MARGIN_TOKENS: usize = 64;`
 - The answer gets a quarter of the context, and at most 1,024 tokens.
   Code: `pub fn answer_tokens(context: usize) -> usize`
-- Questions that name a single period, such as the start, middle, or end of the meeting, or initially, midway through, or finally, use a window of one quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten. Center the middle window at the midpoint. If the window is too large for the model, keep the lines nearest the requested point and present them in transcript order. Notes have no timestamps, so they aren't used for this lookup. A question that compares periods keeps normal search rather than restricting sources to one period. The bare forms initially, finally, early on, and late on count only when the question also names the meeting or call.
-  Code: `pub fn answer(`
+- A clear question about one period of the meeting, such as "What did we decide at the start?", uses only the transcript in a time window. The window is a quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten. The middle window has its center at the midpoint. If the window is too large for the model, keep the lines nearest the requested point and present them in transcript order. Notes have no timestamps, so the window leaves them out. The notes on `timeframe.rs` say which questions are clear.
+  Code: `struct TimeWindow`
 - Earlier questions and answers get an eighth of the context.
   Code: `fn history_tokens(context: usize) -> usize`
 - For other questions, when the whole meeting fits, the model gets all of it. When it does not fit, the model gets only the parts that match the question. If the question's meaningful words are only ask or explain, as in "What is he asking them?", or it starts with "and" and has no other meaningful words, search with the most recent question that still fits in the prompt. The model still answers the question you asked. When no sources fit or match, Earshot Notes says so without asking the model. The text of the answer goes out through `on_text` while the model writes it. The answer calls the person who took the notes "you".
@@ -61,12 +61,25 @@
   Code: the whole file
 - A rare word counts for more than a common word.
   Code: `let mut frequency: HashMap<&str, usize> = HashMap::new();`
-- Each passage from your notes also counts as having the word "notes". So a question such as "What topics did I list in my notes?" gets your notes, even when no passage has a word of the question. Implicit requests about what you listed, wrote, jotted, noted, or recorded, such as "What topics did I list?" or "What was on my list?", also look up your notes. Words that describe the act of taking notes don't count as transcript matches, but a second clause can still match transcript lines.
+- Each passage from your notes also counts as having the word "notes". So a question such as "What topics did I list in my notes?" gets your notes, even when no passage has a word of the question. Implicit requests about what you listed, wrote, jotted, noted, or recorded, such as "What topics did I list?" or "What was on my list?", also look up your notes. Words that describe the act of taking notes don't count as transcript matches, but a second clause can still match transcript lines. Filler words, such as "anything", "else", and "during", and time words don't count as a topic. So "Did I write anything down?" gets all your notes, but "What did I note about the budget?" gets only the notes about the budget.
   Code: `pub fn select(`
 - A transcript match normally brings the line before and after it. When a multi-part question also asks about your notes, keep a matching transcript line on its own if its neighbors don't fit. For other questions, try one matching line on its own when the main pass chose no transcript line, even when it already chose notes passages.
   Code: `pub fn select(`
 - The highest score comes first. When two scores are the same, the part from earlier in the meeting comes first.
   Code: `scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));`
+
+### `src-tauri/src/chat/timeframe.rs`
+
+- This finds the period that a question asks about: the start, the middle, or the end of the meeting. The time window hides all other sources, so a wrong match hides the answer. A missed match only means a normal search. So a question gets no window unless it passes each check below.
+  Code: `pub fn meeting_timeframe(`
+- A question about your notes gets no window, because the window leaves the notes out.
+  Code: `if asks_about_notes(question)`
+- A question that compares a period with another time gets no window. It needs lines from both times. "What did we decide at the start that we later reversed?" is an example. "Change" alone is not a comparison, but "change" with a word such as "agree" is.
+  Code: `fn compares_times(`
+- The time phrase must name the meeting or call, as in "at the start of the meeting", or the question must have no topic. In "What did they say about the button in the middle?", the button is in the middle, not the talk about it.
+  Code: `fn name_the_meeting(` and `fn has_no_topic(`
+- The words initially, finally, early on, and late on count only when the question also names the meeting or call. "Finally" as the first word only introduces the question, so it does not count.
+  Code: `let only_opens_the_question`
 
 ## Changes
 
