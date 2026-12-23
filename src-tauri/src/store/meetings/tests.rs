@@ -1,4 +1,5 @@
 use super::*;
+use crate::store::{NewExchange, NewSummary};
 
 fn store() -> Store {
     Store::open_in_memory().unwrap()
@@ -278,4 +279,79 @@ fn persists_across_reopen() {
         reopened.get_meeting(id).unwrap().notes_markdown,
         "remember this"
     );
+}
+
+#[test]
+fn numbers_new_meetings_in_order() {
+    let store = store();
+
+    let first = store.create_meeting("First").unwrap();
+    let second = store.create_meeting("Second").unwrap();
+
+    assert_eq!((first.id, second.id), (1, 2));
+}
+
+#[test]
+fn never_gives_a_new_meeting_the_id_of_a_deleted_one() {
+    let store = store();
+    let first = store.create_meeting("First").unwrap();
+    let newest = store.create_meeting("Newest").unwrap();
+
+    store.delete_meeting(newest.id).unwrap();
+    let after_newest = store.create_meeting("After the newest").unwrap();
+    assert!(after_newest.id > newest.id);
+
+    store.delete_meeting(first.id).unwrap();
+    store.delete_meeting(after_newest.id).unwrap();
+    let after_all = store.create_meeting("After all").unwrap();
+    assert!(after_all.id > after_newest.id);
+}
+
+#[test]
+fn remembers_deleted_ids_after_the_database_reopens() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("earshot.db");
+    let store = Store::open(&path).unwrap();
+    let deleted = store.create_meeting("Gone").unwrap();
+    store.delete_meeting(deleted.id).unwrap();
+    drop(store);
+
+    let reopened = Store::open(&path).unwrap();
+    let created = reopened.create_meeting("New").unwrap();
+
+    assert!(created.id > deleted.id);
+}
+
+#[test]
+fn late_results_of_a_deleted_meeting_stay_out_of_a_new_meeting() {
+    let store = store();
+    let deleted = store.create_meeting("").unwrap();
+    store.delete_meeting(deleted.id).unwrap();
+    let created = store.create_meeting("").unwrap();
+
+    let saved = store.insert_summary(NewSummary {
+        meeting_id: deleted.id,
+        upto_ms: 0,
+        is_final: true,
+        body_markdown: "Old summary".into(),
+        model_id: "test-model".into(),
+    });
+    let answered = store.insert_chat_exchange(NewExchange {
+        meeting_id: deleted.id,
+        question: "Old question".into(),
+        answer_markdown: "Old answer".into(),
+        sources: Vec::new(),
+        model_id: "test-model".into(),
+    });
+    let named = store
+        .name_untitled_meeting(deleted.id, "Old title")
+        .unwrap();
+
+    assert!(matches!(saved, Err(StoreError::MeetingNotFound(id)) if id == deleted.id));
+    assert!(matches!(answered, Err(StoreError::MeetingNotFound(id)) if id == deleted.id));
+    assert_eq!(named, None);
+    assert!(store.chat_messages(created.id).unwrap().is_empty());
+    assert_eq!(store.latest_summary(created.id).unwrap(), None);
+    let title = store.get_meeting(created.id).unwrap().meeting.title;
+    assert_eq!(title, DEFAULT_TITLE);
 }

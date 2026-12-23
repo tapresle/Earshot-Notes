@@ -3,6 +3,7 @@ use std::sync::Arc;
 use tauri::State;
 
 use super::{CommandError, CommandResult, ErrorKind, blocking};
+use crate::llm::worker::ModelWorker;
 use crate::recording::Recorder;
 use crate::recordings::Recordings;
 use crate::store::{Meeting, MeetingCursor, MeetingDetail, MeetingPage, Store};
@@ -58,6 +59,7 @@ fn delete_meeting_in(
     store: &Store,
     recorder: &Recorder,
     recordings: &Recordings,
+    cancel_model_job: &dyn Fn(i64),
     id: i64,
 ) -> CommandResult<()> {
     if recorder.active_meeting() == Some(id) {
@@ -67,6 +69,7 @@ fn delete_meeting_in(
         });
     }
     store.delete_meeting(id)?;
+    cancel_model_job(id);
     recordings.delete_meeting(id).map_err(|error| {
         log::error!("deleted meeting {id}, but not its kept recordings: {error}");
         CommandError {
@@ -83,14 +86,22 @@ pub async fn delete_meeting(
     store: State<'_, Arc<Store>>,
     recorder: State<'_, Arc<Recorder>>,
     recordings: State<'_, Arc<Recordings>>,
+    worker: State<'_, Arc<ModelWorker>>,
     id: i64,
 ) -> CommandResult<()> {
-    let (store, recorder, recordings) = (
+    let (store, recorder, recordings, worker) = (
         Arc::clone(&store),
         Arc::clone(&recorder),
         Arc::clone(&recordings),
+        Arc::clone(&worker),
     );
-    blocking(move || delete_meeting_in(&store, &recorder, &recordings, id)).await
+    blocking(move || {
+        let cancel_model_job = |id| {
+            worker.cancel_meeting(id);
+        };
+        delete_meeting_in(&store, &recorder, &recordings, &cancel_model_job, id)
+    })
+    .await
 }
 
 #[cfg(test)]

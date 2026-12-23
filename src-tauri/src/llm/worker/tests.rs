@@ -972,3 +972,63 @@ fn checks_the_question_and_the_meeting_before_asking() {
         Err(WorkerError::NoModel)
     ));
 }
+
+#[test]
+fn cancels_the_summary_of_a_deleted_meeting() {
+    let (release, gate) = mpsc::channel();
+    let h = harness(Some(gate), true);
+    h.worker.summarize(&h.store, h.meeting_id, false).unwrap();
+
+    h.store.delete_meeting(h.meeting_id).unwrap();
+    assert!(h.worker.cancel_meeting(h.meeting_id));
+    release.send(()).unwrap();
+
+    let cancelled = loop {
+        if let SummaryEvent::Failed { cancelled, .. } = next(&h.events) {
+            break cancelled;
+        }
+    };
+    assert!(cancelled);
+}
+
+#[test]
+fn cancels_the_answer_of_a_deleted_meeting() {
+    let (release, gate) = mpsc::channel();
+    let h = harness(Some(gate), true);
+    h.worker.ask(&h.store, h.meeting_id, "Ship?").unwrap();
+
+    h.store.delete_meeting(h.meeting_id).unwrap();
+    assert!(h.worker.cancel_meeting(h.meeting_id));
+    release.send(()).unwrap();
+
+    let cancelled = loop {
+        if let ChatEvent::Failed { cancelled, .. } =
+            h.chat.recv_timeout(Duration::from_secs(5)).unwrap()
+        {
+            break cancelled;
+        }
+    };
+    assert!(cancelled);
+}
+
+#[test]
+fn keeps_a_summary_running_when_another_meeting_is_deleted() {
+    let (release, gate) = mpsc::channel();
+    let h = harness(Some(gate), true);
+    let other = h.store.create_meeting("Other").unwrap();
+    h.worker.summarize(&h.store, h.meeting_id, false).unwrap();
+
+    h.store.delete_meeting(other.id).unwrap();
+    assert!(!h.worker.cancel_meeting(other.id));
+    release.send(()).unwrap();
+
+    let (summary, _) = done(&h.events);
+    assert_eq!(h.store.latest_summary(h.meeting_id).unwrap(), Some(summary));
+}
+
+#[test]
+fn has_nothing_to_cancel_for_a_meeting_when_idle() {
+    let h = harness(None, true);
+
+    assert!(!h.worker.cancel_meeting(h.meeting_id));
+}

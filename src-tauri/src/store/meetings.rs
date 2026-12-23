@@ -1,5 +1,5 @@
 use rusqlite::types::Value;
-use rusqlite::{OptionalExtension, Row, params, params_from_iter};
+use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use super::search::matches;
@@ -121,17 +121,25 @@ fn normalize_title(title: &str) -> String {
     trimmed.chars().take(MAX_TITLE_CHARS).collect()
 }
 
+fn next_meeting_id(conn: &Connection) -> rusqlite::Result<i64> {
+    conn.query_row(
+        "UPDATE meeting_ids SET last_id = last_id + 1 RETURNING last_id",
+        [],
+        |row| row.get(0),
+    )
+}
+
 impl Store {
     pub fn create_meeting(&self, title: &str) -> Result<Meeting, StoreError> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let now = now_ms();
         let title = normalize_title(title);
+        let id = next_meeting_id(&tx)?;
         tx.execute(
-            "INSERT INTO meetings (title, created_at) VALUES (?1, ?2)",
-            params![title, now],
+            "INSERT INTO meetings (id, title, created_at) VALUES (?1, ?2, ?3)",
+            params![id, title, now],
         )?;
-        let id = tx.last_insert_rowid();
         tx.execute(
             "INSERT INTO notes (meeting_id, updated_at) VALUES (?1, ?2)",
             params![id, now],

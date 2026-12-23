@@ -82,6 +82,7 @@ stateDiagram-v2
 ```
 
 - **Unload when idle.** While a model is loaded, the thread waits for its queue with `recv_timeout`, set to the idle limit. When the time runs out, the app frees the model. **Always** waits with no limit.
+- **To delete a meeting,** the app deletes it first. Then `ModelWorker::cancel_meeting` cancels the job that runs, but only if the job is for that meeting.
 - **To remove a model,** the app runs the removal inside `when_idle`. That waits until the active slot is clear. So a job that runs never loses its model.
 - **A quit** sets the cancel flag of the job that runs, and sends `Shutdown`. Then it waits up to 3 seconds for the model to be freed. If a model is still loaded when the app closes, the Metal part of ggml crashes the app.
 

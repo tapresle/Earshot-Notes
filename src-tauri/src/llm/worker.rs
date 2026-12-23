@@ -215,16 +215,20 @@ impl ModelWorker {
     }
 
     pub fn cancel_summary(&self) -> bool {
-        self.cancel_work(Work::Summary)
+        self.cancel_if(|running| running.work == Work::Summary)
     }
 
     pub fn cancel_chat(&self) -> bool {
-        self.cancel_work(Work::Chat)
+        self.cancel_if(|running| running.work == Work::Chat)
     }
 
-    fn cancel_work(&self, work: Work) -> bool {
+    pub fn cancel_meeting(&self, meeting_id: i64) -> bool {
+        self.cancel_if(|running| running.meeting_id == meeting_id)
+    }
+
+    fn cancel_if(&self, matches: impl FnOnce(&Running) -> bool) -> bool {
         match lock(&self.active).as_ref() {
-            Some(running) if running.work == work => {
+            Some(running) if matches(running) => {
                 running.cancel.store(true, Ordering::Relaxed);
                 true
             }
