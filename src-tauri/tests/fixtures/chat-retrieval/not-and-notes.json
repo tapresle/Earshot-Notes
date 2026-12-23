@@ -1,0 +1,40 @@
+{
+  "about": "Synthetic release meeting. Several lines say not, and one participant notes something, so questions with not, note, and notes need different sources.",
+  "title": "Release planning",
+  "notes": "- contractor budget\n- badge printer",
+  "segments": [
+    ["me", 15000, "Lunch is not here yet, so let's begin."],
+    ["them", 600000, "We could not ship on Friday because the login tests failed."],
+    ["them", 1800000, "Kofi noted that the contractor budget is six thousand dollars."],
+    ["me", 3600000, "The projector is not working in the small room."],
+    ["them", 7200000, "That is everything, thanks."]
+  ],
+  "questions": [
+    {
+      "ask": "Why did we not ship on Friday?",
+      "expect": ["login"],
+      "cite": [1]
+    },
+    {
+      "ask": "What do my notes say?",
+      "expect": ["contractor budget", "badge printer"],
+      "forbid": ["projector", "lunch"],
+      "cite_notes": ["contractor budget", "badge printer"]
+    },
+    {
+      "ask": "What does my note say?",
+      "expect": ["contractor budget", "badge printer"],
+      "forbid": ["projector", "lunch"],
+      "cite_notes": ["contractor budget", "badge printer"]
+    },
+    {
+      "ask": "What did Kofi note about the contractor budget?",
+      "expect": ["six thousand|6,000|6000"],
+      "cite": [2]
+    },
+    {
+      "ask": "Why did the landlord not sign the lease?",
+      "answerable": false
+    }
+  ]
+}
