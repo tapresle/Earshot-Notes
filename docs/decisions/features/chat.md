@@ -87,6 +87,19 @@
 - The words initially, finally, early on, and late on count only when the question also names the meeting or call. "Finally" as the first word only introduces the question, so it does not count.
   Code: `fn is_about_the_meeting(`
 
+## Decisions
+
+### When chat limits a question to one period of the meeting
+
+Chat uses a time window at once only for a clear question about one period. Other questions use normal search. If the search of a long meeting finds nothing, chat uses the period that the question mentions.
+
+Options considered:
+
+- **A window for every time phrase.** This hid notes and later lines that the answer needed (#379).
+- **No window.** In a long meeting, the search finds nothing for a question such as "What did we decide at the start?".
+- **A local model that classifies each question.** This adds a model call to each question.
+
 ## Changes
 
 - 2026-12-16: Merged from `20261202-chat-notes.md`.
+- 2026-12-23: Added "When chat limits a question to one period of the meeting".
