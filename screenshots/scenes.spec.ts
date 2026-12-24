@@ -378,6 +378,21 @@ test("settings fill the window beside the meeting list as it resizes", async ({ 
   }
 });
 
+test("search matches", async ({ page }) => {
+  await open(page, "search");
+  await page.getByRole("searchbox", { name: "Search meetings" }).fill("onboarding");
+  await sidebar(page).getByRole("button", { name: "3 more matches" }).click();
+  await expect(sidebar(page).getByRole("button", { name: /^Summary:/ })).toHaveCount(2);
+  await expect(sidebar(page).getByRole("button", { name: /^Transcript:/ })).toBeVisible();
+  await sidebar(page).getByRole("button", { name: /^My notes:/ }).click();
+  const notes = page.getByLabel("Meeting notes");
+  await expect(notes).toBeFocused();
+  await expect
+    .poll(() => notes.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd)))
+    .toBe("- Onboarding copy is final once Megan signs off");
+  await expect(page).toHaveScreenshot("search.png");
+});
+
 test("the meeting list scrolls while New meeting, search, and Settings stay put", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 420 });
   await open(page, "meeting");

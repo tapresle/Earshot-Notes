@@ -43,8 +43,29 @@
 
 - This turns what you typed into one FTS5 prefix query for each word. Each word is in quotes, so FTS5 reads its operators and punctuation as plain text. A word with no letters or digits cannot match anything, so Earshot Notes drops it.
   Code: `fn terms(query: &str) -> Vec<String>`
-- This gives one page of the meetings that match `query`, newest first, in pages like `Store::list_meetings`. Each word that you type must be the start of a word in the title, the notes, or the transcript of the meeting. Capital letters and accents do not matter. A search with no words lists every meeting.
+- This gives one page of the meetings that match `query`, newest first, in pages like `Store::list_meetings`. Each word that you type must be the start of a word in the title, the notes, the newest summary, or the transcript of the meeting. The words can be in different places. Capital letters and accents do not matter. A search with no words lists every meeting.
   Code: `pub fn search_meetings(`
+
+- The window shows only the newest summary of a meeting. The index holds every summary, so this keeps words that are only in an older summary out of the results.
+  Code: `const IS_NEWEST_SUMMARY: &str`
+
+### `src-tauri/src/store/search/excerpt.rs`
+
+- This cuts a long line to a short text around its first match. It cuts between words when there are spaces. The result is a list of plain pieces, not one text with offsets. Rust counts bytes and the window counts UTF-16 units, so an offset would be wrong after an accent or an emoji.
+  Code: `pub(super) fn excerpt(text: &str, matched: &[Range<usize>]) -> Vec<ExcerptPiece>`
+
+### `src-tauri/src/store/search/matches.rs`
+
+- FTS5 puts these two control characters around each matched word. So the marks follow the same rules for accents and word starts as the search itself.
+  Code: `const MATCH_START: char`
+- This runs one query for each word and place, over all meetings on the page. A line that more than one query finds has more of the search words. That number puts the best match first.
+  Code: `fn matched_lines(`
+- One match is one line of the notes, one line of the summary, or one line of the transcript. The order of the fields breaks a tie between matches with the same number of words: first the place, then the time or the line number.
+  Code: `struct Position`
+- A search word such as `a-b` can match over a line break. Then one line has only the start mark, and the next line has only the end mark. This marks both parts.
+  Code: `fn without_marks(marked: &str) -> (String, Vec<Range<usize>>)`
+- Two notes lines with the same text look the same in the sidebar, and both would select the first one. So they count as one match.
+  Code: `fn best_first(`
 
 ### `src-tauri/src/store/transcript.rs`
 

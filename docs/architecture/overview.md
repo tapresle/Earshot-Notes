@@ -101,7 +101,7 @@ Everything that Earshot Notes keeps is in one folder on your Mac. Most of it is 
 ![Everything is in one folder on your Mac. One database holds meetings and everything that belongs to them, plus settings, the model list, and a search index. Model files and kept audio sit beside it. The Whistle speech model ships inside the app.](overview/storage.svg)
 
 - A meeting owns its notes, transcript, summaries, and chat. When you delete a meeting, all of these go with it.
-- Search looks at titles, notes, and the transcript at the same time. It ignores capital letters and accents.
+- Search looks at titles, notes, the newest summary, and the transcript at the same time. It shows where each meeting matched. It ignores capital letters and accents.
 - The app keeps one log file of at most 1 MB. The log never holds the words of your meetings.
 - Voiceprints for Group speakers by voice stay in the database for one day.
 
