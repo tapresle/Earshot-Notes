@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { api, errorMessage } from "./lib/api";
+import { api, errorMessage, type SearchMatch } from "./lib/api";
 import { MeetingList } from "./features/meetings/MeetingList";
 import { LoadMore } from "./features/meetings/LoadMore";
 import { useMeetingList } from "./features/meetings/useMeetingList";
@@ -39,6 +39,7 @@ function AppShell() {
   const [recordingMeetingId, setRecordingMeetingId] = useState<number | null>(null);
   const [newRecording, setNewRecording] = useState<{ meetingId: number; start: Promise<StartOutcome> } | null>(null);
   const [selection, setSelection] = useState<Selection>({ ids: [], anchor: null });
+  const [openedMatch, setOpenedMatch] = useState<{ meetingId: number; match: SearchMatch } | null>(null);
   const [view, setView] = useState<View>("meetings");
   const [deleting, setDeleting] = useState<{ id: number; title: string } | null>(null);
   const deleteDialog = useRef<DeleteMeetingDialogHandle>(null);
@@ -82,6 +83,14 @@ function AppShell() {
   });
   const openRequest = useRef(0);
 
+  const showMeeting = useCallback((id: number, match: SearchMatch | null = null) => {
+    setSelectedId(id);
+    setSelection({ ids: [id], anchor: id });
+    setOpenedMatch(match && { meetingId: id, match });
+    setView("meetings");
+  }, []);
+  const matchShown = useCallback(() => setOpenedMatch(null), []);
+
   const openMeeting = useCallback(
     (meetingId: number) => {
       const request = ++openRequest.current;
@@ -97,13 +106,11 @@ function AppShell() {
             updateMeetings((all) => (all.some((m) => m.id === meeting.id) ? all : [meeting, ...all]));
             setSearch("");
           }
-          setSelectedId(meeting.id);
-          setSelection({ ids: [meeting.id], anchor: meeting.id });
-          setView("meetings");
+          showMeeting(meeting.id);
         })
         .catch((error) => console.error("couldn't open the meeting from the menu bar", meetingId, error));
     },
-    [updateMeetings],
+    [updateMeetings, showMeeting],
   );
 
   useEffect(() => {
@@ -145,9 +152,7 @@ function AppShell() {
       updateMeetings((all) => [meeting, ...all]);
       setNewRecording(start && { meetingId: meeting.id, start });
       setSearch("");
-      setSelectedId(meeting.id);
-      setSelection({ ids: [meeting.id], anchor: meeting.id });
-      setView("meetings");
+      showMeeting(meeting.id);
     } catch (error) {
       setCreateError(errorMessage(error));
     } finally {
@@ -185,13 +190,11 @@ function AppShell() {
         selectedIds={selection.ids}
         recordingMeetingId={recordingMeetingId}
         onSelect={(id, mode) => {
+          if (mode === "single") return showMeeting(id);
           const current = selection.ids.length > 0 || selectedId === null ? selection : { ids: [selectedId], anchor: selectedId };
           setSelection(select(meetings.map((m) => m.id), current, id, mode));
-          if (mode === "single") {
-            setSelectedId(id);
-            setView("meetings");
-          }
         }}
+        onOpenMatch={showMeeting}
         onExport={(ids) => {
           const [first, ...others] = ids;
           void (first !== undefined && others.length === 0 ? meetingExport.exportMeeting(first) : folderExport.exportTo(ids));
@@ -281,6 +284,8 @@ function AppShell() {
               recordingMeetingId={recordingMeetingId}
               onRecordingChange={setRecordingMeetingId}
               recordingStart={newRecording?.meetingId === selectedId ? newRecording.start : undefined}
+              match={openedMatch?.meetingId === selectedId ? openedMatch.match : null}
+              onMatchShown={matchShown}
               onRecordingStartShown={() => setNewRecording(null)}
               onRenamed={renameInList}
               onDelete={confirmDelete}
@@ -303,7 +308,12 @@ function AppShell() {
       )}
 
       {view === "meetings" && (
-        <TranscriptPanel meetingId={selectedId} recording={selectedId !== null && selectedId === recordingMeetingId} />
+        <TranscriptPanel
+          meetingId={selectedId}
+          recording={selectedId !== null && selectedId === recordingMeetingId}
+          match={openedMatch?.meetingId === selectedId ? openedMatch.match : null}
+          onMatchShown={matchShown}
+        />
       )}
     </div>
   );

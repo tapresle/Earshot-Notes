@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { api, errorMessage, type MeetingDetail } from "../../lib/api";
+import { api, errorMessage, type MeetingDetail, type SearchMatch } from "../../lib/api";
+import { isTyping } from "../../lib/isTyping";
 import { ChatPanel } from "../chat/ChatPanel";
 import { useChat } from "../chat/useChat";
 import { Notepad, type NotepadHandle } from "../notepad/Notepad";
@@ -17,6 +18,8 @@ interface MeetingViewProps {
   onRecordingChange: (meetingId: number | null) => void;
   recordingStart?: Promise<StartOutcome>;
   onRecordingStartShown?: () => void;
+  match: SearchMatch | null;
+  onMatchShown: () => void;
   onRenamed: (id: number, title: string) => void;
   onDelete: (id: number, title: string) => void;
 }
@@ -29,6 +32,8 @@ export function MeetingView({
   onRecordingChange,
   recordingStart,
   onRecordingStartShown,
+  match,
+  onMatchShown,
   onRenamed,
   onDelete,
 }: MeetingViewProps) {
@@ -74,6 +79,8 @@ export function MeetingView({
       onRecordingChange={onRecordingChange}
       recordingStart={recordingStart}
       onRecordingStartShown={onRecordingStartShown}
+      match={match}
+      onMatchShown={onMatchShown}
       onRenamed={onRenamed}
       onDelete={onDelete}
     />
@@ -88,13 +95,26 @@ function LoadedMeeting({
   onRecordingChange,
   recordingStart,
   onRecordingStartShown,
+  match,
+  onMatchShown,
   onRenamed,
   onDelete,
 }: Omit<MeetingViewProps, "meetingId"> & { meeting: MeetingDetail }) {
   const [tab, setTab] = useState<Tab>("notes");
+  const [followedMatch, setFollowedMatch] = useState<SearchMatch | null>(null);
+  if (match !== followedMatch) {
+    setFollowedMatch(match);
+    if (match?.place === "notes" || match?.place === "summary") setTab(match.place);
+  }
   const summary = useSummary(meeting.id, () => setTab("summary"));
   const chat = useChat(meeting.id);
   const notepad = useRef<NotepadHandle>(null);
+
+  useEffect(() => {
+    if (match === null || match.place === "transcript") return;
+    if (match.place === "notes" && !isTyping()) notepad.current?.select(match.passage);
+    onMatchShown();
+  }, [match, onMatchShown]);
 
   function showNotes(passage: string) {
     flushSync(() => setTab("notes"));

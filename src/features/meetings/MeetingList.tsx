@@ -1,9 +1,9 @@
 import { type MouseEvent, type ReactNode, useCallback, useState } from "react";
-import type { Meeting } from "../../lib/api";
+import type { Meeting, SearchMatch } from "../../lib/api";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { groupByDay } from "./groupByDay";
 import { type RowActions, SearchMatches } from "./SearchMatches";
-import type { SelectMode } from "./selection";
+import { type SelectMode, selectMode } from "./selection";
 import { NO_SEARCH, type SearchResult } from "./useMeetingList";
 import { useToday } from "./useToday";
 
@@ -13,6 +13,7 @@ interface MeetingListProps {
   selectedIds: number[];
   recordingMeetingId: number | null;
   onSelect: (id: number, mode: SelectMode) => void;
+  onOpenMatch?: (id: number, match: SearchMatch) => void;
   onExport: (ids: number[]) => void;
   onDelete: (id: number, title: string) => void;
   onCreate: () => void;
@@ -32,6 +33,7 @@ export function MeetingList({
   selectedIds,
   recordingMeetingId,
   onSelect,
+  onOpenMatch,
   onExport,
   onDelete,
   onCreate,
@@ -68,8 +70,7 @@ export function MeetingList({
 
   function rowActions(meetingId: number): RowActions {
     return {
-      onClick: (event) =>
-        onSelect(meetingId, event.shiftKey ? "range" : event.metaKey || event.ctrlKey ? "toggle" : "single"),
+      onClick: (event) => onSelect(meetingId, selectMode(event)),
       onContextMenu: (event) => {
         event.preventDefault();
         openMenu(meetingId, event);
@@ -136,7 +137,13 @@ export function MeetingList({
                     <span className="meeting-title">{meeting.title}</span>
                     <span className="meeting-meta">{meta}</span>
                   </button>
-                  {matches && <SearchMatches matches={matches} actions={rowActions(meeting.id)} />}
+                  {matches && (
+                    <SearchMatches
+                      matches={matches}
+                      actions={rowActions(meeting.id)}
+                      onOpen={(match) => onOpenMatch?.(meeting.id, match)}
+                    />
+                  )}
                 </li>
                 );
               })}

@@ -1,5 +1,12 @@
 export type SelectMode = "single" | "toggle" | "range";
 
+type ModifierKeys = Record<"shiftKey" | "metaKey" | "ctrlKey", boolean>;
+
+export function selectMode({ shiftKey, metaKey, ctrlKey }: ModifierKeys): SelectMode {
+  if (shiftKey) return "range";
+  return metaKey || ctrlKey ? "toggle" : "single";
+}
+
 export interface Selection {
   ids: number[];
   anchor: number | null;

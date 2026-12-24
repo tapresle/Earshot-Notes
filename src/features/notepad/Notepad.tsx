@@ -1,5 +1,6 @@
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
 import { api } from "../../lib/api";
+import { findPassage } from "./findPassage";
 import { type SaveStatus, useAutosave } from "./useAutosave";
 
 export interface NotepadHandle {
@@ -30,8 +31,7 @@ export function Notepad({ meetingId, initialMarkdown, ref }: NotepadProps) {
       select(passage) {
         const element = textarea.current;
         if (!element) return;
-        const start = Math.max(0, element.value.indexOf(passage));
-        const end = element.value.startsWith(passage, start) ? start + passage.length : start;
+        const { start, end } = findPassage(element.value, passage);
         element.focus();
         element.setSelectionRange(start, end);
       },

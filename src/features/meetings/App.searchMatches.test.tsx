@@ -1,9 +1,10 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { invoke } from "@tauri-apps/api/core";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
-import { savedSummary, seedMeeting, segment } from "../../testing/fakeBackend";
-import { fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
+import { type FakeBackend, savedSummary, seedMeeting, segment } from "../../testing/fakeBackend";
+import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -18,6 +19,23 @@ async function searchFor(query: string) {
 }
 
 const matchButton = (name: string | RegExp) => within(sidebar()).findByRole("button", { name });
+
+const tab = (name: string) => screen.findByRole("tab", { name });
+const notes = () => screen.findByLabelText<HTMLTextAreaElement>("Meeting notes");
+const selectedText = (field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd);
+const line = async (text: string) => {
+  const transcript = screen.getByRole("complementary", { name: "Transcript" });
+  return (await within(transcript).findByText(text)).closest("li");
+};
+
+function holdBack(backend: FakeBackend, command: string) {
+  const { promise, resolve: release } = Promise.withResolvers<void>();
+  vi.mocked(invoke).mockImplementation(async (name, args) => {
+    if (name === command) await promise;
+    return backend.handle(name, args);
+  });
+  return release;
+}
 
 describe("search matches", () => {
   it("shows where a meeting matched, with the words marked", async () => {
@@ -78,5 +96,154 @@ describe("search matches", () => {
 
     expect(await matchButton("My notes: budget 55")).toBeInTheDocument();
     expect(await matchButton("My notes: budget 1")).toBeInTheDocument();
+  });
+});
+
+describe("opening a search match", () => {
+  const dayLong = [
+    segment(1, 1, "them", 0, "Good morning."),
+    segment(2, 1, "them", 60_000, "The budget is final."),
+    segment(3, 1, "them", 70_000, "Lunch is at noon."),
+  ];
+
+  it("opens the meeting and highlights the transcript line", async () => {
+    fakeBackend([seedMeeting(1, "Standup")], dayLong);
+    const user = await searchFor("budget");
+
+    await user.click(await matchButton(/^Transcript:/));
+
+    expect(await screen.findByLabelText("Meeting title")).toHaveValue("Standup");
+    await waitFor(async () => expect(await line("The budget is final.")).toHaveClass("is-cited"));
+    expect(await line("The budget is final.")).toHaveFocus();
+    expect(await line("Good morning.")).not.toHaveClass("is-cited");
+  });
+
+  it("shows the nearest line when the matched line is gone", async () => {
+    const segments = [...dayLong];
+    fakeBackend([seedMeeting(1, "Standup")], segments);
+    const user = await searchFor("budget");
+    const match = await matchButton(/^Transcript:/);
+    segments.splice(1, 1);
+
+    await user.click(match);
+
+    await waitFor(async () => expect(await line("Lunch is at noon.")).toHaveClass("is-cited"));
+  });
+
+  it("opens My notes with the whole line selected", async () => {
+    fakeBackend([seedMeeting(1, "Planning", "- agenda\n- **Budget** moves\n- lunch")]);
+    const user = await searchFor("budget");
+
+    await user.click(await matchButton("My notes: Budget moves"));
+
+    const field = await notes();
+    await waitFor(() => expect(selectedText(field)).toBe("- **Budget** moves"));
+    expect(field).toHaveFocus();
+    expect(await tab("My notes")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens the Summary tab", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Planning")]);
+    backend.state.summaries.set(1, savedSummary(1, "- The budget doubles"));
+    const user = await searchFor("budget");
+
+    await user.click(await matchButton(/^Summary:/));
+
+    expect(await tab("Summary")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("moves an open meeting from another tab to the match, each time", async () => {
+    fakeBackend([seedMeeting(1, "Planning", "- agenda\n- budget")]);
+    const user = await searchFor("budget");
+
+    for (let press = 0; press < 2; press++) {
+      await user.click(await matchButton(/^My notes:/));
+      const field = await notes();
+      await waitFor(() => expect(selectedText(field)).toBe("- budget"));
+      await user.click(await tab("Chat"));
+      expect(await tab("Chat")).toHaveAttribute("aria-selected", "true");
+    }
+  });
+
+  it("opens at the start again from the title", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Planning", "- agenda"), seedMeeting(2, "Retro", "- budget")]);
+    backend.state.summaries.set(1, savedSummary(1, "- The budget doubles"));
+    const user = await searchFor("budget");
+    await user.click(await matchButton(/^Summary:/));
+    await tab("Summary");
+
+    await user.click(within(sidebar()).getByRole("button", { name: /^Retro/ }));
+    await waitFor(() => expect(screen.getByLabelText("Meeting title")).toHaveValue("Retro"));
+    await user.click(within(sidebar()).getByRole("button", { name: /^Planning/ }));
+    await waitFor(() => expect(screen.getByLabelText("Meeting title")).toHaveValue("Planning"));
+
+    expect(await tab("My notes")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps the meeting you open next while a match loads", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Planning", "- budget"), seedMeeting(2, "Retro", "- agenda, budget")]);
+    const user = await searchFor("budget");
+    const release = holdBack(backend, "get_meeting");
+    await user.click(await matchButton("My notes: budget"));
+
+    await user.click(within(sidebar()).getByRole("button", { name: /^Retro/ }));
+    release();
+
+    expect(await screen.findByLabelText("Meeting title")).toHaveValue("Retro");
+    expect(selectedText(await notes())).toBe("");
+  });
+
+  it("does not take what you type while the notes load", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Planning", "- budget")]);
+    const user = await searchFor("budget");
+    const release = holdBack(backend, "get_meeting");
+    await user.click(await matchButton(/^My notes:/));
+
+    const search = within(sidebar()).getByRole("searchbox", { name: "Search meetings" });
+    await user.click(search);
+    release();
+    const field = await notes();
+    await user.keyboard("s");
+
+    expect(search).toHaveValue("budgets");
+    expect(field).toHaveValue("- budget");
+  });
+
+  it("does not take the focus from your notes while the transcript loads", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Standup")], dayLong);
+    const user = await searchFor("budget");
+    const release = holdBack(backend, "list_transcript");
+    await user.click(await matchButton(/^Transcript:/));
+
+    await user.click(await notes());
+    release();
+
+    await waitFor(async () => expect(await line("The budget is final.")).toHaveClass("is-cited"));
+    expect(await notes()).toHaveFocus();
+  });
+
+  it("shows a match one time, not again when new lines arrive", async () => {
+    fakeBackend([seedMeeting(1, "Standup")], dayLong);
+    const user = await searchFor("budget");
+    await user.click(await matchButton(/^Transcript:/));
+    await waitFor(async () => expect(await line("The budget is final.")).toHaveFocus());
+
+    await user.click(await notes());
+    emit("transcript:segment", segment(4, 1, "them", 80_000, "One more thing."));
+
+    await line("One more thing.");
+    expect(await notes()).toHaveFocus();
+  });
+
+  it("leaves Settings", async () => {
+    fakeBackend([seedMeeting(1, "Planning", "- budget")]);
+    const user = await searchFor("budget");
+    await user.click(await matchButton("Settings"));
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+
+    await user.click(await matchButton(/^My notes:/));
+
+    const field = await notes();
+    await waitFor(() => expect(selectedText(field)).toBe("- budget"));
   });
 });
