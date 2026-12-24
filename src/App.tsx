@@ -14,6 +14,7 @@ import { startRecording, type StartOutcome } from "./features/recording/startRec
 import { SettingsView } from "./features/settings/SettingsView";
 import { SetupChecklist } from "./features/setup/SetupChecklist";
 import { ModelDownloadsProvider } from "./features/models/modelDownloads";
+import { SummaryDraftsProvider } from "./features/summary/summaryDrafts";
 import { select, type Selection } from "./features/meetings/selection";
 import "./styles.css";
 
@@ -24,7 +25,9 @@ const SEARCH_DELAY_MS = 200;
 export default function App() {
   return (
     <ModelDownloadsProvider>
-      <AppShell />
+      <SummaryDraftsProvider>
+        <AppShell />
+      </SummaryDraftsProvider>
     </ModelDownloadsProvider>
   );
 }

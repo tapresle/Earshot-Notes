@@ -28,6 +28,7 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
   const [run, setRun] = useState<SummaryRun>({ kind: "idle" });
   const [attempt, setAttempt] = useState(0);
   const edit = useSummaryEdit(meetingId, setSummary);
+  const editing = edit.draft !== null;
   const noticeElsewhere = useEffectEvent(() => {
     if (run.kind !== "running") onStartedElsewhere();
   });
@@ -49,7 +50,7 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
     return () => {
       cancelled = true;
     };
-  }, [meetingId, attempt]);
+  }, [meetingId, attempt, editing]);
 
   useEffect(() => {
     const unlisteners: Promise<() => void>[] = [

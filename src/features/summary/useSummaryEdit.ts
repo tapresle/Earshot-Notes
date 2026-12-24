@@ -1,12 +1,5 @@
-import { useState } from "react";
 import { api, errorMessage, type Summary } from "../../lib/api";
-
-export interface SummaryDraft {
-  summaryId: number;
-  text: string;
-  saving: boolean;
-  error: string | null;
-}
+import { type SummaryDraft, useSummaryDraft } from "./summaryDrafts";
 
 export interface SummaryEdit {
   draft: SummaryDraft | null;
@@ -17,7 +10,7 @@ export interface SummaryEdit {
 }
 
 export function useSummaryEdit(meetingId: number, onSaved: (summary: Summary) => void): SummaryEdit {
-  const [draft, setDraft] = useState<SummaryDraft | null>(null);
+  const [draft, setDraft] = useSummaryDraft(meetingId);
 
   async function save() {
     if (!draft || draft.saving) return;

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { isTyping } from "../../lib/isTyping";
-import type { SummaryDraft, SummaryEdit } from "./useSummaryEdit";
+import type { SummaryDraft } from "./summaryDrafts";
+import type { SummaryEdit } from "./useSummaryEdit";
 
 export function SummaryEditor({ draft, edit }: { draft: SummaryDraft; edit: SummaryEdit }) {
   const field = useRef<HTMLTextAreaElement>(null);

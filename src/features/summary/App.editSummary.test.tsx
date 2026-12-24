@@ -139,4 +139,69 @@ describe("editing a summary", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Summarize" })).toBeEnabled());
   });
+
+  it("keeps an unsaved edit while you look at another meeting", async () => {
+    const backend = backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+
+    await openFromSidebar(user, "Standup");
+    await user.click(await screen.findByRole("tab", { name: "Summary" }));
+    expect(await screen.findByText("Standup moved to ten")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Summary text" })).not.toBeInTheDocument();
+    await openFromSidebar(user, "Sync");
+
+    expect(await screen.findByRole("tab", { name: "Summary", selected: true })).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "Summary text" })).toHaveValue(CORRECTED);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Send the copy (Ben)")).toBeInTheDocument();
+    expect(backend.state.summaries.get(1)?.bodyMarkdown).toBe(CORRECTED);
+    expect(backend.state.summaries.get(2)?.edited).toBe(false);
+  });
+
+  it("keeps an unsaved edit while you are in Settings", async () => {
+    backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await screen.findByRole("heading", { name: "Settings" });
+    await openFromSidebar(user, "Sync");
+
+    expect(await screen.findByRole("textbox", { name: "Summary text" })).toHaveValue(CORRECTED);
+  });
+
+  it("closes the editor when a save finishes after you left the meeting", async () => {
+    const backend = backendWithSummary();
+    let finishSave = () => {};
+    backend.state.summaryEditDone = new Promise((resolve) => (finishSave = resolve));
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await openFromSidebar(user, "Standup");
+    await openFromSidebar(user, "Sync");
+    expect(await screen.findByRole("textbox", { name: "Summary text" })).toBeDisabled();
+    finishSave();
+
+    expect(await screen.findByText("Send the copy (Ben)")).toBeInTheDocument();
+    expect(screen.getByText("Edited")).toBeInTheDocument();
+  });
+
+  it("forgets a cancelled edit when you come back", async () => {
+    backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await openFromSidebar(user, "Standup");
+    await openFromSidebar(user, "Sync");
+
+    expect(await screen.findByRole("tab", { name: "My notes", selected: true })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Summary text" })).not.toBeInTheDocument();
+  });
 });

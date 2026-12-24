@@ -9,6 +9,7 @@ import { ExportMeetingButton } from "../export/ExportBar";
 import { RecordingControls } from "../recording/RecordingControls";
 import type { StartOutcome } from "../recording/startRecording";
 import { SummarizeButton } from "../summary/SummarizeButton";
+import { useSummaryDraft } from "../summary/summaryDrafts";
 import { SummaryPanel } from "../summary/SummaryPanel";
 import { useSummary } from "../summary/useSummary";
 import { VoiceGroupsNote } from "./VoiceGroupsNote";
@@ -101,7 +102,8 @@ function LoadedMeeting({
   onRenamed,
   onDelete,
 }: Omit<MeetingViewProps, "meetingId"> & { meeting: MeetingDetail }) {
-  const [tab, setTab] = useState<Tab>("notes");
+  const [unsavedSummary] = useSummaryDraft(meeting.id);
+  const [tab, setTab] = useState<Tab>(unsavedSummary ? "summary" : "notes");
   const [followedMatch, setFollowedMatch] = useState<SearchMatch | null>(null);
   if (match !== followedMatch) {
     setFollowedMatch(match);
