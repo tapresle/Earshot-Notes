@@ -46,9 +46,6 @@
 - This gives one page of the meetings that match `query`, newest first, in pages like `Store::list_meetings`. Each word that you type must be the start of a word in the title, the notes, the newest summary, or the transcript of the meeting. The words can be in different places. Capital letters and accents do not matter. A search with no words lists every meeting.
   Code: `pub fn search_meetings(`
 
-- The window shows only the newest summary of a meeting. The index holds every summary, so this keeps words that are only in an older summary out of the results.
-  Code: `const IS_NEWEST_SUMMARY: &str`
-
 ### `src-tauri/src/store/search/excerpt.rs`
 
 - This cuts a long line to a short text around its first match. It cuts between words when there are spaces. The result is a list of plain pieces, not one text with offsets. Rust counts bytes and the window counts UTF-16 units, so an offset would be wrong after an accent or an emoji.
@@ -73,6 +70,19 @@
   Code: `SET text = ?2, heard_text = COALESCE(heard_text, text), edited = 1`
 - A restore returns the words that transcription heard, with the current vocabulary. Without the vocabulary, its next save would change the line again. A restore does not look for echo again, because a restore that deletes the line would be a surprise.
   Code: `pub fn restore_segment(&self, id: i64) -> Result<TranscriptSegment, StoreError>`
+
+### `src-tauri/src/store/summaries.rs`
+
+- The window shows only the newest summary of a meeting. The search index holds every summary, so search uses this rule to keep words that are only in an older summary out of the results. The export uses the same rule.
+  Code: `const IS_NEWEST_SUMMARY: &str`
+- A summary covers the whole meeting only while no transcript line ends after it. So a summary becomes partial when you record more. The code works this out each time it reads a summary, and the stored `is_final` value does not change.
+  Code: `s.is_final AND NOT EXISTS (`
+- You can restore only when your edits are on one side: in the newest summary, or in the one before it. Two summaries from the model give nothing to restore.
+  Code: `SELECT s.edited OR previous.edited FROM summaries previous`
+- An edit and a restore both add a copy as the newest summary, and never change an older one. The copy has the time of the newest summary if the clock went back. Without that, an older summary would hide your edit.
+  Code: `fn copy_as_newest(`
+- An edit or a restore names the summary that you saw. If a newer one replaced it, the code refuses, so it never covers a summary that you did not see.
+  Code: `fn current_summary(`
 
 ### `src-tauri/src/store/transcribed.rs`
 

@@ -210,6 +210,15 @@ test("edited summary", async ({ page }) => {
   await expect(page).toHaveScreenshot("summary-edited.png");
 });
 
+test("edited summary that the meeting went past", async ({ page }) => {
+  await open(page, "summary-outdated");
+  await openMeeting(page, "Design sync");
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await expect(page.getByText("Partial summary, up to 00:12:34 into the meeting.")).toBeVisible();
+  await expect(page.getByText("To cover the rest, click Summarize.")).toBeVisible();
+  await expect(page).toHaveScreenshot("summary-outdated.png");
+});
+
 test("summary editor", async ({ page }) => {
   await open(page, "summary");
   await openMeeting(page, "Design sync");

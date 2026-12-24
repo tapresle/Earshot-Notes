@@ -28,11 +28,6 @@ export function SavedSummary({ summary, recording, onEdit, onRestore, editButton
         <p className="summary-meta">
           {summary.isFinal ? "Summary of the whole meeting" : partialSummaryLine(summary.uptoMs)}
         </p>
-        {!summary.isFinal && !recording && (
-          <p className="summary-meta">
-            To cover the rest, click <strong>Summarize</strong>.
-          </p>
-        )}
         {summary.edited && <span className="summary-edited">Edited</span>}
         <div className="summary-actions">
           <CopySummaryButton summary={summary} />
@@ -46,6 +41,11 @@ export function SavedSummary({ summary, recording, onEdit, onRestore, editButton
           )}
         </div>
       </div>
+      {!summary.isFinal && !recording && (
+        <p className="summary-meta">
+          To cover the rest, click <strong>Summarize</strong>.
+        </p>
+      )}
       {error && (
         <p className="field-error" role="alert">
           {error}

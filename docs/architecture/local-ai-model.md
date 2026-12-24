@@ -167,6 +167,17 @@ The passes that write the notes, `summary_messages` and `combine_messages`, send
 
 The notes come from one pass over the transcript or its condensed parts. A first pass that pulls out facts, or that plans the notes, was measured two times, and it made the notes worse. [Number of passes for a summary](../decisions/features/summaries.md#number-of-passes-for-a-summary) has the numbers.
 
+### Editing a summary
+
+You can correct the newest summary in the **Summary** tab (#394). Each change adds a row to `summaries`, and the newest row is the summary that the app shows, copies, exports, and searches.
+
+- **Edit** saves your text with `edit_summary`. The new row has `edited` set to 1.
+- **Restore previous version** adds a copy of the version before with `restore_previous_summary`. So a second restore undoes the first. It shows only when the newest summary or the one before it is edited.
+- **Summarize** asks first when the summary is edited, because the model never reads your edits.
+- The app refuses an edit or a restore while a summary of that meeting is written (`ModelWorker::unless_summarizing`).
+- A summary is partial when it was made during the recording, or when a transcript line ends after `upto_ms`.
+- `SummaryDraftsProvider` in the window keeps an edit that you did not save, until you quit the app.
+
 ## Chat
 
 A clear question about the beginning, middle, or end of the meeting, such as "What did we decide at the start?", uses transcript near that point. It does not need a topic or a previous question. The window is a quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten minutes. A question about your notes never uses the window. A comparison of two times, or a topic near a time word, such as "the button in the middle", does not use it at first. For these and all other questions, when the whole meeting fits in the context, the model reads all of it. Otherwise, the app picks the parts that best match your question. When nothing matches and the question mentions a period, the app uses the transcript near that point. Questions such as "What topics did I list?" look for notes even without the word "notes". A follow-up whose meaningful words are only ask or explain, such as "What is he asking them?", can search using the previous question. Each selected part has a label, and the answer cites the labels.

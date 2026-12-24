@@ -194,6 +194,12 @@ function withHistory(extra: MeetingDetail[] = [], segments: TranscriptSegment[] 
   return backend;
 }
 
+function withEditedSummary(isFinal: boolean): FakeBackend {
+  const backend = withHistory();
+  backend.state.summaries.set(1, { ...savedSummary(1, DESIGN_SUMMARY, isFinal), edited: true, canRestore: true });
+  return backend;
+}
+
 export const scenes: Record<string, () => FakeBackend> = {
   empty: () => createFakeBackend(),
 
@@ -213,12 +219,9 @@ export const scenes: Record<string, () => FakeBackend> = {
 
   search: () => withHistory(),
 
-  "summary-edited": () => {
-    const backend = withHistory();
-    const edited = { ...savedSummary(1, DESIGN_SUMMARY), uptoMs: 42 * MINUTE, edited: true, canRestore: true };
-    backend.state.summaries.set(1, edited);
-    return backend;
-  },
+  "summary-edited": () => withEditedSummary(true),
+
+  "summary-outdated": () => withEditedSummary(false),
 
   "summary-partial": () => {
     const backend = withHistory();

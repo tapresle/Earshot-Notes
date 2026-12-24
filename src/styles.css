@@ -983,9 +983,9 @@ body {
 
 .summary-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   margin-bottom: 8px;
 }
 
@@ -1005,9 +1005,7 @@ body {
 
 .summary-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
   margin-left: auto;
 }
@@ -1020,11 +1018,19 @@ body {
   min-height: 0;
 }
 
+.summary-editor .notepad-body {
+  margin-left: 0;
+}
+
+.summary-editor .notepad-body:focus-visible {
+  outline-offset: -2px;
+}
+
 .summary-editor-footer {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
+  padding: 8px 0;
 }
 
 .summary-editor-footer .summary-meta {
