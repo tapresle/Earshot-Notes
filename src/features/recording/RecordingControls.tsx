@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { api, errorMessage, type Source, type SourceProblem } from "../../lib/api";
 import { sentence } from "../../lib/sentence";
+import { MarkMoment } from "../marks/MarkMoment";
 import { CONSENT_NOTICE } from "./consent";
 import { startRecording, type StartOutcome } from "./startRecording";
 import { useRecordingMuted } from "./useRecordingMuted";
@@ -100,6 +101,7 @@ export function RecordingControls({
       >
         {label}
       </button>
+      {isRecording && !pending && <MarkMoment />}
       {isRecording && !pending && (
         <span className="recording-indicator" role="status">
           <span className="recording-dot" aria-hidden="true" />

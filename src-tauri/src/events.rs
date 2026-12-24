@@ -11,6 +11,7 @@ events! {
     TRANSCRIPT_SEGMENT = "transcript:segment",
     TRANSCRIPT_PREVIEW = "transcript:preview",
     TRANSCRIPT_REMOVED = "transcript:removed",
+    MARKS_CHANGED = "marks:changed",
     RECORDING_ISSUE = "recording:issue",
     RECORDING_CHANGED = "recording:changed",
     RECORDING_LEVEL = "recording:level",

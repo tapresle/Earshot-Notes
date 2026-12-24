@@ -1,3 +1,4 @@
+mod clock;
 pub mod levels;
 mod mute;
 mod pipeline;
@@ -17,6 +18,7 @@ use crate::recordings::Recordings;
 use crate::store::settings::{KEEP_AUDIO, ON, sensitivity_key};
 use crate::store::{Source, Store, StoreError};
 use crate::transcribe::worker::{Engine, Request, TranscriptionWorker};
+use clock::AudioClock;
 use levels::LevelSink;
 use mute::Mute;
 
@@ -69,6 +71,12 @@ pub type CaptureStarter = Box<dyn FnOnce(SyncSender<Buffer>, ErrorSink) -> Captu
 
 pub type IssueSink = Arc<dyn Fn(i64, SourceProblem) + Send + Sync>;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Moment {
+    pub meeting_id: i64,
+    pub at_ms: i64,
+}
+
 #[derive(Default)]
 pub struct Recorder {
     active: Mutex<Option<Active>>,
@@ -77,6 +85,8 @@ pub struct Recorder {
 
 struct Active {
     meeting_id: i64,
+    offset_ms: i64,
+    clock: AudioClock,
     captures: Vec<Box<dyn Capture>>,
     pipelines: Vec<JoinHandle<()>>,
     mute: Mute,
@@ -100,6 +110,15 @@ impl Recorder {
         active.mute.set(muted);
         announce(active.meeting_id);
         Ok(())
+    }
+
+    pub fn moment(&self) -> Result<Moment, NotRecording> {
+        let active = self.lock();
+        let active = active.as_ref().ok_or(NotRecording)?;
+        Ok(Moment {
+            meeting_id: active.meeting_id,
+            at_ms: active.offset_ms + active.clock.ms(),
+        })
     }
 
     pub fn muted(&self) -> bool {
@@ -178,12 +197,14 @@ pub fn start_recording(
 
     let mut captures = Vec::new();
     let mut pipelines = Vec::new();
+    let clock = AudioClock::default();
     let mute = Mute::default();
     for (source, capture, format, resampler, frames, sensitivity) in started {
         let config = Pipeline::new(source, meeting_id, offset_ms, sensitivity)
             .with_keywords(keywords.clone())
             .with_engine(engine.clone())
             .with_levels(recorder.levels.clone())
+            .with_clock(clock.clone())
             .with_mute(match source {
                 Source::Me => mute.clone(),
                 Source::Them => Mute::default(),
@@ -240,6 +261,8 @@ pub fn start_recording(
 
     *active = Some(Active {
         meeting_id,
+        offset_ms,
+        clock,
         captures,
         pipelines,
         mute,

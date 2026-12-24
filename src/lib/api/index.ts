@@ -4,6 +4,7 @@ import { callsApi } from "./calls";
 import { chatApi } from "./chat";
 import { correctionsApi } from "./corrections";
 import { exportApi } from "./export";
+import { marksApi } from "./marks";
 import { meetingsApi } from "./meetings";
 import { modelsApi } from "./models";
 import { overlayApi } from "./overlay";
@@ -22,6 +23,7 @@ export * from "./chat";
 export * from "./corrections";
 export * from "./errors";
 export * from "./export";
+export * from "./marks";
 export * from "./meetings";
 export * from "./models";
 export * from "./overlay";
@@ -37,6 +39,7 @@ export const api = {
   ...meetingsApi,
   ...recordingApi,
   ...correctionsApi,
+  ...marksApi,
   ...overlayApi,
   ...recordingsApi,
   ...audioInputApi,

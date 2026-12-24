@@ -1,4 +1,6 @@
+import { useRef, useState } from "react";
 import type { TranscriptSegment } from "../../lib/api";
+import { RemoveMarkButton } from "../marks/RemoveMarkButton";
 import { formatOffset } from "./formatOffset";
 import { segmentElementId } from "./showSegment";
 import { speakerName, type SpeakerColors } from "./speakerColors";
@@ -6,15 +8,25 @@ import { speakerLabel } from "./speakerLabel";
 
 interface TranscriptLineProps {
   segment: TranscriptSegment;
+  marked: boolean;
   colors: SpeakerColors | null;
   onRename: (name: string) => void;
   onEdit: (segment: TranscriptSegment) => void;
 }
 
-export function TranscriptLine({ segment, colors, onRename, onEdit }: TranscriptLineProps) {
+export function TranscriptLine({ segment, marked, colors, onRename, onEdit }: TranscriptLineProps) {
+  const lineRef = useRef<HTMLLIElement>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const time = formatOffset(segment.startMs);
+
+  function keepFocusOnLine() {
+    setRemoveError(null);
+    if (lineRef.current?.contains(document.activeElement)) lineRef.current.focus();
+  }
+
   return (
     <li
+      ref={lineRef}
       id={segmentElementId(segment.id)}
       data-start-ms={segment.startMs}
       tabIndex={-1}
@@ -24,11 +36,38 @@ export function TranscriptLine({ segment, colors, onRename, onEdit }: Transcript
         <SpeakerLabel segment={segment} onRename={onRename} /> <time className="segment-time">{time}</time>
         {segment.edited && <span className="segment-time"> Edited</span>}
       </span>
-      <button type="button" className="segment-edit" aria-label={`Edit line at ${time}`} onClick={() => onEdit(segment)}>
-        Edit
-      </button>
-      <p>{segment.text}</p>
+      <span className="segment-actions">
+        {marked && (
+          <RemoveMarkButton segmentId={segment.id} time={time} onRemoved={keepFocusOnLine} onFailed={setRemoveError} />
+        )}
+        <button
+          type="button"
+          className="segment-action"
+          aria-label={`Edit line at ${time}`}
+          onClick={() => onEdit(segment)}
+        >
+          Edit
+        </button>
+      </span>
+      <p>
+        <LineText text={segment.text} marked={marked} />
+      </p>
+      {removeError !== null && (
+        <p className="field-error" role="alert">
+          {removeError}
+        </p>
+      )}
     </li>
+  );
+}
+
+export function LineText({ text, marked }: { text: string; marked: boolean }) {
+  if (!marked) return text;
+  return (
+    <>
+      <span className="sr-only">Important: </span>
+      <strong>{text}</strong>
+    </>
   );
 }
 

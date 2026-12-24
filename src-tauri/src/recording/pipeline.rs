@@ -2,6 +2,7 @@ use std::ffi::CString;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
+use super::clock::AudioClock;
 use super::levels::{LevelMeter, LevelSink};
 use super::mute::{self, Mute};
 use super::previews::Previews;
@@ -22,6 +23,7 @@ pub struct Pipeline {
     pub engine: Engine,
     pub levels: Option<LevelSink>,
     pub mute: Mute,
+    pub clock: AudioClock,
 }
 
 impl Pipeline {
@@ -39,6 +41,7 @@ impl Pipeline {
             engine: Engine::Whistle,
             levels: None,
             mute: Mute::default(),
+            clock: AudioClock::default(),
         }
     }
 
@@ -54,6 +57,11 @@ impl Pipeline {
 
     pub fn with_levels(mut self, levels: Option<LevelSink>) -> Self {
         self.levels = levels;
+        self
+    }
+
+    pub fn with_clock(mut self, clock: AudioClock) -> Self {
+        self.clock = clock;
         self
     }
 
@@ -80,6 +88,7 @@ pub fn run_pipeline(
         engine,
         levels,
         mute,
+        clock,
     } = pipeline;
     let mut chunker = Chunker::new(min_speech_rms);
     let job = |start_ms: u64, end_ms: u64, samples: Vec<f32>, speech| Job {
@@ -103,7 +112,10 @@ pub fn run_pipeline(
     };
     let mut previews = Previews::default();
     let mut meter = LevelMeter::default();
+    let mut heard_samples = 0;
     let mut push = |samples: &[f32]| {
+        heard_samples += samples.len() as u64;
+        clock.reached(heard_samples);
         let samples = &*mute::heard(samples, mute.is_on());
         if let Some(kept) = kept.as_mut() {
             kept.push(samples);

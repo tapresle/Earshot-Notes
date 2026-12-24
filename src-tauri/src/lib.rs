@@ -13,6 +13,7 @@ mod deployment_target;
 mod events;
 pub mod export;
 pub mod llm;
+pub mod marks;
 pub mod models;
 pub mod overlay;
 pub mod recording;
@@ -192,6 +193,9 @@ registered_commands![
     corrections::edit_transcript_line,
     corrections::restore_transcript_line,
     corrections::add_mishearing,
+    marks::mark_moment,
+    marks::list_marks,
+    marks::remove_marks,
     summaries::summarize_meeting,
     summaries::cancel_summary,
     summaries::active_summary,

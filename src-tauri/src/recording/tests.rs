@@ -1294,3 +1294,36 @@ fn keeps_silence_of_the_same_length_for_a_muted_microphone() {
     assert!(me.iter().all(|&s| s == 0));
     assert!(them.iter().any(|&s| s != 0));
 }
+
+#[test]
+fn refuses_to_give_a_moment_while_nothing_records() {
+    assert!(matches!(Recorder::default().moment(), Err(NotRecording)));
+}
+
+#[test]
+fn a_moment_counts_the_audio_heard_and_not_the_time_that_passed() {
+    let clock = AudioClock::default();
+    let pipeline =
+        Pipeline::new(Source::Me, 7, 60_000, Sensitivity::Normal).with_clock(clock.clone());
+
+    run_configured(pipeline, &silence(3_000));
+
+    let heard_ms = clock.ms();
+    assert!((2_950..=3_050).contains(&heard_ms), "{heard_ms} ms");
+}
+
+#[test]
+fn a_moment_in_a_second_recording_continues_the_time_of_the_meeting() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    store.begin_recording(meeting.id).unwrap();
+    thread::sleep(Duration::from_millis(50));
+    let recorder = Recorder::default();
+    start_both(&store, &recorder, meeting.id, &[], &[]);
+
+    let moment = recorder.moment().unwrap();
+
+    assert_eq!(moment.meeting_id, meeting.id);
+    assert!(moment.at_ms >= 50, "{} ms", moment.at_ms);
+    stop_recording(&store, &recorder).unwrap();
+}

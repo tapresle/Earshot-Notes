@@ -1,0 +1,11 @@
+{
+  "mark": { "id": 1, "fromMs": 30000, "toMs": 60000 },
+  "lines": [
+    { "startMs": 26000, "endMs": 30000, "marked": false },
+    { "startMs": 26000, "endMs": 30001, "marked": true },
+    { "startMs": 40000, "endMs": 44000, "marked": true },
+    { "startMs": 58000, "endMs": 75000, "marked": true },
+    { "startMs": 60000, "endMs": 64000, "marked": true },
+    { "startMs": 60001, "endMs": 64000, "marked": false }
+  ]
+}

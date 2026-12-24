@@ -1,6 +1,7 @@
 mod chat;
 mod corrections;
 mod export;
+mod marks;
 mod meetings;
 mod migrations;
 mod models;
