@@ -123,3 +123,59 @@ fn refuses_entries_it_cant_use() {
         Err(VocabularyError::TooManyHeardAs("Corvina".into()))
     );
 }
+
+#[test]
+fn adds_a_mishearing_to_a_new_or_a_known_term() {
+    let vocabulary = ledger();
+
+    let known = vocabulary.with_mishearing("Corvina", "cora vina").unwrap();
+    let new = vocabulary.with_mishearing("Dana", "data").unwrap();
+
+    assert_eq!(
+        known.terms(),
+        [
+            term("Bluefin Ledger", &["blue fin ledger", "bluefinn ledger"]),
+            term("Corvina", &["corvena", "cora vina"]),
+        ]
+    );
+    assert_eq!(new.terms().last(), Some(&term("Dana", &["data"])));
+    assert_eq!(new.apply("Ask data"), "Ask Dana");
+}
+
+#[test]
+fn refuses_a_mishearing_past_a_limit_or_against_another_entry() {
+    let full = Vocabulary::new(
+        (0..MAX_TERMS)
+            .map(|i| term(&format!("T{i}"), &[]))
+            .collect(),
+    );
+    let heard: Vec<String> = (0..MAX_HEARD_AS).map(|i| format!("h{i}")).collect();
+    let crowded = Vocabulary::new(vec![Term {
+        term: "Corvina".into(),
+        heard_as: heard,
+    }]);
+
+    assert_eq!(
+        full.unwrap().with_mishearing("Dana", "data"),
+        Err(VocabularyError::TooManyTerms)
+    );
+    assert_eq!(
+        crowded.unwrap().with_mishearing("Corvina", "cora vina"),
+        Err(VocabularyError::TooManyHeardAs("Corvina".into()))
+    );
+    assert_eq!(
+        ledger().with_mishearing("Dana", "corvena"),
+        Err(VocabularyError::HeardTwice {
+            heard: "corvena".into(),
+            first: "Corvina".into(),
+            second: "Dana".into(),
+        })
+    );
+    assert_eq!(
+        ledger().with_mishearing("CORVINA", "cora vina"),
+        Err(VocabularyError::SpelledDifferently {
+            term: "CORVINA".into(),
+            existing: "Corvina".into(),
+        })
+    );
+}

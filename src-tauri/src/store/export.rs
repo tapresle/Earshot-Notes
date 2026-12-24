@@ -4,7 +4,8 @@ use rusqlite::params;
 
 use super::chat::{CHAT_COLUMNS, chat_from_row};
 use super::meetings::{MEETING_COLUMNS, meeting_from_row};
-use super::{ChatMessage, Meeting, Source, Store, StoreError, Summary, TranscriptSegment};
+use super::transcript::{SEGMENT_COLUMNS, segment_from_row};
+use super::{ChatMessage, Meeting, Store, StoreError, Summary, TranscriptSegment};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportMeeting {
@@ -43,29 +44,13 @@ impl Store {
             .map(|(i, m)| (m.meeting.id, i))
             .collect();
 
-        let mut stmt = conn.prepare(
-            "SELECT id, meeting_id, source, start_ms, end_ms, text, language, speaker
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {SEGMENT_COLUMNS}
              FROM transcript_segments
              WHERE ?1 IS NULL OR meeting_id IN (SELECT value FROM json_each(?1))
-             ORDER BY meeting_id, start_ms, id",
-        )?;
-        let segments = stmt.query_map(params![filter], |row| {
-            let source: String = row.get(2)?;
-            Ok(TranscriptSegment {
-                id: row.get(0)?,
-                meeting_id: row.get(1)?,
-                source: if source == "them" {
-                    Source::Them
-                } else {
-                    Source::Me
-                },
-                start_ms: row.get(3)?,
-                end_ms: row.get(4)?,
-                text: row.get(5)?,
-                language: row.get(6)?,
-                speaker: row.get(7)?,
-            })
-        })?;
+             ORDER BY meeting_id, start_ms, id"
+        ))?;
+        let segments = stmt.query_map(params![filter], segment_from_row)?;
         for segment in segments {
             let segment = segment?;
             if let Some(&i) = index.get(&segment.meeting_id) {

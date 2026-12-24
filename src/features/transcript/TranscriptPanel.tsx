@@ -3,24 +3,12 @@ import { api, errorMessage, type SearchMatch, type Source, type TranscriptPrevie
 import { isTyping } from "../../lib/isTyping";
 import { formatOffset } from "./formatOffset";
 import { isNearBottom } from "./nearBottom";
+import { EditLineDialog } from "./EditLineDialog";
 import { RenameSpeakerDialog } from "./RenameSpeakerDialog";
-import { segmentElementId, showSegment } from "./showSegment";
+import { showSegment } from "./showSegment";
 import { speakerName, withSpeakers, type SpeakerColors } from "./speakerColors";
-
-const speakerLabel: Record<TranscriptSegment["source"], string> = {
-  me: "Me",
-  them: "Meeting Participants",
-};
-
-function segmentLabel(segment: TranscriptSegment): string {
-  return speakerName(segment) ?? speakerLabel[segment.source];
-}
-
-function labelClass(segment: TranscriptSegment, colors: SpeakerColors | null): string {
-  const name = speakerName(segment);
-  const color = name && colors?.get(name);
-  return `speaker speaker-${segment.source}${color ? ` speaker-color-${color}` : ""}`;
-}
+import { speakerLabel } from "./speakerLabel";
+import { TranscriptLine } from "./TranscriptLine";
 
 interface TranscriptPanelProps {
   meetingId: number | null;
@@ -30,6 +18,8 @@ interface TranscriptPanelProps {
 }
 
 type LoadState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
+
+type TranscriptChange = { kind: "line"; line: TranscriptSegment } | { kind: "vocabulary" };
 
 type Previews = Partial<Record<Source, TranscriptPreview>>;
 
@@ -56,9 +46,16 @@ function merge(current: Transcript, incoming: TranscriptSegment[], removed: Read
   return { segments, colors: withSpeakers(current.colors, segments) };
 }
 
+function mergeLive(current: Transcript, segment: TranscriptSegment, removed: ReadonlySet<number>): Transcript {
+  const wouldUndoAnEdit = !segment.edited && current.segments.some((s) => s.id === segment.id && s.edited);
+  return wouldUndoAnEdit ? current : merge(current, [segment], removed);
+}
+
 export function TranscriptPanel({ meetingId, recording, match, onMatchShown }: TranscriptPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   const [colorSpeakers, setColorSpeakers] = useState(false);
+  const [editing, setEditing] = useState<TranscriptSegment | null>(null);
+  const [change, setChange] = useState<TranscriptChange | null>(null);
 
   useEffect(() => {
     api
@@ -81,6 +78,16 @@ export function TranscriptPanel({ meetingId, recording, match, onMatchShown }: T
           panelRef={panelRef}
           match={match}
           onMatchShown={onMatchShown}
+          change={change}
+          onEdit={setEditing}
+        />
+      )}
+      {editing !== null && (
+        <EditLineDialog
+          line={editing}
+          onSaved={(line) => setChange({ kind: "line", line })}
+          onVocabularyChanged={() => setChange({ kind: "vocabulary" })}
+          onClose={() => setEditing(null)}
         />
       )}
     </aside>
@@ -94,10 +101,14 @@ function MeetingTranscript({
   panelRef,
   match,
   onMatchShown,
+  change,
+  onEdit,
 }: Omit<TranscriptPanelProps, "meetingId"> & {
   meetingId: number;
   colorSpeakers: boolean;
   panelRef: RefObject<HTMLElement | null>;
+  change: TranscriptChange | null;
+  onEdit: (segment: TranscriptSegment) => void;
 }) {
   const [{ segments, colors }, setTranscript] = useState<Transcript>(EMPTY);
   const [previews, setPreviews] = useState<Previews>({});
@@ -106,6 +117,7 @@ function MeetingTranscript({
   const [systemAudioAllowed, setSystemAudioAllowed] = useState(false);
   const [following, setFollowing] = useState(true);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const shownChange = useRef(change);
   const endRef = useRef<HTMLDivElement>(null);
   const removedRef = useRef(new Set<number>());
 
@@ -117,7 +129,7 @@ function MeetingTranscript({
 
     Promise.all([
       api.onTranscriptSegment((segment) => {
-        if (!cancelled && segment.meetingId === meetingId) setTranscript((s) => merge(s, [segment], removed));
+        if (!cancelled && segment.meetingId === meetingId) setTranscript((s) => mergeLive(s, segment, removed));
       }),
       api.onTranscriptPreview((preview) => {
         if (!cancelled && preview.meetingId === meetingId) setPreviews((p) => withPreview(p, preview));
@@ -142,6 +154,19 @@ function MeetingTranscript({
       stops.forEach((stop) => stop());
     };
   }, [meetingId, attempt]);
+
+  useEffect(() => {
+    if (change === null || shownChange.current === change) return;
+    shownChange.current = change;
+    if (change.kind === "line") {
+      if (change.line.meetingId === meetingId) setTranscript((s) => merge(s, [change.line], removedRef.current));
+      return;
+    }
+    api
+      .listTranscript(meetingId)
+      .then((loaded) => setTranscript((s) => merge(s, loaded, removedRef.current)))
+      .catch((error) => setState({ kind: "error", message: errorMessage(error) }));
+  }, [meetingId, change]);
 
   useEffect(() => {
     api
@@ -202,19 +227,13 @@ function MeetingTranscript({
       )}
       <ol className="transcript" aria-live="polite">
         {segments.map((segment) => (
-          <li
+          <TranscriptLine
             key={segment.id}
-            id={segmentElementId(segment.id)}
-            data-start-ms={segment.startMs}
-            tabIndex={-1}
-            className="transcript-segment"
-          >
-            <span className={labelClass(segment, colorSpeakers ? colors : null)}>
-              <SpeakerLabel segment={segment} onRename={setRenaming} />{" "}
-              <time className="segment-time">{formatOffset(segment.startMs)}</time>
-            </span>
-            <p>{segment.text}</p>
-          </li>
+            segment={segment}
+            colors={colorSpeakers ? colors : null}
+            onRename={setRenaming}
+            onEdit={onEdit}
+          />
         ))}
       </ol>
       {tentative.length > 0 && (
@@ -259,15 +278,5 @@ function MeetingTranscript({
         />
       )}
     </>
-  );
-}
-
-function SpeakerLabel({ segment, onRename }: { segment: TranscriptSegment; onRename: (name: string) => void }) {
-  const name = speakerName(segment);
-  if (name === null) return segmentLabel(segment);
-  return (
-    <button type="button" className="speaker-name" aria-label={`Rename ${name}`} onClick={() => onRename(name)}>
-      {name}
-    </button>
   );
 }

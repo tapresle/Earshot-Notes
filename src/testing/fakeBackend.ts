@@ -7,6 +7,7 @@ import type {
   SummaryInstructions,
   TranscriptSegment,
   UpdateCheck,
+  VocabularyOffer,
   VocabularyTerm,
 } from "../lib/api";
 import { trimWhiteSpace } from "../lib/text";
@@ -38,6 +39,7 @@ const MAX_INSTRUCTION_CHARS = 6000;
 
 export function createFakeBackend(seed: MeetingDetail[] = [], segments: TranscriptSegment[] = []) {
   const meetings = new Map(seed.map((m) => [m.id, { ...m }]));
+  const heardTexts = new Map<number, string>();
   let nextId = Math.max(0, ...seed.map((m) => m.id)) + 1;
   const notFound = { kind: "notFound", missing: "meeting", message: "meeting doesn't exist" };
   const state = {
@@ -119,6 +121,8 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     systemAudioPermission: "authorized" as string | null,
     systemAudioAnswer: "authorized" as string | null,
     openedPanes: [] as string[],
+    editError: null as unknown,
+    vocabularyOffer: null as VocabularyOffer | null,
     vocabulary: [] as VocabularyTerm[],
     vocabularyUpdated: 0,
     vocabularyError: null as unknown,
@@ -235,6 +239,33 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       const renamed = segments.filter((s) => s.meetingId === meetingId && s.source === "them" && s.speaker === from);
       for (const segment of renamed) segment.speaker = name;
       return renamed.map((segment) => ({ ...segment }));
+    },
+    edit_transcript_line: ({ segmentId, text }) => {
+      if (state.editError) throw state.editError;
+      const line = segments.find((s) => s.id === segmentId);
+      if (!line) throw { kind: "notFound", missing: "transcriptLine", message: "transcript line doesn't exist" };
+      const next = String(text).split(/\s+/).filter(Boolean).join(" ");
+      if (!next) throw { kind: "invalid", message: "type what was said" };
+      if (next !== line.text) {
+        if (!heardTexts.has(line.id)) heardTexts.set(line.id, line.text);
+        Object.assign(line, { text: next, edited: true });
+      }
+      return { line: { ...line }, offer: state.vocabularyOffer };
+    },
+    add_mishearing: ({ term, heardAs }) => {
+      if (state.vocabularyError) throw state.vocabularyError;
+      state.vocabulary = [...state.vocabulary, { term: String(term), heardAs: [String(heardAs)] }];
+      const matching = segments.filter((s) => !s.edited && s.text.includes(String(heardAs)));
+      for (const line of matching) line.text = line.text.replaceAll(String(heardAs), String(term));
+      return matching.length;
+    },
+    restore_transcript_line: ({ segmentId }) => {
+      if (state.editError) throw state.editError;
+      const line = segments.find((s) => s.id === segmentId);
+      if (!line) throw { kind: "notFound", missing: "transcriptLine", message: "transcript line doesn't exist" };
+      Object.assign(line, { text: heardTexts.get(line.id) ?? line.text, edited: false });
+      heardTexts.delete(line.id);
+      return { ...line };
     },
     selected_model: () => state.model,
     available_models: () => [
@@ -600,7 +631,7 @@ export function segment(
   text: string,
   speaker: string | null = null,
 ): TranscriptSegment {
-  return { id, meetingId, source, startMs, endMs: startMs + 2000, text, language: "en", speaker };
+  return { id, meetingId, source, startMs, endMs: startMs + 2000, text, language: "en", speaker, edited: false };
 }
 
 export function seedMeeting(id: number, title: string, notesMarkdown = ""): MeetingDetail {

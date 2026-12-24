@@ -146,6 +146,7 @@ fn labels_a_participant_line_with_its_speaker_when_known() {
         text: "Ship it.".into(),
         language: None,
         speaker: speaker.map(str::to_owned),
+        edited: false,
     };
 
     assert_eq!(

@@ -67,6 +67,18 @@
 - Two notes lines with the same text look the same in the sidebar, and both would select the first one. So they count as one match.
   Code: `fn best_first(`
 
+### `src-tauri/src/store/corrections.rs`
+
+- The first edit of a line copies the original words to `heard_text`, if it is empty. Later edits keep that copy. An edit with the same text does not mark the line as edited.
+  Code: `SET text = ?2, heard_text = COALESCE(heard_text, text), edited = 1`
+- A restore returns the words that transcription heard, with the current vocabulary. Without the vocabulary, its next save would change the line again. A restore does not look for echo again, because a restore that deletes the line would be a surprise.
+  Code: `pub fn restore_segment(&self, id: i64) -> Result<TranscriptSegment, StoreError>`
+
+### `src-tauri/src/store/transcribed.rs`
+
+- Echo removal skips a line that you edited. So a participant line that arrives late cannot delete or replace your edit.
+  Code: `WHERE meeting_id = ?1 AND source = 'me' AND edited = 0`
+
 ### `src-tauri/src/store/transcript.rs`
 
 - This tells where in the meeting a new recording begins, in milliseconds. The first recording starts at 0. A later recording continues the time line of the meeting.
@@ -78,6 +90,8 @@
 
 - This saves the vocabulary, and corrects every stored transcript with it, in one transaction. It returns the number of segments whose text changed.
   Code: `pub fn set_vocabulary(&self, vocabulary: &Vocabulary) -> Result<usize, StoreError>`
+- This finds the lines that a vocabulary would change, but writes nothing. A save uses the same list. So the count in an offer agrees with what a save does. It skips lines that you edited.
+  Code: `fn changes(conn: &Connection, vocabulary: &Vocabulary) -> Result<Changes, StoreError>`
 
 ### `src-tauri/src/store/vocabulary/tests.rs`
 
@@ -122,9 +136,19 @@ Options considered:
 
 - **An index of only the newest summary.** Each new summary would have to remove the one before it from the index. Those triggers are easier to get wrong.
 
+### How edited transcript lines keep the original words
+
+A line that you edit has a mark, `edited`, and keeps the original words in `heard_text`. The new text is in `text`. The vocabulary and echo removal skip a line with the mark, so they cannot undo or delete your edit. A restore uses `heard_text` and removes the mark.
+
+Options considered:
+
+- **A separate table of edits.** Search, export, summaries, and chat all read `text`. Each of them would have to join the new table.
+- **Only `heard_text`, with no mark.** The vocabulary also sets `heard_text`. So the app could not tell your edit from a correction, and the next save of the vocabulary would undo the edit.
+
 ## Changes
 
 - 2026-12-16: Merged from `20261202-storage-notes.md`.
 - 2026-12-23: Added "How meetings get their IDs".
 - 2026-12-23: Added "How search shows where a meeting matched".
 - 2026-12-23: Added "Which summaries search covers".
+- 2026-12-23: Added "How edited transcript lines keep the original words".

@@ -38,7 +38,7 @@ Your meetings stay on your Mac.
 - **A notepad during the meeting:** type rough notes as you go. They become the outline of the summary.
 - **Summaries on request:** during or after the meeting, notes grouped by topic, with the specifics kept, personal news people shared, and next steps with their owners. To fit summaries to your own meetings, replace their instructions in **Settings**.
 - **Ask about a meeting:** in the **Chat** tab, ask a question such as "What did we decide about the launch date?" The local model answers from the meeting's transcript and your notes, and each answer links to the lines it came from.
-- **Your vocabulary:** list the names your meetings use, and what transcription mishears them as, so transcripts and summaries spell them right.
+- **Your vocabulary:** list the names your meetings use, and what transcription mishears them as, so transcripts and summaries spell them right. You can also correct a transcript line, and add the fix to your vocabulary for every meeting.
 - **Find, copy, and export:** search titles, notes, summaries, and transcripts, see where each meeting matched, and open it at that place. Copy a summary with one click, and export any meeting to Markdown. Untitled meetings are named from their summaries.
 - **Out of the way:** Earshot Notes lives in the menu bar, keeps recording with its window closed, and can open at login. While it records, a small waveform at the edge of the screen moves when you or the people on the call talk, even over a full-screen call. Move the pointer over the waveform to mute your microphone in Earshot Notes or stop recording. The overlay can show in a screen share or a screen recording, and you can turn it off in **Settings**.
 

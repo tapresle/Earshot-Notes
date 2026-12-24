@@ -196,3 +196,69 @@ fn reapplies_to_a_large_archive_quickly() {
         "reapplying took {elapsed:?}"
     );
 }
+
+#[test]
+fn counts_the_lines_and_meetings_a_vocabulary_would_change_without_a_write() {
+    let store = Store::open_in_memory().unwrap();
+    for title in ["One", "Two", "Three"] {
+        store.create_meeting(title).unwrap();
+    }
+    heard(&store, 1, 0, "Open blue fin ledger.");
+    heard(&store, 1, 2_000, "The blue fin ledger is late.");
+    heard(&store, 2, 0, "Close blue fin ledger.");
+    heard(&store, 3, 0, "Nothing here.");
+
+    let effect = store
+        .vocabulary_effect(&ledger(&["blue fin ledger"]))
+        .unwrap();
+
+    assert_eq!(
+        effect,
+        VocabularyEffect {
+            lines: 3,
+            meetings: 2
+        }
+    );
+    assert_eq!(texts(&store, 2), ["Close blue fin ledger."]);
+    assert!(store.vocabulary().unwrap().is_empty());
+}
+
+#[test]
+fn adding_a_mishearing_corrects_every_meeting_and_later_lines() {
+    let store = Store::open_in_memory().unwrap();
+    store.create_meeting("One").unwrap();
+    store.create_meeting("Two").unwrap();
+    store.set_vocabulary(&ledger(&["bluefinn ledger"])).unwrap();
+    heard(&store, 1, 0, "Open blue fin ledger.");
+    heard(&store, 2, 0, "Close blue fin ledger.");
+
+    let changed = store
+        .add_mishearing("Bluefin Ledger", "blue fin ledger")
+        .unwrap();
+    heard(&store, 2, 5_000, "Blue fin ledger again.");
+
+    assert_eq!(changed, 2);
+    assert_eq!(texts(&store, 1), ["Open Bluefin Ledger."]);
+    assert_eq!(
+        texts(&store, 2),
+        ["Close Bluefin Ledger.", "Bluefin Ledger again."]
+    );
+    assert_eq!(
+        store.vocabulary().unwrap(),
+        ledger(&["bluefinn ledger", "blue fin ledger"])
+    );
+}
+
+#[test]
+fn a_refused_mishearing_changes_nothing() {
+    let store = Store::open_in_memory().unwrap();
+    store.create_meeting("One").unwrap();
+    store.set_vocabulary(&ledger(&["blue fin"])).unwrap();
+    heard(&store, 1, 0, "Open data.");
+
+    let error = store.add_mishearing("Dana", "blue fin").unwrap_err();
+
+    assert!(matches!(error, TeachError::Vocabulary(_)));
+    assert_eq!(store.vocabulary().unwrap(), ledger(&["blue fin"]));
+    assert_eq!(texts(&store, 1), ["Open data."]);
+}

@@ -3,7 +3,7 @@ import { sentence } from "../sentence";
 export interface CommandError {
   kind: "notFound" | "conflict" | "unavailable" | "invalid" | "internal";
   message: string;
-  missing?: "meeting" | "model";
+  missing?: "meeting" | "transcriptLine" | "model";
 }
 
 export function isCommandError(error: unknown): error is CommandError {
@@ -17,6 +17,8 @@ export function errorMessage(error: unknown): string {
       switch (error.missing) {
         case "meeting":
           return "That meeting no longer exists.";
+        case "transcriptLine":
+          return "That line is no longer in the transcript. Copy your text if you need it.";
         case "model":
           return "That local AI model is no longer installed.";
         default:

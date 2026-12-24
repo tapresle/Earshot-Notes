@@ -73,6 +73,7 @@ fn segment(source: Source, start_ms: i64, text: &str) -> TranscriptSegment {
         text: text.into(),
         language: Some("en".into()),
         speaker: None,
+        edited: false,
     }
 }
 

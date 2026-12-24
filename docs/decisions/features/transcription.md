@@ -44,6 +44,28 @@
 - This splits "so," into "so" and ",". A hyphen or an apostrophe inside a word stays with the word. So "uh-huh" is never a filler.
   Code: `fn split_trailing_punctuation(token: &str) -> (&str, &str)`
 
+### `src-tauri/src/corrections.rs`
+
+- The edit is already saved when this looks for an offer. So a failure here goes to the log, and the edit still succeeds.
+  Code: `let offer = offer(store, &edit).unwrap_or_else(|error| {`
+
+### `src-tauri/src/corrections/lesson.rs`
+
+- This compares a line before and after your edit, and finds a **Heard as** entry in the change. It gives an entry only for one short run of words. A rewritten sentence would never match again.
+  Code: `pub fn lesson(previous: &str, heard: &str, edited: &str) -> Option<Lesson>`
+- The entry alone must make your edit from the old text. This refuses an entry that would also change another word of the same line.
+  Code: `let makes_the_edit = rule.apply(&previous) == edited;`
+- The vocabulary reads the words that transcription heard, not the text you see. When an earlier correction made the word that you replaced, an entry for it would never match.
+  Code: `let was_heard = rule.apply(heard) != heard;`
+- When the old and new words have a word in common, you made two separate changes. One entry for both would be wrong.
+  Code: `fn shares_a_word(&self) -> bool`
+- A change from "I'll" to "I'd" would become an entry that turns every "ll" into "d". A change from 3.5 to 3.6 would turn every 5 into a 6. So this refuses a change that punctuation joins to another word or number. The one exception is a change before "'s", because a name often has that ending.
+  Code: `fn splits_a_word(&self) -> bool`
+- A number is not a mishearing of a name. An entry from 5 to 6 would also change the 5 in 3.5. So this refuses an entry for a number.
+  Code: `fn replaces_a_number(&self) -> bool`
+- When a change replaces the whole line, only a short name is a mishearing. "Sounds good to me" to "That works for us" is a rewrite.
+  Code: `fn rewrites_the_line(&self) -> bool`
+
 ### `src-tauri/src/transcribe/echo.rs`
 
 - This finds echo. Without headphones, the microphone also hears the call from the speakers. So the words of the other people come back a moment later as "Me". This code compares text, not audio. A "Me" segment is an echo when most of its words are in what the other people said at about the same time, in the same order. A segment can mix your words with echo. Then Earshot Notes keeps your words, and removes the parts that repeat the other people (`without_echo`). Sometimes speech recognition hears the echo too differently to match. That echo stays. To remove echo from the audio itself would fix that (#88).
@@ -249,8 +271,18 @@ From [`docs/benchmarks/20261009-transcription-models.md`](../../benchmarks/20261
 
 Since #191, the app uses the Cactus engine 4.2.2. This is the new name of needle, not the main Cactus engine that this record rejects. Its license is Apache 2.0, with no limit on who can use it. On 2026-12-06, Cactus named only Whistle as its speech model. So this change does not give Earshot other transcription models. See [How to link the transcription engine](transcription.md#how-to-link-the-transcription-engine).
 
+### When an edit becomes a vocabulary entry
+
+After you edit a line, the app can offer the change as a **Heard as** entry. It makes the offer only for one short run of words, and only when the entry makes the same change. The offer shows how many lines and meetings would change. The app adds nothing until you accept.
+
+Options considered:
+
+- **Add the entry automatically.** A common word can be a bad entry. "Dana" heard as "data" would change every "data" in every meeting, and you would not see it first.
+- **Make an offer for every edit.** A rewritten sentence is not a mishearing, and as an entry it would never match again. A part of a word or a number would change words that have nothing to do with the edit.
+
 ## Changes
 
 - 2026-10-03: Added "How to link the transcription engine".
 - 2026-10-09: Added "Transcription models to offer".
 - 2026-12-16: Merged from `20261202-transcription-notes.md`, `20261003-needle-prebuilt-static-engine.md`, `20261009-whisper-turbo-option.md`.
+- 2026-12-23: Added "When an edit becomes a vocabulary entry".

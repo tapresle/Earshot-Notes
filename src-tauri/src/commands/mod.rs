@@ -1,5 +1,6 @@
 pub mod call_settings;
 pub mod chat;
+pub mod corrections;
 pub mod export;
 pub mod meetings;
 pub mod model_settings;
@@ -45,6 +46,7 @@ pub enum ErrorKind {
 #[serde(rename_all = "camelCase")]
 pub enum Missing {
     Meeting,
+    TranscriptLine,
     Model,
 }
 
@@ -69,6 +71,9 @@ impl From<StoreError> for CommandError {
         let kind = match error {
             StoreError::MeetingNotFound(_) => ErrorKind::NotFound {
                 missing: Missing::Meeting,
+            },
+            StoreError::SegmentNotFound(_) => ErrorKind::NotFound {
+                missing: Missing::TranscriptLine,
             },
             StoreError::ModelNotFound(_) => ErrorKind::NotFound {
                 missing: Missing::Model,

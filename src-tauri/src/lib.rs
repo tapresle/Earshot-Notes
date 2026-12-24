@@ -7,6 +7,7 @@ pub mod chunker;
 pub mod commands;
 #[cfg(test)]
 mod contract;
+pub mod corrections;
 #[cfg(test)]
 mod deployment_target;
 mod events;
@@ -188,6 +189,9 @@ registered_commands![
     recordings::delete_all_recordings,
     recordings::show_recordings,
     recording::list_transcript,
+    corrections::edit_transcript_line,
+    corrections::restore_transcript_line,
+    corrections::add_mishearing,
     summaries::summarize_meeting,
     summaries::cancel_summary,
     summaries::active_summary,

@@ -179,8 +179,27 @@
 - In a test: jsdom does not lay out the page. So the test makes up the scroll values of the pane. Then it sends a scroll event, as the browser would after the change.
   Code: `function scrollPane(position: "bottom" | "top")`
 
+### `src/features/transcript/EditLineDialog.tsx`
+
+- The dialog keeps its own copy of the line. So your text stays when new lines arrive, or when echo removal deletes the line before you save.
+  Code: `line: TranscriptSegment;`
+
+### `src/features/transcript/EditLineForm.tsx`
+
+- A field that is off during a save loses the focus. After an error, the focus returns to your text.
+  Code: `useEffect(() => field.current?.focus(), [error]);`
+
+### `src/features/transcript/VocabularyOfferStep.tsx`
+
+- The focus goes to **Not now**. You save an edit with Enter, and a second Enter must not change other meetings.
+  Code: `useEffect(() => dismiss.current?.focus(), [error]);`
+
 ### `src/features/transcript/TranscriptPanel.tsx`
 
+- The editor belongs to the pane, not to the open meeting. A recording that stops can open another meeting while you type. Your text then stays, and a save still changes the correct line.
+  Code: `const [editing, setEditing] = useState<TranscriptSegment | null>(null);`
+- Echo removal can send an older copy of a line just after you edit it. This keeps your edit on the screen.
+  Code: `function mergeLive(`
 - The pane itself scrolls. `MeetingTranscript` watches it to tell if you follow the latest text.
   Code: `const panelRef = useRef<HTMLElement>(null);`
 - While you are at the bottom, the pane follows new text. When you scroll up, it stops. When you scroll back down, or use the jump control, it follows again.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::store::Source;
 use crate::store::{NewExchange, NewSegment, NewSummary};
 
 fn seeded() -> (Store, i64, i64) {

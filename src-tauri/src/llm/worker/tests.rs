@@ -13,6 +13,7 @@ struct FakeModel {
     gate: Option<mpsc::Receiver<()>>,
     generations: Arc<AtomicUsize>,
     systems: Arc<Mutex<Vec<String>>>,
+    requests: Arc<Mutex<Vec<String>>>,
     title_reply: Result<&'static str, ()>,
     unloads: Arc<AtomicUsize>,
 }
@@ -47,6 +48,10 @@ impl Generator for FakeModel {
             .lock()
             .unwrap()
             .push(messages[0].content.clone());
+        self.requests
+            .lock()
+            .unwrap()
+            .push(messages[1..].iter().map(|m| m.content.as_str()).collect());
         if self.generations.fetch_add(1, Ordering::Relaxed) > 0 {
             return self
                 .title_reply
@@ -74,6 +79,7 @@ struct Harness {
     generations: Arc<AtomicUsize>,
     loads: Arc<AtomicUsize>,
     systems: Arc<Mutex<Vec<String>>>,
+    requests: Arc<Mutex<Vec<String>>>,
     unloads: Arc<AtomicUsize>,
 }
 
@@ -144,11 +150,13 @@ fn harness_with(setup: Setup) -> Harness {
     let loads = Arc::new(AtomicUsize::new(0));
     let unloads = Arc::new(AtomicUsize::new(0));
     let systems = Arc::new(Mutex::new(Vec::new()));
-    let (counter, loaded, unloaded, prompts) = (
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let (counter, loaded, unloaded, prompts, asked) = (
         generations.clone(),
         loads.clone(),
         unloads.clone(),
         systems.clone(),
+        requests.clone(),
     );
     let loader: ModelLoader = Box::new(move |model| {
         if model.id == "broken" {
@@ -159,6 +167,7 @@ fn harness_with(setup: Setup) -> Harness {
             gate: gate.lock().unwrap().take(),
             generations: counter.clone(),
             systems: prompts.clone(),
+            requests: asked.clone(),
             title_reply,
             unloads: unloaded.clone(),
         }))
@@ -182,6 +191,7 @@ fn harness_with(setup: Setup) -> Harness {
         generations,
         loads,
         systems,
+        requests,
         unloads,
     }
 }
@@ -1031,4 +1041,22 @@ fn has_nothing_to_cancel_for_a_meeting_when_idle() {
     let h = harness(None, true);
 
     assert!(!h.worker.cancel_meeting(h.meeting_id));
+}
+
+#[test]
+fn the_next_summary_and_chat_answer_use_an_edited_line() {
+    let h = harness(None, true);
+    let line = h.store.list_segments(h.meeting_id).unwrap().remove(0);
+    h.store.edit_segment(line.id, "Ship Monday.").unwrap();
+
+    summarize_once(&h);
+    h.worker.ask(&h.store, h.meeting_id, "When?").unwrap();
+    answered(&h);
+
+    let requests = h.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    for request in requests.iter() {
+        assert!(request.contains("Ship Monday."), "{request}");
+        assert!(!request.contains("Ship Friday."), "{request}");
+    }
 }

@@ -14,6 +14,9 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 beforeEach(resetTauriMocks);
 
+const labelAndText = (item: HTMLElement) =>
+  `${item.querySelector(".speaker")?.textContent}${item.querySelector("p")?.textContent}`;
+
 describe("App", () => {
   describe("transcript pane", () => {
     const transcriptPane = () => screen.queryByRole("complementary", { name: "Transcript" });
@@ -93,7 +96,7 @@ describe("App", () => {
 
     const transcript = screen.getByRole("complementary", { name: "Transcript" });
     const items = await within(transcript).findAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual([
+    expect(items.map(labelAndText)).toEqual([
       `${speakerLabels.me} 0:03Let's lock the copy.`,
       `${speakerLabels.them} 1:05Agreed, ship it.`,
     ]);
@@ -115,7 +118,7 @@ describe("App", () => {
 
     const transcript = screen.getByRole("complementary", { name: "Transcript" });
     const items = await within(transcript).findAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual([
+    expect(items.map(labelAndText)).toEqual([
       "Ava Stone 0:03Ship it Friday.",
       `${speakerLabels.them} 0:09Sounds good.`,
       `${speakerLabels.me} 0:12Agreed.`,
@@ -263,7 +266,7 @@ describe("App", () => {
     emit("transcript:preview", { meetingId: 1, source: "me", startMs: 2000, text: "Sounds" });
 
     const items = await within(transcript).findAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual([
+    expect(items.map(labelAndText)).toEqual([
       "Me 0:02Sounds (still listening)",
       "Meeting Participants 0:04We moved the invoices (still listening)",
     ]);
