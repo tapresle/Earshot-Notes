@@ -105,7 +105,26 @@ Options considered:
 - **`AUTOINCREMENT`.** This needs a rebuild of `meetings`. With foreign keys on, that can delete all notes and transcripts.
 - **UUIDs.** The search indexes need integer row IDs. The app has one local database and no sync, so UUIDs add work and no gain.
 
+### How search shows where a meeting matched
+
+Each page of search results has the best match of each meeting and the number of its matches. The match with the most search words is the best one. For a tie, the order is **My notes**, the summary, then the transcript. The other matches of a meeting load when you ask for them, 50 at most. The meetings stay newest first.
+
+Options considered:
+
+- **Every match on each page.** A page has up to 50 meetings, and a long meeting can have hundreds of matches. Most of them would never show.
+- **An order by match quality.** This would remove the day headings, and it needs a new way to load pages. It can be a later story.
+
+### Which summaries search covers
+
+The search index holds every summary, and the query uses only the newest one of each meeting. The window shows only the newest summary, so a match in an older one would point to text that you cannot see.
+
+Options considered:
+
+- **An index of only the newest summary.** Each new summary would have to remove the one before it from the index. Those triggers are easier to get wrong.
+
 ## Changes
 
 - 2026-12-16: Merged from `20261202-storage-notes.md`.
 - 2026-12-23: Added "How meetings get their IDs".
+- 2026-12-23: Added "How search shows where a meeting matched".
+- 2026-12-23: Added "Which summaries search covers".
