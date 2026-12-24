@@ -63,7 +63,7 @@
   Code: `fn splits_a_word(&self) -> bool`
 - A number is not a mishearing of a name. An entry from 5 to 6 would also change the 5 in 3.5. So this refuses an entry for a number.
   Code: `fn replaces_a_number(&self) -> bool`
-- When no other word of the line stays, this makes no offer. "Sounds good" to "That works" is a rewrite, but nothing in the line shows that. The "s" in "It's" belongs to the changed word, so it does not count as a word that stays.
+- When no other word of the line stays, this makes no offer. A count of words cannot separate a rewrite, such as "Sounds good" to "That works", from a short name, such as "Cora vina" to "Corvina". The "s" in "It's" belongs to the changed word, so it does not count as a word that stays.
   Code: `fn rewrites_the_line(&self) -> bool`
 
 ### `src-tauri/src/transcribe/echo.rs`

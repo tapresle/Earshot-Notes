@@ -154,13 +154,14 @@ fn learns_nothing_when_the_whole_line_changes() {
 
 #[test]
 fn learns_when_one_other_word_of_the_line_stays() {
-    for (heard, edited) in [
-        ("Ask cora vina.", "Ask Corvina."),
-        ("Cora vina called.", "Corvina called."),
-        ("Cora vina's plan", "Corvina's plan"),
-    ] {
-        assert!(learned(heard, edited).is_some(), "{heard} -> {edited}");
-    }
+    assert_eq!(
+        learned("Ask cora vina.", "Ask Corvina."),
+        pair("cora vina", "Corvina")
+    );
+    assert_eq!(
+        learned("Cora vina called.", "Corvina called."),
+        pair("Cora vina", "Corvina")
+    );
 }
 
 #[test]
