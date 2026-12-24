@@ -225,6 +225,7 @@ body {
 .button:focus-visible,
 .meeting-item:focus-visible,
 .match-item:focus-visible,
+.match-toggle:focus-visible,
 .title-input:focus-visible,
 .notepad-body:focus-visible {
   outline: 2px solid var(--accent);
@@ -368,6 +369,29 @@ body {
 
 .match-place {
   font-weight: 600;
+}
+
+.match-toggle {
+  padding: 2px 8px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.match-hint {
+  margin: 0;
+  padding: 2px 8px 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.match-hint.field-error {
+  color: var(--danger);
 }
 
 .match-item mark {

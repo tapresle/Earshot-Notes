@@ -250,3 +250,137 @@ describe("opening a search match", () => {
     await waitFor(() => expect(selectedText(field)).toBe("- budget"));
   });
 });
+
+describe("more search matches", () => {
+  const places = () =>
+    within(sidebar())
+      .queryAllByRole("button", { name: /^(My notes|Summary|Transcript):/ })
+      .map((button) => button.textContent);
+
+  const three = () =>
+    fakeBackend(
+      [seedMeeting(1, "Planning", "- budget notes")],
+      [segment(1, 1, "them", 0, "First budget."), segment(2, 1, "them", 1000, "Second budget.")],
+    );
+
+  it("opens the other matches under the first one, and closes them", async () => {
+    three();
+    const user = await searchFor("budget");
+    const more = await matchButton("2 more matches");
+    expect(places()).toEqual(["My notes: budget notes"]);
+    expect(more).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(more);
+
+    const fewer = await matchButton("Show fewer matches");
+    expect(fewer).toHaveAttribute("aria-expanded", "true");
+    expect(places()).toEqual(["My notes: budget notes", "Transcript: First budget.", "Transcript: Second budget."]);
+
+    await user.click(fewer);
+
+    expect(places()).toEqual(["My notes: budget notes"]);
+    expect(await matchButton("2 more matches")).toBeInTheDocument();
+  });
+
+  it("opens the meeting at one of the other matches", async () => {
+    three();
+    const user = await searchFor("budget");
+    await user.click(await matchButton("2 more matches"));
+
+    await user.click(await matchButton("Transcript: Second budget."));
+
+    await waitFor(async () => expect(await line("Second budget.")).toHaveClass("is-cited"));
+  });
+
+  it("has no button for a single match", async () => {
+    fakeBackend([seedMeeting(1, "Planning", "- budget")]);
+    await searchFor("budget");
+    await matchButton("My notes: budget");
+
+    expect(within(sidebar()).queryByRole("button", { name: /more match/ })).not.toBeInTheDocument();
+  });
+
+  it("counts one other match in the singular", async () => {
+    fakeBackend([seedMeeting(1, "Planning", "- budget\n- budget two")]);
+    await searchFor("budget");
+
+    expect(await matchButton("1 more match")).toBeInTheDocument();
+  });
+
+  it("shows at most 50 matches and says how to see fewer", async () => {
+    fakeBackend(
+      [seedMeeting(1, "Planning")],
+      Array.from({ length: 60 }, (_, i) => segment(i + 1, 1, "them", i * 1000, `budget ${i + 1}`)),
+    );
+    const user = await searchFor("budget");
+    const more = await matchButton("59 more matches");
+    expect(places()).toHaveLength(1);
+
+    await user.click(more);
+
+    await matchButton("Show fewer matches");
+    expect(places()).toHaveLength(50);
+    expect(within(sidebar()).getByText("These are the first 50 of 60 matches. Add a word to find fewer.")).toBeInTheDocument();
+  });
+
+  it("says when the other matches can't load, and tries again", async () => {
+    const backend = three();
+    backend.state.matchesError = { kind: "internal", message: "the disk is full" };
+    const user = await searchFor("budget");
+    await user.click(await matchButton("2 more matches"));
+
+    expect(await within(sidebar()).findByRole("alert")).toHaveTextContent("Couldn't load the matches. The app couldn't read or write your meetings.");
+    expect(places()).toEqual(["My notes: budget notes"]);
+
+    backend.state.matchesError = null;
+    await user.click(await matchButton("2 more matches"));
+
+    await matchButton("Show fewer matches");
+    expect(places()).toHaveLength(3);
+    expect(within(sidebar()).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("closes the other matches when the search changes", async () => {
+    three();
+    const user = await searchFor("budget");
+    await user.click(await matchButton("2 more matches"));
+    await matchButton("Show fewer matches");
+
+    await user.type(within(sidebar()).getByRole("searchbox", { name: "Search meetings" }), " first");
+
+    await waitFor(() => expect(places()).toEqual(["Transcript: First budget."]));
+    expect(await matchButton("2 more matches")).toBeInTheDocument();
+  });
+});
+
+describe("selecting meetings during a search", () => {
+  const two = () => fakeBackend([seedMeeting(1, "Planning", "- budget one"), seedMeeting(2, "Retro", "- budget two")]);
+
+  it("selects several meetings from their matches, without opening them", async () => {
+    const backend = two();
+    const user = await searchFor("budget");
+    await user.click(await matchButton("My notes: budget one"));
+    expect(await screen.findByLabelText("Meeting title")).toHaveValue("Planning");
+
+    await user.keyboard("{Meta>}");
+    await user.click(await matchButton("My notes: budget two"));
+    await user.keyboard("{/Meta}");
+
+    expect(await matchButton(/^Retro, .*selected/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Meeting title")).toHaveValue("Planning");
+    backend.state.pick = "/tmp/export";
+    await user.click(await matchButton("Export selected"));
+    await waitFor(() => expect(backend.state.exports[0]?.ids?.toSorted()).toEqual([1, 2]));
+  });
+
+  it("opens the meeting's menu from a match", async () => {
+    two();
+    const user = await searchFor("budget");
+
+    await user.pointer({ keys: "[MouseRight]", target: await matchButton("My notes: budget two") });
+
+    const menu = await screen.findByRole("menu", { name: "Retro" });
+    expect(within(menu).getByRole("menuitem", { name: "Export" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Meeting title")).not.toBeInTheDocument();
+  });
+});

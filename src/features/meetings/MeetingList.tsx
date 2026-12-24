@@ -139,6 +139,8 @@ export function MeetingList({
                   </button>
                   {matches && (
                     <SearchMatches
+                      key={searchResult.query}
+                      query={searchResult.query}
                       matches={matches}
                       actions={rowActions(meeting.id)}
                       onOpen={(match) => onOpenMatch?.(meeting.id, match)}

@@ -171,3 +171,61 @@ fn survives_control_characters_in_the_text() {
 
     assert!(shown(&best(&store, "budget")).contains("budget"));
 }
+
+#[test]
+fn lists_every_match_of_one_meeting_best_first() {
+    let store = store();
+    let other = store.create_meeting("Other").unwrap();
+    store.update_notes(other.id, "budget march").unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    say_at(&store, meeting.id, 2000, "The budget again.");
+    say_at(&store, meeting.id, 1000, "The budget for March.");
+    say_at(&store, meeting.id, 0, "Good morning.");
+    summarize(&store, meeting.id, "- March is busy");
+    store.update_notes(meeting.id, "my budget").unwrap();
+
+    let found = store.meeting_matches(meeting.id, "budget march").unwrap();
+
+    assert_eq!(
+        found.iter().map(shown).collect::<Vec<_>>(),
+        vec![
+            "The [budget] for [March].",
+            "my [budget]",
+            "[March] is busy",
+            "The [budget] again.",
+        ]
+    );
+    assert_eq!(found[0], best_of(&store, meeting.id, "budget march"));
+}
+
+#[test]
+fn lists_at_most_fifty_matches_but_counts_all() {
+    let store = store();
+    let meeting = store.create_meeting("Sync").unwrap();
+    for n in 0..60 {
+        say_at(&store, meeting.id, n * 1000, "budget");
+    }
+
+    assert_eq!(matches(&store, "budget")[0].total, 60);
+    let found = store.meeting_matches(meeting.id, "budget").unwrap();
+    assert_eq!(found.len(), MAX_MATCHES);
+    assert_eq!(found[49].start_ms, Some(49_000));
+}
+
+#[test]
+fn lists_no_matches_without_words_or_without_the_meeting() {
+    let store = store();
+    let meeting = store.create_meeting("Sync").unwrap();
+    store.update_notes(meeting.id, "budget").unwrap();
+
+    assert!(store.meeting_matches(meeting.id, " - ").unwrap().is_empty());
+    assert!(store.meeting_matches(99, "budget").unwrap().is_empty());
+}
+
+fn best_of(store: &Store, meeting_id: i64, query: &str) -> Match {
+    matches(store, query)
+        .into_iter()
+        .find(|found| found.meeting_id == meeting_id)
+        .unwrap()
+        .best
+}

@@ -6,8 +6,8 @@ use rusqlite::{Connection, params};
 use serde::Serialize;
 
 use super::super::{Store, StoreError};
-use super::IS_NEWEST_SUMMARY;
 use super::excerpt::{ExcerptPiece, excerpt};
+use super::{IS_NEWEST_SUMMARY, terms};
 
 const MATCH_START: char = '\u{2}';
 const MATCH_END: char = '\u{3}';
@@ -62,7 +62,15 @@ struct IndexedRow {
     marked_text: String,
 }
 
+const MAX_MATCHES: usize = 50;
+
 impl Store {
+    pub fn meeting_matches(&self, meeting_id: i64, query: &str) -> Result<Vec<Match>, StoreError> {
+        let mut lines = matched_lines(&self.conn(), &[meeting_id], &terms(query))?;
+        let ranked = best_first(lines.remove(&meeting_id).unwrap_or_default());
+        Ok(ranked.into_iter().take(MAX_MATCHES).map(to_match).collect())
+    }
+
     pub(super) fn best_matches(
         &self,
         meeting_ids: &[i64],

@@ -33,6 +33,7 @@ Structure:
 export const FAKE_READING_RULES = `- Only state what the transcript or notes support. Never invent names, numbers, dates, or decisions.
 - "Me" is the note-taker. "Meeting Participants" is everyone else on the call.
 - Reply with the notes only, no preamble.`;
+const MAX_MATCHES = 50;
 const MAX_INSTRUCTION_CHARS = 6000;
 
 export function createFakeBackend(seed: MeetingDetail[] = [], segments: TranscriptSegment[] = []) {
@@ -41,6 +42,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
   const notFound = { kind: "notFound", missing: "meeting", message: "meeting doesn't exist" };
   const state = {
     listError: null as unknown,
+    matchesError: null as unknown,
     queries: [] as (string | null)[],
     recording: null as number | null,
     startError: null as unknown,
@@ -164,6 +166,11 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
           return found[0] ? [{ meetingId: m.id, total: found.length, best: found[0] }] : [];
         }),
       };
+    },
+    meeting_matches: ({ id, query }) => {
+      if (state.matchesError) throw state.matchesError;
+      const meeting = meetings.get(id as number);
+      return meeting ? searchMatches(searchable(meeting), searchTerms(query as string)).slice(0, MAX_MATCHES) : [];
     },
     create_meeting: () => {
       const meeting: MeetingDetail = {

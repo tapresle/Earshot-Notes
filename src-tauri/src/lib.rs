@@ -172,6 +172,7 @@ macro_rules! registered_commands {
 registered_commands![
     meetings::create_meeting,
     meetings::list_meetings,
+    meetings::meeting_matches,
     meetings::get_meeting,
     meetings::rename_meeting,
     meetings::update_notes,
