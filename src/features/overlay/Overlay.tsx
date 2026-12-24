@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { api } from "../../lib/api";
+import { useMarkMoment, type MarkOutcome } from "../marks/useMarkMoment";
 import { useRecordingMuted } from "../recording/useRecordingMuted";
 import { addLevel, silentWave, type Random } from "./levels";
 
@@ -13,6 +14,7 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
   const muted = useRecordingMuted();
   const [muting, setMuting] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const { outcome, marking, mark } = useMarkMoment({ hideFailure: true });
   const press = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
   const randomNow = useRef(random);
@@ -76,6 +78,10 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
       .finally(() => setStopping(false));
   }
 
+  function markUnlessDragged() {
+    if (wasClick()) mark();
+  }
+
   function toggleMuteUnlessDragged() {
     if (!wasClick()) return;
     setMuting(true);
@@ -87,12 +93,41 @@ export function Overlay({ random = Math.random }: { random?: Random }) {
 
   return (
     <div className="overlay" onPointerDown={startPress} onPointerMove={dragIfMoved}>
+      {(hovered || outcome) && <MarkButton outcome={outcome} disabled={marking} onClick={markUnlessDragged} />}
       {(hovered || muted) && <MuteButton muted={muted} disabled={muting} onClick={toggleMuteUnlessDragged} />}
       <button type="button" className="overlay-open" aria-label="Recording. Open Earshot Notes" onClick={openUnlessDragged}>
         <Waveform bars={wave.bars} />
       </button>
       {hovered && <StopButton disabled={stopping} onClick={stopUnlessDragged} />}
     </div>
+  );
+}
+
+const OUTCOME_TEXT = { marked: "Moment marked.", failed: "The moment isn't marked." };
+
+function MarkButton({ outcome, disabled, onClick }: { outcome: MarkOutcome | null; disabled: boolean; onClick: () => void }) {
+  return (
+    <>
+      <button
+        type="button"
+        className="overlay-button overlay-mark"
+        aria-label="Mark important moment"
+        data-outcome={outcome?.kind}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        <svg className="overlay-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path className="overlay-bookmark" d="M3.5 1.5h9v13L8 11l-4.5 3.5z" />
+          {outcome?.kind === "marked" && <path className="overlay-check" d="M5.5 6l2 2 3-3.5" />}
+          {outcome?.kind === "failed" && <path d="M8 4v2.5M8 9v.01" />}
+        </svg>
+      </button>
+      {outcome && (
+        <span className="sr-only" role="status">
+          {OUTCOME_TEXT[outcome.kind]}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -106,7 +141,7 @@ function MuteButton({ muted, disabled, onClick }: { muted: boolean; disabled: bo
       disabled={disabled}
       onClick={onClick}
     >
-      <svg className="overlay-mute-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <svg className="overlay-icon" viewBox="0 0 16 16" aria-hidden="true">
         <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
         <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" />
       </svg>

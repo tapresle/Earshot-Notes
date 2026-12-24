@@ -52,19 +52,21 @@ test("recording overlay under the mouse", async ({ page }) => {
     })
     .toBe(true);
   await expect(page.getByRole("button", { name: "Mute your microphone" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark important moment" })).toBeVisible();
   await expect(page.locator(".preview-overlay")).toHaveScreenshot("overlay-hover.png");
 });
 
-test("the overlay keeps three fixed slots across hover and mute changes", async ({ page }) => {
+test("the overlay keeps four fixed slots across hover and mute changes", async ({ page }) => {
   await open(page, "overlay");
   const panel = page.locator(".preview-overlay");
   const wave = page.locator(".overlay-open");
+  const mark = page.locator(".overlay-mark");
   const mute = page.locator(".overlay-mute");
   const stop = page.locator(".overlay-stop");
-  await expect(panel).toHaveCSS("height", "114px");
+  await expect(panel).toHaveCSS("height", "154px");
   const frame = (await panel.boundingBox())!;
   const slot = (offset: number) => ({ x: frame.x, y: frame.y + offset, width: 34, height: 34 });
-  expect(await wave.boundingBox()).toEqual(slot(40));
+  expect(await wave.boundingBox()).toEqual(slot(80));
   await expect(mute).toBeHidden();
   await expect(stop).toBeHidden();
 
@@ -74,13 +76,14 @@ test("the overlay keeps three fixed slots across hover and mute changes", async 
     await hover(true);
     return stop.isVisible();
   }).toBe(true);
-  expect(await mute.boundingBox()).toEqual(slot(0));
-  expect(await wave.boundingBox()).toEqual(slot(40));
-  expect(await stop.boundingBox()).toEqual(slot(80));
+  expect(await mark.boundingBox()).toEqual(slot(0));
+  expect(await mute.boundingBox()).toEqual(slot(40));
+  expect(await wave.boundingBox()).toEqual(slot(80));
+  expect(await stop.boundingBox()).toEqual(slot(120));
   await hover(false);
   await expect(mute).toBeHidden();
   await expect(stop).toBeHidden();
-  expect(await wave.boundingBox()).toEqual(slot(40));
+  expect(await wave.boundingBox()).toEqual(slot(80));
   await hover(true);
   await expect(stop).toBeVisible();
 
@@ -88,10 +91,31 @@ test("the overlay keeps three fixed slots across hover and mute changes", async 
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   await hover(false);
   await expect(stop).toBeHidden();
-  expect(await mute.boundingBox()).toEqual(slot(0));
-  expect(await wave.boundingBox()).toEqual(slot(40));
+  expect(await mute.boundingBox()).toEqual(slot(40));
+  expect(await wave.boundingBox()).toEqual(slot(80));
   expect(await panel.boundingBox()).toEqual(frame);
 });
+
+for (const [scene, status] of [
+  ["overlay-marked", "Moment marked."],
+  ["overlay-mark-failed", "The moment isn't marked."],
+]) {
+  test(`recording overlay after a mark: ${scene}`, async ({ page }) => {
+    await page.clock.install({ time: NOW });
+    await page.goto(`/preview.html?scene=${scene}`);
+    const mark = page.getByRole("button", { name: "Mark important moment" });
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => (window as { showOverlayHover?: () => Promise<void> }).showOverlayHover?.());
+        return mark.isVisible();
+      })
+      .toBe(true);
+    await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
+    await mark.click();
+    await expect(page.getByRole("status")).toHaveText(status);
+    await expect(page.locator(".preview-overlay")).toHaveScreenshot(`${scene}.png`);
+  });
+}
 
 test("recording overlay while muted", async ({ page }) => {
   await open(page, "overlay-muted");
@@ -288,6 +312,19 @@ test("recording-muted", async ({ page }) => {
   await expect(page).toHaveScreenshot("recording-muted.png");
 });
 
+test("marked lines", async ({ page }) => {
+  await open(page, "marked-lines");
+  await openMeeting(page, "Customer call");
+  const transcript = page.getByRole("complementary", { name: "Transcript" });
+  const marked = transcript.getByText("Good. What happens when two people talk at once?");
+  await expect(marked).toHaveCSS("font-weight", "700");
+  await expect(transcript.getByText("Thanks for making time today.")).toHaveCSS("font-weight", "400");
+  await marked.hover();
+  await expect(transcript.locator("li:hover .segment-actions")).toHaveCSS("opacity", "1");
+  await expect(transcript.getByRole("button", { name: "Remove mark from line at 0:48" })).toBeVisible();
+  await expect(page).toHaveScreenshot("marked-lines.png");
+});
+
 test("recording-scrolled", async ({ page }) => {
   await open(page, "recording-scrolled");
   await openMeeting(page, "Customer call");
@@ -366,9 +403,10 @@ test("edit line", async ({ page }) => {
   const transcript = page.getByRole("complementary", { name: "Transcript" });
   await expect(transcript.getByText("Edited")).toBeVisible();
   const edit = transcript.getByRole("button", { name: "Edit line at 0:02" });
-  await expect(edit).toHaveCSS("opacity", "0");
+  const actions = edit.locator("..");
+  await expect(actions).toHaveCSS("opacity", "0");
   await transcript.getByText("Thanks for making time today, Priya.").hover();
-  await expect(edit).toHaveCSS("opacity", "1");
+  await expect(actions).toHaveCSS("opacity", "1");
   await edit.click();
   const dialog = page.getByRole("dialog", { name: "Edit line" });
   await expect(dialog.getByRole("button", { name: "Restore original" })).toBeVisible();

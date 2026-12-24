@@ -11,6 +11,8 @@ const name = new URLSearchParams(window.location.search).get("scene") ?? "";
 const scene = scenes[name];
 const root = document.getElementById("root") as HTMLElement;
 
+const OVERLAY_SCENES = ["overlay", "overlay-hover", "overlay-muted", "overlay-marked", "overlay-mark-failed"];
+
 const OVERLAY_LEVELS = [
   { me: 0.004, them: 0.002 },
   { me: 0.03, them: 0.001 },
@@ -30,8 +32,16 @@ declare global {
 
 if (name === "crash") {
   ReactDOM.createRoot(root).render(<CrashScreen onReload={() => window.location.reload()} />);
-} else if (name === "overlay" || name === "overlay-hover" || name === "overlay-muted") {
-  mockIPC((command) => (command === "recording_muted" ? false : undefined), { shouldMockEvents: true });
+} else if (OVERLAY_SCENES.includes(name)) {
+  mockIPC(
+    (command) => {
+      if (command === "mark_moment" && name === "overlay-mark-failed") {
+        throw { kind: "internal", message: "the disk is full" };
+      }
+      return command === "recording_muted" ? false : undefined;
+    },
+    { shouldMockEvents: true },
+  );
   window.showOverlayLevels = async () => {
     for (const { me, them } of OVERLAY_LEVELS) {
       await emit("recording:level", { source: "me", rms: me });
@@ -56,5 +66,5 @@ if (name === "crash") {
     </React.StrictMode>,
   );
 } else {
-  root.textContent = `Unknown scene "${name}". Scenes: ${[...Object.keys(scenes), "crash", "overlay", "overlay-hover", "overlay-muted"].join(", ")}.`;
+  root.textContent = `Unknown scene "${name}". Scenes: ${[...Object.keys(scenes), "crash", ...OVERLAY_SCENES].join(", ")}.`;
 }

@@ -1,7 +1,7 @@
 import { useMarkMoment } from "./useMarkMoment";
 
 export function MarkMoment() {
-  const { outcome, marking, mark } = useMarkMoment();
+  const { outcome, marking, mark } = useMarkMoment({ hideFailure: false });
   return (
     <>
       <button type="button" className="button" disabled={marking} onClick={mark}>

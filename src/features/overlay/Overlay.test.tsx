@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import overlayHover from "../../../src-tauri/tests/fixtures/shared/overlay-hover.json";
 import { emit, fakeBackend, listenerCount, resetTauriMocks } from "../../testing/appSetup";
 import { BAR_COUNT, MIN_HEIGHT } from "./levels";
+import { OUTCOME_MS } from "../marks/useMarkMoment";
 import { Overlay, SILENT_AFTER_MS } from "./Overlay";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -45,12 +46,17 @@ function muteButton() {
   return screen.queryByRole("button", { name: "Mute your microphone" });
 }
 
+function markButton() {
+  return screen.queryByRole("button", { name: "Mark important moment" });
+}
+
 async function hoverOverlay() {
   const rendered = await renderOverlay();
   emit("overlay:hover", hovered);
   const stop = await screen.findByRole("button", { name: "Stop recording" });
   const mute = muteButton() as HTMLElement;
-  return { ...rendered, stop, mute };
+  const mark = markButton() as HTMLElement;
+  return { ...rendered, stop, mute, mark };
 }
 
 function comesAfter(later: Element, earlier: Element) {
@@ -165,6 +171,98 @@ describe("Overlay", () => {
 
     expect(stopButton()).toBeNull();
     expect(muteButton()).toBeNull();
+    expect(markButton()).toBeNull();
+  });
+
+  it("shows mark above mute while the mouse is over the overlay", async () => {
+    const { mark, mute } = await hoverOverlay();
+
+    expect(comesAfter(mute, mark)).toBe(true);
+  });
+
+  it("marks the moment on a click, confirms it, and doesn't open the main window", async () => {
+    const { backend, mark } = await hoverOverlay();
+    backend.state.recording = 1;
+    backend.state.audioMs = 65_000;
+
+    await userEvent.setup().click(mark);
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Moment marked.");
+    expect(mark).toHaveAttribute("data-outcome", "marked");
+    expect(backend.state.marks).toMatchObject([{ meetingId: 1, atMs: 65_000 }]);
+    expect(backend.state.mainWindowShown).toBe(0);
+  });
+
+  it("keeps the confirmation after the mouse leaves, and then hides it", async () => {
+    const { backend, mark } = await hoverOverlay();
+    backend.state.recording = 1;
+    vi.useFakeTimers();
+    try {
+      await act(async () => mark.click());
+      emit("overlay:hover", left);
+      expect(screen.getByRole("status")).toHaveTextContent("Moment marked.");
+
+      act(() => vi.advanceTimersByTime(OUTCOME_MS));
+
+      expect(markButton()).toBeNull();
+      expect(screen.queryByRole("status")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows a failure, not a confirmation, when the mark isn't saved, and then lets you try again", async () => {
+    const { backend, mark } = await hoverOverlay();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      await act(async () => mark.click());
+      expect(screen.getByRole("status")).toHaveTextContent("The moment isn't marked.");
+      expect(mark).toHaveAttribute("data-outcome", "failed");
+
+      act(() => vi.advanceTimersByTime(OUTCOME_MS));
+
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(mark).toBeEnabled();
+      expect(backend.state.marks).toEqual([]);
+      expect(logged).toHaveBeenCalledWith("couldn't mark the moment", expect.anything());
+    } finally {
+      vi.useRealTimers();
+      logged.mockRestore();
+    }
+  });
+
+  it("moves the overlay on a drag from the mark button, and marks nothing", async () => {
+    const { backend, mark } = await hoverOverlay();
+    backend.state.recording = 1;
+    const user = userEvent.setup();
+
+    await user.pointer([
+      { keys: "[MouseLeft>]", target: mark, coords: { clientX: 10, clientY: 10 } },
+      { target: mark, coords: { clientX: 10, clientY: 30 } },
+      { keys: "[/MouseLeft]", target: mark, coords: { clientX: 10, clientY: 30 } },
+    ]);
+
+    expect(startDragging).toHaveBeenCalledTimes(1);
+    expect(backend.state.marks).toEqual([]);
+  });
+
+  it("sends one mark while a mark is still being saved", async () => {
+    const { backend, mark } = await hoverOverlay();
+    backend.state.recording = 1;
+    let finish = () => {};
+    backend.state.markDone = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const user = userEvent.setup();
+
+    await user.click(mark);
+    await user.click(mark);
+    expect(mark).toBeDisabled();
+    await act(async () => finish());
+
+    await vi.waitFor(() => expect(mark).toBeEnabled());
+    expect(backend.state.marks).toHaveLength(1);
   });
 
   it("shows mute above and stop below the waveform while the mouse is over the overlay", async () => {
@@ -179,13 +277,14 @@ describe("Overlay", () => {
     expect(mute).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("hides both buttons when the mouse leaves", async () => {
+  it("hides every button when the mouse leaves", async () => {
     await hoverOverlay();
 
     emit("overlay:hover", left);
 
     await vi.waitFor(() => expect(stopButton()).toBeNull());
     expect(muteButton()).toBeNull();
+    expect(markButton()).toBeNull();
   });
 
   it("stops the recording on a click, and doesn't open the main window", async () => {

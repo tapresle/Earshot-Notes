@@ -5,15 +5,16 @@ export const OUTCOME_MS = 2_000;
 
 export type MarkOutcome = { kind: "marked" } | { kind: "failed"; message: string };
 
-export function useMarkMoment() {
+export function useMarkMoment({ hideFailure }: { hideFailure: boolean }) {
   const [outcome, setOutcome] = useState<MarkOutcome | null>(null);
   const [marking, setMarking] = useState(false);
 
   useEffect(() => {
-    if (outcome?.kind !== "marked") return;
+    const hides = outcome?.kind === "marked" || (outcome?.kind === "failed" && hideFailure);
+    if (!hides) return;
     const timer = setTimeout(() => setOutcome(null), OUTCOME_MS);
     return () => clearTimeout(timer);
-  }, [outcome]);
+  }, [outcome, hideFailure]);
 
   function mark() {
     setMarking(true);

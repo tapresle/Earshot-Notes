@@ -1560,22 +1560,26 @@ html.overlay-root #root {
 
 .overlay {
   display: grid;
-  grid-template-rows: repeat(3, 34px);
+  grid-template-rows: repeat(4, 34px);
   gap: 6px;
   width: 100%;
   height: 100%;
 }
 
-.overlay-mute {
+.overlay-mark {
   grid-row: 1;
 }
 
-.overlay-open {
+.overlay-mute {
   grid-row: 2;
 }
 
-.overlay-stop {
+.overlay-open {
   grid-row: 3;
+}
+
+.overlay-stop {
+  grid-row: 4;
 }
 
 .overlay-open,
@@ -1606,13 +1610,30 @@ html.overlay-root #root {
   opacity: 0.5;
 }
 
-.overlay-mute-icon {
+.overlay-icon {
   width: 16px;
   height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.overlay-mark[data-outcome="marked"] {
+  color: var(--overlay-bar);
+}
+
+.overlay-mark[data-outcome="marked"] .overlay-bookmark {
+  fill: currentColor;
+}
+
+.overlay-check {
+  stroke: var(--surface-2);
+}
+
+.overlay-mark[data-outcome="failed"] {
+  color: var(--danger);
 }
 
 .overlay-mute[aria-pressed="true"] {
@@ -1644,6 +1665,6 @@ html.overlay-root #root {
 
 .preview-overlay {
   width: 34px;
-  height: 114px;
+  height: 154px;
   margin: 24px;
 }

@@ -5,6 +5,8 @@ const WAVEFORM: Size = Size {
     height: 34,
 };
 const BUTTON_ROOM: u32 = 40;
+const ROOM_ABOVE: u32 = 2 * BUTTON_ROOM;
+const ROOM_BELOW: u32 = BUTTON_ROOM;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Controls {
@@ -14,41 +16,51 @@ pub struct Controls {
 
 pub const PANEL: Size = Size {
     width: WAVEFORM.width,
-    height: WAVEFORM.height + 2 * BUTTON_ROOM,
+    height: ROOM_ABOVE + WAVEFORM.height + ROOM_BELOW,
 };
 
 impl Controls {
     pub fn accepts_pointer(self, y_from_bottom: f64) -> bool {
-        let wave = f64::from(BUTTON_ROOM)..f64::from(BUTTON_ROOM + WAVEFORM.height);
+        let row = |bottom: u32| f64::from(bottom)..f64::from(bottom + WAVEFORM.height);
+        let wave = row(ROOM_BELOW);
+        let mute = row(ROOM_BELOW + BUTTON_ROOM);
         self.hovered
             || wave.contains(&y_from_bottom)
-            || (self.muted && y_from_bottom >= f64::from(2 * BUTTON_ROOM))
+            || (self.muted && mute.contains(&y_from_bottom))
     }
 }
 
 pub fn window_origin(anchor: Point) -> Point {
     Point {
         x: anchor.x,
-        y: anchor.y - BUTTON_ROOM as i32,
+        y: anchor.y - ROOM_ABOVE as i32,
     }
 }
 
 pub fn anchor(origin: Point) -> Point {
     Point {
         x: origin.x,
-        y: origin.y + BUTTON_ROOM as i32,
+        y: origin.y + ROOM_ABOVE as i32,
     }
 }
 
 pub fn place(saved: Option<Point>, margin: u32, screens: &Screens, edges: &[Screen]) -> Point {
-    let saved_reach = saved.map(window_origin);
-    let reach = placement::place(saved_reach, PANEL, margin, screens);
-    snap_to_edge(anchor(reach), margin, edges)
+    snap_to_edge(
+        placement::place(saved, WAVEFORM, margin, screens),
+        margin,
+        edges,
+    )
 }
 
 pub fn snap_to_edge(point: Point, margin: u32, screens: &[Screen]) -> Point {
-    let reach = window_origin(point);
-    anchor(placement::snap_to_edge(reach, PANEL, margin, screens))
+    placement::screen_under(point, WAVEFORM, screens).map_or(point, |screen| {
+        anchor(placement::move_to_edge(
+            window_origin(point),
+            PANEL,
+            margin,
+            screen.work_area,
+        ))
+    })
 }
 
 #[cfg(test)]
