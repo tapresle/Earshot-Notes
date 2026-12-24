@@ -29,9 +29,7 @@ impl LabelRemover {
     }
 
     fn could_become_label(&self) -> bool {
-        FORMS
-            .iter()
-            .any(|form| form.len() > self.held.len() && starts_with(form, &self.held))
+        FORMS.iter().any(|form| starts_with(form, &self.held))
     }
 
     fn take_from_front(&mut self, out: &mut String) {
