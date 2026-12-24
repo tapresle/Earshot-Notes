@@ -44,6 +44,24 @@
 - This splits "so," into "so" and ",". A hyphen or an apostrophe inside a word stays with the word. So "uh-huh" is never a filler.
   Code: `fn split_trailing_punctuation(token: &str) -> (&str, &str)`
 
+### `src-tauri/src/corrections.rs`
+
+- The edit is already saved when this looks for an offer. So a failure here goes to the log, and the edit still succeeds.
+  Code: `let offer = offer(store, &edit).unwrap_or_else(|error| {`
+
+### `src-tauri/src/corrections/lesson.rs`
+
+- This compares a line before and after your edit, and finds a **Heard as** entry in the change. It gives an entry only for one short run of words. A rewritten sentence would never match again.
+  Code: `pub fn lesson(previous: &str, heard: &str, edited: &str) -> Option<Lesson>`
+- The entry alone must make your edit from the old text. This refuses an entry that would also change another word of the same line.
+  Code: `let makes_the_edit = rule.apply(&previous) == edited;`
+- The vocabulary reads the words that transcription heard, not the text you see. When an earlier correction made the word that you replaced, an entry for it would never match.
+  Code: `let was_heard = rule.apply(heard) != heard;`
+- When the old and new words have a word in common, you made two separate changes. One entry for both would be wrong.
+  Code: `fn share_a_word(replaced: &[&str], replacement: &[&str]) -> bool`
+- A change from "don't" to "won't" would become an entry for "don". This refuses it. An ending of "'s" is different, because a name often has one.
+  Code: `fn splits_a_contraction(rest: &[&str]) -> bool`
+
 ### `src-tauri/src/transcribe/echo.rs`
 
 - This finds echo. Without headphones, the microphone also hears the call from the speakers. So the words of the other people come back a moment later as "Me". This code compares text, not audio. A "Me" segment is an echo when most of its words are in what the other people said at about the same time, in the same order. A segment can mix your words with echo. Then Earshot Notes keeps your words, and removes the parts that repeat the other people (`without_echo`). Sometimes speech recognition hears the echo too differently to match. That echo stays. To remove echo from the audio itself would fix that (#88).

@@ -281,6 +281,30 @@ export const scenes: Record<string, () => FakeBackend> = {
 
   "rename-speaker": () => withHistory(namedCall(), namedTranscript()),
 
+  "edit-line": () => {
+    const [first, ...rest] = namedTranscript();
+    return withHistory(namedCall(), [{ ...first!, text: "Thanks for making time today, Priya.", edited: true }, ...rest]);
+  },
+
+  "vocabulary-offer": () => {
+    const backend = withHistory(
+      [meeting(9, "Billing review", 30, 20)],
+      transcript(9, [
+        [2_000, "them", "The invoices are in blue fin ledger now."],
+        [7_000, "me", "Did blue fin ledger import the old ones?"],
+        [12_000, "them", "All but two of them."],
+      ], 400),
+    );
+    backend.state.vocabularyOffer = {
+      kind: "learn",
+      term: "Bluefin Ledger",
+      heardAs: "blue fin ledger",
+      lines: 12,
+      meetings: 4,
+    };
+    return backend;
+  },
+
   "voice-groups-failed": () =>
     withHistory(
       [{ ...meeting(7, "Partner call", 30, 20), voiceGroupsError: "the voice model isn't downloaded" }],

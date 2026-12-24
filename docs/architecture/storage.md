@@ -61,11 +61,12 @@ erDiagram
         TEXT source "me or them"
         INTEGER start_ms "offset from started_at"
         INTEGER end_ms
-        TEXT text "vocabulary-corrected"
+        TEXT text "vocabulary-corrected, or your edit"
         TEXT language
-        TEXT heard_text "original, when corrected"
+        TEXT heard_text "original, when corrected or edited"
         TEXT speaker "name from Zoom, Slack, a group, or you"
         INTEGER voice_group "set when the voice job labeled it"
+        INTEGER edited "1 after you edit the line"
     }
     summaries {
         INTEGER id PK
@@ -187,6 +188,7 @@ flowchart LR
 | Meetings, notes, paging | `src-tauri/src/store/meetings.rs` |
 | Segments, recording start and end | `src-tauri/src/store/transcript.rs`, `src-tauri/src/store/transcribed.rs` |
 | Search | `src-tauri/src/store/search.rs`, `src-tauri/src/store/search/` |
+| Edits to transcript lines | `src-tauri/src/store/corrections.rs` |
 | Summaries, chat, models, settings, vocabulary | `src-tauri/src/store/summaries.rs`, `chat.rs`, `models.rs`, `settings.rs`, `vocabulary.rs` |
 | Export queries | `src-tauri/src/store/export.rs` |
 | Kept audio files | `src-tauri/src/recordings.rs` |

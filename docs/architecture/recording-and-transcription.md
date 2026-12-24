@@ -168,7 +168,7 @@ flowchart TB
     subgraph thempath["Them"]
         correctThem["vocabulary: replace mishearings;<br/>keep the original in heard_text"]
         insertThem["Insert the segment"]
-        earlier["remove_echoes_of: earlier Me<br/>segments within 2 s that echo it<br/>are deleted or stripped"]
+        earlier["remove_echoes_of: earlier Me<br/>segments within 2 s that echo it<br/>are deleted or stripped,<br/>except lines you edited"]
         correctThem --> insertThem --> earlier
     end
 

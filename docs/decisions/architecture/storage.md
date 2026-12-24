@@ -67,6 +67,18 @@
 - Two notes lines with the same text look the same in the sidebar, and both would select the first one. So they count as one match.
   Code: `fn best_first(`
 
+### `src-tauri/src/store/corrections.rs`
+
+- The first edit of a line copies the original words to `heard_text`, if it is empty. Later edits keep that copy. An edit with the same text does not mark the line as edited.
+  Code: `SET text = ?2, heard_text = COALESCE(heard_text, text), edited = 1`
+- A restore makes the line the same as if you never edited it. So it applies the current vocabulary to the original words. Without this, the next save of the vocabulary would change the line again.
+  Code: `pub fn restore_segment(&self, id: i64) -> Result<TranscriptSegment, StoreError>`
+
+### `src-tauri/src/store/transcribed.rs`
+
+- Echo removal skips a line that you edited. So a participant line that arrives late cannot delete or replace your edit.
+  Code: `WHERE meeting_id = ?1 AND source = 'me' AND edited = 0`
+
 ### `src-tauri/src/store/transcript.rs`
 
 - This tells where in the meeting a new recording begins, in milliseconds. The first recording starts at 0. A later recording continues the time line of the meeting.
@@ -78,6 +90,8 @@
 
 - This saves the vocabulary, and corrects every stored transcript with it, in one transaction. It returns the number of segments whose text changed.
   Code: `pub fn set_vocabulary(&self, vocabulary: &Vocabulary) -> Result<usize, StoreError>`
+- This finds the lines that a vocabulary would change, but writes nothing. A save uses the same list. So the count in an offer agrees with what a save does. It skips lines that you edited.
+  Code: `fn changes(conn: &Connection, vocabulary: &Vocabulary) -> Result<Changes, StoreError>`
 
 ### `src-tauri/src/store/vocabulary/tests.rs`
 

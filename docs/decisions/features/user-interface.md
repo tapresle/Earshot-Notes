@@ -179,6 +179,16 @@
 - In a test: jsdom does not lay out the page. So the test makes up the scroll values of the pane. Then it sends a scroll event, as the browser would after the change.
   Code: `function scrollPane(position: "bottom" | "top")`
 
+### `src/features/transcript/EditLineDialog.tsx`
+
+- The dialog keeps its own copy of the line. So your text stays when new lines arrive, or when echo removal deletes the line before you save.
+  Code: `line: TranscriptSegment;`
+
+### `src/features/transcript/VocabularyOfferStep.tsx`
+
+- The focus goes to **Not now**. You save an edit with Enter, and a second Enter must not change other meetings.
+  Code: `useEffect(() => dismiss.current?.focus(), []);`
+
 ### `src/features/transcript/TranscriptPanel.tsx`
 
 - The pane itself scrolls. `MeetingTranscript` watches it to tell if you follow the latest text.

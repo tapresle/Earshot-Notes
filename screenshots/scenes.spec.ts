@@ -316,6 +316,34 @@ test("rename speaker", async ({ page }) => {
   await expect(page).toHaveScreenshot("rename-speaker.png");
 });
 
+test("edit line", async ({ page }) => {
+  await open(page, "edit-line");
+  await openMeeting(page, "Partner call");
+  const transcript = page.getByRole("complementary", { name: "Transcript" });
+  await expect(transcript.getByText("Edited")).toBeVisible();
+  const edit = transcript.getByRole("button", { name: "Edit line at 0:02" });
+  await expect(edit).toHaveCSS("opacity", "0");
+  await transcript.getByText("Thanks for making time today, Priya.").hover();
+  await expect(edit).toHaveCSS("opacity", "1");
+  await edit.click();
+  const dialog = page.getByRole("dialog", { name: "Edit line" });
+  await expect(dialog.getByRole("button", { name: "Restore original" })).toBeVisible();
+  await expect(page).toHaveScreenshot("edit-line.png");
+});
+
+test("vocabulary offer", async ({ page }) => {
+  await open(page, "vocabulary-offer");
+  await openMeeting(page, "Billing review");
+  await page.getByText("The invoices are in blue fin ledger now.").hover();
+  await page.getByRole("button", { name: "Edit line at 0:02" }).click();
+  const field = page.getByRole("dialog", { name: "Edit line" }).getByRole("textbox", { name: "What was said" });
+  await field.fill("The invoices are in Bluefin Ledger now.");
+  await field.press("Enter");
+  const offer = page.getByRole("dialog", { name: "Correct this everywhere?" });
+  await expect(offer.getByText("This changes 12 lines in 4 meetings")).toBeVisible();
+  await expect(page).toHaveScreenshot("vocabulary-offer.png");
+});
+
 test("voice groups failure", async ({ page }) => {
   await open(page, "voice-groups-failed");
   await openMeeting(page, "Partner call");
