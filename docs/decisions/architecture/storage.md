@@ -136,9 +136,19 @@ Options considered:
 
 - **An index of only the newest summary.** Each new summary would have to remove the one before it from the index. Those triggers are easier to get wrong.
 
+### How edited transcript lines keep the original words
+
+A line that you edit has a mark, `edited`, and keeps the original words in `heard_text`. The new text is in `text`. The vocabulary and echo removal skip a line with the mark, so they cannot undo or delete your edit. A restore uses `heard_text` and removes the mark.
+
+Options considered:
+
+- **A separate table of edits.** Search, export, summaries, and chat all read `text`. Each of them would have to join the new table.
+- **Only `heard_text`, with no mark.** The vocabulary also sets `heard_text`. So the app could not tell your edit from a correction, and the next save of the vocabulary would undo the edit.
+
 ## Changes
 
 - 2026-12-16: Merged from `20261202-storage-notes.md`.
 - 2026-12-23: Added "How meetings get their IDs".
 - 2026-12-23: Added "How search shows where a meeting matched".
 - 2026-12-23: Added "Which summaries search covers".
+- 2026-12-23: Added "How edited transcript lines keep the original words".

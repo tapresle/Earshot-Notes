@@ -271,8 +271,18 @@ From [`docs/benchmarks/20261009-transcription-models.md`](../../benchmarks/20261
 
 Since #191, the app uses the Cactus engine 4.2.2. This is the new name of needle, not the main Cactus engine that this record rejects. Its license is Apache 2.0, with no limit on who can use it. On 2026-12-06, Cactus named only Whistle as its speech model. So this change does not give Earshot other transcription models. See [How to link the transcription engine](transcription.md#how-to-link-the-transcription-engine).
 
+### When an edit becomes a vocabulary entry
+
+After you edit a line, the app can offer the change as a **Heard as** entry. It makes the offer only for one short run of words, and only when the entry makes the same change. The offer shows how many lines and meetings would change. The app adds nothing until you accept.
+
+Options considered:
+
+- **Add the entry automatically.** A common word can be a bad entry. "Dana" heard as "data" would change every "data" in every meeting, and you would not see it first.
+- **Make an offer for every edit.** A rewritten sentence is not a mishearing, and as an entry it would never match again. A part of a word or a number would change words that have nothing to do with the edit.
+
 ## Changes
 
 - 2026-10-03: Added "How to link the transcription engine".
 - 2026-10-09: Added "Transcription models to offer".
 - 2026-12-16: Merged from `20261202-transcription-notes.md`, `20261003-needle-prebuilt-static-engine.md`, `20261009-whisper-turbo-option.md`.
+- 2026-12-23: Added "When an edit becomes a vocabulary entry".
