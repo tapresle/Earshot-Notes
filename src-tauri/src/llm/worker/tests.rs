@@ -1060,3 +1060,50 @@ fn the_next_summary_and_chat_answer_use_an_edited_line() {
         assert!(!request.contains("Ship Friday."), "{request}");
     }
 }
+
+#[test]
+fn guards_a_meeting_s_summary_only_while_it_is_written() {
+    let (release, gate) = mpsc::channel();
+    let h = harness(Some(gate), true);
+    let other = h.store.create_meeting("Other").unwrap().id;
+    h.worker.summarize(&h.store, h.meeting_id, true).unwrap();
+
+    assert!(matches!(
+        h.worker.unless_summarizing(h.meeting_id, || ()),
+        Err(WorkerError::Busy(Work::Summary))
+    ));
+    assert!(h.worker.unless_summarizing(other, || ()).is_ok());
+
+    release.send(()).unwrap();
+    done(&h.events);
+    assert!(h.worker.unless_summarizing(h.meeting_id, || ()).is_ok());
+}
+
+#[test]
+fn allows_summary_edits_while_an_answer_is_written() {
+    let (release, gate) = mpsc::channel();
+    let h = harness(Some(gate), true);
+    h.worker.ask(&h.store, h.meeting_id, "Ship?").unwrap();
+
+    assert!(h.worker.unless_summarizing(h.meeting_id, || ()).is_ok());
+
+    release.send(()).unwrap();
+    answered(&h);
+}
+
+#[test]
+fn a_stop_keeps_an_edited_summary() {
+    let h = harness(None, true);
+    h.worker.summarize(&h.store, h.meeting_id, true).unwrap();
+    let (summary, _) = done(&h.events);
+    let edited = h
+        .store
+        .edit_summary(h.meeting_id, summary.id, "Ben ships")
+        .unwrap();
+
+    h.worker.summarize_stopped(h.meeting_id);
+    drain(&h);
+
+    assert!(h.events.try_recv().is_err());
+    assert_eq!(h.store.latest_summary(h.meeting_id).unwrap(), Some(edited));
+}

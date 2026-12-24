@@ -16,6 +16,7 @@ export interface Summary {
   bodyMarkdown: string;
   modelId: string;
   createdAt: number;
+  edited: boolean;
 }
 
 export type SummaryStage = { stage: "loading" } | { stage: "reading"; part: number; parts: number } | { stage: "writing" };
@@ -44,6 +45,8 @@ export const summariesApi = {
   cancelSummary: () => invoke<boolean>("cancel_summary"),
   activeSummary: () => invoke<number | null>("active_summary"),
   latestSummary: (meetingId: number) => invoke<Summary | null>("latest_summary", { meetingId }),
+  editSummary: (meetingId: number, summaryId: number, text: string) =>
+    invoke<Summary>("edit_summary", { meetingId, summaryId, text }),
   summarizeOnStop: () => invoke<boolean>("summarize_on_stop"),
   setSummarizeOnStop: (enabled: boolean) => invoke<void>("set_summarize_on_stop", { enabled }),
   summaryInstructions: () => invoke<SummaryInstructions>("summary_instructions"),

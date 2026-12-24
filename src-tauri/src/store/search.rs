@@ -5,13 +5,10 @@ pub use excerpt::ExcerptPiece;
 pub use matches::{Match, MeetingMatches, Place};
 
 use super::meetings::MeetingFilter;
+use super::summaries::IS_NEWEST_SUMMARY;
 use super::{MeetingCursor, MeetingPage, Store, StoreError};
 
 const MAX_TERMS: usize = 8;
-const IS_NEWEST_SUMMARY: &str = "s.id = (
-    SELECT id FROM summaries WHERE meeting_id = s.meeting_id
-    ORDER BY created_at DESC, id DESC LIMIT 1
-)";
 
 fn terms(query: &str) -> Vec<String> {
     query

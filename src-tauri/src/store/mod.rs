@@ -38,6 +38,8 @@ pub enum StoreError {
     MeetingNotFound(i64),
     #[error("transcript line {0} doesn't exist")]
     SegmentNotFound(i64),
+    #[error("a newer summary replaced this one; copy your text if you need it")]
+    SummaryReplaced,
     #[error("model {0} doesn't exist")]
     ModelNotFound(String),
     #[error(

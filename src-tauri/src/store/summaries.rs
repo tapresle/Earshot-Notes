@@ -1,4 +1,4 @@
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Serialize;
 
 use super::{Store, StoreError, now_ms};
@@ -22,12 +22,32 @@ pub struct Summary {
     pub body_markdown: String,
     pub model_id: String,
     pub created_at: i64,
+    pub edited: bool,
+}
+
+pub(super) const SUMMARY_COLUMNS: &str = "s.id, s.meeting_id, s.upto_ms, s.is_final, s.body_markdown, s.model_id, s.created_at, s.edited";
+
+pub(super) const IS_NEWEST_SUMMARY: &str = "s.id = (
+    SELECT id FROM summaries WHERE meeting_id = s.meeting_id
+    ORDER BY created_at DESC, id DESC LIMIT 1
+)";
+
+pub(super) fn summary_from_row(row: &Row) -> rusqlite::Result<Summary> {
+    Ok(Summary {
+        id: row.get(0)?,
+        meeting_id: row.get(1)?,
+        upto_ms: row.get(2)?,
+        is_final: row.get(3)?,
+        body_markdown: row.get(4)?,
+        model_id: row.get(5)?,
+        created_at: row.get(6)?,
+        edited: row.get(7)?,
+    })
 }
 
 impl Store {
     pub fn insert_summary(&self, summary: NewSummary) -> Result<Summary, StoreError> {
         let conn = self.conn();
-        let created_at = now_ms();
         conn.execute(
             "INSERT INTO summaries (meeting_id, upto_ms, is_final, body_markdown, model_id, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -37,7 +57,7 @@ impl Store {
                 summary.is_final,
                 summary.body_markdown,
                 summary.model_id,
-                created_at
+                now_ms()
             ],
         )
         .map_err(|e| match e {
@@ -48,38 +68,82 @@ impl Store {
             }
             other => other.into(),
         })?;
-        Ok(Summary {
-            id: conn.last_insert_rowid(),
-            meeting_id: summary.meeting_id,
-            upto_ms: summary.upto_ms,
-            is_final: summary.is_final,
-            body_markdown: summary.body_markdown,
-            model_id: summary.model_id,
-            created_at,
-        })
+        saved_summary(&conn, conn.last_insert_rowid())
     }
 
     pub fn latest_summary(&self, meeting_id: i64) -> Result<Option<Summary>, StoreError> {
-        Ok(self
-            .conn()
-            .query_row(
-                "SELECT id, meeting_id, upto_ms, is_final, body_markdown, model_id, created_at
-                 FROM summaries WHERE meeting_id = ?1 ORDER BY created_at DESC, id DESC LIMIT 1",
-                [meeting_id],
-                |row| {
-                    Ok(Summary {
-                        id: row.get(0)?,
-                        meeting_id: row.get(1)?,
-                        upto_ms: row.get(2)?,
-                        is_final: row.get(3)?,
-                        body_markdown: row.get(4)?,
-                        model_id: row.get(5)?,
-                        created_at: row.get(6)?,
-                    })
-                },
-            )
-            .optional()?)
+        newest_summary(&self.conn(), meeting_id)
     }
+
+    pub fn edit_summary(
+        &self,
+        meeting_id: i64,
+        summary_id: i64,
+        text: &str,
+    ) -> Result<Summary, StoreError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let current = newest_summary(&tx, meeting_id)?
+            .filter(|summary| summary.id == summary_id)
+            .ok_or(StoreError::SummaryReplaced)?;
+        if current.body_markdown == text {
+            return Ok(current);
+        }
+        let edited = insert_version(
+            &tx,
+            &current,
+            &Summary {
+                body_markdown: text.to_owned(),
+                edited: true,
+                ..current.clone()
+            },
+        )?;
+        tx.commit()?;
+        Ok(edited)
+    }
+}
+
+fn insert_version(
+    conn: &Connection,
+    newest: &Summary,
+    version: &Summary,
+) -> Result<Summary, StoreError> {
+    conn.execute(
+        "INSERT INTO summaries
+             (meeting_id, upto_ms, is_final, body_markdown, model_id, created_at, edited)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            version.meeting_id,
+            version.upto_ms,
+            version.is_final,
+            version.body_markdown,
+            version.model_id,
+            now_ms().max(newest.created_at),
+            version.edited
+        ],
+    )?;
+    saved_summary(conn, conn.last_insert_rowid())
+}
+
+fn newest_summary(conn: &Connection, meeting_id: i64) -> Result<Option<Summary>, StoreError> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {SUMMARY_COLUMNS} FROM summaries s
+                 WHERE s.meeting_id = ?1 AND {IS_NEWEST_SUMMARY}"
+            ),
+            [meeting_id],
+            summary_from_row,
+        )
+        .optional()?)
+}
+
+fn saved_summary(conn: &Connection, id: i64) -> Result<Summary, StoreError> {
+    Ok(conn.query_row(
+        &format!("SELECT {SUMMARY_COLUMNS} FROM summaries s WHERE s.id = ?1"),
+        [id],
+        summary_from_row,
+    )?)
 }
 
 #[cfg(test)]

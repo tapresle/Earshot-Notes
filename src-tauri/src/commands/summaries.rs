@@ -2,10 +2,23 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use super::{CommandResult, blocking};
+use super::{CommandError, CommandResult, ErrorKind, blocking};
 use crate::llm::worker::ModelWorker;
 use crate::recording::Recorder;
 use crate::store::{Store, Summary};
+use crate::summarize::edit::{self, EditError};
+
+impl From<EditError> for CommandError {
+    fn from(error: EditError) -> Self {
+        match error {
+            EditError::Store(store) => store.into(),
+            EditError::Empty => Self {
+                kind: ErrorKind::Invalid,
+                message: error.to_string(),
+            },
+        }
+    }
+}
 
 #[tauri::command]
 pub async fn summarize_meeting(
@@ -36,4 +49,21 @@ pub async fn latest_summary(
 ) -> CommandResult<Option<Summary>> {
     let store = Arc::clone(&store);
     blocking(move || Ok(store.latest_summary(meeting_id)?)).await
+}
+
+#[tauri::command]
+pub async fn edit_summary(
+    store: State<'_, Arc<Store>>,
+    worker: State<'_, Arc<ModelWorker>>,
+    meeting_id: i64,
+    summary_id: i64,
+    text: String,
+) -> CommandResult<Summary> {
+    let (store, worker) = (Arc::clone(&store), Arc::clone(&worker));
+    blocking(move || {
+        Ok(worker.unless_summarizing(meeting_id, || {
+            edit::edit_summary(&store, meeting_id, summary_id, &text)
+        })??)
+    })
+    .await
 }

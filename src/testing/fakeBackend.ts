@@ -53,6 +53,8 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     summaries: new Map<number, Summary>(),
     summarizing: null as number | null,
     summarizeError: null as unknown,
+    summaryEditError: null as unknown,
+    summaryEditDone: null as Promise<void> | null,
     chats: new Map<number, ChatMessage[]>(),
     asking: null as number | null,
     asked: [] as { meetingId: number; question: string }[],
@@ -149,6 +151,13 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     summary: state.summaries.get(meeting.id),
     segments: segments.filter((s) => s.meetingId === meeting.id),
   });
+
+  const editableSummary = (meetingId: number): Summary | undefined => {
+    if (state.summarizing === meetingId) {
+      throw { kind: "conflict", message: "a summary is being written; wait for it to finish or cancel it" };
+    }
+    return state.summaries.get(meetingId);
+  };
 
   const handlers: Record<string, (args: Args) => unknown> = {
     list_meetings: ({ query, after, limit }) => {
@@ -565,6 +574,19 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       return state.model;
     },
     latest_summary: ({ meetingId }) => state.summaries.get(meetingId as number) ?? null,
+    edit_summary: async ({ meetingId, summaryId, text }) => {
+      await state.summaryEditDone;
+      if (state.summaryEditError) throw state.summaryEditError;
+      const current = editableSummary(meetingId as number);
+      if (!String(text).trim()) throw { kind: "invalid", message: "a summary can't be empty" };
+      if (!current || current.id !== summaryId) {
+        throw { kind: "conflict", message: "a newer summary replaced this one; copy your text if you need it" };
+      }
+      if (current.bodyMarkdown === text) return current;
+      const edited = { ...current, id: current.id + 1, bodyMarkdown: String(text), edited: true };
+      state.summaries.set(current.meetingId, edited);
+      return edited;
+    },
     active_summary: () => state.summarizing,
     summarize_meeting: ({ meetingId }) => {
       if (state.summarizeError) throw state.summarizeError;
@@ -620,7 +642,7 @@ export function testModel(path = "/models/qwen.gguf"): ModelRecord {
 }
 
 export function savedSummary(meetingId: number, bodyMarkdown: string, isFinal = true): Summary {
-  return { id: 1, meetingId, uptoMs: 754_000, isFinal, bodyMarkdown, modelId: "qwen3.5-4b-q4_k_m", createdAt: 0 };
+  return { id: 1, meetingId, uptoMs: 754_000, isFinal, bodyMarkdown, modelId: "qwen3.5-4b-q4_k_m", createdAt: 0, edited: false };
 }
 
 export function segment(

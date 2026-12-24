@@ -153,3 +153,27 @@ fn last_meeting_id(conn: &Connection) -> i64 {
     conn.query_row("SELECT last_id FROM meeting_ids", [], |row| row.get(0))
         .unwrap()
 }
+
+#[test]
+fn marks_summaries_saved_before_editing_as_not_edited() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    for sql in &MIGRATIONS[..12] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.pragma_update(None, "user_version", 12).unwrap();
+    conn.execute_batch(
+        "INSERT INTO meetings (id, title, created_at) VALUES (1, 'Kickoff', 0);
+         INSERT INTO summaries (meeting_id, upto_ms, is_final, body_markdown, model_id, created_at)
+         VALUES (1, 1000, 1, 'Approved', 'test-model', 0);",
+    )
+    .unwrap();
+
+    apply(&mut conn).unwrap();
+
+    let row: (String, bool) = conn
+        .query_row("SELECT body_markdown, edited FROM summaries", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(row, ("Approved".into(), false));
+}

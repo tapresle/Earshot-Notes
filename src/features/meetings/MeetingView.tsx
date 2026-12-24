@@ -8,7 +8,8 @@ import { Notepad, type NotepadHandle } from "../notepad/Notepad";
 import { ExportMeetingButton } from "../export/ExportBar";
 import { RecordingControls } from "../recording/RecordingControls";
 import type { StartOutcome } from "../recording/startRecording";
-import { SummarizeButton, SummaryPanel } from "../summary/SummaryPanel";
+import { SummarizeButton } from "../summary/SummarizeButton";
+import { SummaryPanel } from "../summary/SummaryPanel";
 import { useSummary } from "../summary/useSummary";
 import { VoiceGroupsNote } from "./VoiceGroupsNote";
 

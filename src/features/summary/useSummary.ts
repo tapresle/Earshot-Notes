@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { api, errorMessage, type ModelRecord, type Summary, type SummaryStage } from "../../lib/api";
+import { type SummaryEdit, useSummaryEdit } from "./useSummaryEdit";
 
 export type SummaryRun =
   | { kind: "idle" }
@@ -12,6 +13,7 @@ export interface SummaryState {
   summary: Summary | null;
   model: ModelRecord | null;
   run: SummaryRun;
+  edit: SummaryEdit;
   start: () => Promise<string | null>;
   cancel: () => void;
   setModel: (model: ModelRecord) => void;
@@ -25,6 +27,7 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
   const [model, setModel] = useState<ModelRecord | null>(null);
   const [run, setRun] = useState<SummaryRun>({ kind: "idle" });
   const [attempt, setAttempt] = useState(0);
+  const edit = useSummaryEdit(meetingId, setSummary);
   const noticeElsewhere = useEffectEvent(() => {
     if (run.kind !== "running") onStartedElsewhere();
   });
@@ -96,6 +99,7 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
     summary,
     model,
     run,
+    edit,
     start,
     cancel,
     setModel,

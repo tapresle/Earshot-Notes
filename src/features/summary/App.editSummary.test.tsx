@@ -1,0 +1,142 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../../App";
+import { savedSummary, seedMeeting, testModel } from "../../testing/fakeBackend";
+import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
+
+beforeEach(resetTauriMocks);
+
+const ORIGINAL = "## Next steps\n- Send the copy (Ava)";
+const CORRECTED = "## Next steps\n- Send the copy (Ben)";
+
+function backendWithSummary() {
+  const backend = fakeBackend([seedMeeting(1, "Sync"), seedMeeting(2, "Standup")]);
+  backend.state.model = testModel();
+  backend.state.summaries.set(1, savedSummary(1, ORIGINAL));
+  backend.state.summaries.set(2, savedSummary(2, "- Standup moved to ten"));
+  return backend;
+}
+
+const openFromSidebar = async (user: ReturnType<typeof userEvent.setup>, title: string) =>
+  user.click(await within(sidebar()).findByRole("button", { name: new RegExp(title) }));
+
+async function openSummary() {
+  const user = userEvent.setup();
+  render(<App />);
+  await openFromSidebar(user, "Sync");
+  await user.click(await screen.findByRole("tab", { name: "Summary" }));
+  await screen.findByText("Send the copy (Ava)");
+  return user;
+}
+
+const editor = () => screen.getByRole("textbox", { name: "Summary text" });
+
+async function openEditor(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  return editor();
+}
+
+async function replaceText(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await user.clear(editor());
+  if (text) await user.type(editor(), text);
+}
+
+describe("editing a summary", () => {
+  it("saves your text and marks the summary as edited", async () => {
+    const backend = backendWithSummary();
+    const user = await openSummary();
+    expect(screen.queryByText("Edited")).not.toBeInTheDocument();
+
+    expect(await openEditor(user)).toHaveValue(ORIGINAL);
+    expect(editor()).toHaveFocus();
+    await replaceText(user, CORRECTED);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Send the copy (Ben)")).toBeInTheDocument();
+    expect(screen.getByText("Edited")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus();
+    expect(backend.state.summaries.get(1)?.bodyMarkdown).toBe(CORRECTED);
+  });
+
+  it("keeps your text in the editor when the save fails", async () => {
+    const backend = backendWithSummary();
+    backend.state.summaryEditError = { kind: "internal", message: "database error: disk full" };
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The app couldn't read or write your meetings.");
+    expect(editor()).toHaveValue(CORRECTED);
+    expect(editor()).toBeEnabled();
+
+    backend.state.summaryEditError = null;
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Edited")).toBeInTheDocument();
+  });
+
+  it("refuses an empty summary and says why", async () => {
+    const backend = backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, "");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A summary can't be empty.");
+    expect(backend.state.summaries.get(1)?.bodyMarkdown).toBe(ORIGINAL);
+  });
+
+  it("drops your changes when you cancel", async () => {
+    const backend = backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.getByText("Send the copy (Ava)")).toBeInTheDocument();
+    expect(screen.queryByText("Edited")).not.toBeInTheDocument();
+    expect(backend.state.summaries.get(1)?.bodyMarkdown).toBe(ORIGINAL);
+    expect(await openEditor(user)).toHaveValue(ORIGINAL);
+  });
+
+  it("shows HTML that you type as text", async () => {
+    backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, "<b>Ship</b> Friday");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("<b>Ship</b> Friday")).toBeInTheDocument();
+  });
+
+  it("can't be edited while a summary is written", async () => {
+    backendWithSummary();
+    await openSummary();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+
+    emit("summary:progress", { meetingId: 1, stage: "writing" });
+
+    expect(await screen.findByText("Writing notes…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  });
+
+  it("can't be summarized again while the editor is open", async () => {
+    backendWithSummary();
+    const user = await openSummary();
+    expect(screen.getByRole("button", { name: "Summarize" })).toBeEnabled();
+
+    await openEditor(user);
+
+    expect(screen.getByRole("button", { name: "Summarize" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Summarize" })).toBeEnabled());
+  });
+});

@@ -38,6 +38,11 @@
       "modelId"
     ],
     "download_voice_model": [],
+    "edit_summary": [
+      "meetingId",
+      "summaryId",
+      "text"
+    ],
     "edit_transcript_line": [
       "segmentId",
       "text"
