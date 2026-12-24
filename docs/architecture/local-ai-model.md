@@ -139,11 +139,11 @@ flowchart TB
     write["generate the notes<br/>(Stage::Writing, streams summary:text)"]
     windows["prompt::windows: split the lines<br/>into parts that fit"]
     parts["part_messages per part<br/>(Stage::Reading part i of n):<br/>specifics first, routine updates last,<br/>the notes mark what matters"]
-    combined["combine_messages:<br/>instructions + reading rules,<br/>title, notes, the condensed parts"]
+    combined["combine_messages:<br/>instructions + reading rules,<br/>title, notes, the condensed parts,<br/>marked lines word for word if they fit"]
     fits2{"Combined prompt fits?"}
     again["Condense the parts again"]
     tooSmall["GenerateError::ContextTooSmall<br/>when condensing can't shrink further"]
-    me["note_taker: rewrite 'Me' as 'you'<br/>in streamed and final text"]
+    me["label: remove [IMPORTANT],<br/>note_taker: rewrite 'Me' as 'you'<br/>in streamed and final text"]
     save["Store::insert_summary<br/>(upto_ms, is_final, model id)"]
     title["name_untitled: if the title is still<br/>'Untitled meeting', suggest one<br/>from the summary and save it<br/>only if still untitled"]
     done["summary:done (summary, title)"]
@@ -164,6 +164,12 @@ The passes that write the notes, `summary_messages` and `combine_messages`, send
 - The prompts to condense and to make a title never change.
 - The app stores only your own text. So when you have none, summaries follow the default of the version that runs.
 - A summary copies the instructions when it goes into the queue.
+
+A meeting can have marked moments (#395). `summarize::marked` then does two things. It adds a rule after the reading rules: cover what the marked lines say, under their normal topic. It also gives the model the lines that the transcript shows in bold, with the label `[IMPORTANT]`.
+
+- In one pass, the label goes in front of each marked line of the transcript.
+- In a condensed meeting, the parts do not change. The final pass also gets the marked lines, word for word. They use the space that is left, and at most a quarter of the context. The lines nearest to a click go first.
+- A meeting with no marked lines gets the same prompt as before. Chat never gets the label.
 
 The notes come from one pass over the transcript or its condensed parts. A first pass that pulls out facts, or that plans the notes, was measured two times, and it made the notes worse. [Number of passes for a summary](../decisions/features/summaries.md#number-of-passes-for-a-summary) has the numbers.
 

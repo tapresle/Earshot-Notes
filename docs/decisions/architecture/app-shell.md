@@ -83,6 +83,8 @@
   Code: `pub fn write_meetings(meetings: &[ExportMeeting], dir: &Path, tz: &TimeZone) -> ExportR...`
 - This moves each heading down one level, so it fits under the `##` sections of the file. It does not change lines inside code blocks.
   Code: `fn demote_headings(markdown: &str) -> String`
+- A line that a mark covers is bold, as in the window (#395).
+  Code: `let text = if is_marked(&meeting.marks, segment) {`
 
 ### `src-tauri/src/lib.rs`
 

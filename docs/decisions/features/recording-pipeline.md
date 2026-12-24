@@ -46,6 +46,18 @@
   Code: `pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>, Record...`
 - This stops the recording that runs now, but only if it belongs to `meeting_id`. So a stop for one recording never ends a different recording that started after it. The check and the stop happen as one step, while the recorder is locked. So a new recording cannot start between the check and the stop. It returns the meeting that it stopped, or nothing.
   Code: `pub fn stop_recording_of(`
+- This gives the moment that a mark saves: the open meeting, and how much audio it has. It fails when nothing records, so a mark never goes into a meeting that stopped.
+  Code: `pub fn moment(`
+
+### `src-tauri/src/recording/clock.rs`
+
+- Transcript times count samples of audio, not time on a clock. A Mac that sleeps, or a capture that drops audio, makes the two different. So a mark uses the same count (#395). The two sources share this clock, and the one that is further ahead sets it.
+  Code: `self.0.fetch_max(samples, Ordering::Relaxed);`
+
+### `src-tauri/src/marks.rs`
+
+- You click after you hear something important. So a mark covers the 30 seconds before the click, and the line that someone says at the click. The database keeps only the time of the click. The covered lines are worked out each time. So a line that arrives late, an edit, and the removal of echo need no extra code.
+  Code: `pub const BEFORE_CLICK_MS: i64 = 30_000;`
 
 ### `src-tauri/src/recording/pipeline.rs`
 
