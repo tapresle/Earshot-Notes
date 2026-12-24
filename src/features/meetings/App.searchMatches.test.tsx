@@ -160,6 +160,7 @@ describe("opening a search match", () => {
       await user.click(await matchButton(/^My notes:/));
       const field = await notes();
       await waitFor(() => expect(selectedText(field)).toBe("- budget"));
+      expect(await tab("My notes")).toHaveAttribute("aria-selected", "true");
       await user.click(await tab("Chat"));
       expect(await tab("Chat")).toHaveAttribute("aria-selected", "true");
     }
@@ -181,10 +182,12 @@ describe("opening a search match", () => {
   });
 
   it("keeps the meeting you open next while a match loads", async () => {
-    const backend = fakeBackend([seedMeeting(1, "Planning", "- budget"), seedMeeting(2, "Retro", "- agenda, budget")]);
+    const backend = fakeBackend([seedMeeting(1, "Planning", "- budget"), seedMeeting(2, "Retro", "- budget\n- agenda")]);
     const user = await searchFor("budget");
+    await within(sidebar()).findAllByRole("button", { name: "My notes: budget" });
     const release = holdBack(backend, "get_meeting");
-    await user.click(await matchButton("My notes: budget"));
+    const [planning] = within(sidebar()).getAllByRole("button", { name: "My notes: budget" });
+    await user.click(planning!);
 
     await user.click(within(sidebar()).getByRole("button", { name: /^Retro/ }));
     release();

@@ -39,7 +39,7 @@ function AppShell() {
   const [recordingMeetingId, setRecordingMeetingId] = useState<number | null>(null);
   const [newRecording, setNewRecording] = useState<{ meetingId: number; start: Promise<StartOutcome> } | null>(null);
   const [selection, setSelection] = useState<Selection>({ ids: [], anchor: null });
-  const [openedMatch, setOpenedMatch] = useState<{ meetingId: number; match: SearchMatch } | null>(null);
+  const [openedMatch, setOpenedMatch] = useState<SearchMatch | null>(null);
   const [view, setView] = useState<View>("meetings");
   const [deleting, setDeleting] = useState<{ id: number; title: string } | null>(null);
   const deleteDialog = useRef<DeleteMeetingDialogHandle>(null);
@@ -86,7 +86,7 @@ function AppShell() {
   const showMeeting = useCallback((id: number, match: SearchMatch | null = null) => {
     setSelectedId(id);
     setSelection({ ids: [id], anchor: id });
-    setOpenedMatch(match && { meetingId: id, match });
+    setOpenedMatch(match);
     setView("meetings");
   }, []);
   const matchShown = useCallback(() => setOpenedMatch(null), []);
@@ -284,7 +284,7 @@ function AppShell() {
               recordingMeetingId={recordingMeetingId}
               onRecordingChange={setRecordingMeetingId}
               recordingStart={newRecording?.meetingId === selectedId ? newRecording.start : undefined}
-              match={openedMatch?.meetingId === selectedId ? openedMatch.match : null}
+              match={openedMatch}
               onMatchShown={matchShown}
               onRecordingStartShown={() => setNewRecording(null)}
               onRenamed={renameInList}
@@ -311,7 +311,7 @@ function AppShell() {
         <TranscriptPanel
           meetingId={selectedId}
           recording={selectedId !== null && selectedId === recordingMeetingId}
-          match={openedMatch?.meetingId === selectedId ? openedMatch.match : null}
+          match={openedMatch}
           onMatchShown={matchShown}
         />
       )}
