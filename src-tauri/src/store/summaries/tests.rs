@@ -1,4 +1,5 @@
 use super::*;
+use crate::store::{NewSegment, Source};
 
 fn summary(meeting_id: i64, body: &str, is_final: bool) -> NewSummary {
     NewSummary {
@@ -302,4 +303,83 @@ fn never_restores_another_meeting_s_summary() {
         store.restore_previous_summary(other, first.id),
         Err(StoreError::NothingToRestore)
     ));
+}
+
+fn say(store: &Store, meeting_id: i64, start_ms: i64, end_ms: i64) {
+    store
+        .insert_segment(NewSegment {
+            meeting_id,
+            source: Source::Them,
+            start_ms,
+            end_ms,
+            text: "One more thing.".into(),
+            language: None,
+            speaker: None,
+        })
+        .unwrap();
+}
+
+fn exported_as_final(store: &Store) -> bool {
+    store.export_meetings(None).unwrap()[0]
+        .summary
+        .as_ref()
+        .unwrap()
+        .is_final
+}
+
+#[test]
+fn a_summary_is_partial_once_the_transcript_goes_past_it() {
+    let Edited {
+        store,
+        meeting_id,
+        original,
+    } = with_summary("Ava ships");
+    store
+        .edit_summary(meeting_id, original.id, "Ben ships")
+        .unwrap();
+    assert!(exported_as_final(&store));
+
+    say(&store, meeting_id, 59_000, 60_001);
+
+    let latest = store.latest_summary(meeting_id).unwrap().unwrap();
+    assert_eq!(latest.body_markdown, "Ben ships");
+    assert!(!latest.is_final);
+    assert!(!exported_as_final(&store));
+}
+
+#[test]
+fn a_summary_that_covers_every_line_stays_whole() {
+    let Edited {
+        store, meeting_id, ..
+    } = with_summary("Ava ships");
+    let other = store.create_meeting("Other").unwrap().id;
+
+    say(&store, meeting_id, 58_000, 60_000);
+    say(&store, other, 90_000, 95_000);
+
+    assert!(store.latest_summary(meeting_id).unwrap().unwrap().is_final);
+}
+
+#[test]
+fn a_new_summary_covers_the_lines_that_the_edit_did_not() {
+    let Edited {
+        store,
+        meeting_id,
+        original,
+    } = with_summary("Ava ships");
+    say(&store, meeting_id, 70_000, 75_000);
+    let edited = store
+        .edit_summary(meeting_id, original.id, "Ben ships")
+        .unwrap();
+    assert!(!edited.is_final);
+
+    let newer = store
+        .insert_summary(NewSummary {
+            upto_ms: 75_000,
+            ..summary(meeting_id, "All of it", true)
+        })
+        .unwrap();
+
+    assert!(newer.is_final);
+    assert!(!restore(&store, &newer).is_final);
 }

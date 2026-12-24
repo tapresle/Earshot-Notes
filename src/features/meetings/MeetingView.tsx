@@ -163,7 +163,7 @@ function LoadedMeeting({
         className="tab-panel"
         hidden={tab !== "summary"}
       >
-        <SummaryPanel state={summary} />
+        <SummaryPanel state={summary} recording={recordingMeetingId === meeting.id} />
       </div>
       <div role="tabpanel" id="panel-chat" aria-labelledby="tab-chat" className="tab-panel" hidden={tab !== "chat"}>
         <ChatPanel

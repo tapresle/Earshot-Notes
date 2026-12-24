@@ -24,7 +24,9 @@ export interface SummaryState {
 export function useSummary(meetingId: number, onStartedElsewhere: () => void): SummaryState {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [summary, setSummary] = useState<Summary | null>(null);
+  const [saved, setSummary] = useState<Summary | null>(null);
+  const [transcriptEndMs, setTranscriptEndMs] = useState(0);
+  const summary = saved && { ...saved, isFinal: saved.isFinal && transcriptEndMs <= saved.uptoMs };
   const [model, setModel] = useState<ModelRecord | null>(null);
   const [run, setRun] = useState<SummaryRun>({ kind: "idle" });
   const [attempt, setAttempt] = useState(0);
@@ -68,6 +70,9 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
         if (id !== meetingId) return;
         setSummary(done);
         setRun({ kind: "idle" });
+      }),
+      api.onTranscriptSegment((line) => {
+        if (line.meetingId === meetingId) setTranscriptEndMs((endMs) => Math.max(endMs, line.endMs));
       }),
       api.onSummaryFailed(({ meetingId: id, message, cancelled }) => {
         if (id !== meetingId) return;

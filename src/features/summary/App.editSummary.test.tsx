@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
-import { savedSummary, seedMeeting, testModel } from "../../testing/fakeBackend";
+import { savedSummary, seedMeeting, segment, testModel } from "../../testing/fakeBackend";
 import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -276,5 +276,60 @@ describe("editing a summary", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The app couldn't read or write your meetings.");
     expect(screen.getByText("Send the copy (Ava)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Restore previous version" })).toBeEnabled();
+  });
+
+  const line = (meetingId: number, endMs: number) => ({
+    ...segment(endMs, meetingId, "them", endMs - 2000, "One more thing."),
+    endMs,
+  });
+  const PARTIAL = "Partial summary, up to 00:12:34 into the meeting.";
+  const HINT = /To cover the rest, click/;
+
+  it("says when the meeting goes past your edited summary, and offers a new one", async () => {
+    const backend = backendWithSummary();
+    backend.state.summaries.set(1, editedSummary());
+    await openSummary();
+    expect(screen.getByText("Summary of the whole meeting")).toBeInTheDocument();
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+
+    emit("transcript:segment", line(1, 754_001));
+
+    expect(await screen.findByText(PARTIAL)).toBeInTheDocument();
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+    expect(screen.getByText("Edited")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Summarize" })).toBeEnabled();
+  });
+
+  it("calls a new summary whole when it covers the new lines", async () => {
+    backendWithSummary();
+    await openSummary();
+    emit("transcript:segment", line(1, 800_000));
+    await screen.findByText(PARTIAL);
+
+    emit("summary:done", { meetingId: 1, summary: { ...savedSummary(1, "- All of it"), id: 9, uptoMs: 800_000 }, title: null });
+
+    expect(await screen.findByText("Summary of the whole meeting")).toBeInTheDocument();
+  });
+
+  it("ignores lines that the summary covers and lines of other meetings", async () => {
+    backendWithSummary();
+    await openSummary();
+
+    emit("transcript:segment", line(1, 754_000));
+    emit("transcript:segment", line(2, 900_000));
+
+    expect(screen.getByText("Summary of the whole meeting")).toBeInTheDocument();
+    expect(screen.queryByText(PARTIAL)).not.toBeInTheDocument();
+  });
+
+  it("doesn't offer the rest while the meeting still records", async () => {
+    const backend = backendWithSummary();
+    backend.state.recording = 1;
+    await openSummary();
+
+    emit("transcript:segment", line(1, 754_001));
+
+    expect(await screen.findByText(PARTIAL)).toBeInTheDocument();
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
   });
 });

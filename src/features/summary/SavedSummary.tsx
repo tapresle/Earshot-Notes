@@ -6,12 +6,13 @@ import { partialSummaryLine } from "./partialSummary";
 
 interface SavedSummaryProps {
   summary: Summary;
+  recording: boolean;
   onEdit: () => void;
   onRestore: () => Promise<string | null>;
   editButton: Ref<HTMLButtonElement>;
 }
 
-export function SavedSummary({ summary, onEdit, onRestore, editButton }: SavedSummaryProps) {
+export function SavedSummary({ summary, recording, onEdit, onRestore, editButton }: SavedSummaryProps) {
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,6 +28,11 @@ export function SavedSummary({ summary, onEdit, onRestore, editButton }: SavedSu
         <p className="summary-meta">
           {summary.isFinal ? "Summary of the whole meeting" : partialSummaryLine(summary.uptoMs)}
         </p>
+        {!summary.isFinal && !recording && (
+          <p className="summary-meta">
+            To cover the rest, click <strong>Summarize</strong>.
+          </p>
+        )}
         {summary.edited && <span className="summary-edited">Edited</span>}
         <div className="summary-actions">
           <CopySummaryButton summary={summary} />

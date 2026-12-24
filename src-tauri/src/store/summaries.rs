@@ -27,7 +27,12 @@ pub struct Summary {
 }
 
 pub(super) const SUMMARY_COLUMNS: &str = "
-    s.id, s.meeting_id, s.upto_ms, s.is_final, s.body_markdown, s.model_id, s.created_at, s.edited,
+    s.id, s.meeting_id, s.upto_ms,
+    s.is_final AND NOT EXISTS (
+        SELECT 1 FROM transcript_segments line
+        WHERE line.meeting_id = s.meeting_id AND line.end_ms > s.upto_ms
+    ),
+    s.body_markdown, s.model_id, s.created_at, s.edited,
     COALESCE((
         SELECT s.edited OR previous.edited FROM summaries previous
         WHERE previous.meeting_id = s.meeting_id
@@ -96,15 +101,12 @@ impl Store {
         if current.body_markdown == text {
             return Ok(current);
         }
-        let edited = insert_version(
-            &tx,
-            &current,
-            &Summary {
-                body_markdown: text.to_owned(),
-                edited: true,
-                ..current.clone()
-            },
+        let id = copy_as_newest(&tx, current.id, &current)?;
+        tx.execute(
+            "UPDATE summaries SET body_markdown = ?2, edited = 1 WHERE id = ?1",
+            params![id, text],
         )?;
+        let edited = saved_summary(&tx, id)?;
         tx.commit()?;
         Ok(edited)
     }
@@ -120,16 +122,14 @@ impl Store {
         if !current.can_restore {
             return Err(StoreError::NothingToRestore);
         }
-        let previous = tx.query_row(
-            &format!(
-                "SELECT {SUMMARY_COLUMNS} FROM summaries s
-                 WHERE s.meeting_id = ?1 AND s.id <> ?2
-                 ORDER BY s.created_at DESC, s.id DESC LIMIT 1"
-            ),
+        let previous_id = tx.query_row(
+            "SELECT id FROM summaries WHERE meeting_id = ?1 AND id <> ?2
+             ORDER BY created_at DESC, id DESC LIMIT 1",
             params![current.meeting_id, current.id],
-            summary_from_row,
+            |row| row.get(0),
         )?;
-        let restored = insert_version(&tx, &current, &previous)?;
+        let id = copy_as_newest(&tx, previous_id, &current)?;
+        let restored = saved_summary(&tx, id)?;
         tx.commit()?;
         Ok(restored)
     }
@@ -145,26 +145,15 @@ fn current_summary(
         .ok_or(StoreError::SummaryReplaced)
 }
 
-fn insert_version(
-    conn: &Connection,
-    newest: &Summary,
-    version: &Summary,
-) -> Result<Summary, StoreError> {
+fn copy_as_newest(conn: &Connection, source_id: i64, newest: &Summary) -> Result<i64, StoreError> {
     conn.execute(
         "INSERT INTO summaries
              (meeting_id, upto_ms, is_final, body_markdown, model_id, created_at, edited)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![
-            version.meeting_id,
-            version.upto_ms,
-            version.is_final,
-            version.body_markdown,
-            version.model_id,
-            now_ms().max(newest.created_at),
-            version.edited
-        ],
+         SELECT meeting_id, upto_ms, is_final, body_markdown, model_id, ?2, edited
+         FROM summaries WHERE id = ?1",
+        params![source_id, now_ms().max(newest.created_at)],
     )?;
-    saved_summary(conn, conn.last_insert_rowid())
+    Ok(conn.last_insert_rowid())
 }
 
 fn newest_summary(conn: &Connection, meeting_id: i64) -> Result<Option<Summary>, StoreError> {

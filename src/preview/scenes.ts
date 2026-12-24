@@ -213,6 +213,13 @@ export const scenes: Record<string, () => FakeBackend> = {
 
   search: () => withHistory(),
 
+  "summary-edited": () => {
+    const backend = withHistory();
+    const edited = { ...savedSummary(1, DESIGN_SUMMARY), uptoMs: 42 * MINUTE, edited: true, canRestore: true };
+    backend.state.summaries.set(1, edited);
+    return backend;
+  },
+
   "summary-partial": () => {
     const backend = withHistory();
     backend.state.summaries.set(1, savedSummary(1, DESIGN_SUMMARY, false));

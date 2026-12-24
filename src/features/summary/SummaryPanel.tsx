@@ -17,7 +17,7 @@ const stageText = (stage: SummaryStage): string => {
   }
 };
 
-export function SummaryPanel({ state }: { state: SummaryState }) {
+export function SummaryPanel({ state, recording }: { state: SummaryState; recording: boolean }) {
   const { loading, loadError, summary, model, run, edit } = state;
   const { draft } = edit;
   const editButton = useRef<HTMLButtonElement>(null);
@@ -73,7 +73,13 @@ export function SummaryPanel({ state }: { state: SummaryState }) {
       {!model ? (
         <ModelSetup onReady={state.setModel} />
       ) : summary ? (
-        <SavedSummary summary={summary} onEdit={() => edit.begin(summary)} onRestore={state.restore} editButton={editButton} />
+        <SavedSummary
+          summary={summary}
+          recording={recording}
+          onEdit={() => edit.begin(summary)}
+          onRestore={state.restore}
+          editButton={editButton}
+        />
       ) : (
         <p className="empty-hint">
           No summary yet. Click <strong>Summarize</strong> to turn your notes and the transcript into meeting notes.
