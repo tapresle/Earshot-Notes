@@ -29,18 +29,6 @@ export function SummaryPanel({ state, recording }: { state: SummaryState; record
     wasEditing.current = editing;
   }, [editing]);
 
-  if (loading) return <p className="empty-hint">Loading summary…</p>;
-  if (loadError) {
-    return (
-      <div className="inline-error" role="alert">
-        <p>{loadError}</p>
-        <button type="button" className="button" onClick={state.reload}>
-          Try again
-        </button>
-      </div>
-    );
-  }
-
   if (run.kind === "running") {
     return (
       <section className="summary" aria-busy="true">
@@ -60,6 +48,18 @@ export function SummaryPanel({ state, recording }: { state: SummaryState; record
       <section className="summary is-editing">
         <SummaryEditor draft={draft} edit={edit} />
       </section>
+    );
+  }
+
+  if (loading) return <p className="empty-hint">Loading summary…</p>;
+  if (loadError) {
+    return (
+      <div className="inline-error" role="alert">
+        <p>{loadError}</p>
+        <button type="button" className="button" onClick={state.reload}>
+          Try again
+        </button>
+      </div>
     );
   }
 

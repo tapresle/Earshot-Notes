@@ -79,8 +79,10 @@
   Code: `s.is_final AND NOT EXISTS (`
 - You can restore only when your edits are on one side: in the newest summary, or in the one before it. Two summaries from the model give nothing to restore.
   Code: `SELECT s.edited OR previous.edited FROM summaries previous`
-- An edit and a restore both add a copy as the newest summary, and never change an older one. The copy has the time of the newest summary if the clock went back. Without that, an older summary would hide your edit.
+- An edit and a restore both add a copy as the newest summary, and never change an older one.
   Code: `fn copy_as_newest(`
+- The clock of the Mac can go back. Then an older summary would have a later time, and it would hide the new one. So a new row never gets a time before the newest row.
+  Code: `fn newest_time(`
 - An edit or a restore names the summary that you saw. If a newer one replaced it, the code refuses, so it never covers a summary that you did not see.
   Code: `fn current_summary(`
 

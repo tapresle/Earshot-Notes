@@ -173,7 +173,7 @@ You can correct the newest summary in the **Summary** tab (#394). Each change ad
 
 - **Edit** saves your text with `edit_summary`. The new row has `edited` set to 1.
 - **Restore previous version** adds a copy of the version before with `restore_previous_summary`. So a second restore undoes the first. It shows only when the newest summary or the one before it is edited.
-- **Summarize** asks first when the summary is edited, because the model never reads your edits.
+- **Summarize** asks first when the newest summary or the one before it is edited. The model never reads your edits, and you can go back only one step.
 - The app refuses an edit or a restore while a summary of that meeting is written (`ModelWorker::unless_summarizing`).
 - A summary is partial when it was made during the recording, or when a transcript line ends after `upto_ms`.
 - `SummaryDraftsProvider` in the window keeps an edit that you did not save, until you quit the app.

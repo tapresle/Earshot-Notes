@@ -150,6 +150,11 @@
 - This is the line that says a summary is partial. The **Summary** tab and a copied summary both use it. The export has the same line in Rust. The two sides share a test fixture, `partial-summary.json`, so they cannot differ.
   Code: `export function partialSummaryLine(uptoMs: number): string`
 
+### `src/features/summary/SummarizeButton.tsx`
+
+- A new summary puts the version before this one out of reach. So the app asks when your edits are in this version or in the version before it. `canRestore` is true in both cases.
+  Code: `if (state.summary?.canRestore) setAsking(true);`
+
 ### `src/features/summary/SummaryEditor.tsx`
 
 - The editor takes the focus when it opens, and again after an error. It does not take the focus while you type in another field, such as the search.
@@ -159,7 +164,7 @@
 
 - When the editor closes, the button that you used goes away and the focus is lost. So the focus moves to **Edit**.
   Code: `if (wasEditing.current && !editing && document.activeElement === document.body)`
-- The editor shows even when no local AI model is installed. So you can always get to an edit that you did not save.
+- The editor shows even when the app cannot read the summary, or when no local AI model is installed. So you can always get to an edit that you did not save.
   Code: `if (draft)`
 
 ### `src/features/summary/summaryDrafts.tsx`

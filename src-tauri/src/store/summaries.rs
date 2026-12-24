@@ -71,7 +71,7 @@ impl Store {
                 summary.is_final,
                 summary.body_markdown,
                 summary.model_id,
-                now_ms()
+                newest_time(&conn, summary.meeting_id)?
             ],
         )
         .map_err(|e| match e {
@@ -101,7 +101,7 @@ impl Store {
         if current.body_markdown == text {
             return Ok(current);
         }
-        let id = copy_as_newest(&tx, current.id, &current)?;
+        let id = copy_as_newest(&tx, current.id, meeting_id)?;
         tx.execute(
             "UPDATE summaries SET body_markdown = ?2, edited = 1 WHERE id = ?1",
             params![id, text],
@@ -128,7 +128,7 @@ impl Store {
             params![current.meeting_id, current.id],
             |row| row.get(0),
         )?;
-        let id = copy_as_newest(&tx, previous_id, &current)?;
+        let id = copy_as_newest(&tx, previous_id, meeting_id)?;
         let restored = saved_summary(&tx, id)?;
         tx.commit()?;
         Ok(restored)
@@ -145,13 +145,22 @@ fn current_summary(
         .ok_or(StoreError::SummaryReplaced)
 }
 
-fn copy_as_newest(conn: &Connection, source_id: i64, newest: &Summary) -> Result<i64, StoreError> {
+fn newest_time(conn: &Connection, meeting_id: i64) -> Result<i64, StoreError> {
+    let newest: Option<i64> = conn.query_row(
+        "SELECT MAX(created_at) FROM summaries WHERE meeting_id = ?1",
+        [meeting_id],
+        |row| row.get(0),
+    )?;
+    Ok(newest.unwrap_or(0).max(now_ms()))
+}
+
+fn copy_as_newest(conn: &Connection, source_id: i64, meeting_id: i64) -> Result<i64, StoreError> {
     conn.execute(
         "INSERT INTO summaries
              (meeting_id, upto_ms, is_final, body_markdown, model_id, created_at, edited)
          SELECT meeting_id, upto_ms, is_final, body_markdown, model_id, ?2, edited
          FROM summaries WHERE id = ?1",
-        params![source_id, now_ms().max(newest.created_at)],
+        params![source_id, newest_time(conn, meeting_id)?],
     )?;
     Ok(conn.last_insert_rowid())
 }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
 import { fakeClipboard } from "../../testing/clipboard";
-import { savedSummary, seedMeeting, testModel } from "../../testing/fakeBackend";
+import { savedSummary, seedMeeting, segment, testModel } from "../../testing/fakeBackend";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -41,6 +41,17 @@ describe("copying a summary", () => {
     expect(await summaryTab().findByText("Copied")).toBeInTheDocument();
     expect(clipboard.held.get("text/plain")).toMatch(/^# Sync, .+\n\n## Decisions\n- Cut travel$/);
     expect(clipboard.held.get("text/html")).toContain("<h3>Decisions</h3><ul><li>Cut travel</li></ul>");
+  });
+
+  it("copies the partial line once the meeting goes past the summary", async () => {
+    const { user, clipboard } = await openSummary();
+    await copyButton();
+    emit("transcript:segment", { ...segment(1, 1, "them", 760_000, "One more thing."), endMs: 762_000 });
+
+    await user.click(await copyButton());
+
+    expect(await summaryTab().findByText("Copied")).toBeInTheDocument();
+    expect(clipboard.held.get("text/plain")).toContain("Partial summary, up to 00:12:34 into the meeting.");
   });
 
   it("starts the clipboard write during the click, before the meeting loads", async () => {

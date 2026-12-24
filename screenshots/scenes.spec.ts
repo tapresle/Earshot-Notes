@@ -237,6 +237,14 @@ test("replace an edited summary", async ({ page }) => {
   await expect(page).toHaveScreenshot("summary-replace.png");
 });
 
+test("lose the edits of the version before", async ({ page }) => {
+  await open(page, "summary-restored");
+  await openMeeting(page, "Design sync");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  await expect(page.getByRole("dialog", { name: "Lose your earlier edits?" })).toBeVisible();
+  await expect(page).toHaveScreenshot("summary-lose-edits.png");
+});
+
 test("partial summary that can't be copied", async ({ page }) => {
   await page.addInitScript(() => {
     navigator.clipboard.write = () => Promise.reject(new Error("denied"));

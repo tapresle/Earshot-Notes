@@ -223,6 +223,12 @@ export const scenes: Record<string, () => FakeBackend> = {
 
   "summary-outdated": () => withEditedSummary(false),
 
+  "summary-restored": () => {
+    const backend = withHistory();
+    backend.state.summaries.set(1, { ...savedSummary(1, DESIGN_SUMMARY), canRestore: true });
+    return backend;
+  },
+
   "summary-partial": () => {
     const backend = withHistory();
     backend.state.summaries.set(1, savedSummary(1, DESIGN_SUMMARY, false));

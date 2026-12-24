@@ -383,3 +383,20 @@ fn a_new_summary_covers_the_lines_that_the_edit_did_not() {
     assert!(newer.is_final);
     assert!(!restore(&store, &newer).is_final);
 }
+
+#[test]
+fn a_new_summary_is_the_newest_after_the_clock_goes_back() {
+    let Edited {
+        store, meeting_id, ..
+    } = with_summary("Ava ships");
+    store
+        .conn()
+        .execute("UPDATE summaries SET created_at = created_at + 3600000", [])
+        .unwrap();
+
+    let newer = store
+        .insert_summary(summary(meeting_id, "Cara ships", true))
+        .unwrap();
+
+    assert_eq!(store.latest_summary(meeting_id).unwrap(), Some(newer));
+}

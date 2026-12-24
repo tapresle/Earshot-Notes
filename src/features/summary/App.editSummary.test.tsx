@@ -347,4 +347,75 @@ describe("editing a summary", () => {
     expect(await screen.findByText(PARTIAL)).toBeInTheDocument();
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
   });
+
+  it("asks before a new summary puts the edits of the version before it out of reach", async () => {
+    const backend = backendWithSummary();
+    backend.state.summaries.set(1, { ...savedSummary(1, ORIGINAL), canRestore: true });
+    const user = await openSummary();
+
+    await user.click(screen.getByRole("button", { name: "Summarize" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Lose your earlier edits?" }));
+    expect(dialog.getByText(/You can't restore them after a new summary/)).toBeInTheDocument();
+    expect(backend.state.summarizing).toBeNull();
+    await user.click(dialog.getByRole("button", { name: "Summarize" }));
+    expect(await screen.findByText("Loading the model…")).toBeInTheDocument();
+  });
+
+  it("keeps your text when a newer summary replaced the one you edited", async () => {
+    const backend = backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+    backend.state.summaries.set(1, { ...savedSummary(1, "- Newer"), id: 5 });
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A newer summary replaced this one, so nothing was saved.",
+    );
+    expect(editor()).toHaveValue(CORRECTED);
+    expect(editor()).toBeInvalid();
+    expect(editor()).toHaveAccessibleDescription(/nothing was saved/);
+    expect(backend.state.summaries.get(1)?.bodyMarkdown).toBe("- Newer");
+  });
+
+  it("shows your unsaved edit when the summary can't be read", async () => {
+    const backend = backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+    await openFromSidebar(user, "Standup");
+    await screen.findByDisplayValue("Standup");
+    backend.state.summaryLoadError = { kind: "internal", message: "database error" };
+
+    await openFromSidebar(user, "Sync");
+
+    expect(await screen.findByRole("textbox", { name: "Summary text" })).toHaveValue(CORRECTED);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows your unsaved edit without a local AI model", async () => {
+    const backend = backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+    await openFromSidebar(user, "Standup");
+    backend.state.model = null;
+
+    await openFromSidebar(user, "Sync");
+
+    expect(await screen.findByRole("textbox", { name: "Summary text" })).toHaveValue(CORRECTED);
+  });
+
+  it("returns the focus to Edit after you cancel", async () => {
+    backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus();
+  });
 });

@@ -54,6 +54,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     summaries: new Map<number, Summary>(),
     summarizing: null as number | null,
     summarizeError: null as unknown,
+    summaryLoadError: null as unknown,
     summaryEditError: null as unknown,
     summaryRestoreError: null as unknown,
     summaryEditDone: null as Promise<void> | null,
@@ -160,7 +161,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     }
     const current = state.summaries.get(meetingId);
     if (current?.id !== summaryId) {
-      throw { kind: "conflict", message: "a newer summary replaced this one; copy your text if you need it" };
+      throw { kind: "conflict", message: "a newer summary replaced this one, so nothing was saved" };
     }
     return current;
   };
@@ -586,7 +587,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.model = testModel(path);
       return state.model;
     },
-    latest_summary: ({ meetingId }) => state.summaries.get(meetingId as number) ?? null,
+    latest_summary: ({ meetingId }) => {
+      if (state.summaryLoadError) throw state.summaryLoadError;
+      return state.summaries.get(meetingId as number) ?? null;
+    },
     edit_summary: async ({ meetingId, summaryId, text }) => {
       await state.summaryEditDone;
       if (state.summaryEditError) throw state.summaryEditError;

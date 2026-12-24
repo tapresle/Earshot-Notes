@@ -6,6 +6,7 @@ import type { SummaryEdit } from "./useSummaryEdit";
 export function SummaryEditor({ draft, edit }: { draft: SummaryDraft; edit: SummaryEdit }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const hintId = useId();
+  const errorId = useId();
 
   useEffect(() => {
     if (!isTyping()) field.current?.focus();
@@ -23,13 +24,14 @@ export function SummaryEditor({ draft, edit }: { draft: SummaryDraft; edit: Summ
         ref={field}
         className="notepad-body"
         aria-label="Summary text"
-        aria-describedby={hintId}
+        aria-describedby={draft.error ? `${errorId} ${hintId}` : hintId}
+        aria-invalid={draft.error ? true : undefined}
         value={draft.text}
         onChange={(event) => edit.change(event.target.value)}
         disabled={draft.saving}
       />
       {draft.error && (
-        <p className="field-error" role="alert">
+        <p id={errorId} className="field-error" role="alert">
           {draft.error}
         </p>
       )}

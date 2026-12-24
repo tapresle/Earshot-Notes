@@ -38,7 +38,7 @@ pub enum StoreError {
     MeetingNotFound(i64),
     #[error("transcript line {0} doesn't exist")]
     SegmentNotFound(i64),
-    #[error("a newer summary replaced this one; copy your text if you need it")]
+    #[error("a newer summary replaced this one, so nothing was saved")]
     SummaryReplaced,
     #[error("there's no edited version to restore")]
     NothingToRestore,
