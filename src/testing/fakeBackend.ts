@@ -10,6 +10,7 @@ import type {
   VocabularyTerm,
 } from "../lib/api";
 import { trimWhiteSpace } from "../lib/text";
+import { containsEveryTerm, searchMatches, searchTerms, type Searchable } from "./fakeSearch";
 import { instructionLength } from "../features/settings/instructionLength";
 
 type Args = Record<string, unknown>;
@@ -137,21 +138,20 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     state.dialogs.push(dialog);
     return state.pick;
   };
+  const searchable = (meeting: MeetingDetail): Searchable => ({
+    meeting,
+    summary: state.summaries.get(meeting.id),
+    segments: segments.filter((s) => s.meetingId === meeting.id),
+  });
+
   const handlers: Record<string, (args: Args) => unknown> = {
     list_meetings: ({ query, after, limit }) => {
       if (state.listError) throw state.listError;
       state.queries.push((query as string | null) ?? null);
       const cursor = after as { createdAt: number; id: number } | null;
-      const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u);
-      const terms = wordsOf((query as string | null) ?? "").filter(Boolean);
-      const matches = (m: MeetingDetail) => {
-        const words = wordsOf(
-          [m.title, m.notesMarkdown, ...segments.filter((s) => s.meetingId === m.id).map((s) => s.text)].join(" "),
-        );
-        return terms.every((term) => words.some((word) => word.startsWith(term)));
-      };
+      const terms = searchTerms((query as string | null) ?? "");
       const newestFirst = [...meetings.values()]
-        .filter(matches)
+        .filter((m) => containsEveryTerm(searchable(m), terms))
         .sort((a, b) => b.createdAt - a.createdAt || b.id - a.id)
         .filter((m) => !cursor || m.createdAt < cursor.createdAt || (m.createdAt === cursor.createdAt && m.id < cursor.id));
       const page = newestFirst.slice(0, limit as number);
@@ -159,6 +159,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       return {
         meetings: page.map(({ id, title, createdAt, startedAt, endedAt }) => ({ id, title, createdAt, startedAt, endedAt })),
         next: last && newestFirst.length > page.length ? { createdAt: last.createdAt, id: last.id } : null,
+        matches: page.flatMap((m) => {
+          const found = searchMatches(searchable(m), terms);
+          return found[0] ? [{ meetingId: m.id, total: found.length, best: found[0] }] : [];
+        }),
       };
     },
     create_meeting: () => {

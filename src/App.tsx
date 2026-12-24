@@ -208,6 +208,7 @@ function AppShell() {
             }}
           />
         }
+        searchResult={list.kind === "ready" ? list.search : undefined}
         emptyHint={query === "" ? undefined : `No meetings match “${query}”.`}
         listEnd={
           list.kind === "ready" && (

@@ -14,9 +14,27 @@ export interface MeetingCursor {
   id: number;
 }
 
+export interface ExcerptPiece {
+  text: string;
+  matched: boolean;
+}
+
+export type SearchMatch = { excerpt: ExcerptPiece[] } & (
+  | { place: "notes"; passage: string; segmentId: null; startMs: null }
+  | { place: "summary"; passage: null; segmentId: null; startMs: null }
+  | { place: "transcript"; passage: null; segmentId: number; startMs: number }
+);
+
+export interface MeetingMatches {
+  meetingId: number;
+  total: number;
+  best: SearchMatch;
+}
+
 export interface MeetingPage {
   meetings: Meeting[];
   next: MeetingCursor | null;
+  matches: MeetingMatches[];
 }
 
 export const MEETING_PAGE_SIZE = 50;

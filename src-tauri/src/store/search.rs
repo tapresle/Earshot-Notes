@@ -1,3 +1,9 @@
+mod excerpt;
+mod matches;
+
+pub use excerpt::ExcerptPiece;
+pub use matches::{Match, MeetingMatches, Place};
+
 use super::meetings::MeetingFilter;
 use super::{MeetingCursor, MeetingPage, Store, StoreError};
 
@@ -16,7 +22,7 @@ fn terms(query: &str) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn matches(placeholder: &str) -> String {
+pub(super) fn meeting_contains(placeholder: &str) -> String {
     format!(
         "AND m.id IN (
              SELECT rowid FROM meetings_fts WHERE meetings_fts MATCH {placeholder}
@@ -41,11 +47,15 @@ impl Store {
         after: Option<MeetingCursor>,
         limit: u32,
     ) -> Result<MeetingPage, StoreError> {
-        self.page_of_meetings(
-            &MeetingFilter::MatchingEveryTerm(terms(query)),
+        let terms = terms(query);
+        let mut page = self.page_of_meetings(
+            &MeetingFilter::MatchingEveryTerm(terms.clone()),
             after,
             limit,
-        )
+        )?;
+        let meeting_ids: Vec<i64> = page.meetings.iter().map(|meeting| meeting.id).collect();
+        page.matches = self.best_matches(&meeting_ids, &terms)?;
+        Ok(page)
     }
 }
 

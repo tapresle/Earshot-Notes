@@ -1,7 +1,7 @@
 use super::*;
 use crate::store::{Meeting, NewSegment, NewSummary, Source};
 
-fn store() -> Store {
+pub(super) fn store() -> Store {
     Store::open_in_memory().unwrap()
 }
 
@@ -19,20 +19,25 @@ fn found(store: &Store, query: &str) -> Vec<String> {
 }
 
 fn say(store: &Store, meeting_id: i64, text: &str) {
+    say_at(store, meeting_id, 0, text);
+}
+
+pub(super) fn say_at(store: &Store, meeting_id: i64, start_ms: i64, text: &str) -> i64 {
     store
         .insert_segment(NewSegment {
             meeting_id,
             source: Source::Them,
-            start_ms: 0,
-            end_ms: 1000,
+            start_ms,
+            end_ms: start_ms + 1000,
             text: text.into(),
             language: None,
             speaker: None,
         })
-        .unwrap();
+        .unwrap()
+        .id
 }
 
-fn summarize(store: &Store, meeting_id: i64, body: &str) {
+pub(super) fn summarize(store: &Store, meeting_id: i64, body: &str) {
     store
         .insert_summary(NewSummary {
             meeting_id,

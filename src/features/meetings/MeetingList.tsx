@@ -2,7 +2,9 @@ import { type MouseEvent, type ReactNode, useCallback, useState } from "react";
 import type { Meeting } from "../../lib/api";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { groupByDay } from "./groupByDay";
+import { type RowActions, SearchMatches } from "./SearchMatches";
 import type { SelectMode } from "./selection";
+import { NO_SEARCH, type SearchResult } from "./useMeetingList";
 import { useToday } from "./useToday";
 
 interface MeetingListProps {
@@ -18,6 +20,7 @@ interface MeetingListProps {
   listEnd?: ReactNode;
   footer?: ReactNode;
   search?: ReactNode;
+  searchResult?: SearchResult;
   emptyHint?: string;
 }
 
@@ -36,6 +39,7 @@ export function MeetingList({
   listEnd,
   footer,
   search,
+  searchResult = NO_SEARCH,
   emptyHint = "Your meetings appear here.",
 }: MeetingListProps) {
   const multiSelect = selectedIds.length > 1;
@@ -60,6 +64,23 @@ export function MeetingList({
       y: atPointer ? event.clientY : box.bottom,
       opener,
     });
+  }
+
+  function rowActions(meetingId: number): RowActions {
+    return {
+      onClick: (event) =>
+        onSelect(meetingId, event.shiftKey ? "range" : event.metaKey || event.ctrlKey ? "toggle" : "single"),
+      onContextMenu: (event) => {
+        event.preventDefault();
+        openMenu(meetingId, event);
+      },
+      onKeyDown: (event) => {
+        if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+          event.preventDefault();
+          openMenu(meetingId, event);
+        }
+      },
+    };
   }
 
   function menuFor(meetingId: number): { label: string; items: MenuItem[] } {
@@ -101,6 +122,7 @@ export function MeetingList({
                   meeting.id === recordingMeetingId
                     ? "Recording"
                     : new Date(meeting.createdAt).toLocaleTimeString(undefined, timeFormat);
+                const matches = searchResult.matches.get(meeting.id);
                 const inSelection = multiSelect && selectedIds.includes(meeting.id);
                 return (
                 <li key={meeting.id}>
@@ -109,26 +131,12 @@ export function MeetingList({
                     className={`meeting-item ${inSelection ? "is-selected" : ""}`}
                     aria-label={`${meeting.title}, ${meta}${inSelection ? ", selected" : ""}`}
                     aria-current={meeting.id === selectedId ? "page" : undefined}
-                    onClick={(event) =>
-                      onSelect(
-                        meeting.id,
-                        event.shiftKey ? "range" : event.metaKey || event.ctrlKey ? "toggle" : "single",
-                      )
-                    }
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      openMenu(meeting.id, event);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
-                        event.preventDefault();
-                        openMenu(meeting.id, event);
-                      }
-                    }}
+                    {...rowActions(meeting.id)}
                   >
                     <span className="meeting-title">{meeting.title}</span>
                     <span className="meeting-meta">{meta}</span>
                   </button>
+                  {matches && <SearchMatches matches={matches} actions={rowActions(meeting.id)} />}
                 </li>
                 );
               })}

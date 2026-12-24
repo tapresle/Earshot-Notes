@@ -9,6 +9,7 @@
   --border-strong: rgba(0, 0, 0, 0.2);
   --hover: rgba(0, 0, 0, 0.04);
   --selected: rgba(24, 95, 165, 0.1);
+  --match: rgba(255, 204, 0, 0.4);
   --accent: #185fa5;
   --accent-fill: #185fa5;
   --on-accent: #ffffff;
@@ -49,6 +50,7 @@
     --border-strong: rgba(255, 255, 255, 0.2);
     --hover: rgba(255, 255, 255, 0.06);
     --selected: rgba(133, 183, 235, 0.16);
+    --match: rgba(255, 214, 10, 0.3);
     --accent: #85b7eb;
     --accent-fill: #378add;
     --on-accent: #ffffff;
@@ -222,6 +224,7 @@ body {
 
 .button:focus-visible,
 .meeting-item:focus-visible,
+.match-item:focus-visible,
 .title-input:focus-visible,
 .notepad-body:focus-visible {
   outline: 2px solid var(--accent);
@@ -341,6 +344,36 @@ body {
 .meeting-item[aria-current="page"] .meeting-meta,
 .meeting-item.is-selected .meeting-meta {
   color: var(--text-secondary);
+}
+
+.match-item {
+  display: block;
+  width: 100%;
+  padding: 2px 8px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.match-item:hover {
+  background: var(--hover);
+}
+
+.match-place {
+  font-weight: 600;
+}
+
+.match-item mark {
+  border-radius: 2px;
+  background: var(--match);
+  color: var(--text-primary);
 }
 
 .meeting-view {

@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errorMessage, type Meeting, type MeetingCursor, type MeetingPage } from "../../lib/api";
+import { api, errorMessage, type Meeting, type MeetingCursor, type MeetingMatches, type MeetingPage } from "../../lib/api";
+
+export interface SearchResult {
+  query: string;
+  matches: ReadonlyMap<number, MeetingMatches>;
+}
+
+export const NO_SEARCH: SearchResult = { query: "", matches: new Map() };
 
 export type MeetingListState =
   | { kind: "loading" }
@@ -8,14 +15,17 @@ export type MeetingListState =
       kind: "ready";
       meetings: Meeting[];
       next: MeetingCursor | null;
+      search: SearchResult;
       loadingMore: boolean;
       moreError: string | null;
     };
 
-export function appendPage(meetings: Meeting[], page: MeetingPage): Meeting[] {
+export function appendPage(meetings: Meeting[], page: Pick<MeetingPage, "meetings">): Meeting[] {
   const loaded = new Set(meetings.map((m) => m.id));
   return [...meetings, ...page.meetings.filter((m) => !loaded.has(m.id))];
 }
+
+const byMeeting = (matches: MeetingMatches[]) => matches.map((found) => [found.meetingId, found] as const);
 
 export function useMeetingList(query = "") {
   const [list, setList] = useState<MeetingListState>({ kind: "loading" });
@@ -29,7 +39,14 @@ export function useMeetingList(query = "") {
       (page) => {
         if (current !== generation.current) return;
         busy.current = false;
-        setList({ kind: "ready", meetings: page.meetings, next: page.next, loadingMore: false, moreError: null });
+        setList({
+          kind: "ready",
+          meetings: page.meetings,
+          next: page.next,
+          search: { query, matches: new Map(byMeeting(page.matches)) },
+          loadingMore: false,
+          moreError: null,
+        });
       },
       (error) => {
         if (current !== generation.current) return;
@@ -58,7 +75,13 @@ export function useMeetingList(query = "") {
         busy.current = false;
         setList((state) =>
           state.kind === "ready"
-            ? { ...state, meetings: appendPage(state.meetings, page), next: page.next, loadingMore: false }
+            ? {
+                ...state,
+                meetings: appendPage(state.meetings, page),
+                next: page.next,
+                search: { query, matches: new Map([...state.search.matches, ...byMeeting(page.matches)]) },
+                loadingMore: false,
+              }
             : state,
         );
       },
