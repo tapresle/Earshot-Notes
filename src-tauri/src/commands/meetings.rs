@@ -6,7 +6,7 @@ use super::{CommandError, CommandResult, ErrorKind, blocking};
 use crate::llm::worker::ModelWorker;
 use crate::recording::Recorder;
 use crate::recordings::Recordings;
-use crate::store::{Meeting, MeetingCursor, MeetingDetail, MeetingPage, Store};
+use crate::store::{Match, Meeting, MeetingCursor, MeetingDetail, MeetingPage, Store};
 
 #[tauri::command]
 pub async fn create_meeting(store: State<'_, Arc<Store>>, title: String) -> CommandResult<Meeting> {
@@ -27,6 +27,16 @@ pub async fn list_meetings(
         Ok(store.search_meetings(query, after, limit)?)
     })
     .await
+}
+
+#[tauri::command]
+pub async fn meeting_matches(
+    store: State<'_, Arc<Store>>,
+    id: i64,
+    query: String,
+) -> CommandResult<Vec<Match>> {
+    let store = Arc::clone(&store);
+    blocking(move || Ok(store.meeting_matches(id, &query)?)).await
 }
 
 #[tauri::command]

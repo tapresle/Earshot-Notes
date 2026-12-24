@@ -1,7 +1,17 @@
+mod excerpt;
+mod matches;
+
+pub use excerpt::ExcerptPiece;
+pub use matches::{Match, MeetingMatches, Place};
+
 use super::meetings::MeetingFilter;
 use super::{MeetingCursor, MeetingPage, Store, StoreError};
 
 const MAX_TERMS: usize = 8;
+const IS_NEWEST_SUMMARY: &str = "s.id = (
+    SELECT id FROM summaries WHERE meeting_id = s.meeting_id
+    ORDER BY created_at DESC, id DESC LIMIT 1
+)";
 
 fn terms(query: &str) -> Vec<String> {
     query
@@ -12,7 +22,7 @@ fn terms(query: &str) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn matches(placeholder: &str) -> String {
+pub(super) fn meeting_contains(placeholder: &str) -> String {
     format!(
         "AND m.id IN (
              SELECT rowid FROM meetings_fts WHERE meetings_fts MATCH {placeholder}
@@ -22,6 +32,10 @@ pub(super) fn matches(placeholder: &str) -> String {
              SELECT s.meeting_id FROM transcript_fts
              JOIN transcript_segments s ON s.id = transcript_fts.rowid
              WHERE transcript_fts MATCH {placeholder}
+             UNION
+             SELECT s.meeting_id FROM summaries_fts
+             JOIN summaries s ON s.id = summaries_fts.rowid
+             WHERE summaries_fts MATCH {placeholder} AND {IS_NEWEST_SUMMARY}
          )"
     )
 }
@@ -33,11 +47,15 @@ impl Store {
         after: Option<MeetingCursor>,
         limit: u32,
     ) -> Result<MeetingPage, StoreError> {
-        self.page_of_meetings(
-            &MeetingFilter::MatchingEveryTerm(terms(query)),
+        let terms = terms(query);
+        let mut page = self.page_of_meetings(
+            &MeetingFilter::MatchingEveryTerm(terms.clone()),
             after,
             limit,
-        )
+        )?;
+        let meeting_ids: Vec<i64> = page.meetings.iter().map(|meeting| meeting.id).collect();
+        page.matches = self.best_matches(&meeting_ids, &terms)?;
+        Ok(page)
     }
 }
 

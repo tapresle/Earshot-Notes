@@ -211,6 +211,8 @@ export const scenes: Record<string, () => FakeBackend> = {
 
   summary: () => withHistory(),
 
+  search: () => withHistory(),
+
   "summary-partial": () => {
     const backend = withHistory();
     backend.state.summaries.set(1, savedSummary(1, DESIGN_SUMMARY, false));

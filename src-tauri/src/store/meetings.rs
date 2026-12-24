@@ -2,7 +2,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
-use super::search::matches;
+use super::search::{MeetingMatches, meeting_contains};
 use super::{Store, StoreError, now_ms};
 
 pub const DEFAULT_TITLE: &str = "Untitled meeting";
@@ -67,7 +67,7 @@ fn page_query(filter: &MeetingFilter, after: MeetingCursor, fetch: i64) -> (Stri
         MeetingFilter::All => String::new(),
         MeetingFilter::MatchingEveryTerm(terms) => terms
             .iter()
-            .map(|term| matches(&params.bind(Value::Text(term.clone()))))
+            .map(|term| meeting_contains(&params.bind(Value::Text(term.clone()))))
             .collect(),
     };
     let limit = params.bind(Value::Integer(fetch));
@@ -84,6 +84,7 @@ fn page_query(filter: &MeetingFilter, after: MeetingCursor, fetch: i64) -> (Stri
 pub struct MeetingPage {
     pub meetings: Vec<Meeting>,
     pub next: Option<MeetingCursor>,
+    pub matches: Vec<MeetingMatches>,
 }
 
 impl MeetingPage {
@@ -97,7 +98,11 @@ impl MeetingPage {
             }),
             _ => None,
         };
-        Self { meetings, next }
+        Self {
+            meetings,
+            next,
+            matches: Vec::new(),
+        }
     }
 }
 

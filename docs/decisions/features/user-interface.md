@@ -51,6 +51,18 @@
 - A summary can give a name to a meeting with no title. If you are typing a title, your text stays. When you save it, your text replaces the title from the summary.
   Code: `useEffect(() =>`
 
+- This changes the tab while React draws, not after. So the notes are visible before the code selects a line in them. A hidden field cannot take the focus.
+  Code: `if (match !== followedMatch)`
+- The meeting can load after you started to type somewhere else. If the notes took the focus then, your next key would replace the selected line, and autosave would store the loss. So nothing takes the focus while you type in a text field.
+  Code: `if (match.place === "notes" && !isTyping()) notepad.current?.select(match.passage);`
+
+### `src/features/meetings/SearchMatches.tsx`
+
+- The lines can change between the search and the click on "more matches". So the hint about left out matches shows only when the list has the largest number that the core sends.
+  Code: `shown.length === MAX_LISTED_MATCHES`
+- On macOS, a click on a button does not give it the focus. So the search field would keep the focus, and `isTyping` would think that you still type there. The match takes the focus itself.
+  Code: `event.currentTarget.focus();`
+
 ### `src/features/meetings/selection.ts`
 
 - Selection works as in Finder. A click selects one meeting. Cmd-click adds or removes one meeting. Shift-click selects a range.
@@ -75,6 +87,11 @@
 
 - This gives the start of the current local day, and updates it at midnight. Timers can run late after the computer sleeps. So it also checks when the window gets focus again or becomes visible.
   Code: `export function useToday(): number`
+
+### `src/features/notepad/Notepad.tsx`
+
+- WebKit scrolls to a selection when the field gets the focus, not when the selection changes. So this selects the text first, and takes the focus after that. In the other order, a match far down in long notes is selected but not visible. A test in a real `WKWebView` on 2026-12-23 showed this. Chromium does not act the same, so the screenshots cannot check it.
+  Code: `element.setSelectionRange(start, end);`
 
 ### `src/features/notepad/useAutosave.ts`
 
@@ -185,7 +202,7 @@
 ### `src/features/transcript/showSegment.ts`
 
 - This scrolls the transcript panel to a segment, puts the focus on it, and highlights it for a short time. If the segment was removed after an answer cited it, this shows the segment that starts nearest to `startMs`. It returns whether it showed a segment.
-  Code: `export function showSegment(segmentId: number, startMs: number): boolean`
+  Code: `export function showSegment(segmentId: number, startMs: number, takeFocus = true): boolean`
 
 ### `src/lib/api/errors.ts`
 

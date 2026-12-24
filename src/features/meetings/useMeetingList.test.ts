@@ -47,8 +47,8 @@ describe("useMeetingList", () => {
     rerender({ query: "ab" });
     await waitFor(() => expect(calls).toHaveLength(2));
 
-    await nth(calls, 1).answer({ meetings: [meeting(2)], next: null });
-    await nth(calls, 0).answer({ meetings: [meeting(1)], next: null });
+    await nth(calls, 1).answer({ meetings: [meeting(2)], next: null, matches: [] });
+    await nth(calls, 0).answer({ meetings: [meeting(1)], next: null, matches: [] });
 
     expect(result.current.list).toMatchObject({ kind: "ready", meetings: [meeting(2)] });
   });
@@ -57,14 +57,14 @@ describe("useMeetingList", () => {
     const calls = pendingPages();
     const { result, rerender } = renderHook(({ query }) => useMeetingList(query), { initialProps: { query: "" } });
     await waitFor(() => expect(calls).toHaveLength(1));
-    await nth(calls, 0).answer({ meetings: [meeting(1)], next: { createdAt: 999, id: 1 } });
+    await nth(calls, 0).answer({ meetings: [meeting(1)], next: { createdAt: 999, id: 1 }, matches: [] });
 
     rerender({ query: "budget" });
     await waitFor(() => expect(calls).toHaveLength(2));
     act(() => result.current.loadMore());
 
     expect(calls).toHaveLength(2);
-    await nth(calls, 1).answer({ meetings: [meeting(5)], next: null });
+    await nth(calls, 1).answer({ meetings: [meeting(5)], next: null, matches: [] });
     expect(result.current.list).toMatchObject({ kind: "ready", meetings: [meeting(5)], next: null });
   });
 
@@ -72,14 +72,14 @@ describe("useMeetingList", () => {
     const calls = pendingPages();
     const { result } = renderHook(() => useMeetingList("budget"));
     await waitFor(() => expect(calls).toHaveLength(1));
-    await nth(calls, 0).answer({ meetings: [meeting(1)], next: { createdAt: 999, id: 1 } });
+    await nth(calls, 0).answer({ meetings: [meeting(1)], next: { createdAt: 999, id: 1 }, matches: [] });
 
     act(() => result.current.loadMore());
     act(() => result.current.loadMore());
 
     expect(calls).toHaveLength(2);
     expect(nth(calls, 1).args).toEqual({ query: "budget", after: { createdAt: 999, id: 1 }, limit: 50 });
-    await nth(calls, 1).answer({ meetings: [meeting(2)], next: null });
+    await nth(calls, 1).answer({ meetings: [meeting(2)], next: null, matches: [] });
     expect(result.current.list).toMatchObject({ kind: "ready", meetings: [meeting(1), meeting(2)], next: null });
   });
 });

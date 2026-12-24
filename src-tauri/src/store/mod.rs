@@ -23,6 +23,7 @@ pub use meetings::{
     DEFAULT_TITLE, MAX_PAGE_SIZE, Meeting, MeetingCursor, MeetingDetail, MeetingPage,
 };
 pub use models::{ModelRecord, ModelSource};
+pub use search::{ExcerptPiece, Match, MeetingMatches, Place};
 pub use summaries::{NewSummary, Summary};
 pub use transcribed::Saved;
 pub use transcript::{NewSegment, Source, TranscriptSegment};

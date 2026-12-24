@@ -149,26 +149,31 @@ The app does not store **Open at login** here. That is the login item setting of
 
 ## Search
 
-Search uses three FTS5 indexes: one for titles, one for notes, and one for the transcript.
+Search uses four FTS5 indexes: one for titles, one for notes, one for the transcript, and one for summaries.
 
 ```mermaid
 flowchart LR
     meetings["meetings.title"] -- "triggers" --> mfts["meetings_fts"]
     notes["notes.body_markdown"] -- "triggers" --> nfts["notes_fts"]
     segs["transcript_segments.text"] -- "triggers" --> tfts["transcript_fts"]
+    sums["summaries.body_markdown"] -- "triggers" --> sfts["summaries_fts"]
     query["list_meetings(query, cursor)"] --> terms["store::search: each word<br/>quoted as a prefix"]
     terms --> mfts
     terms --> nfts
     terms --> tfts
-    mfts --> union["meetings matching every word,<br/>in any of the three"]
+    terms --> sfts
+    mfts --> union["meetings matching every word,<br/>in any of the four"]
     nfts --> union
     tfts --> union
+    sfts -- "newest summary only" --> union
     union --> page["one page, newest first,<br/>keyed on (created_at, id)"]
+    page --> best["store::search::matches:<br/>best match and count<br/>for each meeting on the page"]
 ```
 
-- The three FTS5 tables are indexes over the content of other tables (external content). They use the `unicode61 remove_diacritics 2` tokenizer. So search ignores capital letters and accents.
+- The four FTS5 tables are indexes over the content of other tables (external content). They use the `unicode61 remove_diacritics 2` tokenizer. So search ignores capital letters and accents.
 - Triggers keep the indexes the same as their tables after each insert, update, and delete. A migration that builds one of those tables again must also make its index and triggers again.
 - Each page of the list starts from the last meeting of the page before, found by `(created_at, id)` with the `meetings_page` index. It does not skip a count of rows.
+- For each meeting on the page, search finds the lines that match in the notes, the newest summary, and the transcript. FTS5 marks the matched words. The line with the most search words is the best match. For a tie, the order is notes, summary, then transcript. The page has only the best match and the number of matches. `meeting_matches` gives the others, up to 50.
 
 ## Concurrency
 
@@ -181,7 +186,7 @@ flowchart LR
 | Connection, migrations | `src-tauri/src/store/mod.rs`, `src-tauri/src/store/migrations.rs` |
 | Meetings, notes, paging | `src-tauri/src/store/meetings.rs` |
 | Segments, recording start and end | `src-tauri/src/store/transcript.rs`, `src-tauri/src/store/transcribed.rs` |
-| Search | `src-tauri/src/store/search.rs` |
+| Search | `src-tauri/src/store/search.rs`, `src-tauri/src/store/search/` |
 | Summaries, chat, models, settings, vocabulary | `src-tauri/src/store/summaries.rs`, `chat.rs`, `models.rs`, `settings.rs`, `vocabulary.rs` |
 | Export queries | `src-tauri/src/store/export.rs` |
 | Kept audio files | `src-tauri/src/recordings.rs` |

@@ -2,11 +2,11 @@ const HIGHLIGHT_MS = 2000;
 
 export const segmentElementId = (segmentId: number) => `segment-${segmentId}`;
 
-export function showSegment(segmentId: number, startMs: number): boolean {
+export function showSegment(segmentId: number, startMs: number, takeFocus = true): boolean {
   const target = document.getElementById(segmentElementId(segmentId)) ?? nearest(startMs);
   if (!target) return false;
   target.scrollIntoView?.({ block: "center" });
-  target.focus({ preventScroll: true });
+  if (takeFocus) target.focus({ preventScroll: true });
   target.classList.add("is-cited");
   window.setTimeout(() => target.classList.remove("is-cited"), HIGHLIGHT_MS);
   return true;

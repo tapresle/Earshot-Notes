@@ -58,6 +58,7 @@ flowchart LR
 ```
 
 - **State lives in hooks.** `useMeetingList` loads the list in pages, and searches it. `useSummary` and `useChat` follow their jobs through events. `useAutosave` saves notes in order, and does not lose the last edit.
+- **A search match opens the meeting at its place.** `SearchMatches` shows the matches of a meeting. `App` keeps the match that you selected until `MeetingView` or `TranscriptPanel` has loaded and shown it.
 - **Model output is Markdown, never HTML.** `features/summary/Markdown.tsx` shows summaries and answers. Its `citation` prop turns groups such as `[S3]` and `[N1]` into buttons.
 - **`ModelSetup`** (the download panel) shows only in the visible tab. So the **Summary** tab and the **Chat** tab never both listen to download events.
 

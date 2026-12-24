@@ -292,7 +292,7 @@ function storageBody(): string {
   parts.push(
     box(25, 292, 140, 44, "Settings", "your choices"),
     box(175, 292, 140, 44, "AI models", "which are installed"),
-    box(325, 292, 150, 44, "Search index", "titles, notes, lines"),
+    box(325, 292, 150, 44, "Search index", "all meeting text"),
     zone(510, 10, 240, 210, "Beside it, in the same folder", "db"),
     box(525, 36, 210, 78, "models folder", "AI models, Whisper,|the voice model,|unfinished downloads"),
     box(525, 124, 210, 84, "recordings folder", "WAV audio per meeting,|only if Keep audio|is turned on"),
@@ -477,7 +477,7 @@ export const SECTIONS: Section[] = [
     diagram: storage,
     notes: [
       "A meeting owns its notes, transcript, summaries, and chat. When you delete a meeting, all of these go with it.",
-      "Search looks at titles, notes, and the transcript at the same time. It ignores capital letters and accents.",
+      "Search looks at titles, notes, the newest summary, and the transcript at the same time. It shows where each meeting matched. It ignores capital letters and accents.",
       "The app keeps one log file of at most 1 MB. The log never holds the words of your meetings.",
       "Voiceprints for Group speakers by voice stay in the database for one day.",
     ],

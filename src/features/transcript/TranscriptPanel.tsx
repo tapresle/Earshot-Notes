@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { api, errorMessage, type Source, type TranscriptPreview, type TranscriptSegment } from "../../lib/api";
+import { api, errorMessage, type SearchMatch, type Source, type TranscriptPreview, type TranscriptSegment } from "../../lib/api";
+import { isTyping } from "../../lib/isTyping";
 import { formatOffset } from "./formatOffset";
 import { isNearBottom } from "./nearBottom";
 import { RenameSpeakerDialog } from "./RenameSpeakerDialog";
-import { segmentElementId } from "./showSegment";
+import { segmentElementId, showSegment } from "./showSegment";
 import { speakerName, withSpeakers, type SpeakerColors } from "./speakerColors";
 
 const speakerLabel: Record<TranscriptSegment["source"], string> = {
@@ -24,6 +25,8 @@ function labelClass(segment: TranscriptSegment, colors: SpeakerColors | null): s
 interface TranscriptPanelProps {
   meetingId: number | null;
   recording: boolean;
+  match: SearchMatch | null;
+  onMatchShown: () => void;
 }
 
 type LoadState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
@@ -53,7 +56,7 @@ function merge(current: Transcript, incoming: TranscriptSegment[], removed: Read
   return { segments, colors: withSpeakers(current.colors, segments) };
 }
 
-export function TranscriptPanel({ meetingId, recording }: TranscriptPanelProps) {
+export function TranscriptPanel({ meetingId, recording, match, onMatchShown }: TranscriptPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   const [colorSpeakers, setColorSpeakers] = useState(false);
 
@@ -76,6 +79,8 @@ export function TranscriptPanel({ meetingId, recording }: TranscriptPanelProps) 
           recording={recording}
           colorSpeakers={colorSpeakers}
           panelRef={panelRef}
+          match={match}
+          onMatchShown={onMatchShown}
         />
       )}
     </aside>
@@ -87,9 +92,10 @@ function MeetingTranscript({
   recording,
   colorSpeakers,
   panelRef,
-}: {
+  match,
+  onMatchShown,
+}: Omit<TranscriptPanelProps, "meetingId"> & {
   meetingId: number;
-  recording: boolean;
   colorSpeakers: boolean;
   panelRef: RefObject<HTMLElement | null>;
 }) {
@@ -159,6 +165,12 @@ function MeetingTranscript({
   useEffect(() => {
     if (recording && following) endRef.current?.scrollIntoView?.({ block: "end" });
   }, [segments.length, tentativeText, recording, following]);
+
+  useEffect(() => {
+    if (state.kind !== "ready" || match?.place !== "transcript") return;
+    showSegment(match.segmentId, match.startMs, !isTyping());
+    onMatchShown();
+  }, [state.kind, match, onMatchShown]);
 
   if (state.kind === "loading") return <p className="empty-hint">Loading transcript…</p>;
   if (state.kind === "error") {

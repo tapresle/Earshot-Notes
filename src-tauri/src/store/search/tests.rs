@@ -1,7 +1,7 @@
 use super::*;
-use crate::store::{Meeting, NewSegment, Source};
+use crate::store::{Meeting, NewSegment, NewSummary, Source};
 
-fn store() -> Store {
+pub(super) fn store() -> Store {
     Store::open_in_memory().unwrap()
 }
 
@@ -19,15 +19,32 @@ fn found(store: &Store, query: &str) -> Vec<String> {
 }
 
 fn say(store: &Store, meeting_id: i64, text: &str) {
+    say_at(store, meeting_id, 0, text);
+}
+
+pub(super) fn say_at(store: &Store, meeting_id: i64, start_ms: i64, text: &str) -> i64 {
     store
         .insert_segment(NewSegment {
             meeting_id,
             source: Source::Them,
-            start_ms: 0,
-            end_ms: 1000,
+            start_ms,
+            end_ms: start_ms + 1000,
             text: text.into(),
             language: None,
             speaker: None,
+        })
+        .unwrap()
+        .id
+}
+
+pub(super) fn summarize(store: &Store, meeting_id: i64, body: &str) {
+    store
+        .insert_summary(NewSummary {
+            meeting_id,
+            upto_ms: 1000,
+            is_final: true,
+            body_markdown: body.into(),
+            model_id: "test-model".into(),
         })
         .unwrap();
 }
@@ -60,6 +77,17 @@ fn finds_meetings_by_title_notes_or_transcript() {
 }
 
 #[test]
+fn finds_words_in_the_newest_summary_only() {
+    let store = store();
+    let meeting = store.create_meeting("Planning").unwrap();
+    summarize(&store, meeting.id, "- Hire a designer");
+    summarize(&store, meeting.id, "- Hire an engineer");
+
+    assert_eq!(found(&store, "engineer"), vec!["Planning"]);
+    assert!(found(&store, "designer").is_empty());
+}
+
+#[test]
 fn matches_word_prefixes_ignoring_case_and_accents() {
     let store = store();
     store.create_meeting("Café roadmap").unwrap();
@@ -74,9 +102,16 @@ fn needs_every_word_but_not_in_the_same_place() {
     let store = store();
     let both = store.create_meeting("Hiring sync").unwrap();
     store.update_notes(both.id, "Talked to Megan").unwrap();
+    say(&store, both.id, "The offer is ready.");
+    summarize(&store, both.id, "- Start date is Monday");
     store.create_meeting("Hiring plan").unwrap();
 
     assert_eq!(found(&store, "hiring megan"), vec!["Hiring sync"]);
+    assert_eq!(
+        found(&store, "hiring megan offer monday"),
+        vec!["Hiring sync"]
+    );
+    assert!(found(&store, "hiring megan offer tuesday").is_empty());
 }
 
 #[test]
@@ -107,6 +142,7 @@ fn follows_renames_note_edits_and_deletes() {
     let meeting = store.create_meeting("Old name").unwrap();
     store.update_notes(meeting.id, "first draft").unwrap();
     say(&store, meeting.id, "spoken words");
+    summarize(&store, meeting.id, "written recap");
 
     store.rename_meeting(meeting.id, "New name").unwrap();
     store.update_notes(meeting.id, "second draft").unwrap();
@@ -119,12 +155,14 @@ fn follows_renames_note_edits_and_deletes() {
 
     assert!(found(&store, "new").is_empty());
     assert!(found(&store, "spoken").is_empty());
+    assert!(found(&store, "recap").is_empty());
     let rows: i64 = store
         .conn()
         .query_row(
             "SELECT (SELECT COUNT(*) FROM meetings_fts)
                       + (SELECT COUNT(*) FROM notes_fts)
-                      + (SELECT COUNT(*) FROM transcript_fts)",
+                      + (SELECT COUNT(*) FROM transcript_fts)
+                      + (SELECT COUNT(*) FROM summaries_fts)",
             [],
             |row| row.get(0),
         )
@@ -170,10 +208,18 @@ fn keeps_the_indexes_consistent() {
     let meeting = store.create_meeting("Check").unwrap();
     store.update_notes(meeting.id, "notes").unwrap();
     say(&store, meeting.id, "words");
+    summarize(&store, meeting.id, "recap");
     store.rename_meeting(meeting.id, "Checked").unwrap();
 
     let conn = store.conn();
-    for table in ["meetings_fts", "notes_fts", "transcript_fts"] {
+    conn.execute("UPDATE summaries SET body_markdown = 'edited'", [])
+        .unwrap();
+    for table in [
+        "meetings_fts",
+        "notes_fts",
+        "transcript_fts",
+        "summaries_fts",
+    ] {
         conn.execute(
             &format!("INSERT INTO {table} ({table}, rank) VALUES ('integrity-check', 1)"),
             [],

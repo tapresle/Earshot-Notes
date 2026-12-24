@@ -62,6 +62,10 @@
     "list_transcript": [
       "meetingId"
     ],
+    "meeting_matches": [
+      "id",
+      "query"
+    ],
     "mic_permission": [],
     "notification_permission": [],
     "open_model_page": [
