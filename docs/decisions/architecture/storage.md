@@ -157,6 +157,15 @@ Options considered:
 - **A separate table of edits.** Search, export, summaries, and chat all read `text`. Each of them would have to join the new table.
 - **Only `heard_text`, with no mark.** The vocabulary also sets `heard_text`. So the app could not tell your edit from a correction, and the next save of the vocabulary would undo the edit.
 
+### How edited summaries are stored
+
+Each edit adds a new row to `summaries`, with the mark `edited`. The newest row is the summary. A restore also adds a row, which is a copy of the version before. Search and export already read only the newest row, so they use your text with no new rules. The cost is one small row for each save.
+
+Options considered:
+
+- **Change the row in place, and keep the text of the model in a second column.** This works for transcript lines, because other data points to a line by its ID. For a summary, it keeps only the text of the model. It cannot go back to an edit that a new summary replaced.
+- **A separate table of edits.** Search, export, and the window would each have to join the new table.
+
 ## Changes
 
 - 2026-12-16: Merged from `20261202-storage-notes.md`.
@@ -164,3 +173,4 @@ Options considered:
 - 2026-12-23: Added "How search shows where a meeting matched".
 - 2026-12-23: Added "Which summaries search covers".
 - 2026-12-23: Added "How edited transcript lines keep the original words".
+- 2026-12-24: Added "How edited summaries are stored".
