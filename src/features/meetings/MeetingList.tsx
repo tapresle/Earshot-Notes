@@ -123,30 +123,32 @@ export function MeetingList({
                   meeting.id === recordingMeetingId
                     ? "Recording"
                     : new Date(meeting.createdAt).toLocaleTimeString(undefined, timeFormat);
+                const titleId = `meeting-title-${meeting.id}`;
                 const matches = searchResult.matches.get(meeting.id);
                 const inSelection = multiSelect && selectedIds.includes(meeting.id);
                 return (
-                <li key={meeting.id}>
-                  <button
-                    type="button"
-                    className={`meeting-item ${inSelection ? "is-selected" : ""}`}
-                    aria-label={`${meeting.title}, ${meta}${inSelection ? ", selected" : ""}`}
-                    aria-current={meeting.id === selectedId ? "page" : undefined}
-                    {...rowActions(meeting.id)}
-                  >
-                    <span className="meeting-title">{meeting.title}</span>
-                    <span className="meeting-meta">{meta}</span>
-                  </button>
-                  {matches && (
-                    <SearchMatches
-                      key={searchResult.query}
-                      query={searchResult.query}
-                      matches={matches}
-                      actions={rowActions(meeting.id)}
-                      onOpen={(match) => onOpenMatch?.(meeting.id, match)}
-                    />
-                  )}
-                </li>
+                  <li key={meeting.id}>
+                    <button
+                      type="button"
+                      className={`meeting-item ${inSelection ? "is-selected" : ""}`}
+                      aria-label={`${meeting.title}, ${meta}${inSelection ? ", selected" : ""}`}
+                      aria-current={meeting.id === selectedId ? "page" : undefined}
+                      {...rowActions(meeting.id)}
+                    >
+                      <span id={titleId} className="meeting-title">{meeting.title}</span>
+                      <span className="meeting-meta">{meta}</span>
+                    </button>
+                    {matches && (
+                      <SearchMatches
+                        key={searchResult.query}
+                        titleId={titleId}
+                        query={searchResult.query}
+                        matches={matches}
+                        actions={rowActions(meeting.id)}
+                        onOpen={(match) => onOpenMatch?.(meeting.id, match)}
+                      />
+                    )}
+                  </li>
                 );
               })}
             </ul>

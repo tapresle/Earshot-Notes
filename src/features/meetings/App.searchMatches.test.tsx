@@ -1,8 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
+import searchMatches from "../../../src-tauri/tests/fixtures/shared/search-matches.json";
+import { MAX_LISTED_MATCHES } from "../../lib/api";
 import { type FakeBackend, savedSummary, seedMeeting, segment } from "../../testing/fakeBackend";
 import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
 
@@ -10,6 +12,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 beforeEach(resetTauriMocks);
+afterEach(() => vi.restoreAllMocks());
 
 async function searchFor(query: string) {
   const user = userEvent.setup();
@@ -140,6 +143,84 @@ describe("opening a search match", () => {
     await waitFor(() => expect(selectedText(field)).toBe("- **Budget** moves"));
     expect(field).toHaveFocus();
     expect(await tab("My notes")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("selects the line before the notes take the focus, so WebKit scrolls to it", async () => {
+    fakeBackend([seedMeeting(1, "Planning", "- agenda\n- budget")]);
+    const user = await searchFor("budget");
+    const selectedAtFocus: string[] = [];
+    vi.spyOn(HTMLTextAreaElement.prototype, "focus").mockImplementation(function (this: HTMLTextAreaElement) {
+      selectedAtFocus.push(selectedText(this));
+    });
+
+    await user.click(await matchButton(/^My notes:/));
+    await notes();
+
+    await waitFor(() => expect(selectedAtFocus).toEqual(["- budget"]));
+  });
+
+  it("takes the focus from the search field, because WebKit does not focus a clicked button", async () => {
+    fakeBackend([seedMeeting(1, "Planning", "- budget")]);
+    await searchFor("budget");
+    const match = await matchButton(/^My notes:/);
+    expect(within(sidebar()).getByRole("searchbox", { name: "Search meetings" })).toHaveFocus();
+
+    fireEvent.click(match);
+
+    const field = await notes();
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(selectedText(field)).toBe("- budget");
+  });
+
+  it("highlights the same transcript line again on a second press", async () => {
+    fakeBackend([seedMeeting(1, "Standup")], dayLong);
+    const user = await searchFor("budget");
+
+    for (let press = 0; press < 2; press++) {
+      await user.click(await matchButton(/^Transcript:/));
+      await waitFor(async () => expect(await line("The budget is final.")).toHaveFocus());
+    }
+  });
+
+  it("keeps a match in the open meeting when another meeting was still opening", async () => {
+    const backend = fakeBackend([seedMeeting(1, "Planning", "- budget"), seedMeeting(2, "Retro")]);
+    const user = await searchFor("budget");
+    await user.click(await matchButton(/^My notes:/));
+    await notes();
+    const release = holdBack(backend, "get_meeting");
+    emit("meeting:open", { meetingId: 2 });
+
+    await user.click(await matchButton(/^My notes:/));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.getByLabelText("Meeting title")).toHaveValue("Planning");
+  });
+
+  it("stops following a recording at the match until you jump to the latest line", async () => {
+    const scrolled = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrolled;
+    try {
+      const backend = fakeBackend([seedMeeting(1, "Standup")], dayLong);
+      backend.state.recording = 1;
+      const user = await searchFor("budget");
+      await user.click(await matchButton(/^Transcript:/));
+      await waitFor(async () => expect(await line("The budget is final.")).toHaveFocus());
+      expect(scrolled).toHaveBeenLastCalledWith({ block: "center" });
+
+      const pane = screen.getByRole("complementary", { name: "Transcript" });
+      Object.defineProperties(pane, { scrollHeight: { value: 2000 }, clientHeight: { value: 500 } });
+      fireEvent.scroll(pane, { target: { scrollTop: 700 } });
+      scrolled.mockClear();
+      emit("transcript:segment", segment(4, 1, "them", 80_000, "One more thing."));
+      await line("One more thing.");
+      expect(scrolled).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Jump to latest" }));
+      expect(scrolled).toHaveBeenLastCalledWith({ block: "end" });
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 
   it("opens the Summary tab", async () => {
@@ -323,6 +404,44 @@ describe("more search matches", () => {
     expect(within(sidebar()).getByText("These are the first 50 of 60 matches. Add a word to find fewer.")).toBeInTheDocument();
   });
 
+  it("lists as many matches as the core sends", () => {
+    expect(MAX_LISTED_MATCHES).toBe(searchMatches.maxListed);
+  });
+
+  it("does not say that matches are left out when lines are gone since the search", async () => {
+    const segments = [1, 2, 3].map((id) => segment(id, 1, "them", id * 1000, `budget ${id}`));
+    fakeBackend([seedMeeting(1, "Planning")], segments);
+    const user = await searchFor("budget");
+    const more = await matchButton("2 more matches");
+    segments.pop();
+
+    await user.click(more);
+
+    await matchButton("Show fewer matches");
+    expect(places()).toHaveLength(2);
+    expect(within(sidebar()).queryByText(/Add a word/)).not.toBeInTheDocument();
+  });
+
+  it("says when every match is gone since the search", async () => {
+    const segments = [1, 2].map((id) => segment(id, 1, "them", id * 1000, `budget ${id}`));
+    fakeBackend([seedMeeting(1, "Planning")], segments);
+    const user = await searchFor("budget");
+    const more = await matchButton("1 more match");
+    segments.length = 0;
+
+    await user.click(more);
+
+    expect(await within(sidebar()).findByText("These matches are no longer in the meeting.")).toBeInTheDocument();
+  });
+
+  it("describes each match and its button with the title of its meeting", async () => {
+    three();
+    await searchFor("budget");
+
+    expect(await matchButton(/^My notes:/)).toHaveAccessibleDescription("Planning");
+    expect(await matchButton("2 more matches")).toHaveAccessibleDescription("Planning");
+  });
+
   it("says when the other matches can't load, and tries again", async () => {
     const backend = three();
     backend.state.matchesError = { kind: "internal", message: "the disk is full" };
@@ -371,6 +490,27 @@ describe("selecting meetings during a search", () => {
     backend.state.pick = "/tmp/export";
     await user.click(await matchButton("Export selected"));
     await waitFor(() => expect(backend.state.exports[0]?.ids?.toSorted()).toEqual([1, 2]));
+  });
+
+  it("selects a range with Shift-click on a match", async () => {
+    fakeBackend([1, 2, 3].map((id) => seedMeeting(id, `Sync ${id}`, `- budget ${id}`)));
+    const user = await searchFor("budget");
+    await user.click(await matchButton("My notes: budget 1"));
+
+    await user.keyboard("{Shift>}");
+    await user.click(await matchButton("My notes: budget 3"));
+    await user.keyboard("{/Shift}");
+
+    for (const id of [1, 2, 3]) expect(await matchButton(new RegExp(`^Sync ${id}, .*selected`))).toBeInTheDocument();
+  });
+
+  it("opens the meeting's menu from a match with the keyboard", async () => {
+    two();
+    await searchFor("budget");
+
+    fireEvent.keyDown(await matchButton("My notes: budget two"), { key: "F10", shiftKey: true });
+
+    expect(await screen.findByRole("menu", { name: "Retro" })).toBeInTheDocument();
   });
 
   it("opens the meeting's menu from a match", async () => {

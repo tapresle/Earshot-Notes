@@ -32,8 +32,8 @@ export function Notepad({ meetingId, initialMarkdown, ref }: NotepadProps) {
         const element = textarea.current;
         if (!element) return;
         const { start, end } = findPassage(element.value, passage);
-        element.focus();
         element.setSelectionRange(start, end);
+        element.focus();
       },
     }),
     [],

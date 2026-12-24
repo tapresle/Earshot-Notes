@@ -25,6 +25,8 @@ export type SearchMatch = { excerpt: ExcerptPiece[] } & (
   | { place: "transcript"; passage: null; segmentId: number; startMs: number }
 );
 
+export const MAX_LISTED_MATCHES = 50;
+
 export interface MeetingMatches {
   meetingId: number;
   total: number;

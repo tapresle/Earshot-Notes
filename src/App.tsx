@@ -84,6 +84,7 @@ function AppShell() {
   const openRequest = useRef(0);
 
   const showMeeting = useCallback((id: number, match: SearchMatch | null = null) => {
+    openRequest.current++;
     setSelectedId(id);
     setSelection({ ids: [id], anchor: id });
     setOpenedMatch(match);

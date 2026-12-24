@@ -1,5 +1,5 @@
 import { type ComponentProps, type MouseEvent, useState } from "react";
-import { api, errorMessage, type MeetingMatches, type SearchMatch } from "../../lib/api";
+import { api, errorMessage, MAX_LISTED_MATCHES, type MeetingMatches, type SearchMatch } from "../../lib/api";
 import { selectMode } from "./selection";
 
 export type RowActions = Required<Pick<ComponentProps<"button">, "onClick" | "onContextMenu" | "onKeyDown">>;
@@ -11,6 +11,7 @@ const placeLabel: Record<SearchMatch["place"], string> = {
 };
 
 interface SearchMatchesProps {
+  titleId: string;
   query: string;
   matches: MeetingMatches;
   actions: RowActions;
@@ -23,7 +24,8 @@ type OtherMatches =
   | { kind: "error"; message: string }
   | { kind: "open"; matches: SearchMatch[] };
 
-export function SearchMatches({ query, matches: { meetingId, total, best }, actions, onOpen }: SearchMatchesProps) {
+export function SearchMatches({ titleId, query, matches, actions, onOpen }: SearchMatchesProps) {
+  const { meetingId, total, best } = matches;
   const [others, setOthers] = useState<OtherMatches>({ kind: "closed" });
   const open = others.kind === "open";
   const shown = open ? others.matches : [best];
@@ -41,11 +43,12 @@ export function SearchMatches({ query, matches: { meetingId, total, best }, acti
   return (
     <>
       {shown.map((match, index) => (
-        <MatchButton key={index} match={match} actions={actions} onOpen={onOpen} />
+        <MatchButton key={index} titleId={titleId} match={match} actions={actions} onOpen={onOpen} />
       ))}
-      {open && total > shown.length && (
+      {open && shown.length === 0 && <p className="match-hint">These matches are no longer in the meeting.</p>}
+      {shown.length === MAX_LISTED_MATCHES && total > MAX_LISTED_MATCHES && (
         <p className="match-hint">
-          These are the first {shown.length} of {total} matches. Add a word to find fewer.
+          These are the first {MAX_LISTED_MATCHES} of {total} matches. Add a word to find fewer.
         </p>
       )}
       {others.kind === "error" && (
@@ -57,6 +60,7 @@ export function SearchMatches({ query, matches: { meetingId, total, best }, acti
         <button
           type="button"
           className="match-toggle"
+          aria-describedby={titleId}
           aria-expanded={open}
           aria-busy={others.kind === "loading"}
           onClick={() => (open ? setOthers({ kind: "closed" }) : void openOthers())}
@@ -69,12 +73,13 @@ export function SearchMatches({ query, matches: { meetingId, total, best }, acti
 }
 
 interface MatchButtonProps {
+  titleId: string;
   match: SearchMatch;
   actions: RowActions;
   onOpen: (match: SearchMatch) => void;
 }
 
-function MatchButton({ match, actions, onOpen }: MatchButtonProps) {
+function MatchButton({ titleId, match, actions, onOpen }: MatchButtonProps) {
   function open(event: MouseEvent<HTMLButtonElement>) {
     if (selectMode(event) !== "single") return actions.onClick(event);
     event.currentTarget.focus();
@@ -82,7 +87,7 @@ function MatchButton({ match, actions, onOpen }: MatchButtonProps) {
   }
 
   return (
-    <button type="button" className="match-item" {...actions} onClick={open}>
+    <button type="button" className="match-item" aria-describedby={titleId} {...actions} onClick={open}>
       <span className="match-place">{placeLabel[match.place]}:</span>{" "}
       {match.excerpt.map((piece, index) => (piece.matched ? <mark key={index}>{piece.text}</mark> : piece.text))}
     </button>

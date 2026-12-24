@@ -229,3 +229,38 @@ fn best_of(store: &Store, meeting_id: i64, query: &str) -> Match {
         .unwrap()
         .best
 }
+
+#[test]
+fn marks_a_word_once_when_two_search_words_match_it() {
+    let store = store();
+    let meeting = store.create_meeting("Sync").unwrap();
+    store.update_notes(meeting.id, "The budget.").unwrap();
+
+    assert_eq!(shown(&best(&store, "bud budget")), "The [budget].");
+}
+
+#[test]
+fn marks_a_phrase_that_continues_on_the_next_line() {
+    let store = store();
+    let meeting = store.create_meeting("Sync").unwrap();
+    store
+        .update_notes(meeting.id, "ship follow\nup now")
+        .unwrap();
+
+    let found = store.meeting_matches(meeting.id, "follow-up").unwrap();
+
+    assert_eq!(
+        found.iter().map(shown).collect::<Vec<_>>(),
+        vec!["ship [follow]", "[up] now"]
+    );
+}
+
+#[test]
+fn lists_as_many_matches_as_the_window_expects() {
+    let shared: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../tests/fixtures/shared/search-matches.json"
+    ))
+    .unwrap();
+
+    assert_eq!(shared["maxListed"], MAX_MATCHES);
+}
