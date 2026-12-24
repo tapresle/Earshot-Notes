@@ -24,6 +24,7 @@ pub(super) fn summary_job(
         notes_markdown: detail.notes_markdown,
         upto_ms: segments.iter().map(|s| s.end_ms).max().unwrap_or(0),
         segments,
+        marks: store.list_marks(meeting_id)?,
         terms: terms(store)?,
         instructions: instructions::in_use(store)?,
         is_final,

@@ -8,7 +8,8 @@ use std::time::Instant;
 use earshot_lib::llm::generator::{GenerateError, Generator};
 use earshot_lib::llm::llama::{LlamaGenerator, Sampling};
 use earshot_lib::llm::template::Message;
-use earshot_lib::store::DEFAULT_TITLE;
+use earshot_lib::marks::Mark;
+use earshot_lib::store::{DEFAULT_TITLE, TranscriptSegment};
 use earshot_lib::summarize::prompt::{self, DEFAULT_INSTRUCTIONS, transcript_line};
 use earshot_lib::summarize::run::{Progress, Request, summarize};
 use earshot_lib::summarize::title::suggest_title;
@@ -37,6 +38,14 @@ struct Meeting {
     together: Vec<Group>,
     #[serde(default)]
     title_words: Vec<String>,
+    #[serde(default)]
+    marks: Vec<MarkedMoment>,
+}
+
+#[derive(Deserialize)]
+struct MarkedMoment {
+    line: usize,
+    expect: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -59,6 +68,7 @@ struct Options {
     noisy: bool,
     pad_minutes: u64,
     terms: Vec<String>,
+    mark_seconds: Option<i64>,
     json: bool,
     meetings: Vec<PathBuf>,
 }
@@ -82,6 +92,10 @@ struct Outcome {
     found: usize,
     expected: usize,
     missing: Vec<String>,
+    mark_seconds: Option<i64>,
+    marked_found: usize,
+    marked_expected: usize,
+    marked_missing: Vec<String>,
     forbidden: Vec<String>,
     landed: Vec<Landing>,
     invented_tickets: Vec<String>,
@@ -145,6 +159,23 @@ fn print_markdown(outcome: &Outcome) {
         outcome.found,
         outcome.expected,
     );
+    if outcome.marked_expected > 0 {
+        println!(
+            "{} of {} details of the marked moments kept ({})",
+            outcome.marked_found,
+            outcome.marked_expected,
+            match outcome.mark_seconds {
+                Some(seconds) => format!("marked, {seconds} s before each click"),
+                None => "not marked".into(),
+            }
+        );
+    }
+    if !outcome.marked_missing.is_empty() {
+        println!(
+            "missing from the marked moments: {}",
+            outcome.marked_missing.join(", ")
+        );
+    }
     if !outcome.missing.is_empty() {
         println!("missing: {}", outcome.missing.join(", "));
     }
@@ -199,6 +230,7 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
         noisy: noisy_transcript,
         pad_minutes,
         ref terms,
+        mark_seconds,
         ..
     } = *options;
     let meeting: Meeting =
@@ -206,6 +238,9 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
             .expect("fixture isn't a meeting");
     let lines = fixture::prepared(&meeting.segments, pad_minutes, noisy_transcript);
     let segments = fixture::transcript(&lines);
+    let marks = mark_seconds
+        .map(|seconds| clicks(&meeting.marks, &lines, &segments, seconds))
+        .unwrap_or_default();
     let transcript = segments
         .iter()
         .map(transcript_line)
@@ -229,6 +264,7 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
         title,
         notes_markdown: &meeting.notes,
         segments: &segments,
+        marks: &marks,
         terms,
         instructions: DEFAULT_INSTRUCTIONS,
     };
@@ -270,6 +306,7 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
             .filter(|e| contains_any(&condensed, e))
             .count()
     });
+    let label_left = notes.contains("IMPORTANT").then(|| "IMPORTANT".to_owned());
     let mut forbidden: Vec<String> = meeting.forbid.iter().filter(|f| has(f)).cloned().collect();
     let fixture_text = format!(
         "{title}\n{}\n{}",
@@ -286,6 +323,7 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
             .filter(|e| !contains_any(&fixture_text, e) && has(e))
             .map(|e| format!("{e} (a prompt example)")),
     );
+    forbidden.extend(label_left);
     let invented_tickets = tickets(&notes)
         .into_iter()
         .filter(|t| !tickets(&fixture_text).contains(t))
@@ -297,6 +335,12 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
             specific: specific.clone(),
             headings: landings(&notes, specific),
         })
+        .collect();
+    let marked: Vec<&String> = meeting.marks.iter().flat_map(|m| &m.expect).collect();
+    let marked_missing: Vec<String> = marked
+        .iter()
+        .filter(|e| !has(e))
+        .map(|e| (*e).clone())
         .collect();
     let sections = sections(&notes);
     let groups_apart = meeting
@@ -342,6 +386,10 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
         found: meeting.expect.len() - missing.len(),
         expected: meeting.expect.len(),
         missing,
+        mark_seconds,
+        marked_found: marked.len() - marked_missing.len(),
+        marked_expected: marked.len(),
+        marked_missing,
         forbidden,
         landed,
         invented_tickets,
@@ -352,6 +400,30 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
         doubled_you: notes.to_lowercase().matches("you (you)").count(),
         notes,
     }
+}
+
+fn clicks(
+    moments: &[MarkedMoment],
+    lines: &[fixture::Line],
+    segments: &[TranscriptSegment],
+    seconds: i64,
+) -> Vec<Mark> {
+    moments
+        .iter()
+        .enumerate()
+        .map(|(id, moment)| {
+            let spoken = lines
+                .iter()
+                .rposition(|line| line.origin == Some(moment.line))
+                .expect("a mark names a line that isn't in the fixture");
+            let to_ms = segments[spoken].end_ms;
+            Mark {
+                id: id as i64,
+                from_ms: (to_ms - seconds * 1000).max(0),
+                to_ms,
+            }
+        })
+        .collect()
 }
 
 fn tickets(text: &str) -> Vec<String> {
@@ -476,6 +548,7 @@ fn options() -> Options {
     let mut json = false;
     let mut pad_minutes = 0;
     let mut terms = Vec::new();
+    let mut mark_seconds = None;
     let mut meetings = Vec::new();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -500,6 +573,10 @@ fn options() -> Options {
                     .map(|v| v.split(',').map(|t| t.trim().to_owned()).collect())
                     .unwrap_or_default();
             }
+            "--marks" => {
+                let seconds = args.next().and_then(|v| v.parse().ok());
+                mark_seconds = Some(seconds.expect("--marks needs a number of seconds"));
+            }
             "--pad" => {
                 pad_minutes = args.next().and_then(|v| v.parse().ok()).unwrap_or(0);
             }
@@ -514,6 +591,7 @@ fn options() -> Options {
         noisy,
         pad_minutes,
         terms,
+        mark_seconds,
         json,
         meetings,
     }

@@ -53,3 +53,26 @@ fn needs_a_space_after_the_hashes() {
     assert_eq!(heading("#hashtag"), None);
     assert_eq!(heading("plain"), None);
 }
+
+#[test]
+fn a_mark_follows_its_line_through_padding_and_noise() {
+    let fixture: Meeting = serde_json::from_str(include_str!(
+        "../../tests/fixtures/meetings/short-meeting.json"
+    ))
+    .unwrap();
+    let lines = fixture::prepared(&fixture.segments, 20, true);
+    let segments = fixture::transcript(&lines);
+
+    let marks = clicks(&fixture.marks, &lines, &segments, 30);
+
+    assert_eq!(marks.len(), fixture.marks.len());
+    for (mark, moment) in marks.iter().zip(&fixture.marks) {
+        let covered: Vec<Option<usize>> = segments
+            .iter()
+            .filter(|segment| mark.covers(segment))
+            .map(|segment| lines[segment.id as usize].origin)
+            .collect();
+        assert!(covered.contains(&Some(moment.line)), "{covered:?}");
+        assert!(mark.to_ms - mark.from_ms <= 30_000);
+    }
+}

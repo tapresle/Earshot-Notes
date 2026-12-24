@@ -1,11 +1,14 @@
 use std::sync::atomic::AtomicBool;
 
+use super::label::{LabelRemover, without_label};
+use super::marked::{closest_to_clicks, labeled, with_marked_lines, with_rule};
 use super::note_taker::{NoteTaker, you_for_me};
 use super::prompt::{
     self, combine_messages, next_steps_messages, part_messages, summary_messages, transcript_line,
 };
 use crate::llm::generator::{GenerateError, Generator};
 use crate::llm::template::Message;
+use crate::marks::Mark;
 use crate::store::TranscriptSegment;
 
 pub fn summary_tokens(context: usize) -> usize {
@@ -40,6 +43,7 @@ pub struct Request<'a> {
     pub title: &'a str,
     pub notes_markdown: &'a str,
     pub segments: &'a [TranscriptSegment],
+    pub marks: &'a [Mark],
     pub terms: &'a [String],
     pub instructions: &'a str,
 }
@@ -51,22 +55,62 @@ pub fn summarize(
     on_progress: &mut dyn FnMut(Progress),
     on_text: &mut dyn FnMut(&str),
 ) -> Result<String, SummaryError> {
-    let mut note_taker = NoteTaker::default();
-    let (notes, input) = write_notes(generator, request, cancel, on_progress, &mut |text| {
-        let shown = note_taker.push(text);
-        if !shown.is_empty() {
-            on_text(&shown);
-        }
-    })?;
-    let rest = note_taker.finish();
+    let marked = closest_to_clicks(request.segments, request.marks);
+    let mut cleaner = Cleaner::new(!marked.is_empty());
+    let (notes, input) = write_notes(
+        generator,
+        request,
+        &marked,
+        cancel,
+        on_progress,
+        &mut |text| {
+            let shown = cleaner.push(text);
+            if !shown.is_empty() {
+                on_text(&shown);
+            }
+        },
+    )?;
+    let rest = cleaner.finish();
     if !rest.is_empty() {
         on_text(&rest);
     }
     let section = missing_next_steps(generator, request, &notes, &input, cancel)?;
+    let clean = |text: &str| match marked.is_empty() {
+        true => you_for_me(text),
+        false => you_for_me(&without_label(text)),
+    };
     if !section.is_empty() {
-        on_text(&you_for_me(&section));
+        on_text(&clean(&section));
     }
-    Ok(you_for_me(&format!("{notes}{section}")))
+    Ok(clean(&format!("{notes}{section}")))
+}
+
+struct Cleaner {
+    label: Option<LabelRemover>,
+    note_taker: NoteTaker,
+}
+
+impl Cleaner {
+    fn new(has_marked_lines: bool) -> Self {
+        Self {
+            label: has_marked_lines.then(LabelRemover::default),
+            note_taker: NoteTaker::default(),
+        }
+    }
+
+    fn push(&mut self, text: &str) -> String {
+        match &mut self.label {
+            Some(label) => self.note_taker.push(&label.push(text)),
+            None => self.note_taker.push(text),
+        }
+    }
+
+    fn finish(mut self) -> String {
+        let held = self.label.take().map(LabelRemover::finish);
+        let mut rest = self.note_taker.push(&held.unwrap_or_default());
+        rest.push_str(&self.note_taker.finish());
+        rest
+    }
 }
 
 fn missing_next_steps(
@@ -131,6 +175,7 @@ struct Input {
 fn write_notes(
     generator: &mut dyn Generator,
     request: &Request,
+    marked: &[usize],
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(Progress),
     on_text: &mut dyn FnMut(&str),
@@ -148,8 +193,13 @@ fn write_notes(
         request.title,
         request.notes_markdown,
         request.terms,
-        &transcript,
+        &with_labels(&lines, marked).join("\n"),
     );
+    let single = if marked.is_empty() {
+        single
+    } else {
+        with_rule(single)
+    };
     if fits(generator, &single, summary_room, context)? {
         on_progress(Progress::Writing);
         let notes = generator.generate(&single, summary_room, cancel, on_text)?;
@@ -171,6 +221,10 @@ fn write_notes(
         .checked_sub(overhead + part_room + MARGIN_TOKENS)
         .filter(|b| *b > 0)
         .ok_or(GenerateError::ContextTooSmall)?;
+    let marked_lines: Vec<(usize, String)> = marked
+        .iter()
+        .map(|&index| (index, labeled(&lines[index])))
+        .collect();
     let mut pieces = lines;
     loop {
         let costs = pieces
@@ -206,6 +260,7 @@ fn write_notes(
         );
         if fits(generator, &combined, summary_room, context)? {
             on_progress(Progress::Writing);
+            let combined = add_marked_lines(generator, combined, &marked_lines)?;
             let notes = generator.generate(&combined, summary_room, cancel, on_text)?;
             let input = Input {
                 text: prompt::condensed(&parts),
@@ -215,6 +270,40 @@ fn write_notes(
         }
         pieces = parts;
     }
+}
+
+fn with_labels(lines: &[String], marked: &[usize]) -> Vec<String> {
+    let mut lines = lines.to_vec();
+    for &index in marked {
+        lines[index] = labeled(&lines[index]);
+    }
+    lines
+}
+
+fn add_marked_lines(
+    generator: &mut dyn Generator,
+    combined: Vec<Message>,
+    closest_first: &[(usize, String)],
+) -> Result<Vec<Message>, GenerateError> {
+    let context = generator.context_size();
+    let without_lines = generator.prompt_tokens(&with_marked_lines(combined.clone(), &[]))?;
+    let taken = without_lines + summary_tokens(context) + MARGIN_TOKENS;
+    let room = context.saturating_sub(taken).min(context / 4);
+    let mut used = 0;
+    let mut chosen = Vec::new();
+    for (index, line) in closest_first {
+        used += generator.count_tokens(line)? + 1;
+        if used > room {
+            break;
+        }
+        chosen.push((index, line));
+    }
+    if chosen.is_empty() {
+        return Ok(combined);
+    }
+    chosen.sort();
+    let lines: Vec<String> = chosen.into_iter().map(|(_, line)| line.clone()).collect();
+    Ok(with_marked_lines(combined, &lines))
 }
 
 fn fits(

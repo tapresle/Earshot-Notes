@@ -40,9 +40,9 @@ impl Store {
     }
 }
 
-fn marks(conn: &Connection, meeting_id: i64) -> Result<Vec<Mark>, StoreError> {
-    let mut stmt =
-        conn.prepare("SELECT id, at_ms FROM marks WHERE meeting_id = ?1 ORDER BY at_ms, id")?;
+pub(super) fn marks(conn: &Connection, meeting_id: i64) -> Result<Vec<Mark>, StoreError> {
+    let mut stmt = conn
+        .prepare_cached("SELECT id, at_ms FROM marks WHERE meeting_id = ?1 ORDER BY at_ms, id")?;
     let marks = stmt
         .query_map([meeting_id], |row| Ok(Mark::at(row.get(0)?, row.get(1)?)))?
         .collect::<Result<_, _>>()?;

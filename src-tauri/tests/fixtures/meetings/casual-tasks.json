@@ -256,5 +256,10 @@
         3
       ]
     }
+  ],
+  "marks": [
+    {"line": 10, "expect": ["six screens|six updated|all six"]},
+    {"line": 13, "expect": ["help articles"]},
+    {"line": 24, "expect": []}
   ]
 }

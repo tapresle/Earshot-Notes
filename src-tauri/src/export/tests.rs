@@ -1,4 +1,5 @@
 use super::*;
+use crate::marks::Mark;
 use crate::store::{Meeting, Source, Summary, TranscriptSegment};
 
 const START: i64 = 1_791_050_400_000;
@@ -29,6 +30,7 @@ fn meeting() -> ExportMeeting {
                 "Agreed, I'll send the final strings tonight.",
             ),
         ],
+        marks: Vec::new(),
         summary: Some(summary("## Decisions\n- Ship dark mode first", true)),
         chat: vec![
             chat(ChatRole::User, "Who sends\n the strings?", vec![]),
@@ -136,6 +138,19 @@ fn names_the_participant_who_spoke_when_known() {
     assert!(out.contains(
         "**Me** [00:22:58] Let's lock the onboarding copy today.\n**Ava Stone** [00:23:02] Agreed"
     ));
+}
+
+#[test]
+fn shows_marked_lines_in_bold_and_leaves_the_notes_alone() {
+    let mut m = meeting();
+    m.marks = vec![Mark::at(1, 1_381_500)];
+
+    let out = render_meeting(&m, &new_york());
+
+    assert!(out.contains(
+        "**Me** [00:22:58] **Let's lock the onboarding copy today.**\n**Meeting Participants** [00:23:02] Agreed, I'll send the final strings tonight.\n"
+    ), "{out}");
+    assert!(out.contains("## My notes\n\n- dark mode first\n\n"));
 }
 
 #[test]

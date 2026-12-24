@@ -3,16 +3,19 @@ use std::collections::HashMap;
 use rusqlite::params;
 
 use super::chat::{CHAT_COLUMNS, chat_from_row};
+use super::marks::marks;
 use super::meetings::{MEETING_COLUMNS, meeting_from_row};
 use super::summaries::{IS_NEWEST_SUMMARY, SUMMARY_COLUMNS, summary_from_row};
 use super::transcript::{SEGMENT_COLUMNS, segment_from_row};
 use super::{ChatMessage, Meeting, Store, StoreError, Summary, TranscriptSegment};
+use crate::marks::Mark;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportMeeting {
     pub meeting: Meeting,
     pub notes_markdown: String,
     pub segments: Vec<TranscriptSegment>,
+    pub marks: Vec<Mark>,
     pub summary: Option<Summary>,
     pub chat: Vec<ChatMessage>,
 }
@@ -34,6 +37,7 @@ impl Store {
                     meeting: meeting_from_row(row)?,
                     notes_markdown: row.get(5)?,
                     segments: Vec::new(),
+                    marks: Vec::new(),
                     summary: None,
                     chat: Vec::new(),
                 })
@@ -57,6 +61,10 @@ impl Store {
             if let Some(&i) = index.get(&segment.meeting_id) {
                 meetings[i].segments.push(segment);
             }
+        }
+
+        for meeting in &mut meetings {
+            meeting.marks = marks(&conn, meeting.meeting.id)?;
         }
 
         let mut stmt = conn.prepare(&format!(

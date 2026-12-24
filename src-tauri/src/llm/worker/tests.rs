@@ -1107,3 +1107,33 @@ fn a_stop_keeps_an_edited_summary() {
     assert!(h.events.try_recv().is_err());
     assert_eq!(h.store.latest_summary(h.meeting_id).unwrap(), Some(edited));
 }
+
+#[test]
+fn a_mark_reaches_the_summary_and_never_the_chat() {
+    let asked_with = |marked: bool| {
+        let h = harness(None, true);
+        if marked {
+            h.store.insert_mark(h.meeting_id, 3_000).unwrap();
+        }
+        h.worker
+            .ask(&h.store, h.meeting_id, "When do we ship?")
+            .unwrap();
+        while !matches!(
+            h.chat.recv_timeout(Duration::from_secs(5)).unwrap(),
+            ChatEvent::Done { .. } | ChatEvent::Failed { .. }
+        ) {}
+        let requests = h.requests.lock().unwrap().clone();
+        let systems = h.systems.lock().unwrap().clone();
+        (requests, systems)
+    };
+    let h = harness(None, true);
+    h.store.insert_mark(h.meeting_id, 3_000).unwrap();
+
+    h.worker.summarize(&h.store, h.meeting_id, true).unwrap();
+    done(&h.events);
+
+    assert!(h.requests.lock().unwrap()[0].contains("[IMPORTANT] [0:00] Me: Ship Friday."));
+    let (requests, systems) = asked_with(false);
+    assert!(!requests.is_empty());
+    assert_eq!(asked_with(true), (requests, systems));
+}
