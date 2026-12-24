@@ -58,6 +58,8 @@
 
 ### `src/features/meetings/SearchMatches.tsx`
 
+- The lines can change between the search and the click on "more matches". So the hint about left out matches shows only when the list has the largest number that the core sends.
+  Code: `shown.length === MAX_LISTED_MATCHES`
 - On macOS, a click on a button does not give it the focus. So the search field would keep the focus, and `isTyping` would think that you still type there. The match takes the focus itself.
   Code: `event.currentTarget.focus();`
 
@@ -85,6 +87,11 @@
 
 - This gives the start of the current local day, and updates it at midnight. Timers can run late after the computer sleeps. So it also checks when the window gets focus again or becomes visible.
   Code: `export function useToday(): number`
+
+### `src/features/notepad/Notepad.tsx`
+
+- WebKit scrolls to a selection when the field gets the focus, not when the selection changes. So this selects the text first, and takes the focus after that. In the other order, a match far down in long notes is selected but not visible. A test in a real `WKWebView` on 2026-12-23 showed this. Chromium does not act the same, so the screenshots cannot check it.
+  Code: `element.setSelectionRange(start, end);`
 
 ### `src/features/notepad/useAutosave.ts`
 
