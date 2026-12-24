@@ -1,111 +1,98 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { api, errorMessage, type TranscriptSegment } from "../../lib/api";
-
-const MAX_LINE_CHARS = 2000;
+import { api, errorMessage, type TranscriptSegment, type VocabularyOffer } from "../../lib/api";
+import { EditLineForm } from "./EditLineForm";
+import { VocabularyOfferStep } from "./VocabularyOfferStep";
 
 interface EditLineDialogProps {
   line: TranscriptSegment;
   onSaved: (line: TranscriptSegment) => void;
+  onVocabularyChanged: () => void;
   onClose: () => void;
 }
 
-export function EditLineDialog({ line, onSaved, onClose }: EditLineDialogProps) {
-  const id = useId();
+export function EditLineDialog({ line, onSaved, onVocabularyChanged, onClose }: EditLineDialogProps) {
+  const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(line.text);
+  const [offer, setOffer] = useState<VocabularyOffer | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    dialog.current?.showModal();
-    field.current?.focus();
-  }, []);
+  useEffect(() => dialog.current?.showModal(), []);
 
   const close = () => dialog.current?.close();
 
-  async function save() {
-    const next = text.trim();
-    if (!next) {
-      setError("Type what was said.");
-      return;
-    }
-    if (next === line.text) {
-      close();
-      return;
-    }
-    await run(() => api.editTranscriptLine(line.id, next));
-  }
-
-  async function run(change: () => Promise<TranscriptSegment>) {
+  async function run(change: () => Promise<void>) {
     setSaving(true);
     setError(null);
     try {
-      onSaved(await change());
-      close();
+      await change();
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
       setSaving(false);
     }
+  }
+
+  function save(text: string) {
+    if (!text) {
+      setError("Type what was said.");
+      return;
+    }
+    if (text === line.text) {
+      close();
+      return;
+    }
+    void run(async () => {
+      const edited = await api.editTranscriptLine(line.id, text);
+      onSaved(edited.line);
+      if (edited.offer) setOffer(edited.offer);
+      else close();
+    });
+  }
+
+  function restore() {
+    void run(async () => {
+      onSaved(await api.restoreTranscriptLine(line.id));
+      close();
+    });
+  }
+
+  function teach({ term, heardAs }: VocabularyOffer) {
+    void run(async () => {
+      await api.addMishearing(term, heardAs);
+      onVocabularyChanged();
+      close();
+    });
   }
 
   return (
     <dialog
       ref={dialog}
       className="confirm-dialog"
-      aria-labelledby={`${id}-title`}
+      aria-labelledby={titleId}
       onClose={onClose}
       onCancel={(event) => saving && event.preventDefault()}
     >
-      <form
-        method="dialog"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <h2 id={`${id}-title`}>Edit line</h2>
-        <label className="dialog-field">
-          What was said
-          <textarea
-            ref={field}
-            className="vocabulary-input line-editor"
-            rows={4}
-            value={text}
-            maxLength={MAX_LINE_CHARS}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-              e.preventDefault();
-              e.currentTarget.form?.requestSubmit();
-            }}
-            disabled={saving}
-          />
-        </label>
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="dialog-actions">
-          {line.edited && (
-            <button
-              type="button"
-              className="button subtle dialog-action-start"
-              onClick={() => void run(() => api.restoreTranscriptLine(line.id))}
-              disabled={saving}
-            >
-              Restore original
-            </button>
-          )}
-          <button type="button" className="button" onClick={close} disabled={saving}>
-            Cancel
-          </button>
-          <button type="submit" className="button primary" disabled={saving}>
-            {saving ? "Saving…" : "Save"}
-          </button>
-        </div>
-      </form>
+      {offer ? (
+        <VocabularyOfferStep
+          titleId={titleId}
+          offer={offer}
+          saving={saving}
+          error={error}
+          onAccept={() => teach(offer)}
+          onClose={close}
+        />
+      ) : (
+        <EditLineForm
+          titleId={titleId}
+          line={line}
+          saving={saving}
+          error={error}
+          onSave={save}
+          onRestore={restore}
+          onCancel={close}
+        />
+      )}
     </dialog>
   );
 }

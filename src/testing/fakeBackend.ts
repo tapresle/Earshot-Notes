@@ -7,6 +7,7 @@ import type {
   SummaryInstructions,
   TranscriptSegment,
   UpdateCheck,
+  VocabularyOffer,
   VocabularyTerm,
 } from "../lib/api";
 import { trimWhiteSpace } from "../lib/text";
@@ -121,6 +122,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     systemAudioAnswer: "authorized" as string | null,
     openedPanes: [] as string[],
     editError: null as unknown,
+    vocabularyOffer: null as VocabularyOffer | null,
     vocabulary: [] as VocabularyTerm[],
     vocabularyUpdated: 0,
     vocabularyError: null as unknown,
@@ -248,7 +250,14 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
         if (!heardTexts.has(line.id)) heardTexts.set(line.id, line.text);
         Object.assign(line, { text: next, edited: true });
       }
-      return { ...line };
+      return { line: { ...line }, offer: state.vocabularyOffer };
+    },
+    add_mishearing: ({ term, heardAs }) => {
+      if (state.vocabularyError) throw state.vocabularyError;
+      state.vocabulary = [...state.vocabulary, { term: String(term), heardAs: [String(heardAs)] }];
+      const matching = segments.filter((s) => !s.edited && s.text.includes(String(heardAs)));
+      for (const line of matching) line.text = line.text.replaceAll(String(heardAs), String(term));
+      return matching.length;
     },
     restore_transcript_line: ({ segmentId }) => {
       if (state.editError) throw state.editError;

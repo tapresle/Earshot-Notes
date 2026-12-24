@@ -1,3 +1,5 @@
+use std::slice::from_ref;
+
 use super::*;
 use crate::store::{NewSegment, NewSummary, Saved, Source};
 use crate::vocabulary::{Term, Vocabulary};
@@ -60,14 +62,17 @@ fn an_edit_reaches_the_transcript_search_and_the_export() {
     let store = store();
     let id = heard_id(&store, Source::Them, 0, "Ask cora vina today.");
 
-    let edited = store.edit_segment(id, "Ask Corvina today.").unwrap();
+    let edited = store
+        .edit_segment(id, "Ask Corvina today.")
+        .unwrap()
+        .segment;
 
     assert_eq!(edited.text, "Ask Corvina today.");
     assert!(edited.edited);
-    assert_eq!(store.list_segments(1).unwrap(), [edited.clone()]);
+    assert_eq!(store.list_segments(1).unwrap(), from_ref(&edited));
     assert_eq!(
         store.export_meetings(None).unwrap()[0].segments,
-        [edited.clone()]
+        from_ref(&edited)
     );
     assert_eq!((found(&store, "corvina"), found(&store, "vina")), (1, 0));
 }
@@ -91,7 +96,10 @@ fn an_edit_that_changes_nothing_does_not_mark_the_line() {
     let store = store();
     let id = heard_id(&store, Source::Them, 0, "Ask cora vina today.");
 
-    let same = store.edit_segment(id, "Ask cora vina today.").unwrap();
+    let same = store
+        .edit_segment(id, "Ask cora vina today.")
+        .unwrap()
+        .segment;
 
     assert!(!same.edited);
     assert_eq!(heard_text(&store, id), None);

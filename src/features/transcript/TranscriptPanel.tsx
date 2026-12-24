@@ -161,6 +161,13 @@ function MeetingTranscript({
     onMatchShown();
   }, [state.kind, match, onMatchShown]);
 
+  function reload() {
+    api
+      .listTranscript(meetingId)
+      .then((loaded) => setTranscript((s) => merge(s, loaded, removedRef.current)))
+      .catch((error) => setState({ kind: "error", message: errorMessage(error) }));
+  }
+
   if (state.kind === "loading") return <p className="empty-hint">Loading transcript…</p>;
   if (state.kind === "error") {
     return (
@@ -233,6 +240,7 @@ function MeetingTranscript({
         <EditLineDialog
           line={editing}
           onSaved={(line) => setTranscript((s) => merge(s, [line], removedRef.current))}
+          onVocabularyChanged={reload}
           onClose={() => setEditing(null)}
         />
       )}

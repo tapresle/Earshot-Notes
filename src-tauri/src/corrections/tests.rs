@@ -1,5 +1,6 @@
 use super::*;
 use crate::store::{NewSegment, Source};
+use crate::vocabulary::{MAX_TERMS, Term, Vocabulary};
 
 fn store_with(text: &str) -> (Store, i64) {
     let store = Store::open_in_memory().unwrap();
@@ -31,7 +32,7 @@ fn an_edit_becomes_one_trimmed_line() {
 
     let line = edit_line(&store, id, "  Ask Corvina\n today.  ").unwrap();
 
-    assert_eq!(line.text, "Ask Corvina today.");
+    assert_eq!(line.line.text, "Ask Corvina today.");
 }
 
 #[test]
@@ -67,4 +68,66 @@ fn the_window_and_the_core_share_the_length_limit() {
     .unwrap();
 
     assert_eq!(window["maxChars"], MAX_LINE_CHARS);
+}
+
+#[test]
+fn a_short_fix_offers_a_vocabulary_entry_with_its_effect() {
+    let (store, id) = store_with("Ask cora vina today.");
+    store.create_meeting("Retro").unwrap();
+    add_line(&store, 1, 5_000, "Then cora vina calls.");
+    add_line(&store, 2, 0, "Did cora vina answer?");
+
+    let edited = edit_line(&store, id, "Ask Corvina today.").unwrap();
+
+    assert_eq!(
+        serde_json::to_value(edited.offer).unwrap(),
+        serde_json::json!({
+            "kind": "learn",
+            "term": "Corvina",
+            "heardAs": "cora vina",
+            "lines": 2,
+            "meetings": 2,
+        })
+    );
+    assert!(store.vocabulary().unwrap().is_empty());
+    assert_eq!(
+        store.list_segments(2).unwrap()[0].text,
+        "Did cora vina answer?"
+    );
+}
+
+#[test]
+fn a_rewrite_offers_nothing() {
+    let (store, id) = store_with("Ask cora vina today.");
+
+    let edited = edit_line(&store, id, "Somebody has to call her before we leave.").unwrap();
+
+    assert_eq!(edited.offer, None);
+}
+
+#[test]
+fn a_full_vocabulary_says_why_and_keeps_the_edit() {
+    let (store, id) = store_with("Ask cora vina today.");
+    let terms = (0..MAX_TERMS)
+        .map(|i| Term {
+            term: format!("Term {i}"),
+            heard_as: Vec::new(),
+        })
+        .collect();
+    store
+        .set_vocabulary(&Vocabulary::new(terms).unwrap())
+        .unwrap();
+
+    let edited = edit_line(&store, id, "Ask Corvina today.").unwrap();
+
+    assert_eq!(edited.line.text, "Ask Corvina today.");
+    assert_eq!(
+        serde_json::to_value(edited.offer).unwrap(),
+        serde_json::json!({
+            "kind": "blocked",
+            "term": "Corvina",
+            "heardAs": "cora vina",
+            "reason": "the vocabulary can have at most 200 terms",
+        })
+    );
 }

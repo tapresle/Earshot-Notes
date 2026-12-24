@@ -19,6 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rusqlite::Connection;
 
 pub use chat::{ChatMessage, ChatRole, Citation, NewExchange};
+pub use corrections::EditedSegment;
 pub use export::ExportMeeting;
 pub use meetings::{
     DEFAULT_TITLE, MAX_PAGE_SIZE, Meeting, MeetingCursor, MeetingDetail, MeetingPage,
@@ -28,6 +29,7 @@ pub use search::{ExcerptPiece, Match, MeetingMatches, Place};
 pub use summaries::{NewSummary, Summary};
 pub use transcribed::Saved;
 pub use transcript::{NewSegment, Source, TranscriptSegment};
+pub use vocabulary::{TeachError, VocabularyEffect};
 pub use voices::{VoiceLabel, VoiceLine};
 
 #[derive(Debug, thiserror::Error)]

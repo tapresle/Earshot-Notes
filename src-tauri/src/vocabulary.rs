@@ -27,6 +27,8 @@ pub enum VocabularyError {
     ControlCharacter(String),
     #[error("\"{0}\" is listed more than once")]
     DuplicateTerm(String),
+    #[error("the vocabulary already spells \"{term}\" as \"{existing}\"")]
+    SpelledDifferently { term: String, existing: String },
     #[error("\"{0}\" can have at most {MAX_HEARD_AS} mishearings")]
     TooManyHeardAs(String),
     #[error("the mishearing \"{0}\" can only contain letters, numbers, and spaces")]
@@ -98,6 +100,27 @@ impl Vocabulary {
             terms: cleaned,
             rules,
         })
+    }
+
+    pub fn with_mishearing(&self, term: &str, heard_as: &str) -> Result<Self, VocabularyError> {
+        let mut terms = self.terms.clone();
+        let same_term = terms
+            .iter_mut()
+            .find(|known| known.term.to_lowercase() == term.to_lowercase());
+        match same_term {
+            Some(known) if known.term == term => known.heard_as.push(heard_as.to_owned()),
+            Some(known) => {
+                return Err(VocabularyError::SpelledDifferently {
+                    term: term.to_owned(),
+                    existing: known.term.clone(),
+                });
+            }
+            None => terms.push(Term {
+                term: term.to_owned(),
+                heard_as: vec![heard_as.to_owned()],
+            }),
+        }
+        Self::new(terms)
     }
 
     pub fn terms(&self) -> &[Term] {

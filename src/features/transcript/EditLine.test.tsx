@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import transcriptLine from "../../../src-tauri/tests/fixtures/shared/transcript-line.json";
+import type { VocabularyOffer } from "../../lib/api";
 import { seedMeeting, segment } from "../../testing/fakeBackend";
 import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
 
@@ -143,5 +144,92 @@ describe("Restore a transcript line", () => {
 
     expect(await dialog().findByRole("alert")).toHaveTextContent("The app couldn't read or write your meetings.");
     expect(transcript().getByText("Ask Corvina today.", { selector: "p" })).toBeInTheDocument();
+  });
+});
+
+describe("Teach the vocabulary from an edit", () => {
+  const LEARN: VocabularyOffer = { kind: "learn", term: "Corvina", heardAs: "cora vina", lines: 12, meetings: 4 };
+  const offer = () => within(screen.getByRole("dialog", { name: "Correct this everywhere?" }));
+
+  async function saveWithOffer(vocabularyOffer: VocabularyOffer) {
+    const backend = fakeBackend(
+      [seedMeeting(1, "Design sync")],
+      [segment(1, 1, "me", 0, "Ask cora vina today."), segment(2, 1, "them", 4_000, "Then cora vina calls.")],
+    );
+    backend.state.vocabularyOffer = vocabularyOffer;
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await within(sidebar()).findByRole("button", { name: /^Design sync,/ }));
+    await user.click(await transcript().findByRole("button", { name: "Edit line at 0:00" }));
+    await user.clear(field());
+    await user.type(field(), "Ask Corvina today.{Enter}");
+    await screen.findByRole("dialog", { name: /everywhere|saved/ });
+    return { backend, user };
+  }
+
+  it("shows the effect first and adds nothing until you accept", async () => {
+    await saveWithOffer(LEARN);
+
+    expect(offer().getByText(/heard as “cora vina”/)).toBeInTheDocument();
+    expect(offer().getByText(/changes 12 lines in 4 meetings/)).toBeInTheDocument();
+    expect(offer().getByRole("button", { name: "Not now" })).toHaveFocus();
+    expect(transcript().getByText("Ask Corvina today.")).toBeInTheDocument();
+    expect(commands()).not.toContain("add_mishearing");
+  });
+
+  it("corrects the other lines when you accept", async () => {
+    const { user } = await saveWithOffer(LEARN);
+
+    await user.click(offer().getByRole("button", { name: "Add to Vocabulary" }));
+
+    expect(await transcript().findByText("Then Corvina calls.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith("add_mishearing", { term: "Corvina", heardAs: "cora vina" });
+  });
+
+  it("changes nothing else when you decline", async () => {
+    const { backend, user } = await saveWithOffer(LEARN);
+
+    await user.click(offer().getByRole("button", { name: "Not now" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(commands()).not.toContain("add_mishearing");
+    expect(backend.state.vocabulary).toEqual([]);
+    expect(transcript().getByText("Then cora vina calls.")).toBeInTheDocument();
+  });
+
+  it.each([
+    [0, 0, "No other saved line has these words. New recordings get the correction."],
+    [1, 1, "This changes 1 line in 1 meeting, and new recordings get the correction."],
+  ])("says what happens for %i lines", async (lines, meetings, text) => {
+    await saveWithOffer({ ...LEARN, lines, meetings });
+
+    expect(offer().getByText(text)).toBeInTheDocument();
+  });
+
+  it("says why when the vocabulary can't take the entry, and keeps the edit", async () => {
+    const { user } = await saveWithOffer({
+      kind: "blocked",
+      term: "Corvina",
+      heardAs: "cora vina",
+      reason: "the vocabulary can have at most 200 terms",
+    });
+    const blocked = within(screen.getByRole("dialog", { name: "Your edit is saved" }));
+
+    expect(blocked.getByText(/The vocabulary can have at most 200 terms\./)).toBeInTheDocument();
+    expect(blocked.queryByRole("button", { name: "Add to Vocabulary" })).not.toBeInTheDocument();
+    await user.click(blocked.getByRole("button", { name: "Close" }));
+
+    expect(transcript().getByText("Ask Corvina today.")).toBeInTheDocument();
+  });
+
+  it("keeps the offer open and says why when adding fails", async () => {
+    const { backend, user } = await saveWithOffer(LEARN);
+    backend.state.vocabularyError = { kind: "invalid", message: "the vocabulary can have at most 200 terms" };
+
+    await user.click(offer().getByRole("button", { name: "Add to Vocabulary" }));
+
+    expect(await offer().findByRole("alert")).toHaveTextContent("The vocabulary can have at most 200 terms.");
+    expect(transcript().getByText("Ask Corvina today.")).toBeInTheDocument();
   });
 });

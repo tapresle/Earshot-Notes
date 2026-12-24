@@ -3,6 +3,10 @@
     "active_chat": [],
     "active_recording": [],
     "active_summary": [],
+    "add_mishearing": [
+      "term",
+      "heardAs"
+    ],
     "ask_meeting": [
       "meetingId",
       "question"
