@@ -60,6 +60,36 @@ fn indexes_meetings_saved_before_search_existed() {
 }
 
 #[test]
+fn indexes_summaries_saved_before_summary_search() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    for sql in &MIGRATIONS[..10] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.pragma_update(None, "user_version", 10).unwrap();
+    conn.execute_batch(
+        "INSERT INTO meetings (id, title, created_at) VALUES (1, 'Kickoff', 0);
+         INSERT INTO summaries (id, meeting_id, upto_ms, is_final, body_markdown, model_id, created_at)
+         VALUES (4, 1, 1000, 1, 'Approved the plan', 'test-model', 0);",
+    )
+    .unwrap();
+
+    apply(&mut conn).unwrap();
+
+    let rowid: i64 = conn
+        .query_row(
+            "SELECT rowid FROM summaries_fts WHERE summaries_fts MATCH 'approved'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(rowid, 4);
+    let body: String = conn
+        .query_row("SELECT body_markdown FROM summaries", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(body, "Approved the plan");
+}
+
+#[test]
 fn refuses_a_database_from_a_newer_version() {
     let mut conn = Connection::open_in_memory().unwrap();
     let newer = MIGRATIONS.len() as i64 + 1;

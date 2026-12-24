@@ -2,6 +2,10 @@ use super::meetings::MeetingFilter;
 use super::{MeetingCursor, MeetingPage, Store, StoreError};
 
 const MAX_TERMS: usize = 8;
+const IS_NEWEST_SUMMARY: &str = "s.id = (
+    SELECT id FROM summaries WHERE meeting_id = s.meeting_id
+    ORDER BY created_at DESC, id DESC LIMIT 1
+)";
 
 fn terms(query: &str) -> Vec<String> {
     query
@@ -22,6 +26,10 @@ pub(super) fn matches(placeholder: &str) -> String {
              SELECT s.meeting_id FROM transcript_fts
              JOIN transcript_segments s ON s.id = transcript_fts.rowid
              WHERE transcript_fts MATCH {placeholder}
+             UNION
+             SELECT s.meeting_id FROM summaries_fts
+             JOIN summaries s ON s.id = summaries_fts.rowid
+             WHERE summaries_fts MATCH {placeholder} AND {IS_NEWEST_SUMMARY}
          )"
     )
 }

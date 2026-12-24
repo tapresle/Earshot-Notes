@@ -1,5 +1,5 @@
 use super::*;
-use crate::store::{Meeting, NewSegment, Source};
+use crate::store::{Meeting, NewSegment, NewSummary, Source};
 
 fn store() -> Store {
     Store::open_in_memory().unwrap()
@@ -32,6 +32,18 @@ fn say(store: &Store, meeting_id: i64, text: &str) {
         .unwrap();
 }
 
+fn summarize(store: &Store, meeting_id: i64, body: &str) {
+    store
+        .insert_summary(NewSummary {
+            meeting_id,
+            upto_ms: 1000,
+            is_final: true,
+            body_markdown: body.into(),
+            model_id: "test-model".into(),
+        })
+        .unwrap();
+}
+
 #[test]
 fn quotes_each_word_as_a_prefix() {
     assert_eq!(
@@ -60,6 +72,17 @@ fn finds_meetings_by_title_notes_or_transcript() {
 }
 
 #[test]
+fn finds_words_in_the_newest_summary_only() {
+    let store = store();
+    let meeting = store.create_meeting("Planning").unwrap();
+    summarize(&store, meeting.id, "- Hire a designer");
+    summarize(&store, meeting.id, "- Hire an engineer");
+
+    assert_eq!(found(&store, "engineer"), vec!["Planning"]);
+    assert!(found(&store, "designer").is_empty());
+}
+
+#[test]
 fn matches_word_prefixes_ignoring_case_and_accents() {
     let store = store();
     store.create_meeting("Café roadmap").unwrap();
@@ -74,9 +97,16 @@ fn needs_every_word_but_not_in_the_same_place() {
     let store = store();
     let both = store.create_meeting("Hiring sync").unwrap();
     store.update_notes(both.id, "Talked to Megan").unwrap();
+    say(&store, both.id, "The offer is ready.");
+    summarize(&store, both.id, "- Start date is Monday");
     store.create_meeting("Hiring plan").unwrap();
 
     assert_eq!(found(&store, "hiring megan"), vec!["Hiring sync"]);
+    assert_eq!(
+        found(&store, "hiring megan offer monday"),
+        vec!["Hiring sync"]
+    );
+    assert!(found(&store, "hiring megan offer tuesday").is_empty());
 }
 
 #[test]
@@ -107,6 +137,7 @@ fn follows_renames_note_edits_and_deletes() {
     let meeting = store.create_meeting("Old name").unwrap();
     store.update_notes(meeting.id, "first draft").unwrap();
     say(&store, meeting.id, "spoken words");
+    summarize(&store, meeting.id, "written recap");
 
     store.rename_meeting(meeting.id, "New name").unwrap();
     store.update_notes(meeting.id, "second draft").unwrap();
@@ -119,12 +150,14 @@ fn follows_renames_note_edits_and_deletes() {
 
     assert!(found(&store, "new").is_empty());
     assert!(found(&store, "spoken").is_empty());
+    assert!(found(&store, "recap").is_empty());
     let rows: i64 = store
         .conn()
         .query_row(
             "SELECT (SELECT COUNT(*) FROM meetings_fts)
                       + (SELECT COUNT(*) FROM notes_fts)
-                      + (SELECT COUNT(*) FROM transcript_fts)",
+                      + (SELECT COUNT(*) FROM transcript_fts)
+                      + (SELECT COUNT(*) FROM summaries_fts)",
             [],
             |row| row.get(0),
         )
@@ -170,10 +203,18 @@ fn keeps_the_indexes_consistent() {
     let meeting = store.create_meeting("Check").unwrap();
     store.update_notes(meeting.id, "notes").unwrap();
     say(&store, meeting.id, "words");
+    summarize(&store, meeting.id, "recap");
     store.rename_meeting(meeting.id, "Checked").unwrap();
 
     let conn = store.conn();
-    for table in ["meetings_fts", "notes_fts", "transcript_fts"] {
+    conn.execute("UPDATE summaries SET body_markdown = 'edited'", [])
+        .unwrap();
+    for table in [
+        "meetings_fts",
+        "notes_fts",
+        "transcript_fts",
+        "summaries_fts",
+    ] {
         conn.execute(
             &format!("INSERT INTO {table} ({table}, rank) VALUES ('integrity-check', 1)"),
             [],
