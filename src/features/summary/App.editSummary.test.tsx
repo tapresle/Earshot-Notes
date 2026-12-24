@@ -191,6 +191,21 @@ describe("editing a summary", () => {
     expect(screen.getByText("Edited")).toBeInTheDocument();
   });
 
+  it("doesn't take the focus while you type in the search", async () => {
+    backendWithSummary();
+    const user = await openSummary();
+    await openEditor(user);
+    await openFromSidebar(user, "Standup");
+    await screen.findByDisplayValue("Standup");
+    const search = screen.getByRole("searchbox");
+    await user.click(search);
+
+    emit("meeting:open", { meetingId: 1 });
+
+    expect(await screen.findByRole("textbox", { name: "Summary text" })).toBeInTheDocument();
+    expect(search).toHaveFocus();
+  });
+
   it("forgets a cancelled edit when you come back", async () => {
     backendWithSummary();
     const user = await openSummary();
