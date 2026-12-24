@@ -93,6 +93,7 @@ fn segments(count: usize, words_each: usize) -> Vec<TranscriptSegment> {
             text: vec!["word"; words_each].join(" "),
             language: None,
             speaker: None,
+            edited: false,
         })
         .collect()
 }

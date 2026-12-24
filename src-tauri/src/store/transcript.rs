@@ -1,4 +1,4 @@
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::{Store, StoreError, now_ms};
@@ -60,6 +60,7 @@ pub struct TranscriptSegment {
     pub text: String,
     pub language: Option<String>,
     pub speaker: Option<String>,
+    pub edited: bool,
 }
 
 impl TranscriptSegment {
@@ -120,26 +121,32 @@ impl Store {
 
     pub fn list_segments(&self, meeting_id: i64) -> Result<Vec<TranscriptSegment>, StoreError> {
         let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT id, meeting_id, source, start_ms, end_ms, text, language, speaker
-             FROM transcript_segments WHERE meeting_id = ?1 ORDER BY start_ms, id",
-        )?;
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {SEGMENT_COLUMNS}
+             FROM transcript_segments WHERE meeting_id = ?1 ORDER BY start_ms, id"
+        ))?;
         let segments = stmt
-            .query_map([meeting_id], |row| {
-                Ok(TranscriptSegment {
-                    id: row.get(0)?,
-                    meeting_id: row.get(1)?,
-                    source: Source::parse(&row.get::<_, String>(2)?)?,
-                    start_ms: row.get(3)?,
-                    end_ms: row.get(4)?,
-                    text: row.get(5)?,
-                    language: row.get(6)?,
-                    speaker: row.get(7)?,
-                })
-            })?
+            .query_map([meeting_id], segment_from_row)?
             .collect::<Result<_, _>>()?;
         Ok(segments)
     }
+}
+
+pub(super) const SEGMENT_COLUMNS: &str =
+    "id, meeting_id, source, start_ms, end_ms, text, language, speaker, edited";
+
+pub(super) fn segment_from_row(row: &Row) -> rusqlite::Result<TranscriptSegment> {
+    Ok(TranscriptSegment {
+        id: row.get(0)?,
+        meeting_id: row.get(1)?,
+        source: Source::parse(&row.get::<_, String>(2)?)?,
+        start_ms: row.get(3)?,
+        end_ms: row.get(4)?,
+        text: row.get(5)?,
+        language: row.get(6)?,
+        speaker: row.get(7)?,
+        edited: row.get(8)?,
+    })
 }
 
 pub(super) fn insert_segment(
@@ -176,6 +183,7 @@ pub(super) fn insert_segment(
         text: segment.text,
         language: segment.language,
         speaker: segment.speaker,
+        edited: false,
     })
 }
 

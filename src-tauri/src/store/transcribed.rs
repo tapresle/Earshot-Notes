@@ -72,7 +72,8 @@ fn remove_echoes_of(
 ) -> Result<(Vec<i64>, Vec<TranscriptSegment>), StoreError> {
     let mut stmt = conn.prepare(
         "SELECT id, start_ms, end_ms, text, heard_text, language FROM transcript_segments
-         WHERE meeting_id = ?1 AND source = 'me' AND start_ms <= ?3 AND end_ms >= ?2
+         WHERE meeting_id = ?1 AND source = 'me' AND edited = 0
+           AND start_ms <= ?3 AND end_ms >= ?2
          ORDER BY start_ms, id",
     )?;
     let mine = stmt
@@ -92,6 +93,7 @@ fn remove_echoes_of(
                     text: row.get(3)?,
                     language: row.get(5)?,
                     speaker: None,
+                    edited: false,
                 };
                 Ok((segment, row.get::<_, Option<String>>(4)?))
             },

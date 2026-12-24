@@ -12,6 +12,7 @@ fn labels_each_source() {
         text: "Ship it Friday.".into(),
         language: None,
         speaker: None,
+        edited: false,
     };
 
     assert_eq!(

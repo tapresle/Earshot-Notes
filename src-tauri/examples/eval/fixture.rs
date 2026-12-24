@@ -78,6 +78,7 @@ pub fn transcript(lines: &[Line]) -> Vec<TranscriptSegment> {
             text: line.text.clone(),
             language: Some("en".into()),
             speaker: line.speaker.clone(),
+            edited: false,
         })
         .collect()
 }

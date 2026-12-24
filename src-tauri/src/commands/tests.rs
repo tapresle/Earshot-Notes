@@ -14,6 +14,20 @@ fn maps_a_missing_meeting_to_not_found() {
 }
 
 #[test]
+fn maps_a_missing_transcript_line_to_not_found() {
+    let error = CommandError::from(StoreError::SegmentNotFound(4));
+
+    assert_eq!(
+        serde_json::to_value(error).unwrap(),
+        serde_json::json!({
+            "kind": "notFound",
+            "missing": "transcriptLine",
+            "message": "transcript line 4 doesn't exist",
+        })
+    );
+}
+
+#[test]
 fn maps_a_missing_model_to_not_found() {
     let error = CommandError::from(StoreError::ModelNotFound("local-abc".into()));
 

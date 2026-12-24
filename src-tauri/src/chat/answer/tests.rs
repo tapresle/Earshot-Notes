@@ -64,6 +64,7 @@ fn segment(i: i64, text: &str) -> TranscriptSegment {
         text: text.into(),
         language: None,
         speaker: None,
+        edited: false,
     }
 }
 

@@ -49,6 +49,7 @@ fn transcript(lines: usize) -> Vec<TranscriptSegment> {
             ),
             language: Some("en".into()),
             speaker: None,
+            edited: false,
         })
         .collect()
 }

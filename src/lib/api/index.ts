@@ -2,6 +2,7 @@ import { appApi } from "./app";
 import { audioInputApi } from "./audioInput";
 import { callsApi } from "./calls";
 import { chatApi } from "./chat";
+import { correctionsApi } from "./corrections";
 import { exportApi } from "./export";
 import { meetingsApi } from "./meetings";
 import { modelsApi } from "./models";
@@ -18,6 +19,7 @@ export * from "./app";
 export * from "./audioInput";
 export * from "./calls";
 export * from "./chat";
+export * from "./corrections";
 export * from "./errors";
 export * from "./export";
 export * from "./meetings";
@@ -34,6 +36,7 @@ export * from "./vocabulary";
 export const api = {
   ...meetingsApi,
   ...recordingApi,
+  ...correctionsApi,
   ...overlayApi,
   ...recordingsApi,
   ...audioInputApi,

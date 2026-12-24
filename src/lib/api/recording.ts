@@ -10,6 +10,7 @@ export interface TranscriptSegment {
   text: string;
   language: string | null;
   speaker: string | null;
+  edited: boolean;
 }
 
 export type Source = TranscriptSegment["source"];

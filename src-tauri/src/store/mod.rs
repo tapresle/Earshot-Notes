@@ -1,4 +1,5 @@
 mod chat;
+mod corrections;
 mod export;
 mod meetings;
 mod migrations;
@@ -33,6 +34,8 @@ pub use voices::{VoiceLabel, VoiceLine};
 pub enum StoreError {
     #[error("meeting {0} doesn't exist")]
     MeetingNotFound(i64),
+    #[error("transcript line {0} doesn't exist")]
+    SegmentNotFound(i64),
     #[error("model {0} doesn't exist")]
     ModelNotFound(String),
     #[error(

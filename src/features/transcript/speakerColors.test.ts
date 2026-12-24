@@ -14,6 +14,7 @@ function line(source: "me" | "them", speaker: string | null, startMs = 0): Trans
     text: "Hello.",
     language: "en",
     speaker,
+    edited: false,
   };
 }
 

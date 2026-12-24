@@ -52,7 +52,8 @@ fn reapply(conn: &Connection, vocabulary: &Vocabulary) -> Result<usize, StoreErr
     let mut text_changes = Vec::new();
     let mut heard_changes = Vec::new();
     {
-        let mut stmt = conn.prepare("SELECT id, text, heard_text FROM transcript_segments")?;
+        let mut stmt =
+            conn.prepare("SELECT id, text, heard_text FROM transcript_segments WHERE edited = 0")?;
         let mut rows = stmt.query([])?;
         while let Some(row) = rows.next()? {
             let id: i64 = row.get(0)?;

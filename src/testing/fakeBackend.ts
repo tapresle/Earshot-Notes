@@ -119,6 +119,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     systemAudioPermission: "authorized" as string | null,
     systemAudioAnswer: "authorized" as string | null,
     openedPanes: [] as string[],
+    editError: null as unknown,
     vocabulary: [] as VocabularyTerm[],
     vocabularyUpdated: 0,
     vocabularyError: null as unknown,
@@ -235,6 +236,15 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       const renamed = segments.filter((s) => s.meetingId === meetingId && s.source === "them" && s.speaker === from);
       for (const segment of renamed) segment.speaker = name;
       return renamed.map((segment) => ({ ...segment }));
+    },
+    edit_transcript_line: ({ segmentId, text }) => {
+      if (state.editError) throw state.editError;
+      const line = segments.find((s) => s.id === segmentId);
+      if (!line) throw { kind: "notFound", missing: "transcriptLine", message: "transcript line doesn't exist" };
+      const next = String(text).split(/\s+/).filter(Boolean).join(" ");
+      if (!next) throw { kind: "invalid", message: "type what was said" };
+      if (next !== line.text) Object.assign(line, { text: next, edited: true });
+      return { ...line };
     },
     selected_model: () => state.model,
     available_models: () => [
@@ -600,7 +610,7 @@ export function segment(
   text: string,
   speaker: string | null = null,
 ): TranscriptSegment {
-  return { id, meetingId, source, startMs, endMs: startMs + 2000, text, language: "en", speaker };
+  return { id, meetingId, source, startMs, endMs: startMs + 2000, text, language: "en", speaker, edited: false };
 }
 
 export function seedMeeting(id: number, title: string, notesMarkdown = ""): MeetingDetail {
