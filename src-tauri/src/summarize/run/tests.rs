@@ -419,30 +419,32 @@ fn stops_when_cancelled() {
 }
 
 #[test]
-fn labels_the_marked_lines_of_a_short_meeting_and_adds_the_rule() {
-    let mut model = FakeModel::new(8192);
+fn repeats_the_marked_lines_of_a_short_meeting_after_its_unchanged_prompt() {
+    let (mut plain, mut marked) = (FakeModel::new(8192), FakeModel::new(8192));
+    let segments = segments(3, 2);
 
+    run_marked(&mut plain, &segments, &[], "List decisions only.")
+        .0
+        .unwrap();
     run_marked(
-        &mut model,
-        &segments(10, 2),
+        &mut marked,
+        &segments,
         &[Mark::at(1, 6_000)],
         "List decisions only.",
     )
     .0
     .unwrap();
 
+    let block = marked.calls[0].strip_prefix(&plain.calls[0]).unwrap();
     assert!(
-        model.calls[0].contains(
-            "<transcript>\n[IMPORTANT] [0:00] Me: word word\n[IMPORTANT] [0:05] Meeting Participants: word word\n[0:10] Me"
+        block.ends_with(
+            "<marked>\n[IMPORTANT] [0:00] Me: word word\n[IMPORTANT] [0:05] Meeting Participants: word word\n</marked>"
         ),
-        "{}",
-        model.calls[0]
+        "{block}"
     );
     assert_eq!(
-        model.systems,
-        vec![format!(
-            "List decisions only.\n{READING_RULES}\n{MARKED_RULE}"
-        )]
+        marked.systems[0],
+        format!("List decisions only.\n{READING_RULES}\n{MARKED_RULE}")
     );
 }
 

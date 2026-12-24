@@ -1,7 +1,7 @@
 use std::sync::atomic::AtomicBool;
 
 use super::label::{LabelRemover, without_label};
-use super::marked::{closest_to_clicks, labeled, with_marked_lines, with_rule};
+use super::marked::{closest_to_clicks, labeled, with_marked_lines};
 use super::note_taker::{NoteTaker, you_for_me};
 use super::prompt::{
     self, combine_messages, next_steps_messages, part_messages, summary_messages, transcript_line,
@@ -190,26 +190,21 @@ fn write_notes(
     let (summary_room, part_room) = (summary_tokens(context), part_tokens(context));
     let lines: Vec<String> = request.segments.iter().map(transcript_line).collect();
 
+    let marked_lines: Vec<(usize, String)> = marked
+        .iter()
+        .map(|&index| (index, labeled(&lines[index])))
+        .collect();
+
     let transcript = lines.join("\n");
-    let one_pass = |transcript: &str| {
-        summary_messages(
-            request.instructions,
-            request.title,
-            request.notes_markdown,
-            request.terms,
-            transcript,
-        )
-    };
-    let mut single = one_pass(&transcript);
+    let single = summary_messages(
+        request.instructions,
+        request.title,
+        request.notes_markdown,
+        request.terms,
+        &transcript,
+    );
     if fits(generator, &single, summary_room, context)? {
-        if !marked.is_empty() {
-            let labeled = with_rule(one_pass(&with_labels(&lines, marked).join("\n")));
-            if fits(generator, &labeled, summary_room, context)? {
-                single = labeled;
-            } else {
-                log::warn!("no room to label {} marked lines", marked.len());
-            }
-        }
+        let single = add_marked_lines(generator, single, &marked_lines)?;
         on_progress(Progress::Writing);
         let notes = generator.generate(&single, summary_room, cancel, on_text)?;
         let input = Input {
@@ -230,10 +225,6 @@ fn write_notes(
         .checked_sub(overhead + part_room + MARGIN_TOKENS)
         .filter(|b| *b > 0)
         .ok_or(GenerateError::ContextTooSmall)?;
-    let marked_lines: Vec<(usize, String)> = marked
-        .iter()
-        .map(|&index| (index, labeled(&lines[index])))
-        .collect();
     let mut pieces = lines;
     loop {
         let costs = pieces
@@ -281,21 +272,13 @@ fn write_notes(
     }
 }
 
-fn with_labels(lines: &[String], marked: &[usize]) -> Vec<String> {
-    let mut lines = lines.to_vec();
-    for &index in marked {
-        lines[index] = labeled(&lines[index]);
-    }
-    lines
-}
-
 fn add_marked_lines(
     generator: &mut dyn Generator,
-    combined: Vec<Message>,
+    messages: Vec<Message>,
     closest_first: &[(usize, String)],
 ) -> Result<Vec<Message>, GenerateError> {
     let context = generator.context_size();
-    let without_lines = generator.prompt_tokens(&with_marked_lines(combined.clone(), &[]))?;
+    let without_lines = generator.prompt_tokens(&with_marked_lines(messages.clone(), &[]))?;
     let taken = without_lines + summary_tokens(context) + MARGIN_TOKENS;
     let room = context.saturating_sub(taken).min(context / 4);
     let mut used = 0;
@@ -309,17 +292,17 @@ fn add_marked_lines(
     }
     if chosen.len() < closest_first.len() {
         log::warn!(
-            "{} of {} marked lines fit in the final pass",
+            "{} of {} marked lines fit in the prompt",
             chosen.len(),
             closest_first.len()
         );
     }
     if chosen.is_empty() {
-        return Ok(combined);
+        return Ok(messages);
     }
     chosen.sort();
     let lines: Vec<String> = chosen.into_iter().map(|(_, line)| line.clone()).collect();
-    Ok(with_marked_lines(combined, &lines))
+    Ok(with_marked_lines(messages, &lines))
 }
 
 fn fits(

@@ -27,7 +27,7 @@ pub fn labeled(line: &str) -> String {
     format!("{LABEL} {line}")
 }
 
-pub fn with_rule(mut messages: Vec<Message>) -> Vec<Message> {
+fn with_rule(mut messages: Vec<Message>) -> Vec<Message> {
     messages[0].content.push('\n');
     messages[0].content.push_str(MARKED_RULE);
     messages
