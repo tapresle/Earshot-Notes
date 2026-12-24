@@ -190,6 +190,7 @@ registered_commands![
     recordings::show_recordings,
     recording::list_transcript,
     corrections::edit_transcript_line,
+    corrections::restore_transcript_line,
     summaries::summarize_meeting,
     summaries::cancel_summary,
     summaries::active_summary,

@@ -175,3 +175,55 @@ fn an_edit_leaves_the_saved_summary_alone() {
 
     assert_eq!(store.latest_summary(1).unwrap(), before);
 }
+
+#[test]
+fn a_restored_line_has_the_words_that_were_heard() {
+    let store = store();
+    let id = heard_id(&store, Source::Them, 0, "Ask cora vina today.");
+    store.edit_segment(id, "Ask Ava today.").unwrap();
+
+    let restored = store.restore_segment(id).unwrap();
+
+    assert_eq!(restored.text, "Ask cora vina today.");
+    assert!(!restored.edited);
+    assert_eq!(heard_text(&store, id), None);
+    assert_eq!((found(&store, "vina"), found(&store, "ava")), (1, 0));
+}
+
+#[test]
+fn a_restored_line_follows_the_current_vocabulary_again() {
+    let store = store();
+    let id = heard_id(&store, Source::Them, 0, "Ask cora vina today.");
+    store.edit_segment(id, "Ask Ava today.").unwrap();
+    store.set_vocabulary(&corvina("cora vina")).unwrap();
+
+    assert_eq!(
+        store.restore_segment(id).unwrap().text,
+        "Ask Corvina today."
+    );
+    store.set_vocabulary(&Vocabulary::default()).unwrap();
+
+    assert_eq!(texts(&store), ["Ask cora vina today."]);
+}
+
+#[test]
+fn restoring_a_line_without_an_edit_changes_nothing() {
+    let store = store();
+    store.set_vocabulary(&corvina("cora vina")).unwrap();
+    let line = heard(&store, Source::Them, 0, "Ask cora vina today.")
+        .segment
+        .unwrap();
+
+    assert_eq!(store.restore_segment(line.id).unwrap(), line);
+    assert_eq!(
+        heard_text(&store, line.id).as_deref(),
+        Some("Ask cora vina today.")
+    );
+}
+
+#[test]
+fn a_missing_line_cannot_be_restored() {
+    let error = store().restore_segment(9).unwrap_err();
+
+    assert!(matches!(error, StoreError::SegmentNotFound(9)));
+}

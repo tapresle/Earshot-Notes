@@ -105,3 +105,43 @@ describe("Edit a transcript line", () => {
     expect(field()).toHaveValue("Ask Corvina today.");
   });
 });
+
+describe("Restore a transcript line", () => {
+  async function editLine() {
+    const opened = await openEditor();
+    await opened.user.clear(field());
+    await opened.user.type(field(), "Ask Corvina today.{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    return opened;
+  }
+
+  it("marks an edited line and restores what was heard", async () => {
+    const { user } = await editLine();
+    expect(transcript().getAllByText("Edited")).toHaveLength(1);
+
+    await user.click(transcript().getByRole("button", { name: "Edit line at 0:00" }));
+    await user.click(dialog().getByRole("button", { name: "Restore original" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(transcript().getByText("Ask cora vina today.")).toBeInTheDocument();
+    expect(transcript().queryByText("Edited")).not.toBeInTheDocument();
+  });
+
+  it("offers no restore for a line that nobody edited", async () => {
+    await openEditor();
+
+    expect(dialog().queryByRole("button", { name: "Restore original" })).not.toBeInTheDocument();
+    expect(transcript().queryByText("Edited")).not.toBeInTheDocument();
+  });
+
+  it("keeps the edit and says why when the restore fails", async () => {
+    const { backend, user } = await editLine();
+    backend.state.editError = { kind: "internal", message: "disk full" };
+
+    await user.click(transcript().getByRole("button", { name: "Edit line at 0:00" }));
+    await user.click(dialog().getByRole("button", { name: "Restore original" }));
+
+    expect(await dialog().findByRole("alert")).toHaveTextContent("The app couldn't read or write your meetings.");
+    expect(transcript().getByText("Ask Corvina today.", { selector: "p" })).toBeInTheDocument();
+  });
+});

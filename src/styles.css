@@ -494,6 +494,10 @@ body {
   margin-top: 16px;
 }
 
+.dialog-action-start {
+  margin-right: auto;
+}
+
 .context-menu {
   position: fixed;
   z-index: 10;

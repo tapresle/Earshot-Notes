@@ -22,6 +22,7 @@ export function TranscriptLine({ segment, colors, onRename, onEdit }: Transcript
     >
       <span className={labelClass(segment, colors)}>
         <SpeakerLabel segment={segment} onRename={onRename} /> <time className="segment-time">{time}</time>
+        {segment.edited && <span className="segment-time"> Edited</span>}
       </span>
       <button type="button" className="segment-edit" aria-label={`Edit line at ${time}`} onClick={() => onEdit(segment)}>
         Edit

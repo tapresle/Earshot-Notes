@@ -34,10 +34,14 @@ export function EditLineDialog({ line, onSaved, onClose }: EditLineDialogProps) 
       close();
       return;
     }
+    await run(() => api.editTranscriptLine(line.id, next));
+  }
+
+  async function run(change: () => Promise<TranscriptSegment>) {
     setSaving(true);
     setError(null);
     try {
-      onSaved(await api.editTranscriptLine(line.id, next));
+      onSaved(await change());
       close();
     } catch (e) {
       setError(errorMessage(e));
@@ -84,6 +88,16 @@ export function EditLineDialog({ line, onSaved, onClose }: EditLineDialogProps) 
           </p>
         )}
         <div className="dialog-actions">
+          {line.edited && (
+            <button
+              type="button"
+              className="button subtle dialog-action-start"
+              onClick={() => void run(() => api.restoreTranscriptLine(line.id))}
+              disabled={saving}
+            >
+              Restore original
+            </button>
+          )}
           <button type="button" className="button" onClick={close} disabled={saving}>
             Cancel
           </button>

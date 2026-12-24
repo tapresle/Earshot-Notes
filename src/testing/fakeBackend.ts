@@ -38,6 +38,7 @@ const MAX_INSTRUCTION_CHARS = 6000;
 
 export function createFakeBackend(seed: MeetingDetail[] = [], segments: TranscriptSegment[] = []) {
   const meetings = new Map(seed.map((m) => [m.id, { ...m }]));
+  const heardTexts = new Map<number, string>();
   let nextId = Math.max(0, ...seed.map((m) => m.id)) + 1;
   const notFound = { kind: "notFound", missing: "meeting", message: "meeting doesn't exist" };
   const state = {
@@ -243,7 +244,18 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       if (!line) throw { kind: "notFound", missing: "transcriptLine", message: "transcript line doesn't exist" };
       const next = String(text).split(/\s+/).filter(Boolean).join(" ");
       if (!next) throw { kind: "invalid", message: "type what was said" };
-      if (next !== line.text) Object.assign(line, { text: next, edited: true });
+      if (next !== line.text) {
+        if (!heardTexts.has(line.id)) heardTexts.set(line.id, line.text);
+        Object.assign(line, { text: next, edited: true });
+      }
+      return { ...line };
+    },
+    restore_transcript_line: ({ segmentId }) => {
+      if (state.editError) throw state.editError;
+      const line = segments.find((s) => s.id === segmentId);
+      if (!line) throw { kind: "notFound", missing: "transcriptLine", message: "transcript line doesn't exist" };
+      Object.assign(line, { text: heardTexts.get(line.id) ?? line.text, edited: false });
+      heardTexts.delete(line.id);
       return { ...line };
     },
     selected_model: () => state.model,

@@ -27,3 +27,12 @@ pub async fn edit_transcript_line(
     let store = Arc::clone(&store);
     blocking(move || Ok(corrections::edit_line(&store, segment_id, &text)?)).await
 }
+
+#[tauri::command]
+pub async fn restore_transcript_line(
+    store: State<'_, Arc<Store>>,
+    segment_id: i64,
+) -> CommandResult<TranscriptSegment> {
+    let store = Arc::clone(&store);
+    blocking(move || Ok(store.restore_segment(segment_id)?)).await
+}

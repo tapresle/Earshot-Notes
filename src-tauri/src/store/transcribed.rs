@@ -59,7 +59,7 @@ impl Store {
     }
 }
 
-fn corrected(vocabulary: &Vocabulary, heard: String) -> (String, Option<String>) {
+pub(super) fn corrected(vocabulary: &Vocabulary, heard: String) -> (String, Option<String>) {
     let text = vocabulary.apply(&heard).into_owned();
     let heard = (text != heard).then_some(heard);
     (text, heard)

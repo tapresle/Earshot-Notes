@@ -1,6 +1,8 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
+use super::transcribed::corrected;
 use super::transcript::{SEGMENT_COLUMNS, TranscriptSegment, segment_from_row};
+use super::vocabulary::vocabulary;
 use super::{Store, StoreError};
 
 impl Store {
@@ -13,6 +15,29 @@ impl Store {
             params![id, text],
         )?;
         segment(&conn, id)
+    }
+
+    pub fn restore_segment(&self, id: i64) -> Result<TranscriptSegment, StoreError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let heard: Option<String> = tx
+            .query_row(
+                "SELECT heard_text FROM transcript_segments WHERE id = ?1 AND edited = 1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(heard) = heard {
+            let (text, heard) = corrected(&vocabulary(&tx)?, heard);
+            tx.execute(
+                "UPDATE transcript_segments SET text = ?2, heard_text = ?3, edited = 0
+                 WHERE id = ?1",
+                params![id, text, heard],
+            )?;
+        }
+        let restored = segment(&tx, id)?;
+        tx.commit()?;
+        Ok(restored)
     }
 }
 
