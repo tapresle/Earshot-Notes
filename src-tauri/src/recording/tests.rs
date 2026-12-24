@@ -4,7 +4,7 @@ use crate::recordings::KeptAudio;
 use crate::transcribe::worker::{Job, Queue};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 struct FakeCapture;
 impl Capture for FakeCapture {}
@@ -1325,5 +1325,28 @@ fn a_moment_in_a_second_recording_continues_the_time_of_the_meeting() {
 
     assert_eq!(moment.meeting_id, meeting.id);
     assert!(moment.at_ms >= 50, "{} ms", moment.at_ms);
+    stop_recording(&store, &recorder).unwrap();
+}
+
+#[test]
+fn a_moment_follows_the_audio_of_a_real_recording() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let recorder = Recorder::default();
+    start_both(
+        &store,
+        &recorder,
+        meeting.id,
+        &silence(1_000),
+        &silence(3_000),
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while recorder.moment().unwrap().at_ms < 2_900 && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    let at_ms = recorder.moment().unwrap().at_ms;
+    assert!((2_900..=3_100).contains(&at_ms), "{at_ms} ms");
     stop_recording(&store, &recorder).unwrap();
 }

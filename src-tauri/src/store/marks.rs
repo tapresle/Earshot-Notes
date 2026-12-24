@@ -1,4 +1,4 @@
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Row, params};
 
 use super::corrections::segment;
 use super::{Store, StoreError};
@@ -40,13 +40,17 @@ impl Store {
     }
 }
 
-pub(super) fn marks(conn: &Connection, meeting_id: i64) -> Result<Vec<Mark>, StoreError> {
+fn marks(conn: &Connection, meeting_id: i64) -> Result<Vec<Mark>, StoreError> {
     let mut stmt = conn
         .prepare_cached("SELECT id, at_ms FROM marks WHERE meeting_id = ?1 ORDER BY at_ms, id")?;
     let marks = stmt
-        .query_map([meeting_id], |row| Ok(Mark::at(row.get(0)?, row.get(1)?)))?
+        .query_map([meeting_id], mark_from_row)?
         .collect::<Result<_, _>>()?;
     Ok(marks)
+}
+
+pub(super) fn mark_from_row(row: &Row) -> rusqlite::Result<Mark> {
+    Ok(Mark::at(row.get(0)?, row.get(1)?))
 }
 
 #[cfg(test)]

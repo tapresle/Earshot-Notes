@@ -36,7 +36,7 @@
 ### `src/features/marks/useMarks.ts`
 
 - Each change reads all the marks of the meeting again. Two reads can finish in the wrong order, so only the newest read counts.
-  Code: `if (!cancelled && thisRead === newestRead) setMarks(listed);`
+  Code: `if (cancelled || thisRead !== newestRead) return;`
 
 ### `src/features/meetings/ContextMenu.tsx`
 
@@ -234,6 +234,11 @@
 
 - The focus goes to **Not now**. You save an edit with Enter, and a second Enter must not change other meetings.
   Code: `useEffect(() => dismiss.current?.focus(), [error]);`
+
+### `src/features/transcript/TranscriptLine.tsx`
+
+- **Remove mark** goes away when the mark is gone. This can be before or after the command returns. Then nothing has the focus, so the line takes it. If you moved the focus to a different place, it stays there.
+  Code: `if (focused === document.body || lineRef.current?.contains(focused)) lineRef.current?.focus();`
 
 ### `src/features/transcript/TranscriptPanel.tsx`
 

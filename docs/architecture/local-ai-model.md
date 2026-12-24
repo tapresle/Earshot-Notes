@@ -167,7 +167,7 @@ The passes that write the notes, `summary_messages` and `combine_messages`, send
 
 A meeting can have marked moments (#395). `summarize::marked` then does two things. It adds a rule after the reading rules: cover what the marked lines say, under their normal topic. It also gives the model the lines that the transcript shows in bold, with the label `[IMPORTANT]`.
 
-- In one pass, the label goes in front of each marked line of the transcript.
+- In one pass, the label goes in front of each marked line of the transcript. When only the labels and the rule do not fit, the prompt goes without them, so a mark never makes a meeting condense.
 - In a condensed meeting, the parts do not change. The final pass also gets the marked lines, word for word. They use the space that is left, and at most a quarter of the context. The lines nearest to a click go first.
 - A meeting with no marked lines gets the same prompt as before. Chat never gets the label.
 

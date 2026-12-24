@@ -572,3 +572,42 @@ fn keeps_the_text_of_a_label_in_a_meeting_without_marks() {
     assert_eq!(result.unwrap(), model.notes);
     assert_eq!(streamed, model.notes);
 }
+
+#[test]
+fn a_mark_never_makes_a_meeting_condense() {
+    for count in 95..=110 {
+        let segments = segments(count, 20);
+        let (mut plain, mut marked) = (FakeModel::new(4096), FakeModel::new(4096));
+
+        run_marked(&mut plain, &segments, &[], DEFAULT_INSTRUCTIONS)
+            .0
+            .unwrap();
+        run_marked(
+            &mut marked,
+            &segments,
+            &[Mark::at(1, 60_000)],
+            DEFAULT_INSTRUCTIONS,
+        )
+        .0
+        .unwrap();
+
+        assert_eq!(marked.calls.len(), plain.calls.len(), "{count} lines");
+    }
+}
+
+#[test]
+fn finds_a_next_steps_section_whose_heading_has_the_label() {
+    let mut model = FakeModel::new(8192);
+    model.notes = "## [IMPORTANT] Next steps\n- Ship it (Priya)";
+    model.tasks = "- Ship it (Priya)";
+
+    let (result, _, streamed) = run_marked(
+        &mut model,
+        &segments(10, 5),
+        &[Mark::at(1, 6_000)],
+        DEFAULT_INSTRUCTIONS,
+    );
+
+    assert_eq!(result.unwrap(), "## Next steps\n- Ship it (Priya)");
+    assert_eq!(streamed, "## Next steps\n- Ship it (Priya)");
+}

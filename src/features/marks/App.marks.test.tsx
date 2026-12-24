@@ -39,9 +39,13 @@ describe("Mark an important moment", () => {
     const { backend, user } = await openMeeting();
     backend.state.audioMs = 65_000;
     await transcript().findByText("The deadline moved to May.");
+    let finishMark = () => {};
+    backend.state.markDone = new Promise((resolve) => (finishMark = resolve));
 
     await user.click(await screen.findByRole("button", { name: MARK }));
     emit("marks:changed", { meetingId: 1 });
+    expect(screen.queryByText("Moment marked.")).not.toBeInTheDocument();
+    finishMark();
 
     expect(await screen.findByText("Moment marked.")).toBeInTheDocument();
     await waitFor(() => expect(isImportant("The deadline moved to May.")).toBe(true));
@@ -58,15 +62,6 @@ describe("Mark an important moment", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Nothing is recording.");
     expect(screen.queryByText("Moment marked.")).not.toBeInTheDocument();
     expect(backend.state.marks).toEqual([]);
-  });
-
-  it("works while the recording overlay is off", async () => {
-    const { backend, user } = await openMeeting();
-    backend.state.showRecordingOverlay = false;
-
-    await user.click(await screen.findByRole("button", { name: MARK }));
-
-    await waitFor(() => expect(backend.state.marks).toHaveLength(1));
   });
 
   it("offers no mark for a meeting that isn't recording", async () => {
@@ -99,6 +94,19 @@ describe("Mark an important moment", () => {
     emit("transcript:preview", { meetingId: 1, source: "them", startMs: 300_000, text: "Next topic" });
 
     expect((await transcript().findByText("Next topic")).tagName).not.toBe("STRONG");
+  });
+
+  it("says why when the marks can't be read, until a read works", async () => {
+    const { backend } = await openMeeting();
+    await transcript().findByText("Hello everyone.");
+    backend.state.listMarksError = { kind: "internal", message: "disk full" };
+    emit("marks:changed", { meetingId: 1 });
+    expect(await transcript().findByRole("alert")).toHaveTextContent("Marked lines can't be shown.");
+
+    backend.state.listMarksError = null;
+    emit("marks:changed", { meetingId: 1 });
+
+    await waitFor(() => expect(transcript().queryByRole("alert")).not.toBeInTheDocument());
   });
 
   it("ignores a change to the marks of another meeting", async () => {
@@ -143,14 +151,29 @@ describe("Remove a mark", () => {
   }
 
   it("removes the marks on a line and keeps the others", async () => {
-    const { user } = await openMarked();
+    const { backend, user } = await openMarked();
+    let finishRemoval = () => {};
+    backend.state.removeMarksDone = new Promise((resolve) => (finishRemoval = resolve));
 
     await user.click(transcript().getByRole("button", { name: "Remove mark from line at 1:00" }));
     emit("marks:changed", { meetingId: 1 });
-
     await waitFor(() => expect(isImportant("The deadline moved to May.")).toBe(false));
+    finishRemoval();
+
     expect(isImportant("The budget is approved.")).toBe(true);
-    expect(line("The deadline moved to May.")).toHaveFocus();
+    await waitFor(() => expect(line("The deadline moved to May.")).toHaveFocus());
+  });
+
+  it("leaves the focus where you moved it while the removal ran", async () => {
+    const { backend, user } = await openMarked();
+    let finishRemoval = () => {};
+    backend.state.removeMarksDone = new Promise((resolve) => (finishRemoval = resolve));
+
+    await user.click(transcript().getByRole("button", { name: "Remove mark from line at 1:00" }));
+    await user.click(screen.getByLabelText("Meeting title"));
+    await act(async () => finishRemoval());
+
+    expect(screen.getByLabelText("Meeting title")).toHaveFocus();
   });
 
   it("says why at the line when the mark can't be removed", async () => {

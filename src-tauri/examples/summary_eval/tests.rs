@@ -76,3 +76,10 @@ fn a_mark_follows_its_line_through_padding_and_noise() {
         assert!(mark.to_ms - mark.from_ms <= 30_000);
     }
 }
+
+#[test]
+fn counts_the_labels_that_the_model_wrote() {
+    let outputs = ["- [IMPORTANT] One", "**[Important]** two", "important"].map(str::to_owned);
+
+    assert_eq!(labels_in(&outputs), 2);
+}

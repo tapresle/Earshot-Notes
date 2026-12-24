@@ -113,7 +113,7 @@ function MeetingTranscript({
   onEdit: (segment: TranscriptSegment) => void;
 }) {
   const [{ segments, colors }, setTranscript] = useState<Transcript>(EMPTY);
-  const marks = useMarks(meetingId);
+  const { marks, marksError } = useMarks(meetingId);
   const [previews, setPreviews] = useState<Previews>({});
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -226,6 +226,11 @@ function MeetingTranscript({
           {recording
             ? "Listening. Speech appears here as it's spoken."
             : "No transcript yet. Start recording to transcribe this meeting."}
+        </p>
+      )}
+      {marksError !== null && (
+        <p className="field-error" role="alert">
+          Marked lines can't be shown. {marksError}
         </p>
       )}
       <ol className="transcript" aria-live="polite">

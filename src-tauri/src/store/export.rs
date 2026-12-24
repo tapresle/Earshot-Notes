@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use rusqlite::params;
 
 use super::chat::{CHAT_COLUMNS, chat_from_row};
-use super::marks::marks;
+use super::marks::mark_from_row;
 use super::meetings::{MEETING_COLUMNS, meeting_from_row};
 use super::summaries::{IS_NEWEST_SUMMARY, SUMMARY_COLUMNS, summary_from_row};
 use super::transcript::{SEGMENT_COLUMNS, segment_from_row};
@@ -63,8 +63,19 @@ impl Store {
             }
         }
 
-        for meeting in &mut meetings {
-            meeting.marks = marks(&conn, meeting.meeting.id)?;
+        let mut stmt = conn.prepare(
+            "SELECT id, at_ms, meeting_id FROM marks
+             WHERE ?1 IS NULL OR meeting_id IN (SELECT value FROM json_each(?1))
+             ORDER BY meeting_id, at_ms, id",
+        )?;
+        let marks = stmt.query_map(params![filter], |row| {
+            Ok((row.get::<_, i64>(2)?, mark_from_row(row)?))
+        })?;
+        for mark in marks {
+            let (meeting_id, mark) = mark?;
+            if let Some(&i) = index.get(&meeting_id) {
+                meetings[i].marks.push(mark);
+            }
         }
 
         let mut stmt = conn.prepare(&format!(

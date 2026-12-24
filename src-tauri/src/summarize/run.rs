@@ -74,15 +74,18 @@ pub fn summarize(
     if !rest.is_empty() {
         on_text(&rest);
     }
-    let section = missing_next_steps(generator, request, &notes, &input, cancel)?;
-    let clean = |text: &str| match marked.is_empty() {
-        true => you_for_me(text),
-        false => you_for_me(&without_label(text)),
+    let unlabeled = |text: String| match marked.is_empty() {
+        true => text,
+        false => without_label(&text),
     };
+    let notes = unlabeled(notes);
+    let section = unlabeled(missing_next_steps(
+        generator, request, &notes, &input, cancel,
+    )?);
     if !section.is_empty() {
-        on_text(&clean(&section));
+        on_text(&you_for_me(&section));
     }
-    Ok(clean(&format!("{notes}{section}")))
+    Ok(you_for_me(&format!("{notes}{section}")))
 }
 
 struct Cleaner {
@@ -188,19 +191,25 @@ fn write_notes(
     let lines: Vec<String> = request.segments.iter().map(transcript_line).collect();
 
     let transcript = lines.join("\n");
-    let single = summary_messages(
-        request.instructions,
-        request.title,
-        request.notes_markdown,
-        request.terms,
-        &with_labels(&lines, marked).join("\n"),
-    );
-    let single = if marked.is_empty() {
-        single
-    } else {
-        with_rule(single)
+    let one_pass = |transcript: &str| {
+        summary_messages(
+            request.instructions,
+            request.title,
+            request.notes_markdown,
+            request.terms,
+            transcript,
+        )
     };
+    let mut single = one_pass(&transcript);
     if fits(generator, &single, summary_room, context)? {
+        if !marked.is_empty() {
+            let labeled = with_rule(one_pass(&with_labels(&lines, marked).join("\n")));
+            if fits(generator, &labeled, summary_room, context)? {
+                single = labeled;
+            } else {
+                log::warn!("no room to label {} marked lines", marked.len());
+            }
+        }
         on_progress(Progress::Writing);
         let notes = generator.generate(&single, summary_room, cancel, on_text)?;
         let input = Input {
@@ -297,6 +306,13 @@ fn add_marked_lines(
             break;
         }
         chosen.push((index, line));
+    }
+    if chosen.len() < closest_first.len() {
+        log::warn!(
+            "{} of {} marked lines fit in the final pass",
+            chosen.len(),
+            closest_first.len()
+        );
     }
     if chosen.is_empty() {
         return Ok(combined);

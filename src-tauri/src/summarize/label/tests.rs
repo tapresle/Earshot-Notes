@@ -35,3 +35,30 @@ fn keeps_brackets_and_words_that_are_not_the_label() {
     }
     assert_eq!(without_label("[[IMPORTANT] x"), "[x");
 }
+
+#[test]
+fn removes_the_label_in_the_other_forms_that_a_model_writes() {
+    for text in [
+        "- **[IMPORTANT]** The deadline moved.",
+        "- **[IMPORTANT]:** The deadline moved.",
+        "- **[IMPORTANT]**: The deadline moved.",
+        "- [IMPORTANT]: The deadline moved.",
+        "- [Important] The deadline moved.",
+    ] {
+        let letters: Vec<String> = text.chars().map(String::from).collect();
+        let letters: Vec<&str> = letters.iter().map(String::as_str).collect();
+        assert_eq!(without_label(text), "- The deadline moved.", "{text}");
+        assert_eq!(streamed(&letters), "- The deadline moved.", "{text}");
+    }
+    assert_eq!(
+        without_label("- **[IMPORTANT] The deadline** moved."),
+        "- **The deadline** moved."
+    );
+}
+
+#[test]
+fn keeps_bold_text_and_accents() {
+    for text in ["**Decision:** ship", "a * b ** c", "**", "[Impörtant] é"] {
+        assert_eq!(without_label(text), text);
+    }
+}

@@ -19,7 +19,7 @@
   - `--noisy` makes each transcript look like real output of speech recognition (see `noisier` in `eval/fixture.rs`). It does not change the planted specifics. Set `SHOW_TRANSCRIPT=1` to print the transcript that each summary came from.
   - `--pad MINUTES` spreads the meeting across that many minutes of status updates about other things (see `padded` in `eval/fixture.rs`). This tests if the specifics survive a long meeting.
   - For each meeting, the tool also reports the heading that each specific went under. It can require that groups of specifics share a heading (`together`, #162).
-  - `--marks SECONDS` marks the moments in the `marks` list of each fixture (#395). `line` is the fixture line that someone says at the click. The mark covers that line and the given number of seconds before it. `expect` lists small details in the marked lines. A mark with an empty `expect` is on small talk, so it tests that the summary invents no topic. Without the option, there are no marks, but the tool still reports the details. So you can compare the two.
+  - `--marks SECONDS` marks the moments in the `marks` list of each fixture (#395). `line` is the fixture line that someone says at the click. The mark covers that line and the given number of seconds before it. `expect` lists small details in the marked lines. A mark with an empty `expect` is on small talk. Often the 30 seconds before it have real content too. In `returning-topic`, line 33 has only small talk near it. The tool cannot check if the summary invents a topic from it, so read the notes. The tool counts how often the model wrote the label, before the app removes it. Without the option, there are no marks, but the tool still reports the details. So you can compare the two.
   - A fixture with no `title` has no title. The tool summarizes it under the default title of the app, and then names it with the title code of the app. It then checks the title against `title_words`.
   - The examples in the prompt are forbidden in every meeting that does not contain them. If one is in the notes, the model copied it.
 
@@ -74,7 +74,7 @@
 
 ### `src-tauri/src/summarize/label.rs`
 
-- The rule tells the model not to write `[IMPORTANT]` in the notes. A model can still copy it, so this code removes the label and the space after it. This works on text while it streams: it holds back only text that could still become the label. It runs only when the meeting has marked lines. So a meeting about that text keeps it.
+- The rule tells the model not to write `[IMPORTANT]` in the notes. A model can still copy it, so this code removes the label, and the colon or space after it. It also removes the label in bold and in small letters. This works on text while it streams: it holds back only text that could still become the label. It runs only when the meeting has marked lines. So a meeting about that text keeps it.
   Code: `impl LabelRemover {`
 
 ### `src-tauri/src/summarize/marked.rs`
@@ -108,6 +108,8 @@
   Code: `fn missing_next_steps(`
 - The meeting is too long for one pass. So Earshot Notes condenses it in parts, until the parts fit together.
   Code: `let overhead = generator.prompt_tokens(&part_messages(`
+- The label and the rule need some room too. When only they do not fit in one pass, the meeting goes to the model without them. Otherwise a mark would make the app condense the meeting, and lose details that nobody marked.
+  Code: `if fits(generator, &labeled, summary_room, context)? {`
 - To condense a transcript loses details. So the final pass of a long meeting also gets the marked lines, word for word. The parts themselves do not change. The marked lines use only the space that is left, and at most a quarter of the context. So a mark never makes a summary fail, and marks cannot push out the rest of the meeting.
   Code: `fn add_marked_lines(`
 

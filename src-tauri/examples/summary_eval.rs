@@ -10,6 +10,7 @@ use earshot_lib::llm::llama::{LlamaGenerator, Sampling};
 use earshot_lib::llm::template::Message;
 use earshot_lib::marks::Mark;
 use earshot_lib::store::{DEFAULT_TITLE, TranscriptSegment};
+use earshot_lib::summarize::label::LABEL;
 use earshot_lib::summarize::prompt::{self, DEFAULT_INSTRUCTIONS, transcript_line};
 use earshot_lib::summarize::run::{Progress, Request, summarize};
 use earshot_lib::summarize::title::suggest_title;
@@ -96,6 +97,7 @@ struct Outcome {
     marked_found: usize,
     marked_expected: usize,
     marked_missing: Vec<String>,
+    labels_written: usize,
     forbidden: Vec<String>,
     landed: Vec<Landing>,
     invented_tickets: Vec<String>,
@@ -168,6 +170,12 @@ fn print_markdown(outcome: &Outcome) {
                 Some(seconds) => format!("marked, {seconds} s before each click"),
                 None => "not marked".into(),
             }
+        );
+    }
+    if outcome.labels_written > 0 {
+        println!(
+            "the model wrote the label {} times, before the app removed it",
+            outcome.labels_written
         );
     }
     if !outcome.marked_missing.is_empty() {
@@ -290,6 +298,7 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
     if std::env::var_os("SHOW_PARTS").is_some() {
         eprintln!("{condensed}");
     }
+    let labels_written = labels_in(&recorder.outputs);
     let elapsed = started.elapsed();
     let output_tokens = generator
         .count_tokens(&notes)
@@ -390,6 +399,7 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
         marked_found: marked.len() - marked_missing.len(),
         marked_expected: marked.len(),
         marked_missing,
+        labels_written,
         forbidden,
         landed,
         invented_tickets,
@@ -530,6 +540,13 @@ impl Generator for Recorder<'_> {
         self.outputs.push(reply.clone());
         Ok(reply)
     }
+}
+
+fn labels_in(outputs: &[String]) -> usize {
+    outputs
+        .iter()
+        .map(|output| output.to_uppercase().matches(LABEL).count())
+        .sum()
 }
 
 fn me_as_name(notes: &str) -> usize {

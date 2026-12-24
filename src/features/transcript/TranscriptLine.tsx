@@ -21,7 +21,8 @@ export function TranscriptLine({ segment, marked, colors, onRename, onEdit }: Tr
 
   function keepFocusOnLine() {
     setRemoveError(null);
-    if (lineRef.current?.contains(document.activeElement)) lineRef.current.focus();
+    const focused = document.activeElement;
+    if (focused === document.body || lineRef.current?.contains(focused)) lineRef.current?.focus();
   }
 
   return (

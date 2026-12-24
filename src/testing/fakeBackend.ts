@@ -104,7 +104,9 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     markError: null as unknown,
     markDone: null as Promise<void> | null,
     marksRead: null as Promise<void> | null,
+    listMarksError: null as unknown,
     removeMarksError: null as unknown,
+    removeMarksDone: null as Promise<void> | null,
     callStart: "ask" as string,
     notificationPermission: "allowed" as string,
     speakerNaming: { zoom: false, slack: false } as Record<CallApp, boolean>,
@@ -278,17 +280,21 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       return renamed.map((segment) => ({ ...segment }));
     },
     mark_moment: async () => {
-      await state.markDone;
-      if (state.markError) throw state.markError;
+      if (state.markError) {
+        await state.markDone;
+        throw state.markError;
+      }
       if (state.recording === null) throw { kind: "conflict", message: "nothing is recording" };
       state.marks.push({ id: nextMarkId++, meetingId: state.recording, atMs: state.audioMs });
+      await state.markDone;
     },
     list_marks: async ({ meetingId }) => {
+      if (state.listMarksError) throw state.listMarksError;
       const listed = marksOf(meetingId as number);
       await state.marksRead;
       return listed;
     },
-    remove_marks: ({ segmentId }) => {
+    remove_marks: async ({ segmentId }) => {
       if (state.removeMarksError) throw state.removeMarksError;
       const line = segments.find((s) => s.id === segmentId);
       if (!line) throw { kind: "notFound", missing: "transcriptLine", message: "transcript line doesn't exist" };
@@ -298,6 +304,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
           .map((mark) => mark.id),
       );
       state.marks = state.marks.filter((mark) => !covering.has(mark.id));
+      await state.removeMarksDone;
     },
     edit_transcript_line: ({ segmentId, text }) => {
       if (state.editError) throw state.editError;
