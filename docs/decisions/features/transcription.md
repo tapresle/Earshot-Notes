@@ -63,7 +63,7 @@
   Code: `fn splits_a_word(&self) -> bool`
 - A number is not a mishearing of a name. An entry from 5 to 6 would also change the 5 in 3.5. So this refuses an entry for a number.
   Code: `fn replaces_a_number(&self) -> bool`
-- When a change replaces the whole line, only a short name is a mishearing. "Sounds good to me" to "That works for us" is a rewrite.
+- When no other word of the line stays, this makes no offer. A count of words cannot separate a rewrite, such as "Sounds good" to "That works", from a short name, such as "Cora vina" to "Corvina". The "s" in "It's" belongs to the changed word, so it does not count as a word that stays.
   Code: `fn rewrites_the_line(&self) -> bool`
 
 ### `src-tauri/src/transcribe/echo.rs`
@@ -273,12 +273,13 @@ Since #191, the app uses the Cactus engine 4.2.2. This is the new name of needle
 
 ### When an edit becomes a vocabulary entry
 
-After you edit a line, the app can offer the change as a **Heard as** entry. It makes the offer only for one short run of words, and only when the entry makes the same change. The offer shows how many lines and meetings would change. The app adds nothing until you accept.
+After you edit a line, the app can offer the change as a **Heard as** entry. It makes the offer only for one short run of words, only when another word of the line stays, and only when the entry makes the same change. The offer shows how many lines and meetings would change. The app adds nothing until you accept.
 
 Options considered:
 
 - **Add the entry automatically.** A common word can be a bad entry. "Dana" heard as "data" would change every "data" in every meeting, and you would not see it first.
 - **Make an offer for every edit.** A rewritten sentence is not a mishearing, and as an entry it would never match again. A part of a word or a number would change words that have nothing to do with the edit.
+- **Make an offer for a whole line when it is short.** "Cora vina" to "Corvina" is a mishearing, and "Sounds good" to "That works" is a rewrite. Both have two words or fewer on each side, so a count of words cannot separate them. For a line that is only a name, you can add the entry in **Settings**.
 
 ## Changes
 
@@ -286,3 +287,4 @@ Options considered:
 - 2026-10-09: Added "Transcription models to offer".
 - 2026-12-16: Merged from `20261202-transcription-notes.md`, `20261003-needle-prebuilt-static-engine.md`, `20261009-whisper-turbo-option.md`.
 - 2026-12-23: Added "When an edit becomes a vocabulary entry".
+- 2026-12-24: Changed "When an edit becomes a vocabulary entry": an edit that replaces the whole line gets no offer. Before, a line with a short side got one, so "Sounds good" to "That works" could change that reply in every meeting (#399).

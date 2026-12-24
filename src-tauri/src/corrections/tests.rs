@@ -106,6 +106,17 @@ fn a_rewrite_offers_nothing() {
 }
 
 #[test]
+fn a_changed_whole_line_is_saved_without_an_offer() {
+    let (store, id) = store_with("Sounds good.");
+
+    let edited = edit_line(&store, id, "That works.").unwrap();
+
+    assert_eq!(edited.offer, None);
+    assert_eq!(edited.line.text, "That works.");
+    assert_eq!(store.list_segments(1).unwrap(), [edited.line]);
+}
+
+#[test]
 fn a_full_vocabulary_says_why_and_keeps_the_edit() {
     let (store, id) = store_with("Ask cora vina today.");
     let terms = (0..MAX_TERMS)

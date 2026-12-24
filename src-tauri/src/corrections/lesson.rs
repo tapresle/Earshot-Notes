@@ -3,7 +3,6 @@ use std::iter::zip;
 use crate::vocabulary::{Term, Vocabulary};
 
 const MAX_WORDS: usize = 4;
-const MAX_NAME_WORDS: usize = 2;
 
 #[derive(Debug, PartialEq)]
 pub struct Lesson {
@@ -82,8 +81,11 @@ impl<'a> Change<'a> {
             matches!(self.start, [.., word, joint] if is_word(word) && is_joint(joint));
         let joined_after =
             matches!(self.rest, [joint, word, ..] if is_joint(joint) && is_word(word));
-        let possessive = matches!(self.rest, ["'" | "’", "s", ..]);
-        joined_before || (joined_after && !possessive)
+        joined_before || (joined_after && !self.is_possessive())
+    }
+
+    fn is_possessive(&self) -> bool {
+        matches!(self.rest, ["'" | "’", "s", ..])
     }
 
     fn replaces_a_number(&self) -> bool {
@@ -91,10 +93,12 @@ impl<'a> Change<'a> {
     }
 
     fn rewrites_the_line(&self) -> bool {
-        let whole_line = !self.start.iter().chain(self.rest).any(|t| is_word(t));
-        whole_line
-            && word_count(self.replaced) > MAX_NAME_WORDS
-            && word_count(self.replacement) > MAX_NAME_WORDS
+        let rest = if self.is_possessive() {
+            &self.rest[2..]
+        } else {
+            self.rest
+        };
+        !self.start.iter().chain(rest).any(|t| is_word(t))
     }
 }
 

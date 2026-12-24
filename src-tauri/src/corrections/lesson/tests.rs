@@ -136,12 +136,32 @@ fn learns_nothing_from_a_part_of_a_word_or_a_number() {
 }
 
 #[test]
-fn learns_from_a_whole_line_only_when_it_is_a_short_name() {
+fn learns_nothing_when_the_whole_line_changes() {
+    for (heard, edited) in [
+        ("Sounds good.", "That works."),
+        ("Yes.", "We can do that."),
+        ("Okay.", "No, not yet."),
+        ("I think so.", "Maybe."),
+        ("See you tomorrow then.", "Goodbye."),
+        ("Sounds good to me", "That works for us"),
+        ("Cora vina.", "Corvina."),
+        ("It's.", "That's."),
+        ("It’s.", "That’s."),
+    ] {
+        assert_eq!(learned(heard, edited), None, "{heard} -> {edited}");
+    }
+}
+
+#[test]
+fn learns_when_one_other_word_of_the_line_stays() {
     assert_eq!(
-        learned("Cora vina.", "Corvina."),
+        learned("Ask cora vina.", "Ask Corvina."),
+        pair("cora vina", "Corvina")
+    );
+    assert_eq!(
+        learned("Cora vina called.", "Corvina called."),
         pair("Cora vina", "Corvina")
     );
-    assert_eq!(learned("Sounds good to me", "That works for us"), None);
 }
 
 #[test]
