@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef } from "react";
 import type { SummaryStage } from "../../lib/api";
-import { CopySummaryButton } from "./CopySummaryButton";
 import { Markdown } from "./Markdown";
 import { ModelSetup } from "../models/ModelSetup";
-import { partialSummaryLine } from "./partialSummary";
+import { SavedSummary } from "./SavedSummary";
+import { SummaryEditor } from "./SummaryEditor";
 import type { SummaryState } from "./useSummary";
 
 const stageText = (stage: SummaryStage): string => {
@@ -17,20 +17,17 @@ const stageText = (stage: SummaryStage): string => {
   }
 };
 
-export function SummaryPanel({ state }: { state: SummaryState }) {
-  const { loading, loadError, summary, model, run } = state;
+export function SummaryPanel({ state, recording }: { state: SummaryState; recording: boolean }) {
+  const { loading, loadError, summary, model, run, edit } = state;
+  const { draft } = edit;
+  const editButton = useRef<HTMLButtonElement>(null);
+  const editing = draft !== null;
+  const wasEditing = useRef(editing);
 
-  if (loading) return <p className="empty-hint">Loading summary…</p>;
-  if (loadError) {
-    return (
-      <div className="inline-error" role="alert">
-        <p>{loadError}</p>
-        <button type="button" className="button" onClick={state.reload}>
-          Try again
-        </button>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (wasEditing.current && !editing && document.activeElement === document.body) editButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   if (run.kind === "running") {
     return (
@@ -46,6 +43,26 @@ export function SummaryPanel({ state }: { state: SummaryState }) {
     );
   }
 
+  if (draft) {
+    return (
+      <section className="summary is-editing">
+        <SummaryEditor draft={draft} edit={edit} />
+      </section>
+    );
+  }
+
+  if (loading) return <p className="empty-hint">Loading summary…</p>;
+  if (loadError) {
+    return (
+      <div className="inline-error" role="alert">
+        <p>{loadError}</p>
+        <button type="button" className="button" onClick={state.reload}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   return (
     <section className="summary">
       {run.kind === "failed" && (
@@ -56,53 +73,18 @@ export function SummaryPanel({ state }: { state: SummaryState }) {
       {!model ? (
         <ModelSetup onReady={state.setModel} />
       ) : summary ? (
-        <>
-          <div className="summary-header">
-            <p className="summary-meta">
-              {summary.isFinal ? "Summary of the whole meeting" : partialSummaryLine(summary.uptoMs)}
-            </p>
-            <CopySummaryButton summary={summary} />
-          </div>
-          <Markdown source={summary.bodyMarkdown} />
-        </>
+        <SavedSummary
+          summary={summary}
+          recording={recording}
+          onEdit={() => edit.begin(summary)}
+          onRestore={state.restore}
+          editButton={editButton}
+        />
       ) : (
         <p className="empty-hint">
           No summary yet. Click <strong>Summarize</strong> to turn your notes and the transcript into meeting notes.
         </p>
       )}
     </section>
-  );
-}
-
-export function SummarizeButton({
-  state,
-  recording,
-  onStarted,
-}: {
-  state: SummaryState;
-  recording: boolean;
-  onStarted: () => void;
-}) {
-  const [error, setError] = useState<string | null>(null);
-  const running = state.run.kind === "running";
-
-  async function summarize() {
-    setError(null);
-    onStarted();
-    if (!state.model) return;
-    setError(await state.start());
-  }
-
-  return (
-    <div className="summarize-control">
-      <button type="button" className="button" onClick={() => void summarize()} disabled={running || state.loading}>
-        {running ? "Summarizing…" : recording ? "Summarize so far" : "Summarize"}
-      </button>
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

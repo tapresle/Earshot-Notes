@@ -201,6 +201,50 @@ test("copied summary", async ({ page, context }) => {
   await expect(page).toHaveScreenshot("summary-copied.png");
 });
 
+test("edited summary", async ({ page }) => {
+  await open(page, "summary-edited");
+  await openMeeting(page, "Design sync");
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await expect(page.getByText("Edited", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore previous version" })).toBeVisible();
+  await expect(page).toHaveScreenshot("summary-edited.png");
+});
+
+test("edited summary that the meeting went past", async ({ page }) => {
+  await open(page, "summary-outdated");
+  await openMeeting(page, "Design sync");
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await expect(page.getByText("Partial summary, up to 00:12:34 into the meeting.")).toBeVisible();
+  await expect(page.getByText("To cover the rest, click Summarize.")).toBeVisible();
+  await expect(page).toHaveScreenshot("summary-outdated.png");
+});
+
+test("summary editor", async ({ page }) => {
+  await open(page, "summary");
+  await openMeeting(page, "Design sync");
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Summary text" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Save" })).toBeInViewport();
+  await expect(page).toHaveScreenshot("summary-editor.png");
+});
+
+test("replace an edited summary", async ({ page }) => {
+  await open(page, "summary-edited");
+  await openMeeting(page, "Design sync");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  await expect(page.getByRole("dialog", { name: "Replace your edited summary?" })).toBeVisible();
+  await expect(page).toHaveScreenshot("summary-replace.png");
+});
+
+test("lose the edits of the version before", async ({ page }) => {
+  await open(page, "summary-restored");
+  await openMeeting(page, "Design sync");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  await expect(page.getByRole("dialog", { name: "Lose your earlier edits?" })).toBeVisible();
+  await expect(page).toHaveScreenshot("summary-lose-edits.png");
+});
+
 test("partial summary that can't be copied", async ({ page }) => {
   await page.addInitScript(() => {
     navigator.clipboard.write = () => Promise.reject(new Error("denied"));

@@ -242,6 +242,20 @@ impl ModelWorker {
         Ok(f())
     }
 
+    pub fn unless_summarizing<T>(
+        &self,
+        meeting_id: i64,
+        f: impl FnOnce() -> T,
+    ) -> Result<T, WorkerError> {
+        let active = lock(&self.active);
+        match active.as_ref() {
+            Some(running) if running.meeting_id == meeting_id && running.work == Work::Summary => {
+                Err(WorkerError::Busy(Work::Summary))
+            }
+            _ => Ok(f()),
+        }
+    }
+
     pub fn active_summary(&self) -> Option<i64> {
         self.active_for(Work::Summary)
     }

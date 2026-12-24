@@ -76,6 +76,7 @@ erDiagram
         TEXT body_markdown
         TEXT model_id
         INTEGER created_at
+        INTEGER edited "1 for your text"
     }
     chat_messages {
         INTEGER id PK

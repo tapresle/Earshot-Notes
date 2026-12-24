@@ -86,6 +86,8 @@ fn summary(body: &str, is_final: bool) -> Summary {
         body_markdown: body.into(),
         model_id: "gemma".into(),
         created_at: START,
+        edited: false,
+        can_restore: false,
     }
 }
 

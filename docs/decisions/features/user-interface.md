@@ -150,6 +150,28 @@
 - This is the line that says a summary is partial. The **Summary** tab and a copied summary both use it. The export has the same line in Rust. The two sides share a test fixture, `partial-summary.json`, so they cannot differ.
   Code: `export function partialSummaryLine(uptoMs: number): string`
 
+### `src/features/summary/SummarizeButton.tsx`
+
+- A new summary puts the version before this one out of reach. So the app asks when your edits are in this version or in the version before it. `canRestore` is true in both cases.
+  Code: `if (state.summary?.canRestore) setAsking(true);`
+
+### `src/features/summary/SummaryEditor.tsx`
+
+- The editor takes the focus when it opens, and again after an error. It does not take the focus while you type in another field, such as the search.
+  Code: `if (!isTyping()) field.current?.focus();`
+
+### `src/features/summary/SummaryPanel.tsx`
+
+- When the editor closes, the button that you used goes away and the focus is lost. So the focus moves to **Edit**.
+  Code: `if (wasEditing.current && !editing && document.activeElement === document.body)`
+- The editor shows even when the app cannot read the summary, or when no local AI model is installed. So you can always get to an edit that you did not save.
+  Code: `if (draft)`
+
+### `src/features/summary/summaryDrafts.tsx`
+
+- This holds the summary edit of each meeting that you did not save. It is above the meeting view, because that view goes away when you open another meeting or **Settings**. So you do not lose an edit, and the app needs no warning. If you quit the app, the edits are lost.
+  Code: `export function SummaryDraftsProvider(`
+
 ### `src/features/summary/summaryCopy.tsx`
 
 - This reads the meeting again when you copy. The open view keeps the title and the start time from when it loaded, and both can change after that.
@@ -171,6 +193,10 @@
   Code: `export function useSummary(meetingId: number, onStartedElsewhere: () => void): SummaryS...`
 - **Summarize** marks its own run as running before the backend reports on it. So if progress or a failure comes while this view is idle, the run started somewhere else.
   Code: `const noticeElsewhere = useEffectEvent(() =>`
+- New transcript lines can arrive while the summary is on the screen. This keeps the end of the last line, so the summary becomes partial at once. `store/summaries.rs` uses the same rule when it reads a summary.
+  Code: `const summary = saved &&`
+- You can leave the meeting during a save and come back before it ends. The new view then holds the old text. So it reads the summary again when the editor closes.
+  Code: `}, [meetingId, attempt, editing]);`
 
 ### `src/features/transcript/App.transcript.test.tsx`
 

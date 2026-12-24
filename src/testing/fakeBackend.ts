@@ -39,6 +39,7 @@ const MAX_INSTRUCTION_CHARS = 6000;
 
 export function createFakeBackend(seed: MeetingDetail[] = [], segments: TranscriptSegment[] = []) {
   const meetings = new Map(seed.map((m) => [m.id, { ...m }]));
+  const previousSummaries = new Map<number, Summary>();
   const heardTexts = new Map<number, string>();
   let nextId = Math.max(0, ...seed.map((m) => m.id)) + 1;
   const notFound = { kind: "notFound", missing: "meeting", message: "meeting doesn't exist" };
@@ -53,6 +54,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     summaries: new Map<number, Summary>(),
     summarizing: null as number | null,
     summarizeError: null as unknown,
+    summaryLoadError: null as unknown,
+    summaryEditError: null as unknown,
+    summaryRestoreError: null as unknown,
+    summaryEditDone: null as Promise<void> | null,
     chats: new Map<number, ChatMessage[]>(),
     asking: null as number | null,
     asked: [] as { meetingId: number; question: string }[],
@@ -149,6 +154,24 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     summary: state.summaries.get(meeting.id),
     segments: segments.filter((s) => s.meetingId === meeting.id),
   });
+
+  const currentSummary = (meetingId: number, summaryId: number): Summary => {
+    if (state.summarizing === meetingId) {
+      throw { kind: "conflict", message: "a summary is being written; wait for it to finish or cancel it" };
+    }
+    const current = state.summaries.get(meetingId);
+    if (current?.id !== summaryId) {
+      throw { kind: "conflict", message: "a newer summary replaced this one, so nothing was saved" };
+    }
+    return current;
+  };
+
+  const saveVersion = (current: Summary, version: Summary): Summary => {
+    const saved = { ...version, id: current.id + 1, canRestore: true };
+    previousSummaries.set(current.meetingId, current);
+    state.summaries.set(current.meetingId, saved);
+    return saved;
+  };
 
   const handlers: Record<string, (args: Args) => unknown> = {
     list_meetings: ({ query, after, limit }) => {
@@ -564,7 +587,25 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.model = testModel(path);
       return state.model;
     },
-    latest_summary: ({ meetingId }) => state.summaries.get(meetingId as number) ?? null,
+    latest_summary: ({ meetingId }) => {
+      if (state.summaryLoadError) throw state.summaryLoadError;
+      return state.summaries.get(meetingId as number) ?? null;
+    },
+    edit_summary: async ({ meetingId, summaryId, text }) => {
+      await state.summaryEditDone;
+      if (state.summaryEditError) throw state.summaryEditError;
+      if (!String(text).trim()) throw { kind: "invalid", message: "a summary can't be empty" };
+      const current = currentSummary(meetingId as number, summaryId as number);
+      if (current.bodyMarkdown === text) return current;
+      return saveVersion(current, { ...current, bodyMarkdown: String(text), edited: true });
+    },
+    restore_previous_summary: ({ meetingId, summaryId }) => {
+      if (state.summaryRestoreError) throw state.summaryRestoreError;
+      const current = currentSummary(meetingId as number, summaryId as number);
+      const previous = previousSummaries.get(current.meetingId);
+      if (!previous) throw { kind: "conflict", message: "there's no edited version to restore" };
+      return saveVersion(current, previous);
+    },
     active_summary: () => state.summarizing,
     summarize_meeting: ({ meetingId }) => {
       if (state.summarizeError) throw state.summarizeError;
@@ -620,7 +661,7 @@ export function testModel(path = "/models/qwen.gguf"): ModelRecord {
 }
 
 export function savedSummary(meetingId: number, bodyMarkdown: string, isFinal = true): Summary {
-  return { id: 1, meetingId, uptoMs: 754_000, isFinal, bodyMarkdown, modelId: "qwen3.5-4b-q4_k_m", createdAt: 0 };
+  return { id: 1, meetingId, uptoMs: 754_000, isFinal, bodyMarkdown, modelId: "qwen3.5-4b-q4_k_m", createdAt: 0, edited: false, canRestore: false };
 }
 
 export function segment(

@@ -4,6 +4,7 @@ use rusqlite::params;
 
 use super::chat::{CHAT_COLUMNS, chat_from_row};
 use super::meetings::{MEETING_COLUMNS, meeting_from_row};
+use super::summaries::{IS_NEWEST_SUMMARY, SUMMARY_COLUMNS, summary_from_row};
 use super::transcript::{SEGMENT_COLUMNS, segment_from_row};
 use super::{ChatMessage, Meeting, Store, StoreError, Summary, TranscriptSegment};
 
@@ -58,26 +59,12 @@ impl Store {
             }
         }
 
-        let mut stmt = conn.prepare(
-            "SELECT id, meeting_id, upto_ms, is_final, body_markdown, model_id, created_at FROM (
-                 SELECT *, ROW_NUMBER() OVER (
-                     PARTITION BY meeting_id ORDER BY created_at DESC, id DESC
-                 ) AS newest
-                 FROM summaries
-                 WHERE ?1 IS NULL OR meeting_id IN (SELECT value FROM json_each(?1))
-             ) WHERE newest = 1",
-        )?;
-        let summaries = stmt.query_map(params![filter], |row| {
-            Ok(Summary {
-                id: row.get(0)?,
-                meeting_id: row.get(1)?,
-                upto_ms: row.get(2)?,
-                is_final: row.get(3)?,
-                body_markdown: row.get(4)?,
-                model_id: row.get(5)?,
-                created_at: row.get(6)?,
-            })
-        })?;
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {SUMMARY_COLUMNS} FROM summaries s
+             WHERE (?1 IS NULL OR s.meeting_id IN (SELECT value FROM json_each(?1)))
+               AND {IS_NEWEST_SUMMARY}"
+        ))?;
+        let summaries = stmt.query_map(params![filter], summary_from_row)?;
         for summary in summaries {
             let summary = summary?;
             if let Some(&i) = index.get(&summary.meeting_id) {

@@ -168,8 +168,31 @@ What the notes showed:
 
 A copy has the title, the date, and the whole summary.
 
+### What happens to an edited summary
+
+Your version stays until you replace it. A recording that stops never replaces it. When you select **Summarize**, the app asks first, because the model reads only the transcript and **My notes**, and your edits do not carry over. **Restore previous version** goes back one step, and a second restore undoes the first. The app also asks when your edits are in the version before the newest one, because another summary would put them out of reach.
+
+An edit that you did not save stays when you open another meeting or **Settings**. If you quit the app, it is lost.
+
+Options considered:
+
+- **Give the model your edited summary.** This changes the prompt and needs evals. It can be a later story.
+- **A list of all earlier versions.** One step back covers a mistake, and needs no new screen.
+- **A warning before you leave the editor.** You can leave it in many ways, such as a search match or a stop from the menu bar. Each one would need the warning.
+
+### When a summary is partial
+
+A summary is partial when it was made during the recording, or when a transcript line ends after the part that it covers. The app works this out each time it reads a summary. The rule is the same for a summary that you edited and one that you did not. The tab, a copy, and the export agree. A summary made only from notes, before any recording, becomes partial when you record.
+
+Options considered:
+
+- **Store the change when a recording starts.** Then a recording with no speech would also make the summary partial, and each way to start a recording would need the update.
+- **Only edited summaries.** Then a summary that you did not edit would still say that it covers the whole meeting after you record more.
+
 ## Changes
 
 - 2026-10-16: Added "Number of passes for a summary".
 - 2026-12-16: Merged from `20261202-summaries-notes.md`, `20261016-one-pass-summaries.md`.
 - 2026-12-23: Added "Contents of a copied summary".
+- 2026-12-24: Added "What happens to an edited summary".
+- 2026-12-24: Added "When a summary is partial".

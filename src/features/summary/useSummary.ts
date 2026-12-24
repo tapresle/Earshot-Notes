@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { api, errorMessage, type ModelRecord, type Summary, type SummaryStage } from "../../lib/api";
+import { type SummaryEdit, useSummaryEdit } from "./useSummaryEdit";
 
 export type SummaryRun =
   | { kind: "idle" }
@@ -12,7 +13,9 @@ export interface SummaryState {
   summary: Summary | null;
   model: ModelRecord | null;
   run: SummaryRun;
+  edit: SummaryEdit;
   start: () => Promise<string | null>;
+  restore: () => Promise<string | null>;
   cancel: () => void;
   setModel: (model: ModelRecord) => void;
   reload: () => void;
@@ -21,10 +24,14 @@ export interface SummaryState {
 export function useSummary(meetingId: number, onStartedElsewhere: () => void): SummaryState {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [summary, setSummary] = useState<Summary | null>(null);
+  const [saved, setSummary] = useState<Summary | null>(null);
+  const [transcriptEndMs, setTranscriptEndMs] = useState(0);
+  const summary = saved && { ...saved, isFinal: saved.isFinal && transcriptEndMs <= saved.uptoMs };
   const [model, setModel] = useState<ModelRecord | null>(null);
   const [run, setRun] = useState<SummaryRun>({ kind: "idle" });
   const [attempt, setAttempt] = useState(0);
+  const edit = useSummaryEdit(meetingId, setSummary);
+  const editing = edit.draft !== null;
   const noticeElsewhere = useEffectEvent(() => {
     if (run.kind !== "running") onStartedElsewhere();
   });
@@ -46,7 +53,7 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
     return () => {
       cancelled = true;
     };
-  }, [meetingId, attempt]);
+  }, [meetingId, attempt, editing]);
 
   useEffect(() => {
     const unlisteners: Promise<() => void>[] = [
@@ -63,6 +70,9 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
         if (id !== meetingId) return;
         setSummary(done);
         setRun({ kind: "idle" });
+      }),
+      api.onTranscriptSegment((line) => {
+        if (line.meetingId === meetingId) setTranscriptEndMs((endMs) => Math.max(endMs, line.endMs));
       }),
       api.onSummaryFailed(({ meetingId: id, message, cancelled }) => {
         if (id !== meetingId) return;
@@ -86,6 +96,16 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
     }
   }, [meetingId]);
 
+  async function restore() {
+    if (!summary) return null;
+    try {
+      setSummary(await api.restorePreviousSummary(meetingId, summary.id));
+      return null;
+    } catch (error) {
+      return errorMessage(error);
+    }
+  }
+
   const cancel = useCallback(() => {
     api.cancelSummary().catch((error) => console.error("couldn't cancel the summary", error));
   }, []);
@@ -96,7 +116,9 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
     summary,
     model,
     run,
+    edit,
     start,
+    restore,
     cancel,
     setModel,
     reload: () => {
