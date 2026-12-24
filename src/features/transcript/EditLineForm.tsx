@@ -17,7 +17,7 @@ export function EditLineForm({ titleId, line, saving, error, onSave, onRestore, 
   const field = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(line.text);
 
-  useEffect(() => field.current?.focus(), []);
+  useEffect(() => field.current?.focus(), [error]);
 
   return (
     <form

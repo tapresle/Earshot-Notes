@@ -58,9 +58,11 @@
 - The vocabulary reads the words that transcription heard, not the text you see. When an earlier correction made the word that you replaced, an entry for it would never match.
   Code: `let was_heard = rule.apply(heard) != heard;`
 - When the old and new words have a word in common, you made two separate changes. One entry for both would be wrong.
-  Code: `fn share_a_word(replaced: &[&str], replacement: &[&str]) -> bool`
-- A change from "don't" to "won't" would become an entry for "don". This refuses it. An ending of "'s" is different, because a name often has one.
-  Code: `fn splits_a_contraction(rest: &[&str]) -> bool`
+  Code: `fn shares_a_word(&self) -> bool`
+- A change from "I'll" to "I'd" would become an entry that turns every "ll" into "d". A change from 3.5 to 3.6 would turn every 5 into a 6. So this refuses a change that punctuation joins to another word or number. The one exception is a change before "'s", because a name often has that ending.
+  Code: `fn splits_a_word(&self) -> bool`
+- When a change replaces the whole line, only a short name is a mishearing. "Sounds good to me" to "That works for us" is a rewrite.
+  Code: `fn rewrites_the_line(&self) -> bool`
 
 ### `src-tauri/src/transcribe/echo.rs`
 

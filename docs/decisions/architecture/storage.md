@@ -71,7 +71,7 @@
 
 - The first edit of a line copies the original words to `heard_text`, if it is empty. Later edits keep that copy. An edit with the same text does not mark the line as edited.
   Code: `SET text = ?2, heard_text = COALESCE(heard_text, text), edited = 1`
-- A restore makes the line the same as if you never edited it. So it applies the current vocabulary to the original words. Without this, the next save of the vocabulary would change the line again.
+- A restore returns the words that transcription heard, with the current vocabulary. Without the vocabulary, its next save would change the line again. A restore does not look for echo again, because a restore that deletes the line would be a surprise.
   Code: `pub fn restore_segment(&self, id: i64) -> Result<TranscriptSegment, StoreError>`
 
 ### `src-tauri/src/store/transcribed.rs`

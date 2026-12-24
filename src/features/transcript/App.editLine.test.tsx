@@ -1,10 +1,10 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import transcriptLine from "../../../src-tauri/tests/fixtures/shared/transcript-line.json";
-import type { VocabularyOffer } from "../../lib/api";
+import type { MeetingDetail, VocabularyOffer } from "../../lib/api";
 import { seedMeeting, segment } from "../../testing/fakeBackend";
 import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
 
@@ -18,9 +18,9 @@ const dialog = () => within(screen.getByRole("dialog", { name: "Edit line" }));
 const field = () => dialog().getByRole("textbox", { name: "What was said" });
 const commands = () => vi.mocked(invoke).mock.calls.map(([command]) => command);
 
-async function openEditor() {
+async function openEditor(otherMeetings: MeetingDetail[] = []) {
   const backend = fakeBackend(
-    [seedMeeting(1, "Design sync")],
+    [seedMeeting(1, "Design sync"), ...otherMeetings],
     [segment(1, 1, "me", 0, "Ask cora vina today."), segment(2, 1, "them", 4_000, "I will.", "Ava Stone")],
   );
   const user = userEvent.setup();
@@ -40,7 +40,7 @@ describe("Edit a transcript line", () => {
     await user.type(field(), "Ask Corvina today.{Enter}");
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(transcript().getByText("Ask Corvina today.")).toBeInTheDocument();
+    expect(await transcript().findByText("Ask Corvina today.")).toBeInTheDocument();
     expect(transcript().queryByText("Ask cora vina today.")).not.toBeInTheDocument();
     expect(vi.mocked(invoke)).toHaveBeenCalledWith("edit_transcript_line", { segmentId: 1, text: "Ask Corvina today." });
   });
@@ -75,6 +75,47 @@ describe("Edit a transcript line", () => {
     expect(field()).toHaveAttribute("maxlength", String(transcriptLine.maxChars));
   });
 
+  it("returns the focus to your text when a save fails", async () => {
+    const { backend, user } = await openEditor();
+    backend.state.editError = { kind: "internal", message: "disk full" };
+
+    await user.type(field(), " Please.");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    await dialog().findByRole("alert");
+
+    expect(field()).toHaveFocus();
+  });
+
+  it("keeps your text when a stopped recording opens another meeting", async () => {
+    const { backend, user } = await openEditor([seedMeeting(2, "Retro")]);
+    await user.clear(field());
+    await user.type(field(), "Ask Corvina today.");
+
+    emit("recording:changed", { meetingId: null });
+    emit("recording:muted", { meetingId: 2, muted: false });
+    emit("meeting:open", { meetingId: 2 });
+    await waitFor(() => expect(screen.getByLabelText("Meeting title")).toHaveValue("Retro"));
+
+    expect(field()).toHaveValue("Ask Corvina today.");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await backend.handle("list_transcript", { meetingId: 1 })).toContainEqual(
+      expect.objectContaining({ text: "Ask Corvina today.", edited: true }),
+    );
+    expect(transcript().queryByText("Ask Corvina today.")).not.toBeInTheDocument();
+  });
+
+  it("keeps an edit on screen when an older copy of the line arrives late", async () => {
+    const { user } = await openEditor();
+    await user.clear(field());
+    await user.type(field(), "Ask Corvina today.{Enter}");
+    await transcript().findByText("Ask Corvina today.");
+
+    emit("transcript:segment", segment(1, 1, "me", 0, "Ask cora"));
+
+    expect(transcript().getByText("Ask Corvina today.")).toBeInTheDocument();
+  });
+
   it("saves nothing when the text is the same or you cancel", async () => {
     const { user } = await openEditor();
     await user.click(dialog().getByRole("button", { name: "Save" }));
@@ -94,8 +135,8 @@ describe("Edit a transcript line", () => {
     await user.clear(field());
     await user.type(field(), "Ask Corvina today.");
 
-    act(() => emit("transcript:segment", segment(3, 1, "them", 8_000, "A new line.")));
-    act(() => emit("transcript:removed", { meetingId: 1, ids: [1] }));
+    emit("transcript:segment", segment(3, 1, "them", 8_000, "A new line."));
+    emit("transcript:removed", { meetingId: 1, ids: [1] });
     backend.state.editError = { kind: "notFound", missing: "transcriptLine", message: "transcript line 1 doesn't exist" };
 
     expect(transcript().getByText("A new line.")).toBeInTheDocument();
@@ -112,19 +153,19 @@ describe("Restore a transcript line", () => {
     const opened = await openEditor();
     await opened.user.clear(field());
     await opened.user.type(field(), "Ask Corvina today.{Enter}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await transcript().findByText("Edited");
     return opened;
   }
 
   it("marks an edited line and restores what was heard", async () => {
     const { user } = await editLine();
-    expect(transcript().getAllByText("Edited")).toHaveLength(1);
+    expect(await transcript().findAllByText("Edited")).toHaveLength(1);
 
     await user.click(transcript().getByRole("button", { name: "Edit line at 0:00" }));
     await user.click(dialog().getByRole("button", { name: "Restore original" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(transcript().getByText("Ask cora vina today.")).toBeInTheDocument();
+    expect(await transcript().findByText("Ask cora vina today.")).toBeInTheDocument();
     expect(transcript().queryByText("Edited")).not.toBeInTheDocument();
   });
 
@@ -199,7 +240,7 @@ describe("Teach the vocabulary from an edit", () => {
   });
 
   it.each([
-    [0, 0, "No other saved line has these words. New recordings get the correction."],
+    [0, 0, "No other saved line changes. New recordings get the correction."],
     [1, 1, "This changes 1 line in 1 meeting, and new recordings get the correction."],
   ])("says what happens for %i lines", async (lines, meetings, text) => {
     await saveWithOffer({ ...LEARN, lines, meetings });

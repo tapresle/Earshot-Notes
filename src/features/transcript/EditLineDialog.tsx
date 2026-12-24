@@ -5,12 +5,11 @@ import { VocabularyOfferStep } from "./VocabularyOfferStep";
 
 interface EditLineDialogProps {
   line: TranscriptSegment;
-  onSaved: (line: TranscriptSegment) => void;
-  onVocabularyChanged: () => void;
+  onChanged: () => void;
   onClose: () => void;
 }
 
-export function EditLineDialog({ line, onSaved, onVocabularyChanged, onClose }: EditLineDialogProps) {
+export function EditLineDialog({ line, onChanged, onClose }: EditLineDialogProps) {
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [offer, setOffer] = useState<VocabularyOffer | null>(null);
@@ -43,16 +42,17 @@ export function EditLineDialog({ line, onSaved, onVocabularyChanged, onClose }: 
       return;
     }
     void run(async () => {
-      const edited = await api.editTranscriptLine(line.id, text);
-      onSaved(edited.line);
-      if (edited.offer) setOffer(edited.offer);
+      const { offer } = await api.editTranscriptLine(line.id, text);
+      onChanged();
+      if (offer) setOffer(offer);
       else close();
     });
   }
 
   function restore() {
     void run(async () => {
-      onSaved(await api.restoreTranscriptLine(line.id));
+      await api.restoreTranscriptLine(line.id);
+      onChanged();
       close();
     });
   }
@@ -60,7 +60,7 @@ export function EditLineDialog({ line, onSaved, onVocabularyChanged, onClose }: 
   function teach({ term, heardAs }: VocabularyOffer) {
     void run(async () => {
       await api.addMishearing(term, heardAs);
-      onVocabularyChanged();
+      onChanged();
       close();
     });
   }

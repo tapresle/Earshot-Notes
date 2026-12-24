@@ -235,3 +235,21 @@ fn a_missing_line_cannot_be_restored() {
 
     assert!(matches!(error, StoreError::SegmentNotFound(9)));
 }
+
+#[test]
+fn a_restore_keeps_a_line_that_echo_removal_skipped() {
+    let store = store();
+    let id = heard_id(&store, Source::Me, 0, "I'll send the final strings tonight");
+    store.edit_segment(id, "Send the strings, Ava").unwrap();
+    heard(
+        &store,
+        Source::Them,
+        500,
+        "I'll send the final strings tonight.",
+    );
+
+    let restored = store.restore_segment(id).unwrap();
+
+    assert_eq!(restored.text, "I'll send the final strings tonight");
+    assert_eq!(texts(&store).len(), 2);
+}

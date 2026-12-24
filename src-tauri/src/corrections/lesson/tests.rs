@@ -118,3 +118,28 @@ fn learns_from_a_second_edit_of_the_same_line() {
         })
     );
 }
+
+#[test]
+fn learns_nothing_from_a_part_of_a_word_or_a_number() {
+    for (heard, edited) in [
+        ("I'll send it", "I'd send it"),
+        ("I’ll send it", "I’ve send it"),
+        ("We don't know", "We won't know"),
+        ("Use 3.5 now", "Use 3.6 now"),
+        ("Use 3.5 now", "Use 4.5 now"),
+        ("At 10:30 sharp", "At 10:45 sharp"),
+        ("Pay $1,500 now", "Pay $1,600 now"),
+        ("Send the e-mail", "Send the f-mail"),
+    ] {
+        assert_eq!(learned(heard, edited), None, "{heard} -> {edited}");
+    }
+}
+
+#[test]
+fn learns_from_a_whole_line_only_when_it_is_a_short_name() {
+    assert_eq!(
+        learned("Cora vina.", "Corvina."),
+        pair("Cora vina", "Corvina")
+    );
+    assert_eq!(learned("Sounds good to me", "That works for us"), None);
+}

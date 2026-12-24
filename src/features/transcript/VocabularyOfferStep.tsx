@@ -15,7 +15,7 @@ export function VocabularyOfferStep({ titleId, offer, saving, error, onAccept, o
   const dismiss = useRef<HTMLButtonElement>(null);
   const learns = offer.kind === "learn";
 
-  useEffect(() => dismiss.current?.focus(), []);
+  useEffect(() => dismiss.current?.focus(), [error]);
 
   return (
     <>
@@ -46,7 +46,7 @@ export function VocabularyOfferStep({ titleId, offer, saving, error, onAccept, o
 }
 
 function effectText(lines: number, meetings: number): string {
-  if (lines === 0) return "No other saved line has these words. New recordings get the correction.";
+  if (lines === 0) return "No other saved line changes. New recordings get the correction.";
   const changed = `${lines} ${lines === 1 ? "line" : "lines"} in ${meetings} ${meetings === 1 ? "meeting" : "meetings"}`;
   return `This changes ${changed}, and new recordings get the correction.`;
 }

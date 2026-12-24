@@ -44,9 +44,16 @@ function merge(current: Transcript, incoming: TranscriptSegment[], removed: Read
   return { segments, colors: withSpeakers(current.colors, segments) };
 }
 
+function mergeLive(current: Transcript, segment: TranscriptSegment, removed: ReadonlySet<number>): Transcript {
+  const wouldUndoAnEdit = !segment.edited && current.segments.some((s) => s.id === segment.id && s.edited);
+  return wouldUndoAnEdit ? current : merge(current, [segment], removed);
+}
+
 export function TranscriptPanel({ meetingId, recording, match, onMatchShown }: TranscriptPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   const [colorSpeakers, setColorSpeakers] = useState(false);
+  const [editing, setEditing] = useState<TranscriptSegment | null>(null);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     api
@@ -69,6 +76,15 @@ export function TranscriptPanel({ meetingId, recording, match, onMatchShown }: T
           panelRef={panelRef}
           match={match}
           onMatchShown={onMatchShown}
+          revision={revision}
+          onEdit={setEditing}
+        />
+      )}
+      {editing !== null && (
+        <EditLineDialog
+          line={editing}
+          onChanged={() => setRevision((n) => n + 1)}
+          onClose={() => setEditing(null)}
         />
       )}
     </aside>
@@ -82,10 +98,14 @@ function MeetingTranscript({
   panelRef,
   match,
   onMatchShown,
+  revision,
+  onEdit,
 }: Omit<TranscriptPanelProps, "meetingId"> & {
   meetingId: number;
   colorSpeakers: boolean;
   panelRef: RefObject<HTMLElement | null>;
+  revision: number;
+  onEdit: (segment: TranscriptSegment) => void;
 }) {
   const [{ segments, colors }, setTranscript] = useState<Transcript>(EMPTY);
   const [previews, setPreviews] = useState<Previews>({});
@@ -94,7 +114,7 @@ function MeetingTranscript({
   const [systemAudioAllowed, setSystemAudioAllowed] = useState(false);
   const [following, setFollowing] = useState(true);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [editing, setEditing] = useState<TranscriptSegment | null>(null);
+  const shownRevision = useRef(revision);
   const endRef = useRef<HTMLDivElement>(null);
   const removedRef = useRef(new Set<number>());
 
@@ -106,7 +126,7 @@ function MeetingTranscript({
 
     Promise.all([
       api.onTranscriptSegment((segment) => {
-        if (!cancelled && segment.meetingId === meetingId) setTranscript((s) => merge(s, [segment], removed));
+        if (!cancelled && segment.meetingId === meetingId) setTranscript((s) => mergeLive(s, segment, removed));
       }),
       api.onTranscriptPreview((preview) => {
         if (!cancelled && preview.meetingId === meetingId) setPreviews((p) => withPreview(p, preview));
@@ -131,6 +151,15 @@ function MeetingTranscript({
       stops.forEach((stop) => stop());
     };
   }, [meetingId, attempt]);
+
+  useEffect(() => {
+    if (shownRevision.current === revision) return;
+    shownRevision.current = revision;
+    api
+      .listTranscript(meetingId)
+      .then((loaded) => setTranscript((s) => merge(s, loaded, removedRef.current)))
+      .catch((error) => setState({ kind: "error", message: errorMessage(error) }));
+  }, [meetingId, revision]);
 
   useEffect(() => {
     api
@@ -160,13 +189,6 @@ function MeetingTranscript({
     showSegment(match.segmentId, match.startMs, !isTyping());
     onMatchShown();
   }, [state.kind, match, onMatchShown]);
-
-  function reload() {
-    api
-      .listTranscript(meetingId)
-      .then((loaded) => setTranscript((s) => merge(s, loaded, removedRef.current)))
-      .catch((error) => setState({ kind: "error", message: errorMessage(error) }));
-  }
 
   if (state.kind === "loading") return <p className="empty-hint">Loading transcript…</p>;
   if (state.kind === "error") {
@@ -203,7 +225,7 @@ function MeetingTranscript({
             segment={segment}
             colors={colorSpeakers ? colors : null}
             onRename={setRenaming}
-            onEdit={setEditing}
+            onEdit={onEdit}
           />
         ))}
       </ol>
@@ -236,14 +258,6 @@ function MeetingTranscript({
         </div>
       )}
       <div ref={endRef} />
-      {editing !== null && (
-        <EditLineDialog
-          line={editing}
-          onSaved={(line) => setTranscript((s) => merge(s, [line], removedRef.current))}
-          onVocabularyChanged={reload}
-          onClose={() => setEditing(null)}
-        />
-      )}
       {renaming !== null && (
         <RenameSpeakerDialog
           meetingId={meetingId}
