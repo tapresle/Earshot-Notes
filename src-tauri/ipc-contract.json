@@ -112,6 +112,10 @@
     ],
     "request_mic_permission": [],
     "request_system_audio_permission": [],
+    "restore_previous_summary": [
+      "meetingId",
+      "summaryId"
+    ],
     "restore_transcript_line": [
       "segmentId"
     ],

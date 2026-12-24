@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ReplaceSummaryDialog } from "./ReplaceSummaryDialog";
 import type { SummaryState } from "./useSummary";
 
 export function SummarizeButton({
@@ -11,12 +12,18 @@ export function SummarizeButton({
   onStarted: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const running = state.run.kind === "running";
 
   async function summarize() {
     setError(null);
     onStarted();
     if (!state.model) return;
+    if (state.summary?.edited) setAsking(true);
+    else await start();
+  }
+
+  async function start() {
     setError(await state.start());
   }
 
@@ -30,6 +37,7 @@ export function SummarizeButton({
           {error}
         </p>
       )}
+      {asking && <ReplaceSummaryDialog onReplace={() => void start()} onClose={() => setAsking(false)} />}
     </div>
   );
 }

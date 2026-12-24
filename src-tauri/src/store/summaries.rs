@@ -23,9 +23,17 @@ pub struct Summary {
     pub model_id: String,
     pub created_at: i64,
     pub edited: bool,
+    pub can_restore: bool,
 }
 
-pub(super) const SUMMARY_COLUMNS: &str = "s.id, s.meeting_id, s.upto_ms, s.is_final, s.body_markdown, s.model_id, s.created_at, s.edited";
+pub(super) const SUMMARY_COLUMNS: &str = "
+    s.id, s.meeting_id, s.upto_ms, s.is_final, s.body_markdown, s.model_id, s.created_at, s.edited,
+    COALESCE((
+        SELECT s.edited OR previous.edited FROM summaries previous
+        WHERE previous.meeting_id = s.meeting_id
+          AND (previous.created_at, previous.id) < (s.created_at, s.id)
+        ORDER BY previous.created_at DESC, previous.id DESC LIMIT 1
+    ), 0)";
 
 pub(super) const IS_NEWEST_SUMMARY: &str = "s.id = (
     SELECT id FROM summaries WHERE meeting_id = s.meeting_id
@@ -42,6 +50,7 @@ pub(super) fn summary_from_row(row: &Row) -> rusqlite::Result<Summary> {
         model_id: row.get(5)?,
         created_at: row.get(6)?,
         edited: row.get(7)?,
+        can_restore: row.get(8)?,
     })
 }
 
@@ -83,9 +92,7 @@ impl Store {
     ) -> Result<Summary, StoreError> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
-        let current = newest_summary(&tx, meeting_id)?
-            .filter(|summary| summary.id == summary_id)
-            .ok_or(StoreError::SummaryReplaced)?;
+        let current = current_summary(&tx, meeting_id, summary_id)?;
         if current.body_markdown == text {
             return Ok(current);
         }
@@ -101,6 +108,41 @@ impl Store {
         tx.commit()?;
         Ok(edited)
     }
+
+    pub fn restore_previous_summary(
+        &self,
+        meeting_id: i64,
+        summary_id: i64,
+    ) -> Result<Summary, StoreError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let current = current_summary(&tx, meeting_id, summary_id)?;
+        if !current.can_restore {
+            return Err(StoreError::NothingToRestore);
+        }
+        let previous = tx.query_row(
+            &format!(
+                "SELECT {SUMMARY_COLUMNS} FROM summaries s
+                 WHERE s.meeting_id = ?1 AND s.id <> ?2
+                 ORDER BY s.created_at DESC, s.id DESC LIMIT 1"
+            ),
+            params![current.meeting_id, current.id],
+            summary_from_row,
+        )?;
+        let restored = insert_version(&tx, &current, &previous)?;
+        tx.commit()?;
+        Ok(restored)
+    }
+}
+
+fn current_summary(
+    conn: &Connection,
+    meeting_id: i64,
+    summary_id: i64,
+) -> Result<Summary, StoreError> {
+    newest_summary(conn, meeting_id)?
+        .filter(|summary| summary.id == summary_id)
+        .ok_or(StoreError::SummaryReplaced)
 }
 
 fn insert_version(

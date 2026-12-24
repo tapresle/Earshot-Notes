@@ -15,6 +15,7 @@ export interface SummaryState {
   run: SummaryRun;
   edit: SummaryEdit;
   start: () => Promise<string | null>;
+  restore: () => Promise<string | null>;
   cancel: () => void;
   setModel: (model: ModelRecord) => void;
   reload: () => void;
@@ -90,6 +91,16 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
     }
   }, [meetingId]);
 
+  async function restore() {
+    if (!summary) return null;
+    try {
+      setSummary(await api.restorePreviousSummary(meetingId, summary.id));
+      return null;
+    } catch (error) {
+      return errorMessage(error);
+    }
+  }
+
   const cancel = useCallback(() => {
     api.cancelSummary().catch((error) => console.error("couldn't cancel the summary", error));
   }, []);
@@ -102,6 +113,7 @@ export function useSummary(meetingId: number, onStartedElsewhere: () => void): S
     run,
     edit,
     start,
+    restore,
     cancel,
     setModel,
     reload: () => {

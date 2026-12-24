@@ -197,6 +197,7 @@ registered_commands![
     summaries::active_summary,
     summaries::latest_summary,
     summaries::edit_summary,
+    summaries::restore_previous_summary,
     models::selected_model,
     models::import_model,
     chat::ask_meeting,

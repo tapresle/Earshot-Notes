@@ -67,3 +67,19 @@ pub async fn edit_summary(
     })
     .await
 }
+
+#[tauri::command]
+pub async fn restore_previous_summary(
+    store: State<'_, Arc<Store>>,
+    worker: State<'_, Arc<ModelWorker>>,
+    meeting_id: i64,
+    summary_id: i64,
+) -> CommandResult<Summary> {
+    let (store, worker) = (Arc::clone(&store), Arc::clone(&worker));
+    blocking(move || {
+        Ok(worker.unless_summarizing(meeting_id, || {
+            store.restore_previous_summary(meeting_id, summary_id)
+        })??)
+    })
+    .await
+}

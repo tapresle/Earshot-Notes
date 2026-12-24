@@ -73,7 +73,7 @@ export function SummaryPanel({ state }: { state: SummaryState }) {
       {!model ? (
         <ModelSetup onReady={state.setModel} />
       ) : summary ? (
-        <SavedSummary summary={summary} onEdit={() => edit.begin(summary)} editButton={editButton} />
+        <SavedSummary summary={summary} onEdit={() => edit.begin(summary)} onRestore={state.restore} editButton={editButton} />
       ) : (
         <p className="empty-hint">
           No summary yet. Click <strong>Summarize</strong> to turn your notes and the transcript into meeting notes.

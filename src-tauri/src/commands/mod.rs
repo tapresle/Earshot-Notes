@@ -78,7 +78,7 @@ impl From<StoreError> for CommandError {
             StoreError::ModelNotFound(_) => ErrorKind::NotFound {
                 missing: Missing::Model,
             },
-            StoreError::SummaryReplaced => ErrorKind::Conflict,
+            StoreError::SummaryReplaced | StoreError::NothingToRestore => ErrorKind::Conflict,
             StoreError::SchemaTooNew { .. }
             | StoreError::UnreadableSetting { .. }
             | StoreError::Sqlite(_) => ErrorKind::Internal,

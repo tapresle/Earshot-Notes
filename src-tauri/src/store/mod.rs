@@ -40,6 +40,8 @@ pub enum StoreError {
     SegmentNotFound(i64),
     #[error("a newer summary replaced this one; copy your text if you need it")]
     SummaryReplaced,
+    #[error("there's no edited version to restore")]
+    NothingToRestore,
     #[error("model {0} doesn't exist")]
     ModelNotFound(String),
     #[error(

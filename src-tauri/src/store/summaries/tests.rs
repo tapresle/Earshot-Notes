@@ -183,3 +183,123 @@ fn search_and_export_use_the_edit() {
         "Ben ships"
     );
 }
+
+fn restore(store: &Store, current: &Summary) -> Summary {
+    store
+        .restore_previous_summary(current.meeting_id, current.id)
+        .unwrap()
+}
+
+#[test]
+fn restores_the_text_before_an_edit_and_the_edit_again() {
+    let Edited {
+        store,
+        meeting_id,
+        original,
+    } = with_summary("Ava ships");
+    let edited = store
+        .edit_summary(meeting_id, original.id, "Ben ships")
+        .unwrap();
+    assert!(edited.can_restore);
+
+    let restored = restore(&store, &edited);
+
+    assert_eq!(restored.body_markdown, "Ava ships");
+    assert!(!restored.edited);
+    assert!(restored.can_restore);
+    assert_eq!(
+        store.latest_summary(meeting_id).unwrap(),
+        Some(restored.clone())
+    );
+    let again = restore(&store, &restored);
+    assert_eq!(again.body_markdown, "Ben ships");
+    assert!(again.edited);
+}
+
+#[test]
+fn restores_the_edit_that_a_new_summary_replaced() {
+    let Edited {
+        store,
+        meeting_id,
+        original,
+    } = with_summary("Ava ships");
+    let edited = store
+        .edit_summary(meeting_id, original.id, "Ben ships")
+        .unwrap();
+    let newer = store
+        .insert_summary(NewSummary {
+            upto_ms: 90_000,
+            ..summary(meeting_id, "Cara ships", true)
+        })
+        .unwrap();
+    assert!(newer.can_restore);
+
+    let restored = restore(&store, &newer);
+
+    assert_eq!(restored.body_markdown, "Ben ships");
+    assert!(restored.edited);
+    assert_eq!(restored.upto_ms, edited.upto_ms);
+    assert_eq!(summary_count(&store), 4);
+}
+
+#[test]
+fn has_nothing_to_restore_without_an_edit() {
+    let Edited {
+        store,
+        meeting_id,
+        original,
+    } = with_summary("Ava ships");
+    assert!(!original.can_restore);
+    let newer = store
+        .insert_summary(summary(meeting_id, "Cara ships", true))
+        .unwrap();
+    assert!(!newer.can_restore);
+
+    assert!(matches!(
+        store.restore_previous_summary(meeting_id, newer.id),
+        Err(StoreError::NothingToRestore)
+    ));
+    assert_eq!(store.latest_summary(meeting_id).unwrap(), Some(newer));
+}
+
+#[test]
+fn refuses_to_restore_over_a_summary_you_did_not_see() {
+    let Edited {
+        store,
+        meeting_id,
+        original,
+    } = with_summary("Ava ships");
+    let edited = store
+        .edit_summary(meeting_id, original.id, "Ben ships")
+        .unwrap();
+    let newer = store
+        .insert_summary(summary(meeting_id, "Cara ships", true))
+        .unwrap();
+
+    assert!(matches!(
+        store.restore_previous_summary(meeting_id, edited.id),
+        Err(StoreError::SummaryReplaced)
+    ));
+    assert_eq!(store.latest_summary(meeting_id).unwrap(), Some(newer));
+}
+
+#[test]
+fn never_restores_another_meeting_s_summary() {
+    let Edited {
+        store, original, ..
+    } = with_summary("Ava ships");
+    store
+        .edit_summary(original.meeting_id, original.id, "Ben ships")
+        .unwrap();
+    let other = store.create_meeting("Other").unwrap().id;
+
+    let first = store
+        .insert_summary(summary(other, "Other notes", true))
+        .unwrap();
+
+    assert!(!first.can_restore);
+    assert!(matches!(
+        store.restore_previous_summary(other, first.id),
+        Err(StoreError::NothingToRestore)
+    ));
+}

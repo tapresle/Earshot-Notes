@@ -204,4 +204,77 @@ describe("editing a summary", () => {
     expect(await screen.findByRole("tab", { name: "My notes", selected: true })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Summary text" })).not.toBeInTheDocument();
   });
+
+  const editedSummary = () => ({ ...savedSummary(1, ORIGINAL), edited: true, canRestore: true });
+
+  it("asks before a new summary replaces your edits", async () => {
+    const backend = backendWithSummary();
+    backend.state.summaries.set(1, editedSummary());
+    const user = await openSummary();
+
+    await user.click(screen.getByRole("button", { name: "Summarize" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Replace your edited summary?" }));
+    expect(dialog.getByText(/your edits don't carry over/)).toBeInTheDocument();
+    expect(backend.state.summarizing).toBeNull();
+    await user.click(dialog.getByRole("button", { name: "Summarize" }));
+
+    expect(await screen.findByText("Loading the model…")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(backend.state.summarizing).toBe(1);
+  });
+
+  it("keeps your edits when you decline a new summary", async () => {
+    const backend = backendWithSummary();
+    backend.state.summaries.set(1, editedSummary());
+    const user = await openSummary();
+    await user.click(screen.getByRole("button", { name: "Summarize" }));
+
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(backend.state.summarizing).toBeNull();
+    expect(screen.getByText("Edited")).toBeInTheDocument();
+  });
+
+  it("doesn't ask before it replaces a summary without edits", async () => {
+    const backend = backendWithSummary();
+    const user = await openSummary();
+
+    await user.click(screen.getByRole("button", { name: "Summarize" }));
+
+    expect(await screen.findByText("Loading the model…")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(backend.state.summarizing).toBe(1);
+  });
+
+  it("restores the version before your edit, and your edit again", async () => {
+    backendWithSummary();
+    const user = await openSummary();
+    expect(screen.queryByRole("button", { name: "Restore previous version" })).not.toBeInTheDocument();
+    await openEditor(user);
+    await replaceText(user, CORRECTED);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await user.click(await screen.findByRole("button", { name: "Restore previous version" }));
+
+    expect(await screen.findByText("Send the copy (Ava)")).toBeInTheDocument();
+    expect(screen.queryByText("Edited")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Restore previous version" }));
+    expect(await screen.findByText("Send the copy (Ben)")).toBeInTheDocument();
+    expect(screen.getByText("Edited")).toBeInTheDocument();
+  });
+
+  it("explains a restore that failed and keeps the summary", async () => {
+    const backend = backendWithSummary();
+    backend.state.summaries.set(1, editedSummary());
+    backend.state.summaryRestoreError = { kind: "internal", message: "database error: disk full" };
+    const user = await openSummary();
+
+    await user.click(screen.getByRole("button", { name: "Restore previous version" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The app couldn't read or write your meetings.");
+    expect(screen.getByText("Send the copy (Ava)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restore previous version" })).toBeEnabled();
+  });
 });
