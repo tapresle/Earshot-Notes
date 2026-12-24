@@ -1,5 +1,3 @@
-use std::cmp::Reverse;
-
 use super::label::LABEL;
 use crate::llm::template::Message;
 use crate::marks::Mark;
@@ -21,7 +19,7 @@ pub fn closest_to_clicks(segments: &[TranscriptSegment], marks: &[Mark]) -> Vec<
                 .map(|before_click_ms| (before_click_ms, index))
         })
         .collect();
-    found.sort_by_key(|&(before_click_ms, index)| (before_click_ms, Reverse(index)));
+    found.sort();
     found.into_iter().map(|(_, index)| index).collect()
 }
 

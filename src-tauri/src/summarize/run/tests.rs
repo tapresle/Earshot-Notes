@@ -59,12 +59,15 @@ impl Generator for FakeModel {
     fn generate(
         &mut self,
         messages: &[Message],
-        _max_tokens: usize,
+        max_tokens: usize,
         cancel: &AtomicBool,
         on_text: &mut dyn FnMut(&str),
     ) -> Result<String, GenerateError> {
         if cancel.load(Ordering::Relaxed) {
             return Err(GenerateError::Cancelled);
+        }
+        if self.prompt_tokens(messages)? + max_tokens > self.context {
+            return Err(GenerateError::ContextTooSmall);
         }
         let user = &messages[1].content;
         let reply = if user.contains(" of the transcript:\n<transcript>") {
