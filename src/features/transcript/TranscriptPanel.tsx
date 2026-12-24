@@ -19,6 +19,8 @@ interface TranscriptPanelProps {
 
 type LoadState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
 
+type TranscriptChange = { kind: "line"; line: TranscriptSegment } | { kind: "vocabulary" };
+
 type Previews = Partial<Record<Source, TranscriptPreview>>;
 
 interface Transcript {
@@ -53,7 +55,7 @@ export function TranscriptPanel({ meetingId, recording, match, onMatchShown }: T
   const panelRef = useRef<HTMLElement>(null);
   const [colorSpeakers, setColorSpeakers] = useState(false);
   const [editing, setEditing] = useState<TranscriptSegment | null>(null);
-  const [revision, setRevision] = useState(0);
+  const [change, setChange] = useState<TranscriptChange | null>(null);
 
   useEffect(() => {
     api
@@ -76,14 +78,15 @@ export function TranscriptPanel({ meetingId, recording, match, onMatchShown }: T
           panelRef={panelRef}
           match={match}
           onMatchShown={onMatchShown}
-          revision={revision}
+          change={change}
           onEdit={setEditing}
         />
       )}
       {editing !== null && (
         <EditLineDialog
           line={editing}
-          onChanged={() => setRevision((n) => n + 1)}
+          onSaved={(line) => setChange({ kind: "line", line })}
+          onVocabularyChanged={() => setChange({ kind: "vocabulary" })}
           onClose={() => setEditing(null)}
         />
       )}
@@ -98,13 +101,13 @@ function MeetingTranscript({
   panelRef,
   match,
   onMatchShown,
-  revision,
+  change,
   onEdit,
 }: Omit<TranscriptPanelProps, "meetingId"> & {
   meetingId: number;
   colorSpeakers: boolean;
   panelRef: RefObject<HTMLElement | null>;
-  revision: number;
+  change: TranscriptChange | null;
   onEdit: (segment: TranscriptSegment) => void;
 }) {
   const [{ segments, colors }, setTranscript] = useState<Transcript>(EMPTY);
@@ -114,7 +117,7 @@ function MeetingTranscript({
   const [systemAudioAllowed, setSystemAudioAllowed] = useState(false);
   const [following, setFollowing] = useState(true);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const shownRevision = useRef(revision);
+  const shownChange = useRef(change);
   const endRef = useRef<HTMLDivElement>(null);
   const removedRef = useRef(new Set<number>());
 
@@ -153,13 +156,17 @@ function MeetingTranscript({
   }, [meetingId, attempt]);
 
   useEffect(() => {
-    if (shownRevision.current === revision) return;
-    shownRevision.current = revision;
+    if (change === null || shownChange.current === change) return;
+    shownChange.current = change;
+    if (change.kind === "line") {
+      if (change.line.meetingId === meetingId) setTranscript((s) => merge(s, [change.line], removedRef.current));
+      return;
+    }
     api
       .listTranscript(meetingId)
       .then((loaded) => setTranscript((s) => merge(s, loaded, removedRef.current)))
       .catch((error) => setState({ kind: "error", message: errorMessage(error) }));
-  }, [meetingId, revision]);
+  }, [meetingId, change]);
 
   useEffect(() => {
     api

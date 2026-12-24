@@ -200,7 +200,6 @@
   Code: `const [editing, setEditing] = useState<TranscriptSegment | null>(null);`
 - Echo removal can send an older copy of a line just after you edit it. This keeps your edit on the screen.
   Code: `function mergeLive(`
-
 - The pane itself scrolls. `MeetingTranscript` watches it to tell if you follow the latest text.
   Code: `const panelRef = useRef<HTMLElement>(null);`
 - While you are at the bottom, the pane follows new text. When you scroll up, it stops. When you scroll back down, or use the jump control, it follows again.

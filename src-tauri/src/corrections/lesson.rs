@@ -19,6 +19,7 @@ pub fn lesson(previous: &str, heard: &str, edited: &str) -> Option<Lesson> {
         || change.shares_a_word()
         || change.splits_a_word()
         || change.rewrites_the_line()
+        || change.replaces_a_number()
     {
         return None;
     }
@@ -83,6 +84,10 @@ impl<'a> Change<'a> {
             matches!(self.rest, [joint, word, ..] if is_joint(joint) && is_word(word));
         let possessive = matches!(self.rest, ["'" | "’", "s", ..]);
         joined_before || (joined_after && !possessive)
+    }
+
+    fn replaces_a_number(&self) -> bool {
+        !self.replaced.concat().contains(char::is_alphabetic)
     }
 
     fn rewrites_the_line(&self) -> bool {

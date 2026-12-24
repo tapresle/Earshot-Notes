@@ -143,3 +143,13 @@ fn learns_from_a_whole_line_only_when_it_is_a_short_name() {
     );
     assert_eq!(learned("Sounds good to me", "That works for us"), None);
 }
+
+#[test]
+fn learns_nothing_from_a_number() {
+    assert_eq!(learned("Meet at 5 today", "Meet at 6 today"), None);
+    assert_eq!(learned("We need 10 20", "We need 1020"), None);
+    assert_eq!(
+        learned("Use gpt4 now", "Use GPT-4 now"),
+        pair("gpt4", "GPT-4")
+    );
+}

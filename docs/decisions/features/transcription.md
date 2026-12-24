@@ -61,6 +61,8 @@
   Code: `fn shares_a_word(&self) -> bool`
 - A change from "I'll" to "I'd" would become an entry that turns every "ll" into "d". A change from 3.5 to 3.6 would turn every 5 into a 6. So this refuses a change that punctuation joins to another word or number. The one exception is a change before "'s", because a name often has that ending.
   Code: `fn splits_a_word(&self) -> bool`
+- A number is not a mishearing of a name. An entry from 5 to 6 would also change the 5 in 3.5. So this refuses an entry for a number.
+  Code: `fn replaces_a_number(&self) -> bool`
 - When a change replaces the whole line, only a short name is a mishearing. "Sounds good to me" to "That works for us" is a rewrite.
   Code: `fn rewrites_the_line(&self) -> bool`
 

@@ -109,11 +109,23 @@ describe("Edit a transcript line", () => {
     const { user } = await openEditor();
     await user.clear(field());
     await user.type(field(), "Ask Corvina today.{Enter}");
-    await transcript().findByText("Ask Corvina today.");
+    await transcript().findByText("Edited");
 
     emit("transcript:segment", segment(1, 1, "me", 0, "Ask cora"));
 
-    expect(transcript().getByText("Ask Corvina today.")).toBeInTheDocument();
+    expect(transcript().getByText("Ask Corvina today.", { selector: "p" })).toBeInTheDocument();
+  });
+
+  it("shows a saved edit without a second read of the transcript", async () => {
+    const { user } = await openEditor();
+    const reads = () => commands().filter((command) => command === "list_transcript").length;
+    const before = reads();
+
+    await user.clear(field());
+    await user.type(field(), "Ask Corvina today.{Enter}");
+    await transcript().findByText("Edited");
+
+    expect(reads()).toBe(before);
   });
 
   it("saves nothing when the text is the same or you cancel", async () => {
@@ -271,6 +283,7 @@ describe("Teach the vocabulary from an edit", () => {
     await user.click(offer().getByRole("button", { name: "Add to Vocabulary" }));
 
     expect(await offer().findByRole("alert")).toHaveTextContent("The vocabulary can have at most 200 terms.");
+    expect(offer().getByRole("button", { name: "Not now" })).toHaveFocus();
     expect(transcript().getByText("Ask Corvina today.")).toBeInTheDocument();
   });
 });
