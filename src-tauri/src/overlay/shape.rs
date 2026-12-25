@@ -44,17 +44,17 @@ pub fn anchor(origin: Point) -> Point {
     }
 }
 
-pub fn place(saved: Option<Point>, margin: u32, screens: &Screens, edges: &[Screen]) -> Point {
-    snap_to_edge(
+pub fn place(saved: Option<Point>, margin: u32, screens: &Screens, work_areas: &[Screen]) -> Point {
+    snap_to_side(
         placement::place(saved, WAVEFORM, margin, screens),
         margin,
-        edges,
+        work_areas,
     )
 }
 
-pub fn snap_to_edge(point: Point, margin: u32, screens: &[Screen]) -> Point {
+pub fn snap_to_side(point: Point, margin: u32, screens: &[Screen]) -> Point {
     placement::screen_under(point, WAVEFORM, screens).map_or(point, |screen| {
-        anchor(placement::move_to_edge(
+        anchor(placement::move_to_side(
             window_origin(point),
             PANEL,
             margin,

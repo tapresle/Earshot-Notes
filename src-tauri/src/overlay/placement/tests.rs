@@ -25,9 +25,9 @@ fn one_screen() -> [Rect; 1] {
     [main_screen()]
 }
 
-fn snap_to_edge(position: Point, overlay: Size, margin: u32, screens: &[Screen]) -> Point {
+fn snap_to_side(position: Point, overlay: Size, margin: u32, screens: &[Screen]) -> Point {
     screen_under(position, overlay, screens).map_or(position, |screen| {
-        move_to_edge(position, overlay, margin, screen.work_area)
+        move_to_side(position, overlay, margin, screen.work_area)
     })
 }
 
@@ -194,7 +194,7 @@ fn main_screen_with_work_area() -> Screen {
 }
 
 fn snapped(position: Point) -> Point {
-    snap_to_edge(
+    snap_to_side(
         position,
         SMALL,
         EDGE_MARGIN,
@@ -219,68 +219,108 @@ fn snaps_to_the_left_edge_and_keeps_the_height() {
 }
 
 #[test]
-fn snaps_below_the_menu_bar_and_keeps_the_left_side() {
+fn an_overlay_dropped_below_the_menu_bar_goes_to_the_nearer_side() {
+    assert_eq!(snapped(Point { x: 1400, y: 90 }), Point { x: 8, y: 90 });
     assert_eq!(
-        snapped(Point { x: 1500, y: 150 }),
-        Point { x: 1500, y: 74 + 8 }
-    );
-}
-
-#[test]
-fn snaps_above_the_dock_and_keeps_the_left_side() {
-    assert_eq!(
-        snapped(Point { x: 1500, y: 1850 }),
+        snapped(Point { x: 1600, y: 90 }),
         Point {
-            x: 1500,
-            y: 1964 - 34 - 8
+            x: 3024 - 34 - 8,
+            y: 90
         }
     );
 }
 
 #[test]
-fn moves_an_overlay_dropped_in_the_middle_of_the_screen_to_the_nearest_edge() {
-    let middle = Point { x: 1000, y: 1050 };
-
-    let point = snapped(middle);
-
+fn an_overlay_dropped_above_the_dock_goes_to_the_nearer_side() {
+    assert_eq!(snapped(Point { x: 1400, y: 1850 }), Point { x: 8, y: 1850 });
     assert_eq!(
-        point,
+        snapped(Point { x: 1600, y: 1850 }),
         Point {
-            x: 1000,
-            y: 1964 - 34 - 8
+            x: 3024 - 34 - 8,
+            y: 1850
         }
     );
 }
 
 #[test]
-fn keeps_an_overlay_dropped_in_a_corner_inside_the_margin() {
+fn an_overlay_dropped_exactly_halfway_goes_to_the_right() {
+    let halfway = (8 + 3024 - 34 - 8) / 2;
+
     assert_eq!(
         snapped(Point {
-            x: 3020 - 34,
-            y: 76
+            x: halfway,
+            y: 1050
         }),
         Point {
             x: 3024 - 34 - 8,
-            y: 74 + 8
+            y: 1050
         }
     );
 }
 
 #[test]
-fn snaps_to_the_edge_of_the_screen_the_overlay_is_on() {
+fn an_overlay_dropped_one_point_left_of_halfway_goes_to_the_left() {
+    let halfway = (8 + 3024 - 34 - 8) / 2;
+
+    assert_eq!(
+        snapped(Point {
+            x: halfway - 1,
+            y: 1050
+        }),
+        Point { x: 8, y: 1050 }
+    );
+}
+
+#[test]
+fn an_overlay_dropped_in_a_corner_goes_to_its_side_inside_the_margin() {
+    let left = 8;
+    let right = 3024 - 34 - 8;
+    let top = 74 + 8;
+    let bottom = 1964 - 34 - 8;
+
+    for (dropped, expected) in [
+        (Point { x: 60, y: 76 }, Point { x: left, y: top }),
+        (Point { x: 2930, y: 76 }, Point { x: right, y: top }),
+        (Point { x: 60, y: 1928 }, Point { x: left, y: bottom }),
+        (
+            Point { x: 2930, y: 1928 },
+            Point {
+                x: right,
+                y: bottom,
+            },
+        ),
+    ] {
+        assert_eq!(snapped(dropped), expected);
+    }
+}
+
+#[test]
+fn an_overlay_dropped_past_a_side_comes_back_inside_the_margin() {
+    assert_eq!(snapped(Point { x: -10, y: 900 }), Point { x: 8, y: 900 });
+    assert_eq!(
+        snapped(Point { x: 3000, y: 900 }),
+        Point {
+            x: 3024 - 34 - 8,
+            y: 900
+        }
+    );
+}
+
+#[test]
+fn an_overlay_on_a_second_screen_goes_to_the_nearer_side_of_that_screen() {
     let external = Screen {
         frame: rect(3024, 0, 2560, 1440),
         work_area: rect(3024, 0, 2560, 1415),
     };
     let screens = [main_screen_with_work_area(), external];
+    let dropped = |x| snap_to_side(Point { x, y: 20 }, SMALL, EDGE_MARGIN, &screens);
 
-    let point = snap_to_edge(Point { x: 3100, y: 600 }, SMALL, EDGE_MARGIN, &screens);
-
+    assert_eq!(dropped(3024 + 1000), Point { x: 3024 + 8, y: 20 });
     assert_eq!(
-        point,
+        dropped(3024 + 1500),
         Point {
-            x: 3024 + 8,
-            y: 600
+            x: 3024 + 2560 - 34 - 8,
+            y: 20
         }
     );
 }
@@ -293,9 +333,12 @@ fn leaves_an_overlay_whose_middle_is_on_no_screen() {
 }
 
 #[test]
-fn snaps_an_overlay_dropped_on_the_menu_bar_to_below_it() {
+fn an_overlay_dropped_on_the_menu_bar_goes_to_a_side_below_it() {
     assert_eq!(
-        snapped(Point { x: 1500, y: 20 }),
-        Point { x: 1500, y: 74 + 8 }
+        snapped(Point { x: 1600, y: 20 }),
+        Point {
+            x: 3024 - 34 - 8,
+            y: 74 + 8
+        }
     );
 }

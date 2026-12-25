@@ -38,25 +38,17 @@ pub fn screen_under(position: Point, overlay: Size, screens: &[Screen]) -> Optio
         .find(|screen| screen.frame.contains(middle(position, overlay)))
 }
 
-pub fn move_to_edge(position: Point, overlay: Size, margin: u32, work_area: Rect) -> Point {
+pub fn move_to_side(position: Point, overlay: Size, margin: u32, work_area: Rect) -> Point {
     let inside = Inside::new(work_area, overlay, margin);
-    let x = position.x.clamp(inside.left, inside.right);
-    let y = position.y.clamp(inside.top, inside.bottom);
-    let gaps = [
-        (x - inside.left, Point { x: inside.left, y }),
-        (inside.right - x, Point { x: inside.right, y }),
-        (y - inside.top, Point { x, y: inside.top }),
-        (
-            inside.bottom - y,
-            Point {
-                x,
-                y: inside.bottom,
-            },
-        ),
-    ];
-    gaps.into_iter()
-        .min_by_key(|&(gap, _)| gap)
-        .map_or(position, |(_, point)| point)
+    let left_is_nearer = position.x - inside.left < inside.right - position.x;
+    Point {
+        x: if left_is_nearer {
+            inside.left
+        } else {
+            inside.right
+        },
+        y: position.y.clamp(inside.top, inside.bottom),
+    }
 }
 
 struct Inside {
