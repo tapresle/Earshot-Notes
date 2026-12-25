@@ -373,7 +373,18 @@ So when a name changes on one side only, CI fails on one side or the other.
 - The check covers only `src/lib/api/`. The fake backend in `src/testing/fakeBackend.ts` can still use a different name. A frontend test that calls that command through the fake then fails, because the fake has no handler for the name that `api` sends.
 - The argument reader is simple text matching, not a Rust parser. It is enough for the way commands are written today. If it can't read a new command, it fails with the file and the command name. It never skips the command.
 
+### When the macOS jobs run
+
+A pull request runs the Rust and Screenshots jobs when their files change. A push to `main` runs them only when it changes a file that a shared cache or the job itself depends on. Both run every Monday, and by hand before each release ([#405](https://github.com/tapresle/Earshot-Notes/issues/405)).
+
+Options:
+
+1. Run them on every push that changes their files. About one third of the runs were pushes to `main`, and 48 of the last 60 merges had the same files as their pull request.
+2. Never run them on a push. Then a change to a cache key saves no cache on `main`, and pull requests lose the shared cache.
+3. Use a shorter list for pushes. This is the decision. It keeps the shared cache and uses fewer macOS runners.
+
 ## Changes
 
 - 2026-12-13: Added "How to check the command names".
 - 2026-12-16: Merged from `20261202-build-and-tooling-notes.md`, `20261213-command-contract-test.md`.
+- 2026-12-25: Added "When the macOS jobs run".
