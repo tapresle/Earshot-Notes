@@ -197,7 +197,7 @@ The overlay must show during a full-screen call. Only the panel can do that.
 
 On first use, the overlay is at the right edge of the main screen, at the vertical center. You can drag it. When you release it, it moves to the nearest edge of its screen, and Earshot Notes saves that position. If the center of the saved waveform falls outside all connected screens, the overlay returns to the right edge of the main screen.
 
-Each time the overlay appears, Earshot Notes moves it to the nearest edge of the work area and reserves space for both buttons. At the top and bottom, the waveform sits 48 points from the edge: 40 points for a button and its gap, plus an 8-point margin. This also moves older saved positions inward if they leave too little room.
+Each time the overlay appears, Earshot Notes moves it to the nearest edge of the work area and reserves space for all three buttons. The waveform sits 88 points from the top edge and 48 points from the bottom edge: 40 points for each button and its gap, plus an 8-point margin. This also moves older saved positions inward if they leave too little room.
 
 #### Why
 
@@ -247,9 +247,9 @@ The owner chose one waveform on 2026-12-17. The overlay is a cue that a meeting 
 
 #### Decision
 
-When you move the pointer over the overlay, **Mute your microphone** appears above the waveform and **Stop recording** appears below it (#332, #333). The panel reserves 40 points on each side of the waveform, even at the bottom of the screen. The waveform stays in place. When the pointer leaves, the stop button disappears. The mute button stays visible only if the microphone is muted.
+When you move the pointer over the overlay, **Mark important moment** and **Mute your microphone** appear above the waveform, and **Stop recording** appears below it (#332, #333, #395). The mark button is above the mute button. A wrong click there can only mute you, but beside the stop button it could end the recording. The panel reserves 80 points above the waveform and 40 points below it, even at the edges of the screen. The waveform stays in place. When the pointer leaves, the stop button disappears. The mark button stays for 2 seconds after a mark, to show the result. The mute button stays visible only if the microphone is muted.
 
-A native tracking area in `macos-audio` tells Rust when the pointer enters and leaves. Rust then resizes the panel.
+A native tracking area in `macos-audio` tells Rust when the pointer enters and leaves. The panel keeps its size, and Rust tells the window to show or hide the buttons.
 
 #### Options
 
@@ -290,3 +290,5 @@ Earshot Notes substitutes silence before it saves audio, measures levels, or sen
 - 2026-12-19: Changed "Where the recording overlay starts": each time the overlay appears, it moves to an edge with room for both buttons.
 - 2026-12-19: Changed "How the recording overlay shows its stop button": stop stays below the waveform on hover, even at the bottom edge, because mute needs the space above it.
 - 2026-12-19: Added "How mute works in the recording overlay".
+- 2026-12-24: Changed "Where the recording overlay starts": the waveform sits 88 points from the top edge, to make room for the mark button.
+- 2026-12-24: Changed "How the recording overlay shows its stop button": the mark button goes above mute, where a wrong click cannot stop the recording.
