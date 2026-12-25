@@ -835,6 +835,35 @@ body {
   display: none;
 }
 
+.marks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mark-entry {
+  position: relative;
+  margin-bottom: 8px;
+  padding: 8px;
+}
+
+.mark-time {
+  font-weight: 600;
+}
+
+.mark-line {
+  display: block;
+  margin-top: 4px;
+}
+
+.mark-text {
+  display: block;
+}
+
+.mark-without-lines {
+  color: var(--text-muted);
+}
+
 .meeting-footer {
   display: flex;
   flex-wrap: wrap;

@@ -4,10 +4,12 @@ import { api, errorMessage, type MeetingDetail, type SearchMatch } from "../../l
 import { isTyping } from "../../lib/isTyping";
 import { ChatPanel } from "../chat/ChatPanel";
 import { useChat } from "../chat/useChat";
+import { MarksPanel } from "../marks/MarksPanel";
 import { Notepad, type NotepadHandle } from "../notepad/Notepad";
 import { ExportMeetingButton } from "../export/ExportBar";
 import { RecordingControls } from "../recording/RecordingControls";
 import type { StartOutcome } from "../recording/startRecording";
+import { useOpenTranscript } from "../transcript/OpenTranscriptProvider";
 import { SummarizeButton } from "../summary/SummarizeButton";
 import { useSummaryDraft } from "../summary/summaryDrafts";
 import { SummaryPanel } from "../summary/SummaryPanel";
@@ -89,7 +91,7 @@ export function MeetingView({
   );
 }
 
-type Tab = "notes" | "summary" | "chat";
+type Tab = "notes" | "summary" | "chat" | "marks";
 
 function LoadedMeeting({
   meeting,
@@ -109,6 +111,9 @@ function LoadedMeeting({
     setFollowedMatch(match);
     if (match?.place === "notes" || match?.place === "summary") setTab(match.place);
   }
+  const { marks, marksError } = useOpenTranscript();
+  const hasMarksTab = marks.length > 0 || marksError !== null;
+  if (tab === "marks" && !hasMarksTab) setTab("notes");
   const summary = useSummary(meeting.id, () => setTab("summary"));
   const chat = useChat(meeting.id);
   const notepad = useRef<NotepadHandle>(null);
@@ -152,6 +157,7 @@ function LoadedMeeting({
         {tabButton("notes", "My notes")}
         {tabButton("summary", "Summary")}
         {tabButton("chat", "Chat")}
+        {hasMarksTab && tabButton("marks", "Marks")}
       </div>
       <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" className="tab-panel" hidden={tab !== "notes"}>
         <Notepad ref={notepad} meetingId={meeting.id} initialMarkdown={meeting.notesMarkdown} />
@@ -173,6 +179,11 @@ function LoadedMeeting({
           onShowNotes={showNotes}
         />
       </div>
+      {hasMarksTab && (
+        <div role="tabpanel" id="panel-marks" aria-labelledby="tab-marks" className="tab-panel" hidden={tab !== "marks"}>
+          <MarksPanel />
+        </div>
+      )}
       <footer className="meeting-footer">
         <RecordingControls
           meetingId={meeting.id}
