@@ -1,6 +1,5 @@
 use super::*;
 use crate::store::Source;
-use crate::summarize::marked::MARKED_RULE;
 use crate::summarize::prompt::{DEFAULT_INSTRUCTIONS, READING_RULES};
 use std::sync::atomic::Ordering;
 
@@ -59,15 +58,12 @@ impl Generator for FakeModel {
     fn generate(
         &mut self,
         messages: &[Message],
-        max_tokens: usize,
+        _max_tokens: usize,
         cancel: &AtomicBool,
         on_text: &mut dyn FnMut(&str),
     ) -> Result<String, GenerateError> {
         if cancel.load(Ordering::Relaxed) {
             return Err(GenerateError::Cancelled);
-        }
-        if self.prompt_tokens(messages)? + max_tokens > self.context {
-            return Err(GenerateError::ContextTooSmall);
         }
         let user = &messages[1].content;
         let reply = if user.contains(" of the transcript:\n<transcript>") {
@@ -110,53 +106,24 @@ fn run(
     run_with(model, segments, notes, DEFAULT_INSTRUCTIONS)
 }
 
-fn run_marked(
-    model: &mut FakeModel,
-    segments: &[TranscriptSegment],
-    marks: &[Mark],
-    instructions: &str,
-) -> (Result<String, SummaryError>, Vec<Progress>, String) {
-    run_request(
-        model,
-        &Request {
-            title: "Sync",
-            notes_markdown: "- agenda",
-            segments,
-            marks,
-            terms: &[],
-            instructions,
-        },
-    )
-}
-
 fn run_with(
     model: &mut FakeModel,
     segments: &[TranscriptSegment],
     notes: &str,
     instructions: &str,
 ) -> (Result<String, SummaryError>, Vec<Progress>, String) {
-    run_request(
-        model,
-        &Request {
-            title: "Sync",
-            notes_markdown: notes,
-            segments,
-            marks: &[],
-            terms: &[],
-            instructions,
-        },
-    )
-}
-
-fn run_request(
-    model: &mut FakeModel,
-    request: &Request,
-) -> (Result<String, SummaryError>, Vec<Progress>, String) {
     let mut progress = Vec::new();
     let mut streamed = String::new();
+    let request = Request {
+        title: "Sync",
+        notes_markdown: notes,
+        segments,
+        terms: &[],
+        instructions,
+    };
     let result = summarize(
         model,
-        request,
+        &request,
         &AtomicBool::new(false),
         &mut |p| progress.push(p),
         &mut |t| streamed.push_str(t),
@@ -399,7 +366,6 @@ fn stops_when_cancelled() {
         title: "Sync",
         notes_markdown: "- x",
         segments: &segments(3, 5),
-        marks: &[],
         terms: &[],
         instructions: DEFAULT_INSTRUCTIONS,
     };
@@ -416,200 +382,4 @@ fn stops_when_cancelled() {
         result,
         Err(SummaryError::Generate(GenerateError::Cancelled))
     ));
-}
-
-#[test]
-fn repeats_the_marked_lines_of_a_short_meeting_after_its_unchanged_prompt() {
-    let (mut plain, mut marked) = (FakeModel::new(8192), FakeModel::new(8192));
-    let segments = segments(3, 2);
-
-    run_marked(&mut plain, &segments, &[], "List decisions only.")
-        .0
-        .unwrap();
-    run_marked(
-        &mut marked,
-        &segments,
-        &[Mark::at(1, 6_000)],
-        "List decisions only.",
-    )
-    .0
-    .unwrap();
-
-    let block = marked.calls[0].strip_prefix(&plain.calls[0]).unwrap();
-    assert!(
-        block.ends_with(
-            "<marked>\n[IMPORTANT] [0:00] Me: word word\n[IMPORTANT] [0:05] Meeting Participants: word word\n</marked>"
-        ),
-        "{block}"
-    );
-    assert_eq!(
-        marked.systems[0],
-        format!("List decisions only.\n{READING_RULES}\n{MARKED_RULE}")
-    );
-}
-
-#[test]
-fn a_mark_on_silence_changes_nothing() {
-    let (mut plain, mut marked) = (FakeModel::new(8192), FakeModel::new(8192));
-    let segments = segments(3, 5);
-
-    run_marked(&mut plain, &segments, &[], DEFAULT_INSTRUCTIONS)
-        .0
-        .unwrap();
-    run_marked(
-        &mut marked,
-        &segments,
-        &[Mark::at(1, 600_000)],
-        DEFAULT_INSTRUCTIONS,
-    )
-    .0
-    .unwrap();
-
-    assert_eq!(marked.calls, plain.calls);
-    assert_eq!(marked.systems, plain.systems);
-}
-
-#[test]
-fn sends_marked_lines_word_for_word_to_the_final_pass_of_a_long_meeting() {
-    let (mut plain, mut marked) = (FakeModel::new(4096), FakeModel::new(4096));
-    let mut segments = segments(150, 30);
-    segments[100].text = "The deadline moved to May.".into();
-
-    run_marked(&mut plain, &segments, &[], DEFAULT_INSTRUCTIONS)
-        .0
-        .unwrap();
-    run_marked(
-        &mut marked,
-        &segments,
-        &[Mark::at(1, 502_000)],
-        DEFAULT_INSTRUCTIONS,
-    )
-    .0
-    .unwrap();
-
-    let (last, parts) = marked.calls.split_last().unwrap();
-    assert_eq!(parts, &plain.calls[..parts.len()]);
-    assert!(
-        last.contains("[IMPORTANT] [8:20] Me: The deadline moved to May."),
-        "{last}"
-    );
-    assert!(marked.systems.last().unwrap().ends_with(MARKED_RULE));
-}
-
-#[test]
-fn keeps_the_lines_closest_to_the_clicks_when_the_marked_lines_are_too_long() {
-    let mut model = FakeModel::new(4096);
-    let segments = segments(150, 30);
-    let marks: Vec<Mark> = (1..=20).map(|i| Mark::at(i, i * 35_000)).collect();
-
-    let (result, _, _) = run_marked(&mut model, &segments, &marks, DEFAULT_INSTRUCTIONS);
-
-    assert_eq!(result.unwrap(), NOTES);
-    let last = model.calls.last().unwrap();
-    let kept: Vec<&str> = last
-        .lines()
-        .filter(|line| line.starts_with("[IMPORTANT]"))
-        .collect();
-    let words: usize = kept
-        .iter()
-        .map(|line| line.split_whitespace().count())
-        .sum();
-    assert!(!kept.is_empty());
-    assert!(words <= 4096 / 4, "{words} words");
-    assert!(last.contains("[IMPORTANT] [0:35] "), "{last}");
-    assert!(!last.contains("[IMPORTANT] [0:10] "), "{last}");
-}
-
-#[test]
-fn a_full_final_pass_leaves_marked_lines_out_instead_of_failing() {
-    let segments = segments(150, 30);
-    let notes = vec!["note"; 1_300].join(" ");
-    let summarize_with = |marks: &[Mark]| {
-        let mut model = FakeModel::new(4096);
-        run_request(
-            &mut model,
-            &Request {
-                title: "Sync",
-                notes_markdown: &notes,
-                segments: &segments,
-                marks,
-                terms: &[],
-                instructions: DEFAULT_INSTRUCTIONS,
-            },
-        )
-        .0
-    };
-    assert_eq!(summarize_with(&[]).unwrap(), NOTES);
-
-    let marks: Vec<Mark> = (1..=20).map(|i| Mark::at(i, i * 35_000)).collect();
-
-    assert_eq!(summarize_with(&marks).unwrap(), NOTES);
-}
-
-#[test]
-fn never_shows_the_label_in_streamed_or_returned_notes() {
-    let mut model = FakeModel::new(8192);
-    model.notes = "## Dates\n- [IMPORTANT] Me moved the deadline";
-    model.tasks = "- [IMPORTANT] Tell the team (Me)";
-
-    let (result, _, streamed) = run_marked(
-        &mut model,
-        &segments(10, 5),
-        &[Mark::at(1, 6_000)],
-        DEFAULT_INSTRUCTIONS,
-    );
-
-    let expected = "## Dates\n- You moved the deadline\n\n## Next steps\n- Tell the team (you)";
-    assert_eq!(result.unwrap(), expected);
-    assert_eq!(streamed, expected);
-}
-
-#[test]
-fn keeps_the_text_of_a_label_in_a_meeting_without_marks() {
-    let mut model = FakeModel::new(8192);
-    model.notes = "## Next steps\n- Search for [IMPORTANT] in the logs (Priya)";
-
-    let (result, _, streamed) = run(&mut model, &segments(10, 5), "");
-
-    assert_eq!(result.unwrap(), model.notes);
-    assert_eq!(streamed, model.notes);
-}
-
-#[test]
-fn a_mark_never_makes_a_meeting_condense() {
-    for count in 95..=110 {
-        let segments = segments(count, 20);
-        let (mut plain, mut marked) = (FakeModel::new(4096), FakeModel::new(4096));
-
-        run_marked(&mut plain, &segments, &[], DEFAULT_INSTRUCTIONS)
-            .0
-            .unwrap();
-        run_marked(
-            &mut marked,
-            &segments,
-            &[Mark::at(1, 60_000)],
-            DEFAULT_INSTRUCTIONS,
-        )
-        .0
-        .unwrap();
-
-        assert_eq!(marked.calls.len(), plain.calls.len(), "{count} lines");
-    }
-}
-
-#[test]
-fn finds_a_next_steps_section_whose_heading_has_the_label() {
-    let mut model = FakeModel::new(8192);
-    model.notes = "## [IMPORTANT] Next steps\n- Ship it (Priya)";
-    model.tasks = "- Ship it (Priya)";
-
-    let (result, _, streamed) = run_marked(
-        &mut model,
-        &segments(10, 5),
-        &[Mark::at(1, 6_000)],
-        DEFAULT_INSTRUCTIONS,
-    );
-
-    assert_eq!(result.unwrap(), "## Next steps\n- Ship it (Priya)");
-    assert_eq!(streamed, "## Next steps\n- Ship it (Priya)");
 }

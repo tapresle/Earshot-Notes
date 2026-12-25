@@ -6,7 +6,6 @@ use super::title::suggest_title;
 use crate::llm::generator::{GenerateError, Generator};
 use crate::llm::resident::Resident;
 use crate::llm::worker::Stage;
-use crate::marks::Mark;
 use crate::store::{
     DEFAULT_TITLE, ModelRecord, NewSummary, Store, StoreError, Summary, TranscriptSegment,
 };
@@ -39,7 +38,6 @@ pub struct SummaryJob {
     pub title: String,
     pub notes_markdown: String,
     pub segments: Vec<TranscriptSegment>,
-    pub marks: Vec<Mark>,
     pub terms: Vec<String>,
     pub instructions: String,
     pub upto_ms: i64,
@@ -108,7 +106,6 @@ fn summarize_and_save(
         title: &job.title,
         notes_markdown: &job.notes_markdown,
         segments: &job.segments,
-        marks: &job.marks,
         terms: &job.terms,
         instructions: &job.instructions,
     };

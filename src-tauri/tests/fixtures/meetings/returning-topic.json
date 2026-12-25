@@ -573,11 +573,5 @@
         32
       ]
     }
-  ],
-  "marks": [
-    {"line": 16, "expect": ["roll over|rollover|mid-year"]},
-    {"line": 33, "expect": []},
-    {"line": 64, "expect": ["noon"]},
-    {"line": 81, "expect": ["megabytes|MB"]}
   ]
 }

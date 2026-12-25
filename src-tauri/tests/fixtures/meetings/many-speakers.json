@@ -281,10 +281,5 @@
         1
       ]
     }
-  ],
-  "marks": [
-    {"line": 11, "expect": ["two more agents|two agents|two additional agents"]},
-    {"line": 20, "expect": ["article tags|tags"]},
-    {"line": 26, "expect": []}
   ]
 }

@@ -340,11 +340,5 @@
         15
       ]
     }
-  ],
-  "marks": [
-    {"line": 15, "expect": ["eleven|11"]},
-    {"line": 18, "expect": ["handful"]},
-    {"line": 31, "expect": ["status page"]},
-    {"line": 43, "expect": []}
   ]
 }

@@ -1109,12 +1109,14 @@ fn a_stop_keeps_an_edited_summary() {
 }
 
 #[test]
-fn a_mark_reaches_the_summary_and_never_the_chat() {
-    let asked_with = |marked: bool| {
+fn a_mark_changes_nothing_that_a_summary_or_chat_sends_to_the_model() {
+    let sent_with = |marked: bool| {
         let h = harness(None, true);
         if marked {
             h.store.insert_mark(h.meeting_id, 3_000).unwrap();
         }
+        h.worker.summarize(&h.store, h.meeting_id, true).unwrap();
+        done(&h.events);
         h.worker
             .ask(&h.store, h.meeting_id, "When do we ship?")
             .unwrap();
@@ -1126,14 +1128,9 @@ fn a_mark_reaches_the_summary_and_never_the_chat() {
         let systems = h.systems.lock().unwrap().clone();
         (requests, systems)
     };
-    let h = harness(None, true);
-    h.store.insert_mark(h.meeting_id, 3_000).unwrap();
 
-    h.worker.summarize(&h.store, h.meeting_id, true).unwrap();
-    done(&h.events);
+    let unmarked = sent_with(false);
 
-    assert!(h.requests.lock().unwrap()[0].contains("[IMPORTANT] [0:00] Me: Ship Friday."));
-    let (requests, systems) = asked_with(false);
-    assert!(!requests.is_empty());
-    assert_eq!(asked_with(true), (requests, systems));
+    assert!(unmarked.0.len() >= 2);
+    assert_eq!(sent_with(true), unmarked);
 }

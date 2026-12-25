@@ -1,8 +1,6 @@
 pub mod edit;
 pub mod instructions;
 pub mod job;
-pub mod label;
-pub mod marked;
 pub mod note_taker;
 pub mod prompt;
 pub mod run;

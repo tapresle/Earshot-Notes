@@ -172,10 +172,5 @@
         3
       ]
     }
-  ],
-  "marks": [
-    {"line": 3, "expect": ["Android 12"]},
-    {"line": 8, "expect": ["payments SDK"]},
-    {"line": 12, "expect": []}
   ]
 }

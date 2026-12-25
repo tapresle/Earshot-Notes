@@ -253,10 +253,5 @@
         5
       ]
     }
-  ],
-  "marks": [
-    {"line": 4, "expect": ["twelve parking|12 parking"]},
-    {"line": 20, "expect": ["six hotspots|six of them|6 hotspots"]},
-    {"line": 27, "expect": []}
   ]
 }
