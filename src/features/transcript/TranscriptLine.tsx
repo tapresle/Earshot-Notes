@@ -53,7 +53,7 @@ export function TranscriptLine({ segment, marked, colors, onRename, onEdit }: Tr
       <p>
         <LineText text={segment.text} marked={marked} />
       </p>
-      {removeError !== null && (
+      {marked && removeError !== null && (
         <p className="field-error" role="alert">
           {removeError}
         </p>

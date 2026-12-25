@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage, type Mark } from "../../lib/api";
 
-export function useMarks(meetingId: number): { marks: Mark[]; marksError: string | null } {
+export function useMarks(meetingId: number): {
+  marks: Mark[];
+  marksError: string | null;
+  readMarksAgain: () => void;
+} {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [marksError, setMarksError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let newestRead = 0;
@@ -38,7 +43,7 @@ export function useMarks(meetingId: number): { marks: Mark[]; marksError: string
       cancelled = true;
       unlisten?.();
     };
-  }, [meetingId]);
+  }, [meetingId, attempt]);
 
-  return { marks, marksError };
+  return { marks, marksError, readMarksAgain: () => setAttempt((n) => n + 1) };
 }

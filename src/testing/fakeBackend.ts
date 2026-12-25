@@ -13,6 +13,7 @@ import type {
 } from "../lib/api";
 import { trimWhiteSpace } from "../lib/text";
 import { containsEveryTerm, searchMatches, searchTerms, type Searchable } from "./fakeSearch";
+import { isMarked } from "../features/marks/isMarked";
 import { instructionLength } from "../features/settings/instructionLength";
 
 type Args = Record<string, unknown>;
@@ -300,7 +301,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       if (!line) throw { kind: "notFound", missing: "transcriptLine", message: "transcript line doesn't exist" };
       const covering = new Set(
         marksOf(line.meetingId)
-          .filter((mark) => line.startMs <= mark.toMs && line.endMs > mark.fromMs)
+          .filter((mark) => isMarked([mark], line.startMs, line.endMs))
           .map((mark) => mark.id),
       );
       state.marks = state.marks.filter((mark) => !covering.has(mark.id));

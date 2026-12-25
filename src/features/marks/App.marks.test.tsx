@@ -109,6 +109,23 @@ describe("Mark an important moment", () => {
     await waitFor(() => expect(transcript().queryByRole("alert")).not.toBeInTheDocument());
   });
 
+  it("reads the marks again when you try again", async () => {
+    const { backend, user } = await openMeeting({ recording: false });
+    await transcript().findByText("Hello everyone.");
+    backend.state.listMarksError = { kind: "internal", message: "disk full" };
+    emit("marks:changed", { meetingId: 1 });
+    const retry = await transcript().findByRole("button", { name: "Try again" });
+
+    await user.click(retry);
+    expect(transcript().getByRole("alert")).toHaveTextContent("Marked lines can't be shown.");
+    backend.state.listMarksError = null;
+    backend.state.marks = [{ id: 1, meetingId: 1, atMs: 65_000 }];
+    await user.click(transcript().getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(isImportant("The deadline moved to May.")).toBe(true));
+    expect(transcript().queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("ignores a change to the marks of another meeting", async () => {
     await openMeeting();
     await transcript().findByText("Hello everyone.");
@@ -186,6 +203,19 @@ describe("Remove a mark", () => {
       "The app couldn't read or write your meetings.",
     );
     expect(isImportant("The deadline moved to May.")).toBe(true);
+  });
+
+  it("hides why a removal failed once the line has no mark", async () => {
+    const { backend, user } = await openMarked();
+    backend.state.removeMarksError = { kind: "internal", message: "disk full" };
+    await user.click(transcript().getByRole("button", { name: "Remove mark from line at 1:00" }));
+    await within(line("The deadline moved to May.")).findByRole("alert");
+
+    backend.state.marks = [];
+    emit("marks:changed", { meetingId: 1 });
+
+    await waitFor(() => expect(isImportant("The deadline moved to May.")).toBe(false));
+    expect(transcript().queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("offers to remove a mark only on marked lines", async () => {

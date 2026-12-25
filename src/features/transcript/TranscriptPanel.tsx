@@ -113,7 +113,7 @@ function MeetingTranscript({
   onEdit: (segment: TranscriptSegment) => void;
 }) {
   const [{ segments, colors }, setTranscript] = useState<Transcript>(EMPTY);
-  const { marks, marksError } = useMarks(meetingId);
+  const { marks, marksError, readMarksAgain } = useMarks(meetingId);
   const [previews, setPreviews] = useState<Previews>({});
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -229,9 +229,12 @@ function MeetingTranscript({
         </p>
       )}
       {marksError !== null && (
-        <p className="field-error" role="alert">
-          Marked lines can't be shown. {marksError}
-        </p>
+        <div className="inline-error" role="alert">
+          <p>Marked lines can't be shown. {marksError}</p>
+          <button type="button" className="button" onClick={readMarksAgain}>
+            Try again
+          </button>
+        </div>
       )}
       <ol className="transcript" aria-live="polite">
         {segments.map((segment) => (

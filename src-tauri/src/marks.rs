@@ -2,7 +2,7 @@ use serde::Serialize;
 
 use crate::store::TranscriptSegment;
 
-pub const BEFORE_CLICK_MS: i64 = 30_000;
+const BEFORE_CLICK_MS: i64 = 30_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

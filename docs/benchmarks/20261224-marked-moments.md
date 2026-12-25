@@ -2,7 +2,7 @@
 
 Measured December 24, 2026, for [#395](https://github.com/tapresle/Earshot-Notes/issues/395). The question: can a summary cover what you marked, without the loss of other details? All runs use Qwen3.5 4B Q4_K_M, Metal, and an Apple M5 Max with 128 GB of memory.
 
-**Result:** No. Three ways to tell the model about marked lines kept at most a few more marked details. Each one lost more of the other details than it gained. So marks do not change summaries. They show in the transcript and in exports only.
+**Result:** Not in one pass. Three ways to tell the model about marked lines kept at most a few more marked details, and each one lost more of the other details than it gained. In condensed meetings, marks of 15 and 30 seconds showed no clear gain or loss. So marks do not change summaries. They show in the transcript and in exports only.
 
 ## Method
 
@@ -15,11 +15,11 @@ Each meeting had two to four marks. One mark in each meeting was on small talk. 
 
 Each version ran one time for each setup. The sampling seed is fixed, so the same prompt gives the same summary.
 
-The code for the marks is not in the app. It is in the commits of the pull request for #395: `dbc5f13` for the label in the transcript, and `a275480` for the block.
+The code for the marks is not in the app. It is in the commits of the pull request for #395: `dbc5f13` for the label in the transcript, and `a275480` for the block with the label. The block without the label and the control were temporary builds, and no commit holds them. For the block without the label, the first rule started with "The `<marked>` section repeats the transcript lines that the note-taker marked during the meeting as mattering most."
 
 ## A meeting without marks
 
-All 72 summaries were the same on the branch and on `main` (`d49f8b3`), byte for byte. The final code of #395 does not change the summary code at all.
+All 72 summaries were the same on the branch and on `main` (`d49f8b3`), byte for byte. The raw data holds them once, as "no marks". The final code of #395 does not change the summary code at all.
 
 ## First run: a label in the transcript
 
@@ -57,7 +57,7 @@ The control had no marks. It added one harmless rule to the prompt: "The transcr
 | Block without the label | 96 | 606 |
 
 - **Chance:** the control kept 23 more other details than no marks. So a difference of about 20 means little.
-- **Loss:** the two blocks lost 32 and 24 other details compared with no marks, and 55 and 47 compared with the control. One comparison with no marks can be chance. But all five marked versions, in both runs, kept fewer other details (580 to 606) than both versions without marks (630 and 653).
+- **Loss:** the two blocks lost 32 and 24 other details compared with no marks, and 55 and 47 compared with the control. One comparison with no marks can be chance. But in one pass, all five marked versions, in both runs, kept fewer other details (580 to 606) than both versions without marks (630 and 653).
 - **Gain:** the blocks kept 8 and 11 more marked details than no marks. That can be chance.
 
 So the place of the marked lines is probably not the main problem. All three forms tell the model that some lines matter most. The model then probably writes less about the rest, although the rule said to keep everything else.
@@ -65,6 +65,7 @@ So the place of the marked lines is probably not the main problem. All three for
 ## Limits
 
 - One model, and one run for each setup.
+- The second run had no condensed meetings.
 - `prompt_tokens` in the raw data counts the prompt without the marked lines.
 - Word checks count details. They do not measure if a summary reads well. Only some of the summaries were read in full.
 - 30 seconds stays the length of a mark. No run shows that another length is better for a summary, and no run tests which length is best in the transcript.

@@ -149,7 +149,7 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `const DRAG_DISTANCE = 3;`
 - The mute button shows above the waveform while the mouse is over the overlay or while muted. The stop button shows below the waveform only while the mouse is over the overlay.
   Code: `{(hovered || muted) && <MuteButton muted={muted} disabled={muting} onClick={toggleMuteUnlessDragged} />}`
-- The mark button stays for 2 seconds after a mark, also when the mouse leaves. A check in a filled bookmark means that the mark is saved. An exclamation mark means that it is not saved. So the answer does not depend on color, and a mark that failed never looks like one that worked.
+- The mark button stays for 2 seconds after a mark, also when the mouse leaves. A check in a filled bookmark means that the mark is saved. An exclamation mark means that it is not saved. So the answer does not depend on color, and a mark that failed never looks like one that worked. When the mouse leaves, a click on the bookmark goes to the app below it, as for all hidden rows. To mark again, move the mouse over the waveform first.
   Code: `{(hovered || outcome) && <MarkButton`
 - The stop button turns off while its stop runs, so a second click sends no second stop. A stop that fails writes to the console and turns the button on again, so you can try again. A stop needs no confirmation, because a dialog would take focus from the call.
   Code: `.finally(() => setStopping(false));`
