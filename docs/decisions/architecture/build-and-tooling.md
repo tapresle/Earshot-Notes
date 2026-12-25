@@ -49,7 +49,7 @@
 
 - This workflow checks the format of the Rust code, runs the linter, and runs the tests. It needs macOS 26 on Apple Silicon. The prebuilt Cactus engine works on nothing else, and the build targets macOS 26. It takes several minutes. So it runs only when the Rust code or its inputs change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux. So a pull request with no Rust changes never waits for a macOS runner.
   Code: `if: needs.changes.outputs.rust == 'true'`
-- A push to `main` runs this job only when it changes a file that a shared cache or the job itself depends on. So the workflow also runs every Monday, on all files. That run finds two pull requests that each passed but break `main` together. It also saves a new cargo cache on `main` after the runner image changes.
+- A push to `main` runs this job only when it changes a file that a shared cache or the job itself depends on. So the workflow also runs every Monday, on all files. That run finds two pull requests that each passed but break `main` together. It also saves the cargo cache on `main` again when the runner image changed or GitHub deleted the cache. Until then, the Rust jobs of pull requests are slower. To save the cache sooner, use **Run workflow** on `main`.
   Code: `- cron: "0 13 * * 1"`
 - The key of the cargo cache includes the version of the runner image. If the runner does not set that version, the job stops here. An empty value would give the same key on every image.
   Code: `- name: Read the runner image version`
