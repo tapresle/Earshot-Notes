@@ -197,6 +197,7 @@ describe("renderOutputs", () => {
 describe("the script", () => {
   const script = resolve("scripts/ci/changes.ts");
   let folder: string;
+  let origin: string;
   let checkout: string;
 
   const git = (cwd: string, ...args: string[]) =>
@@ -214,25 +215,26 @@ describe("the script", () => {
 
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), "earshot-changes-"));
-    const origin = join(folder, "origin");
+    origin = join(folder, "origin");
     checkout = join(folder, "checkout");
     git(folder, "init", "--quiet", origin);
     commitFile(origin, "README.md");
     commitFile(origin, "src-tauri/src/lib.rs");
-    git(folder, "clone", "--quiet", origin, checkout);
+    commitFile(origin, "src-tauri/src/chunker.rs");
+    git(folder, "clone", "--quiet", "--depth=2", `file://${origin}`, checkout);
   });
 
   afterEach(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  it("skips the Rust check when a push changes only app code", () => {
-    const result = run("push", git(checkout, "rev-parse", "HEAD^1"), "rust");
+  it("fetches the commit before a push of several commits, and skips the Rust check for app code", () => {
+    const result = run("push", git(origin, "rev-parse", "HEAD~2"), "rust");
     expect(result.stdout).toBe("rust=false\n");
     expect(result.status).toBe(0);
   });
 
-  it("runs the Rust check when a pull request changes the same file", () => {
+  it("runs the Rust check when a pull request changes app code", () => {
     expect(run("pull_request", "", "rust").stdout).toBe("rust=true\n");
   });
 
