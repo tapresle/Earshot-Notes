@@ -1,4 +1,4 @@
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::corrections::segment;
 use super::{Store, StoreError};
@@ -24,6 +24,18 @@ impl Store {
 
     pub fn list_marks(&self, meeting_id: i64) -> Result<Vec<Mark>, StoreError> {
         marks(&self.conn(), meeting_id)
+    }
+
+    pub fn remove_mark(&self, mark_id: i64) -> Result<Option<i64>, StoreError> {
+        let meeting_id = self
+            .conn()
+            .query_row(
+                "DELETE FROM marks WHERE id = ?1 RETURNING meeting_id",
+                [mark_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(meeting_id)
     }
 
     pub fn remove_marks_on(&self, segment_id: i64) -> Result<i64, StoreError> {

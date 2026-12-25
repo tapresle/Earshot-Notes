@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { invoke } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { showSegment } from "./showSegment";
-import type { MeetingDetail } from "../../lib/api";
+import type { MeetingDetail, TranscriptSegment } from "../../lib/api";
 import speakerLabels from "../../../src-tauri/tests/fixtures/shared/speaker-labels.json";
 import { seedMeeting, segment } from "../../testing/fakeBackend";
 import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
@@ -40,6 +41,41 @@ describe("App", () => {
 
       await user.click(within(sidebar()).getByRole("button", { name: /Design sync/ }));
       expect(await within(transcriptPane()!).findByText("Ship it.")).toBeInTheDocument();
+    });
+
+    it("shows a vocabulary change that you made in Settings", async () => {
+      const backend = fakeBackend([seedMeeting(1, "Design sync")], [segment(1, 1, "me", 0, "Ask cora vina.")]);
+      const user = await openSettingsFrom("Design sync");
+      vi.mocked(invoke).mockImplementation((command, args) =>
+        command === "list_transcript"
+          ? Promise.resolve([segment(1, 1, "me", 0, "Ask Corvina.")])
+          : backend.handle(command, args as Record<string, unknown>),
+      );
+
+      await user.click(within(sidebar()).getByRole("button", { name: /Design sync/ }));
+
+      expect(await within(transcriptPane()!).findByText("Ask Corvina.")).toBeInTheDocument();
+      expect(within(transcriptPane()!).queryByText("Ask cora vina.")).not.toBeInTheDocument();
+    });
+
+    it.each(["old text", "failure"])("ignores a late %s from before you opened Settings", async (late) => {
+      const backend = fakeBackend([seedMeeting(1, "Design sync")]);
+      const finishReads: ((lines: TranscriptSegment[] | "fail") => void)[] = [];
+      vi.mocked(invoke).mockImplementation((command, args) =>
+        command === "list_transcript"
+          ? new Promise((resolve, reject) =>
+              finishReads.push((lines) => (lines === "fail" ? reject(new Error("disk full")) : resolve(lines))),
+            )
+          : backend.handle(command, args),
+      );
+      const user = await openSettingsFrom("Design sync");
+      await user.click(within(sidebar()).getByRole("button", { name: /Design sync/ }));
+      await waitFor(() => expect(finishReads).toHaveLength(2));
+
+      await act(async () => nth(finishReads, 1)([segment(1, 1, "me", 0, "Ask Corvina.")]));
+      await act(async () => nth(finishReads, 0)(late === "failure" ? "fail" : [segment(1, 1, "me", 0, "Ask cora vina.")]));
+
+      expect(within(transcriptPane()!).getByText("Ask Corvina.")).toBeInTheDocument();
     });
 
     it("returns for another meeting you click", async () => {

@@ -75,6 +75,8 @@
 
 - **Remove mark** on a line removes every mark that covers the line. If one mark stayed, the line would still be bold after you removed its mark.
   Code: `pub fn remove_marks_on(`
+- **Remove mark** in the **Marks** tab removes only that mark. If the mark is already gone, this returns no meeting, and nothing fails. The first removal already told the window.
+  Code: `pub fn remove_mark(&self, mark_id: i64) -> Result<Option<i64>, StoreError>`
 
 ### `src-tauri/src/store/summaries.rs`
 

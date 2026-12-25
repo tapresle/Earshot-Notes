@@ -46,3 +46,14 @@ pub async fn remove_marks(app: AppHandle, segment_id: i64) -> CommandResult<()> 
     })
     .await
 }
+
+#[tauri::command]
+pub async fn remove_mark(app: AppHandle, mark_id: i64) -> CommandResult<()> {
+    blocking(move || {
+        if let Some(meeting_id) = app.state::<Arc<Store>>().remove_mark(mark_id)? {
+            announce(&app, meeting_id);
+        }
+        Ok(())
+    })
+    .await
+}

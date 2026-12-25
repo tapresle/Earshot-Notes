@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { TranscriptSegment } from "../../lib/api";
+import { api, type TranscriptSegment } from "../../lib/api";
 import { RemoveMarkButton } from "../marks/RemoveMarkButton";
 import { formatOffset } from "./formatOffset";
 import { segmentElementId } from "./showSegment";
@@ -39,7 +39,12 @@ export function TranscriptLine({ segment, marked, colors, onRename, onEdit }: Tr
       </span>
       <span className="segment-actions">
         {marked && (
-          <RemoveMarkButton segmentId={segment.id} time={time} onRemoved={keepFocusOnLine} onFailed={setRemoveError} />
+          <RemoveMarkButton
+            label={`Remove mark from line at ${time}`}
+            remove={() => api.removeMarks(segment.id)}
+            onRemoved={keepFocusOnLine}
+            onFailed={setRemoveError}
+          />
         )}
         <button
           type="button"

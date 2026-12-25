@@ -1,21 +1,21 @@
 import { useState } from "react";
-import { api, errorMessage } from "../../lib/api";
+import { errorMessage } from "../../lib/api";
 
 interface RemoveMarkButtonProps {
-  segmentId: number;
-  time: string;
+  label: string;
+  remove: () => Promise<void>;
   onRemoved: () => void;
   onFailed: (message: string) => void;
 }
 
-export function RemoveMarkButton({ segmentId, time, onRemoved, onFailed }: RemoveMarkButtonProps) {
+export function RemoveMarkButton({ label, remove, onRemoved, onFailed }: RemoveMarkButtonProps) {
   const [removing, setRemoving] = useState(false);
 
-  async function remove() {
+  async function removeOnce() {
     if (removing) return;
     setRemoving(true);
     try {
-      await api.removeMarks(segmentId);
+      await remove();
       onRemoved();
     } catch (error) {
       onFailed(errorMessage(error));
@@ -25,7 +25,7 @@ export function RemoveMarkButton({ segmentId, time, onRemoved, onFailed }: Remov
   }
 
   return (
-    <button type="button" className="segment-action" aria-label={`Remove mark from line at ${time}`} onClick={() => void remove()}>
+    <button type="button" className="segment-action" aria-label={label} onClick={() => void removeOnce()}>
       Remove mark
     </button>
   );

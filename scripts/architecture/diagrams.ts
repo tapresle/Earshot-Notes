@@ -422,7 +422,7 @@ export const SECTIONS: Section[] = [
       "The transcript fills in while people talk. You do not wait until the end.",
       "Your notes are part of the input. The AI uses them as the outline of the summary.",
       "While a meeting records, a small waveform at the edge of the screen moves when someone talks. It shows the louder side. Click it to open the window, or move the pointer over it to mark an important moment, mute your microphone in Earshot Notes, or stop the recording.",
-      "A mark covers what people said in the 30 seconds before it. The transcript and exports show those lines in bold.",
+      "A mark covers what people said in the 30 seconds before it. The transcript and exports show those lines in bold. The Marks tab lists every mark of the meeting.",
     ],
     code: ["src/features/", "src-tauri/src/overlay/"],
   },

@@ -153,6 +153,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
   const marksOf = (meetingId: number): Mark[] =>
     state.marks
       .filter((mark) => mark.meetingId === meetingId)
+      .sort((a, b) => a.atMs - b.atMs || a.id - b.id)
       .map(({ id, atMs }) => ({ id, fromMs: Math.max(0, atMs - MARK_REACH_MS), toMs: atMs }));
 
   const instructions = (): SummaryInstructions => ({
@@ -294,6 +295,11 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       const listed = marksOf(meetingId as number);
       await state.marksRead;
       return listed;
+    },
+    remove_mark: async ({ markId }) => {
+      if (state.removeMarksError) throw state.removeMarksError;
+      state.marks = state.marks.filter((mark) => mark.id !== markId);
+      await state.removeMarksDone;
     },
     remove_marks: async ({ segmentId }) => {
       if (state.removeMarksError) throw state.removeMarksError;
