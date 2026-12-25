@@ -126,7 +126,7 @@ Each long job has one thread that owns it. So the window never waits for audio, 
 | `model-download`, plus a body reader | `models::manager::Downloads::start` | one download at a time, of any kind | `model:download-*`, `transcription:download-*`, or `voice:download-*` events |
 | `call-detection` | `call_detection::watch`, through `call_detection::sync`, while **Record calls automatically** is on or a recording can stop when its call ends | the list of apps that use the microphone, read every 2 seconds | `commands::recording`, to start and stop recordings; notifications through `macos_audio` |
 | `speaker-names` | `speakers::Poller::spawn`, through `watch_speakers` in `src-tauri/src/startup/speaker_names.rs`, at app start | the windows of Zoom and Slack, read once a second through Accessibility while a recording runs and a speaker setting is on | `SpeakerNames`, which the transcription callback reads to name **Them** lines |
-| `overlay-position` | `overlay::create`, at app start | the saved position of the recording overlay: once the drags stop, it snaps the overlay to the nearest edge and saves the position | `Store` |
+| `overlay-position` | `overlay::create`, at app start | the saved position of the recording overlay: once the drags stop, it snaps the overlay to the nearer side, left or right, and saves the position | `Store` |
 
 The threads that capture audio never wait. If the queue to the next step is full, they drop that piece of audio (`try_send`).
 
