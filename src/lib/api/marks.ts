@@ -14,6 +14,7 @@ export interface MarksChanged {
 export const marksApi = {
   markMoment: () => invoke<void>("mark_moment"),
   listMarks: (meetingId: number) => invoke<Mark[]>("list_marks", { meetingId }),
+  removeMark: (markId: number) => invoke<void>("remove_mark", { markId }),
   removeMarks: (segmentId: number) => invoke<void>("remove_marks", { segmentId }),
   onMarksChanged: (handler: (change: MarksChanged) => void): Promise<UnlistenFn> =>
     listen<MarksChanged>("marks:changed", (event) => handler(event.payload)),

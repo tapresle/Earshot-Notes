@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, errorMessage, type MeetingDetail, type SearchMatch } from "../../lib/api";
 import { isTyping } from "../../lib/isTyping";
@@ -117,6 +117,8 @@ function LoadedMeeting({
   const summary = useSummary(meeting.id, () => setTab("summary"));
   const chat = useChat(meeting.id);
   const notepad = useRef<NotepadHandle>(null);
+  const notesTab = useRef<HTMLButtonElement>(null);
+  const focusNotesTab = useCallback(() => notesTab.current?.focus(), []);
 
   useEffect(() => {
     if (match === null || match.place === "transcript") return;
@@ -131,6 +133,7 @@ function LoadedMeeting({
 
   const tabButton = (id: Tab, label: string) => (
     <button
+      ref={id === "notes" ? notesTab : undefined}
       type="button"
       role="tab"
       id={`tab-${id}`}
@@ -181,7 +184,7 @@ function LoadedMeeting({
       </div>
       {hasMarksTab && (
         <div role="tabpanel" id="panel-marks" aria-labelledby="tab-marks" className="tab-panel" hidden={tab !== "marks"}>
-          <MarksPanel />
+          <MarksPanel onClosedWithFocus={focusNotesTab} />
         </div>
       )}
       <footer className="meeting-footer">

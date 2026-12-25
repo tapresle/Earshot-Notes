@@ -99,6 +99,9 @@
     "recording_muted": [],
     "recording_overlay": [],
     "recordings_size": [],
+    "remove_mark": [
+      "markId"
+    ],
     "remove_marks": [
       "segmentId"
     ],

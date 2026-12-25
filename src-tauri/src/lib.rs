@@ -195,6 +195,7 @@ registered_commands![
     corrections::add_mishearing,
     marks::mark_moment,
     marks::list_marks,
+    marks::remove_mark,
     marks::remove_marks,
     summaries::summarize_meeting,
     summaries::cancel_summary,

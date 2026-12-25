@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -221,10 +221,132 @@ describe("Go from a mark to the transcript", () => {
   });
 });
 
+describe("Remove one mark from its entry", () => {
+  const removeButton = (time: string) => panel().findByRole("button", { name: `Remove mark at ${time}` });
+  const notesTab = () => screen.getByRole("tab", { name: "My notes" });
+  const isBold = (text: string) => transcript().getByText(text).tagName === "STRONG";
+
+  function holdRemoval(backend: FakeBackend) {
+    let finish = () => {};
+    backend.state.removeMarksDone = new Promise((resolve) => (finish = resolve));
+    return () => act(async () => finish());
+  }
+
+  it("keeps another mark that covers the same lines", async () => {
+    const { user } = await openMarks([62_000, DEADLINE]);
+
+    await user.click(await removeButton("1:02"));
+    emit("marks:changed", { meetingId: 1 });
+
+    await waitFor(() => expect(entries()).toHaveLength(1));
+    expect(entry(0)).toHaveTextContent(/^1:05.*The deadline moved to May\./);
+    expect(isBold("The deadline moved to May.")).toBe(true);
+    expect(openTab()).toBe("Marks");
+  });
+
+  it("removes a mark that covers no line", async () => {
+    const { user } = await openMarks([DEADLINE, SILENCE]);
+
+    await user.click(await removeButton("6:40"));
+    emit("marks:changed", { meetingId: 1 });
+
+    await waitFor(() => expect(entries()).toHaveLength(1));
+    expect(entry(0)).toHaveTextContent(/^1:05/);
+  });
+
+  it.each([
+    { removed: "1:05", focused: /^3:22/, answer: "before the list changes" },
+    { removed: "1:05", focused: /^3:22/, answer: "after the list changes" },
+    { removed: "3:22", focused: /^1:05/, answer: "after the list changes" },
+  ])("moves the focus from $removed to the entry beside it when the answer comes $answer", async ({ removed, focused, answer }) => {
+    const { backend, user } = await openMarks([DEADLINE, BUDGET]);
+    const finishRemoval = holdRemoval(backend);
+
+    await user.click(await removeButton(removed));
+    if (answer === "before the list changes") await finishRemoval();
+    emit("marks:changed", { meetingId: 1 });
+    await waitFor(() => expect(entries()).toHaveLength(1));
+    await finishRemoval();
+
+    expect(entry(0)).toHaveTextContent(focused);
+    expect(entry(0)).toHaveFocus();
+  });
+
+  it("leaves the focus where you moved it while the removal ran", async () => {
+    const { backend, user } = await openMarks([DEADLINE, BUDGET]);
+    const finishRemoval = holdRemoval(backend);
+
+    await user.click(await removeButton("1:05"));
+    await user.click(screen.getByLabelText("Meeting title"));
+    await finishRemoval();
+
+    expect(screen.getByLabelText("Meeting title")).toHaveFocus();
+  });
+
+  it("keeps the entry and says why when the removal fails", async () => {
+    const { backend, user } = await openMarks([DEADLINE, BUDGET]);
+    backend.state.removeMarksError = { kind: "internal", message: "disk full" };
+
+    await user.click(await removeButton("1:05"));
+
+    expect(await within(entry(0)).findByRole("alert")).toHaveTextContent("The app couldn't read or write your meetings.");
+    expect(entry(0)).toHaveTextContent(/^1:05/);
+    expect(within(entry(1)).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("opens My notes with the focus on its tab when the last mark goes away", async () => {
+    const { user } = await openMarks([DEADLINE]);
+
+    await user.click(await removeButton("1:05"));
+    emit("marks:changed", { meetingId: 1 });
+
+    await waitFor(() => expect(tabs()).toEqual(["My notes", "Summary", "Chat"]));
+    expect(openTab()).toBe("My notes");
+    expect(notesTab()).toHaveFocus();
+  });
+
+  it("keeps the focus on the transcript line when you remove the last mark there", async () => {
+    const { backend, user } = await openMarks([62_000]);
+    const finishRemoval = holdRemoval(backend);
+
+    await user.click(await transcript().findByRole("button", { name: "Remove mark from line at 0:50" }));
+    emit("marks:changed", { meetingId: 1 });
+    await waitFor(() => expect(tabs()).not.toContain("Marks"));
+    expect(notesTab()).not.toHaveFocus();
+    await finishRemoval();
+
+    expect(openTab()).toBe("My notes");
+    expect(transcript().getByText("The deadline moved to May.").closest("li")).toHaveFocus();
+  });
+
+  it("doesn't open the Marks tab again by itself when you make a new mark", async () => {
+    const { backend, user } = await openMarks([DEADLINE]);
+    await user.click(await removeButton("1:05"));
+    emit("marks:changed", { meetingId: 1 });
+    await waitFor(() => expect(tabs()).not.toContain("Marks"));
+
+    setMarks(backend, BUDGET);
+    emit("marks:changed", { meetingId: 1 });
+
+    await marksTab();
+    expect(openTab()).toBe("My notes");
+  });
+});
+
 describe("When the marks can't be read", () => {
   const unreadable = (backend: FakeBackend) => {
     backend.state.listMarksError = { kind: "internal", message: "disk full" };
   };
+
+  it("opens My notes with the focus on its tab when a new read finds no marks", async () => {
+    const { backend, user } = await openMarks([], unreadable);
+    backend.state.listMarksError = null;
+
+    await user.click(panel().getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(tabs()).not.toContain("Marks"));
+    expect(screen.getByRole("tab", { name: "My notes" })).toHaveFocus();
+  });
 
   it("keeps the tab, says why, and shows the marks when you try again", async () => {
     const { backend, user } = await openMarks([DEADLINE], unreadable);

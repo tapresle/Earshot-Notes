@@ -295,6 +295,11 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       await state.marksRead;
       return listed;
     },
+    remove_mark: async ({ markId }) => {
+      if (state.removeMarksError) throw state.removeMarksError;
+      state.marks = state.marks.filter((mark) => mark.id !== markId);
+      await state.removeMarksDone;
+    },
     remove_marks: async ({ segmentId }) => {
       if (state.removeMarksError) throw state.removeMarksError;
       const line = segments.find((s) => s.id === segmentId);

@@ -131,3 +131,30 @@ fn refuses_to_remove_marks_from_a_missing_line() {
     assert!(matches!(result, Err(StoreError::SegmentNotFound(99))));
     assert_eq!(store.list_marks(1).unwrap().len(), 1);
 }
+
+#[test]
+fn removes_one_mark_and_keeps_another_on_the_same_line() {
+    let store = store();
+    line(&store, Source::Them, 60_000, "The deadline moved.");
+    store.insert_mark(1, 62_000).unwrap();
+    store.insert_mark(1, 70_000).unwrap();
+    let first = store.list_marks(1).unwrap()[0];
+
+    let meeting_id = store.remove_mark(first.id).unwrap();
+
+    assert_eq!(meeting_id, Some(1));
+    let left = store.list_marks(1).unwrap();
+    assert_eq!(left.iter().map(|m| m.to_ms).collect::<Vec<_>>(), [70_000]);
+    assert_eq!(marked(&store), ["The deadline moved."]);
+}
+
+#[test]
+fn removing_a_missing_mark_removes_nothing() {
+    let store = store();
+    store.insert_mark(1, 62_000).unwrap();
+
+    let meeting_id = store.remove_mark(99).unwrap();
+
+    assert_eq!(meeting_id, None);
+    assert_eq!(store.list_marks(1).unwrap().len(), 1);
+}
