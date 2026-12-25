@@ -40,7 +40,7 @@
   Code: `workflow_run:`
 - A run from a fork pull request can start this workflow. That is safe, because GitHub always uses the workflow file from `main`. The job checks out `main` only, to get the script. It uses the pull request only as a run ID, and it never runs code from the pull request.
   Code: `ref: ${{ github.event.repository.default_branch }}`
-- The job re-runs a run one time only. A second attempt can also wait for a runner that never comes. One retry stops a long outage from causing a loop. A run that a newer push cancels ends as `cancelled`, not `failure`, so the filter skips it.
+- The job re-runs a run one time only. A second attempt can also wait for a runner that never comes. One retry stops a long outage from causing a loop. A run that a newer push cancels ends as `cancelled`, not `failure`, so the filter skips it. The filter does not look at the event, so a Monday run or a manual run also gets its one retry.
   Code: `if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1`
 - The job can re-run workflows and read check annotations. It needs nothing more.
   Code: `permissions:`
@@ -49,9 +49,11 @@
 
 - This workflow checks the format of the Rust code, runs the linter, and runs the tests. It needs macOS 26 on Apple Silicon. The prebuilt Cactus engine works on nothing else, and the build targets macOS 26. It takes several minutes. So it runs only when the Rust code or its inputs change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux. So a pull request with no Rust changes never waits for a macOS runner.
   Code: `if: needs.changes.outputs.rust == 'true'`
+- A push to `main` runs this job only when it changes a file that a shared cache or the job itself depends on. So the workflow also runs every Monday, on all files. That run finds two pull requests that each passed but break `main` together. It also saves a new cargo cache on `main` after the runner image changes.
+  Code: `- cron: "0 13 * * 1"`
 - The key of the cargo cache includes the version of the runner image. If the runner does not set that version, the job stops here. An empty value would give the same key on every image.
   Code: `- name: Read the runner image version`
-- The key of this cache comes from the pins in the scripts and from the whisper.cpp interface. So when one of them changes, the job downloads or builds the files again. Either way, `fetch-native.sh` checks the checksum of every file.
+- The key of this cache comes from the pins in the scripts, from `src-tauri/.cargo/config.toml`, and from the whisper.cpp interface. So when one of them changes, the job downloads or builds the files again. Either way, `fetch-native.sh` checks the checksum of every file.
   Code: `- name: Cache native engines and models`
 - The build writes full paths into its files. So the key includes everything that those paths depend on. The checkout folder has the name of the repository in it. So a cache from before a rename is not used. The runner image sets the Homebrew paths. One example is the folder of OpenSSL, which has a version in its name. The CMake cache of llama.cpp stores that path. So a cache from a different image is not used either.
   Code: `key: cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name...`
@@ -62,6 +64,8 @@
 
 - This workflow checks that `docs/screenshots` matches the UI. The UI uses the system font of macOS, and Linux would use a different font. So it runs on macOS. It runs only when the UI, the preview, or the screenshots change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux, so a pull request with no UI changes never waits for a macOS runner.
   Code: `if: needs.changes.outputs.screenshots == 'true'`
+- A push to `main` runs this job only when it changes `package-lock.json` or this workflow. So the workflow also runs every Monday, on all files.
+  Code: `- cron: "0 13 * * 1"`
 - This is macOS 27, the version that makes the committed screenshots. GitHub names this image after its Xcode version. There is no `macos-27` label.
   Code: `runs-on: xcode-27`
 - The job uploads the new screenshots and their differences. A contributor can then see what changed. If the change is correct, they commit the new images.
@@ -161,12 +165,16 @@
 
 ### `scripts/ci/changes.ts`
 
-- Each check has one list of the files that it depends on. A pull request and a push to `main` use the same lists. A `paths:` filter on `pull_request` would stop the whole workflow, so a required check would never report and would block the merge.
+- Each check has a list of the files that it depends on. Pull requests use these lists. A push to `main` uses them too, except for a check that has its own list in `RUN_WHEN_PUSHED`. A `paths:` filter on `pull_request` would stop the whole workflow, so a required check would never report and would block the merge.
   Code: `RUN_WHEN_CHANGED`
+- The two macOS checks have a shorter list for a push to `main`. The pull request already ran them, and macOS runners are scarce. The list has only the files that a shared cache or the job itself depends on. A pull request can read a cache only from its own runs or from `main`. So a push that changes a cache key must run the job on `main`, or later pull requests lose the cache. When you add a file to a cache key in `rust.yml` or `screenshots.yml`, add it here too.
+  Code: `RUN_WHEN_PUSHED`
 - Some frontend tests read files on the Rust side, such as the command contract, the shared fixtures, `Cargo.lock`, and the model pins. So a change to one of those files also runs the frontend check. The frontend check also typechecks and lints the Playwright files, so a change to them runs it too. When a frontend test starts to read another Rust-side file, add the file here.
   Code: `frontend: [`
 - A pull request compares the merge commit with its first parent, the base. A push compares with the commit before the push, which the shallow checkout does not have, so the script fetches it. A push with no earlier commit, a manual run, and a scheduled run run every check.
   Code: `diffBase`
+- When Git can't compare the files, the script stops with an error and writes no output. Then the comparing job fails, and so does the workflow. The checks never skip without a sign.
+  Code: `git`
 
 ### `scripts/ci/provisioning.ts`
 

@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Check, CHECKS, diffBase, readChecks, renderOutputs, runsCheck } from "./changes";
 
 const filesThatRun: Record<Check, string[]> = {
@@ -60,47 +64,112 @@ const filesThatSkip: Record<Check, string[]> = {
   deny: ["src/App.tsx", "src-tauri/src/lib.rs", "package-lock.json", "docs/examples/Cargo.toml", "scripts/notices/about.toml", "src-tauri/resources/licenses/third-party-notices.txt"],
 };
 
+const macosChecks = ["rust", "screenshots"] as const;
+const linuxChecks = ["frontend", "notices", "deny"] as const;
+
+const filesThatRunOnPush: Record<(typeof macosChecks)[number], string[]> = {
+  rust: [
+    "src-tauri/Cargo.lock",
+    "src-tauri/rust-toolchain.toml",
+    "src-tauri/.cargo/config.toml",
+    "src-tauri/crates/whisper-sys/native/earshot_whisper.h",
+    "src-tauri/crates/whisper-sys/native/earshot_whisper.c",
+    "scripts/fetch-native.sh",
+    "scripts/build-whisper.sh",
+    ".github/workflows/rust.yml",
+  ],
+  screenshots: ["package-lock.json", ".github/workflows/screenshots.yml"],
+};
+
+const filesThatRunOnlyOnPullRequest: Record<(typeof macosChecks)[number], string[]> = {
+  rust: [
+    "src-tauri/src/chunker.rs",
+    "src-tauri/Cargo.toml",
+    "src-tauri/crates/whisper-sys/src/lib.rs",
+    "src-tauri/tests/summarize.rs",
+    "src-tauri/tauri.conf.json",
+  ],
+  screenshots: ["src/App.tsx", "src/styles.css", "screenshots/scenes.spec.ts", "docs/screenshots/meeting-light.png", "package.json"],
+};
+
 const docsOnly = ["docs/decisions/log.md", "README.md", "AGENTS.md", "site/index.html", "docs/releases/v0.5.0.md"];
 
 describe("runsCheck", () => {
   for (const check of CHECKS) {
     it(`runs ${check} for each file in its list`, () => {
       for (const file of filesThatRun[check]) {
-        expect(runsCheck(check, [file]), file).toBe(true);
+        expect(runsCheck(check, "pull_request", [file]), file).toBe(true);
       }
     });
 
     it(`skips ${check} for files outside its list`, () => {
       for (const file of filesThatSkip[check]) {
-        expect(runsCheck(check, [file]), file).toBe(false);
+        expect(runsCheck(check, "pull_request", [file]), file).toBe(false);
       }
     });
 
     it(`skips ${check} for a docs-only change`, () => {
-      expect(runsCheck(check, docsOnly)).toBe(false);
+      expect(runsCheck(check, "pull_request", docsOnly)).toBe(false);
     });
   }
 
   it("runs a check when any one of several files is in its list", () => {
-    expect(runsCheck("rust", [...docsOnly, "src-tauri/src/lib.rs"])).toBe(true);
+    expect(runsCheck("rust", "pull_request", [...docsOnly, "src-tauri/src/lib.rs"])).toBe(true);
   });
 
   it("skips every check when nothing changed", () => {
     for (const check of CHECKS) {
-      expect(runsCheck(check, [])).toBe(false);
+      expect(runsCheck(check, "pull_request", [])).toBe(false);
     }
   });
+});
+
+describe("runsCheck for a push to main", () => {
+  for (const check of macosChecks) {
+    it(`runs ${check} for each file that its caches or its workflow depend on`, () => {
+      for (const file of filesThatRunOnPush[check]) {
+        expect(runsCheck(check, "push", [file]), file).toBe(true);
+      }
+    });
+
+    it(`skips ${check} for app code`, () => {
+      for (const file of filesThatRunOnlyOnPullRequest[check]) {
+        expect(runsCheck(check, "push", [file]), file).toBe(false);
+      }
+    });
+
+    it(`runs ${check} for the same files on a pull request`, () => {
+      for (const file of [...filesThatRunOnPush[check], ...filesThatRunOnlyOnPullRequest[check]]) {
+        expect(runsCheck(check, "pull_request", [file]), file).toBe(true);
+      }
+    });
+
+    it(`runs ${check} when app code and a cache input change together`, () => {
+      expect(runsCheck(check, "push", [...filesThatRunOnlyOnPullRequest[check], filesThatRunOnPush[check][0]])).toBe(true);
+    });
+  }
+
+  for (const check of linuxChecks) {
+    it(`uses the pull request list for ${check}`, () => {
+      for (const file of filesThatRun[check]) {
+        expect(runsCheck(check, "push", [file]), file).toBe(true);
+      }
+      for (const file of filesThatSkip[check]) {
+        expect(runsCheck(check, "push", [file]), file).toBe(false);
+      }
+    });
+  }
 });
 
 describe("diffBase", () => {
   const before = "ccfa29463d804c173f50518c17eedf9bcf14e54f";
 
   it("compares a pull request's merge commit with its first parent", () => {
-    expect(diffBase("pull_request", before)).toEqual({ kind: "diff", base: "HEAD^1", fetch: false });
+    expect(diffBase("pull_request", before)).toEqual({ kind: "diff", event: "pull_request", base: "HEAD^1", fetch: false });
   });
 
   it("compares a push with the commit before it", () => {
-    expect(diffBase("push", before)).toEqual({ kind: "diff", base: before, fetch: true });
+    expect(diffBase("push", before)).toEqual({ kind: "diff", event: "push", base: before, fetch: true });
   });
 
   it("runs every check for a push without an earlier commit", () => {
@@ -117,11 +186,73 @@ describe("diffBase", () => {
 
 describe("renderOutputs", () => {
   it("writes one line for each check", () => {
-    expect(renderOutputs(["frontend", "deny"], ["src/App.tsx"])).toBe("frontend=true\ndeny=false\n");
+    expect(renderOutputs(["frontend", "deny"], { kind: "files", event: "push", files: ["src/App.tsx"] })).toBe("frontend=true\ndeny=false\n");
   });
 
   it("runs every check when the changes are all", () => {
-    expect(renderOutputs(["rust"], "all")).toBe("rust=true\n");
+    expect(renderOutputs(["rust"], { kind: "all" })).toBe("rust=true\n");
+  });
+});
+
+describe("the script", () => {
+  const script = resolve("scripts/ci/changes.ts");
+  let folder: string;
+  let checkout: string;
+
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
+
+  const commitFile = (cwd: string, path: string) => {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), path);
+    git(cwd, "add", ".");
+    git(cwd, "commit", "--quiet", "-m", path);
+  };
+
+  const run = (event: string, before: string, ...checks: string[]) =>
+    spawnSync(process.execPath, [script, ...checks], { cwd: checkout, encoding: "utf8", env: { ...process.env, EVENT: event, BEFORE: before } });
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), "earshot-changes-"));
+    const origin = join(folder, "origin");
+    checkout = join(folder, "checkout");
+    git(folder, "init", "--quiet", origin);
+    commitFile(origin, "README.md");
+    commitFile(origin, "src-tauri/src/lib.rs");
+    git(folder, "clone", "--quiet", origin, checkout);
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("skips the Rust check when a push changes only app code", () => {
+    const result = run("push", git(checkout, "rev-parse", "HEAD^1"), "rust");
+    expect(result.stdout).toBe("rust=false\n");
+    expect(result.status).toBe(0);
+  });
+
+  it("runs the Rust check when a pull request changes the same file", () => {
+    expect(run("pull_request", "", "rust").stdout).toBe("rust=true\n");
+  });
+
+  it("runs both macOS checks on a schedule and from Run workflow", () => {
+    for (const event of ["schedule", "workflow_dispatch"]) {
+      expect(run(event, "", "rust", "screenshots").stdout, event).toBe("rust=true\nscreenshots=true\n");
+    }
+  });
+
+  it("fails and writes no output when it cannot fetch the commit before a push", () => {
+    const result = run("push", "1234567890123456789012345678901234567890", "rust");
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe("");
+  });
+
+  it("fails and writes no output when a pull request has no base to compare with", () => {
+    git(checkout, "checkout", "--quiet", "--detach", "HEAD^1");
+    const result = run("pull_request", "", "rust");
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe("");
   });
 });
 
