@@ -44,11 +44,11 @@ pub fn anchor(origin: Point) -> Point {
     }
 }
 
-pub fn place(saved: Option<Point>, margin: u32, screens: &Screens, edges: &[Screen]) -> Point {
+pub fn place(saved: Option<Point>, margin: u32, screens: &Screens, work_areas: &[Screen]) -> Point {
     snap_to_side(
         placement::place(saved, WAVEFORM, margin, screens),
         margin,
-        edges,
+        work_areas,
     )
 }
 

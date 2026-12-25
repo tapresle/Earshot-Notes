@@ -266,16 +266,29 @@ fn an_old_saved_position_at_the_bottom_moves_to_the_nearer_side() {
 
 #[test]
 fn a_waveform_dropped_at_the_top_or_bottom_goes_to_a_side_with_the_whole_panel_inside() {
-    let work_area = screen().work_area;
+    let snapped = |x, y| snap_to_side(Point { x, y }, MARGIN, &[screen()]);
 
-    for dropped in [Point { x: 600, y: 40 }, Point { x: 900, y: 900 }] {
-        let snapped = snap_to_side(dropped, MARGIN, &[screen()]);
-        let panel = window_origin(snapped);
+    assert_eq!(snapped(600, 40), Point { x: 8, y: 37 + 88 });
+    assert_eq!(
+        snapped(900, 900),
+        Point {
+            x: 1470,
+            y: 917 - 48 - 34
+        }
+    );
+}
 
-        assert!([8, 1470].contains(&panel.x));
-        assert!(panel.y >= work_area.origin.y + 8);
-        assert!(
-            panel.y + PANEL.height as i32 + 8 <= work_area.origin.y + work_area.size.height as i32
-        );
-    }
+#[test]
+fn a_dock_at_the_left_moves_the_left_side_and_the_halfway_point() {
+    let dock_at_the_left = Screen {
+        frame: rect(0, 0, 1512, 982),
+        work_area: rect(80, 37, 1432, 945),
+    };
+    let screens = [dock_at_the_left];
+    let snapped = |x| snap_to_side(Point { x, y: 400 }, MARGIN, &screens);
+    let halfway = (88 + 1470) / 2;
+
+    assert_eq!(snapped(10), Point { x: 88, y: 400 });
+    assert_eq!(snapped(halfway - 1), Point { x: 88, y: 400 });
+    assert_eq!(snapped(halfway), Point { x: 1470, y: 400 });
 }
