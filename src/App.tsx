@@ -7,6 +7,7 @@ import { useMeetingList } from "./features/meetings/useMeetingList";
 import { SearchField } from "./features/meetings/SearchField";
 import { useDebounced } from "./features/meetings/useDebounced";
 import { MeetingView } from "./features/meetings/MeetingView";
+import { OpenTranscriptProvider } from "./features/transcript/OpenTranscriptProvider";
 import { TranscriptPanel } from "./features/transcript/TranscriptPanel";
 import { ExportSelectionBar, SaveStatusText, useFolderExport, useMeetingExport } from "./features/export/ExportBar";
 import { DeleteMeetingDialog, type DeleteMeetingDialogHandle } from "./features/meetings/DeleteMeetingDialog";
@@ -251,74 +252,76 @@ function AppShell() {
         }
       />
 
-      <main className="workspace">
-        {createError && (
-          <p className="inline-error" role="alert">
-            Couldn't create the meeting. {createError}
-          </p>
-        )}
-        {view === "settings" && <SettingsView recording={recordingMeetingId !== null} onShowSetup={() => setView("setup")} />}
-        {view === "setup" && (
-          <SetupChecklist onOpenSettings={() => setView("settings")} onFinish={() => setView("meetings")} />
-        )}
-        {view === "meetings" && list.kind === "loading" && <p className="empty-hint">Loading meetings…</p>}
-        {view === "meetings" && list.kind === "error" && (
-          <div className="inline-error" role="alert">
-            <p>{list.message}</p>
-            <button
-              type="button"
-              className="button"
-              onClick={reload}
-            >
-              Try again
-            </button>
-          </div>
-        )}
-        {view === "meetings" &&
-          list.kind === "ready" &&
-          (selectedId === null ? (
-            <div className="empty-state">
-              <h1>{meetings.length === 0 && query === "" ? "Start your first meeting" : "Pick a meeting"}</h1>
-              <p>Take notes while the app transcribes on this device. Nothing leaves your computer.</p>
+      <OpenTranscriptProvider meetingId={view === "meetings" ? selectedId : null}>
+        <main className="workspace">
+          {createError && (
+            <p className="inline-error" role="alert">
+              Couldn't create the meeting. {createError}
+            </p>
+          )}
+          {view === "settings" && <SettingsView recording={recordingMeetingId !== null} onShowSetup={() => setView("setup")} />}
+          {view === "setup" && (
+            <SetupChecklist onOpenSettings={() => setView("settings")} onFinish={() => setView("meetings")} />
+          )}
+          {view === "meetings" && list.kind === "loading" && <p className="empty-hint">Loading meetings…</p>}
+          {view === "meetings" && list.kind === "error" && (
+            <div className="inline-error" role="alert">
+              <p>{list.message}</p>
+              <button
+                type="button"
+                className="button"
+                onClick={reload}
+              >
+                Try again
+              </button>
             </div>
-          ) : (
-            <MeetingView
-              key={selectedId}
-              meetingId={selectedId}
-              recordingMeetingId={recordingMeetingId}
-              onRecordingChange={setRecordingMeetingId}
-              recordingStart={newRecording?.meetingId === selectedId ? newRecording.start : undefined}
-              match={openedMatch}
-              onMatchShown={matchShown}
-              onRecordingStartShown={() => setNewRecording(null)}
-              onRenamed={renameInList}
-              onDelete={confirmDelete}
-            />
-          ))}
-      </main>
+          )}
+          {view === "meetings" &&
+            list.kind === "ready" &&
+            (selectedId === null ? (
+              <div className="empty-state">
+                <h1>{meetings.length === 0 && query === "" ? "Start your first meeting" : "Pick a meeting"}</h1>
+                <p>Take notes while the app transcribes on this device. Nothing leaves your computer.</p>
+              </div>
+            ) : (
+              <MeetingView
+                key={selectedId}
+                meetingId={selectedId}
+                recordingMeetingId={recordingMeetingId}
+                onRecordingChange={setRecordingMeetingId}
+                recordingStart={newRecording?.meetingId === selectedId ? newRecording.start : undefined}
+                match={openedMatch}
+                onMatchShown={matchShown}
+                onRecordingStartShown={() => setNewRecording(null)}
+                onRenamed={renameInList}
+                onDelete={confirmDelete}
+              />
+            ))}
+        </main>
 
-      {deleting && (
-        <DeleteMeetingDialog
-          ref={deleteDialog}
-          key={deleting.id}
-          meetingId={deleting.id}
-          title={meetings.find((m) => m.id === deleting.id)?.title ?? deleting.title}
-          onDeleted={(id) => {
-            removeMeeting(id);
-            setDeleting(null);
-          }}
-          onClose={() => setDeleting(null)}
-        />
-      )}
+        {deleting && (
+          <DeleteMeetingDialog
+            ref={deleteDialog}
+            key={deleting.id}
+            meetingId={deleting.id}
+            title={meetings.find((m) => m.id === deleting.id)?.title ?? deleting.title}
+            onDeleted={(id) => {
+              removeMeeting(id);
+              setDeleting(null);
+            }}
+            onClose={() => setDeleting(null)}
+          />
+        )}
 
-      {view === "meetings" && (
-        <TranscriptPanel
-          meetingId={selectedId}
-          recording={selectedId !== null && selectedId === recordingMeetingId}
-          match={openedMatch}
-          onMatchShown={matchShown}
-        />
-      )}
+        {view === "meetings" && (
+          <TranscriptPanel
+            meetingId={selectedId}
+            recording={selectedId !== null && selectedId === recordingMeetingId}
+            match={openedMatch}
+            onMatchShown={matchShown}
+          />
+        )}
+      </OpenTranscriptProvider>
     </div>
   );
 }

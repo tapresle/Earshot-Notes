@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { invoke } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { showSegment } from "./showSegment";
@@ -40,6 +41,21 @@ describe("App", () => {
 
       await user.click(within(sidebar()).getByRole("button", { name: /Design sync/ }));
       expect(await within(transcriptPane()!).findByText("Ship it.")).toBeInTheDocument();
+    });
+
+    it("shows a vocabulary change that you made in Settings", async () => {
+      const backend = fakeBackend([seedMeeting(1, "Design sync")], [segment(1, 1, "me", 0, "Ask cora vina.")]);
+      const user = await openSettingsFrom("Design sync");
+      vi.mocked(invoke).mockImplementation((command, args) =>
+        command === "list_transcript"
+          ? Promise.resolve([segment(1, 1, "me", 0, "Ask Corvina.")])
+          : backend.handle(command, args as Record<string, unknown>),
+      );
+
+      await user.click(within(sidebar()).getByRole("button", { name: /Design sync/ }));
+
+      expect(await within(transcriptPane()!).findByText("Ask Corvina.")).toBeInTheDocument();
+      expect(within(transcriptPane()!).queryByText("Ask cora vina.")).not.toBeInTheDocument();
     });
 
     it("returns for another meeting you click", async () => {
