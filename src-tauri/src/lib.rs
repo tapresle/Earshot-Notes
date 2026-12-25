@@ -22,6 +22,8 @@ pub mod speakers;
 mod startup;
 pub mod store;
 pub mod summarize;
+#[cfg(test)]
+mod tests_in_ci;
 pub mod transcribe;
 pub mod tray;
 pub mod updates;

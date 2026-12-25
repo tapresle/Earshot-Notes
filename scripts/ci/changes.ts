@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-export const CHECKS = ["rust", "screenshots", "frontend", "notices", "deny"] as const;
+export const CHECKS = ["rust", "screenshots", "frontend", "notices", "deny", "summarize", "voices", "whisper", "whistle"] as const;
 
 export type Check = (typeof CHECKS)[number];
 
@@ -24,6 +24,14 @@ const file =
 
 const cargoManifest: Matches = (path) => path.startsWith("src-tauri/") && path.endsWith("/Cargo.toml");
 
+const rustModule =
+  (name: string): Matches =>
+  (path) =>
+    path === `src-tauri/src/${name}.rs` || path.startsWith(`src-tauri/src/${name}/`);
+
+const speechFixture: Matches = (path) => path.startsWith("src-tauri/tests/fixtures/speech-");
+const voicesFixture: Matches = (path) => path.startsWith("src-tauri/tests/fixtures/speakers-");
+
 const packageLock = file("package-lock.json");
 const npmManifests = [file("package.json"), packageLock];
 const cargoLock = file("src-tauri/Cargo.lock");
@@ -31,6 +39,33 @@ const nativeScripts = [file("scripts/fetch-native.sh"), file("scripts/build-whis
 const ciWorkflow = file(".github/workflows/ci.yml");
 const rustWorkflow = file(".github/workflows/rust.yml");
 const screenshotsWorkflow = file(".github/workflows/screenshots.yml");
+
+const sharedRustInputs = [
+  cargoLock,
+  file("src-tauri/rust-toolchain.toml"),
+  file("src-tauri/.cargo/config.toml"),
+  folder("src-tauri/crates/whisper-sys/native/"),
+  ...nativeScripts,
+  rustWorkflow,
+];
+
+const storeAndWhatItUses = [
+  rustModule("store"),
+  folder("src-tauri/migrations/"),
+  rustModule("marks"),
+  rustModule("vocabulary"),
+  rustModule("transcribe/echo"),
+];
+
+const everyModelTest = [
+  ...sharedRustInputs,
+  ...storeAndWhatItUses,
+  cargoManifest,
+  file("src-tauri/build.rs"),
+  folder("src-tauri/crates/needle-sys/"),
+  folder("src-tauri/crates/whisper-sys/"),
+  file("scripts/ci/changes.ts"),
+];
 
 const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
   rust: [folder("src-tauri/"), ...nativeScripts, rustWorkflow],
@@ -76,17 +111,31 @@ const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
     ciWorkflow,
   ],
   deny: [cargoManifest, cargoLock, file("src-tauri/deny.toml"), ciWorkflow],
+  summarize: [...everyModelTest, file("src-tauri/tests/summarize.rs"), rustModule("llm"), rustModule("summarize")],
+  voices: [...everyModelTest, file("src-tauri/tests/voices.rs"), voicesFixture, rustModule("voices"), rustModule("transcribe/whistle")],
+  whisper: [
+    ...everyModelTest,
+    file("src-tauri/tests/whisper.rs"),
+    speechFixture,
+    rustModule("chunker"),
+    rustModule("llm"),
+    rustModule("transcribe"),
+  ],
+  whistle: [
+    ...everyModelTest,
+    file("src-tauri/tests/whistle.rs"),
+    speechFixture,
+    rustModule("audio"),
+    rustModule("chunker"),
+    rustModule("recording"),
+    rustModule("recordings"),
+    rustModule("transcribe"),
+    folder("src-tauri/crates/macos-audio/"),
+  ],
 };
 
 const RUN_WHEN_PUSHED: Partial<Record<Check, Matches[]>> = {
-  rust: [
-    cargoLock,
-    file("src-tauri/rust-toolchain.toml"),
-    file("src-tauri/.cargo/config.toml"),
-    folder("src-tauri/crates/whisper-sys/native/"),
-    ...nativeScripts,
-    rustWorkflow,
-  ],
+  rust: sharedRustInputs,
   screenshots: [packageLock, screenshotsWorkflow],
 };
 

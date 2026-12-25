@@ -26,6 +26,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       rust: ${{ steps.changes.outputs.rust }}
+      summarize: ${{ steps.changes.outputs.summarize }}
+      voices: ${{ steps.changes.outputs.voices }}
+      whisper: ${{ steps.changes.outputs.whisper }}
+      whistle: ${{ steps.changes.outputs.whistle }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,12 +38,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      - name: Find whether the changed files need the Rust check
+      - name: Find whether the changed files need the Rust check, and which model tests
         id: changes
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
-        run: node scripts/ci/changes.ts rust >> "$GITHUB_OUTPUT"
+        run: node scripts/ci/changes.ts rust summarize voices whisper whistle >> "$GITHUB_OUTPUT"
 
   rust:
     name: Rust format, clippy, and tests
@@ -47,6 +51,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: macos-26
     timeout-minutes: 60
+    env:
+      EARSHOT_TEST_CPU: "1"
     defaults:
       run:
         working-directory: src-tauri
@@ -85,6 +91,22 @@ jobs:
             cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name }}-${{ steps.toolchain.outputs.rustc }}-
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - name: Name the model tests that this run skips
         env:
-          EARSHOT_TEST_CPU: "1"
+          MODEL_TESTS: ${{ toJSON(needs.changes.outputs) }}
+        run: |
+          jq -r 'to_entries[] | select(.value == "false") | "Skipped the \(.key) model test: no file on its list changed."' <<< "$MODEL_TESTS"
+      - run: cargo test --workspace --lib --bins --test gguf_context
+      - run: cargo test --workspace --doc
+      - name: Run the summarize model test
+        if: needs.changes.outputs.summarize != 'false'
+        run: cargo test --workspace --test summarize
+      - name: Run the voices model test
+        if: needs.changes.outputs.voices != 'false'
+        run: cargo test --workspace --test voices
+      - name: Run the whisper model test
+        if: needs.changes.outputs.whisper != 'false'
+        run: cargo test --workspace --test whisper
+      - name: Run the whistle model test
+        if: needs.changes.outputs.whistle != 'false'
+        run: cargo test --workspace --test whistle

@@ -54,6 +54,40 @@ const filesThatRun: Record<Check, string[]> = {
     ".github/workflows/ci.yml",
   ],
   deny: ["src-tauri/Cargo.toml", "src-tauri/crates/macos-audio/Cargo.toml", "src-tauri/Cargo.lock", "src-tauri/deny.toml", ".github/workflows/ci.yml"],
+  summarize: ["src-tauri/tests/summarize.rs", "src-tauri/src/llm/llama.rs", "src-tauri/src/llm/template.rs", "src-tauri/src/summarize/run.rs", "src-tauri/src/summarize/prompt.rs"],
+  voices: [
+    "src-tauri/tests/voices.rs",
+    "src-tauri/src/voices/mod.rs",
+    "src-tauri/src/voices/embed.rs",
+    "src-tauri/src/transcribe/whistle.rs",
+    "src-tauri/tests/fixtures/speakers-4-voices.wav",
+    "src-tauri/tests/fixtures/speakers-4-voices.json",
+  ],
+  whisper: [
+    "src-tauri/tests/whisper.rs",
+    "src-tauri/src/chunker.rs",
+    "src-tauri/src/llm/llama.rs",
+    "src-tauri/src/transcribe/whisper.rs",
+    "src-tauri/src/transcribe/whistle.rs",
+    "src-tauri/src/transcribe/phantom.rs",
+    "src-tauri/tests/fixtures/speech-en.wav",
+  ],
+  whistle: [
+    "src-tauri/tests/whistle.rs",
+    "src-tauri/src/audio/resample.rs",
+    "src-tauri/src/chunker.rs",
+    "src-tauri/src/recording.rs",
+    "src-tauri/src/recording/pipeline.rs",
+    "src-tauri/src/recordings.rs",
+    "src-tauri/src/transcribe/worker.rs",
+    "src-tauri/src/transcribe/whisper.rs",
+    "src-tauri/crates/macos-audio/src/tap.rs",
+    "src-tauri/tests/fixtures/speech-en.wav",
+    "src-tauri/tests/fixtures/speech-es.wav",
+    "src-tauri/tests/fixtures/speech-vocabulary.wav",
+    "src-tauri/tests/fixtures/speech-fillers.wav",
+    "src-tauri/tests/fixtures/speech-only-fillers.wav",
+  ],
 };
 
 const filesThatSkip: Record<Check, string[]> = {
@@ -62,7 +96,48 @@ const filesThatSkip: Record<Check, string[]> = {
   frontend: ["src-tauri/src/chunker.rs", "src-tauri/Cargo.toml", "src-tauri/deny.toml", ".github/workflows/rust.yml"],
   notices: ["src/App.tsx", "src-tauri/src/lib.rs", "src-tauri/deny.toml", "scripts/upstream/check.ts", "src-tauri/resources/licenses/onnxruntime-LICENSE.txt"],
   deny: ["src/App.tsx", "src-tauri/src/lib.rs", "package-lock.json", "docs/examples/Cargo.toml", "scripts/notices/about.toml", "src-tauri/resources/licenses/third-party-notices.txt"],
+  summarize: ["src-tauri/src/voices/mod.rs", "src-tauri/src/transcribe/worker.rs", "src-tauri/src/recording.rs", "src-tauri/tests/voices.rs", "src-tauri/tests/fixtures/speech-en.wav"],
+  voices: ["src-tauri/src/llm/llama.rs", "src-tauri/src/transcribe/worker.rs", "src-tauri/src/recording.rs", "src-tauri/tests/whistle.rs", "src-tauri/tests/fixtures/speech-en.wav"],
+  whisper: ["src-tauri/src/recording.rs", "src-tauri/src/voices/mod.rs", "src-tauri/src/summarize/run.rs", "src-tauri/tests/fixtures/speakers-4-voices.wav"],
+  whistle: ["src-tauri/src/llm/llama.rs", "src-tauri/src/summarize/run.rs", "src-tauri/src/voices/mod.rs", "src-tauri/tests/fixtures/speakers-4-voices.wav"],
 };
+
+const modelTests = ["summarize", "voices", "whisper", "whistle"] as const;
+
+const filesThatRunEveryModelTest = [
+  "src-tauri/src/store/mod.rs",
+  "src-tauri/src/store/transcribed.rs",
+  "src-tauri/migrations/0014_marks.sql",
+  "src-tauri/src/marks.rs",
+  "src-tauri/src/vocabulary.rs",
+  "src-tauri/src/transcribe/echo.rs",
+  "src-tauri/Cargo.toml",
+  "src-tauri/Cargo.lock",
+  "src-tauri/build.rs",
+  "src-tauri/rust-toolchain.toml",
+  "src-tauri/.cargo/config.toml",
+  "src-tauri/crates/needle-sys/build.rs",
+  "src-tauri/crates/whisper-sys/src/lib.rs",
+  "scripts/fetch-native.sh",
+  "scripts/build-whisper.sh",
+  "scripts/ci/changes.ts",
+  ".github/workflows/rust.yml",
+];
+
+const rustFilesThatRunNoModelTest = [
+  "src-tauri/src/lib.rs",
+  "src-tauri/src/tray.rs",
+  "src-tauri/src/export.rs",
+  "src-tauri/src/marksman.rs",
+  "src-tauri/src/chat/answer.rs",
+  "src-tauri/src/commands/meetings.rs",
+  "src-tauri/src/models/mod.rs",
+  "src-tauri/src/overlay/window.rs",
+  "src-tauri/src/speakers/zoom.rs",
+  "src-tauri/tests/gguf_context.rs",
+  "src-tauri/tests/fixtures/shared/speaker-labels.json",
+  "src-tauri/tauri.conf.json",
+];
 
 const macosChecks = ["rust", "screenshots"] as const;
 const linuxChecks = ["frontend", "notices", "deny"] as const;
@@ -161,6 +236,27 @@ describe("runsCheck for a push to main", () => {
   }
 });
 
+describe("runsCheck for the model tests", () => {
+  for (const test of modelTests) {
+    it(`runs ${test} for each file that every model test depends on`, () => {
+      for (const file of filesThatRunEveryModelTest) {
+        expect(runsCheck(test, "pull_request", [file]), file).toBe(true);
+      }
+    });
+
+    it(`skips ${test} for Rust code that no model test uses, while the Rust check runs`, () => {
+      expect(runsCheck(test, "pull_request", rustFilesThatRunNoModelTest)).toBe(false);
+      expect(runsCheck("rust", "pull_request", rustFilesThatRunNoModelTest)).toBe(true);
+    });
+
+    it(`runs ${test} for every push that runs the Rust check`, () => {
+      for (const file of filesThatRunOnPush.rust) {
+        expect(runsCheck(test, "push", [file]), file).toBe(true);
+      }
+    });
+  }
+});
+
 describe("diffBase", () => {
   const before = "ccfa29463d804c173f50518c17eedf9bcf14e54f";
 
@@ -241,6 +337,16 @@ describe("the script", () => {
   it("runs both macOS checks on a schedule and from Run workflow", () => {
     for (const event of ["schedule", "workflow_dispatch"]) {
       expect(run(event, "", "rust", "screenshots").stdout, event).toBe("rust=true\nscreenshots=true\n");
+    }
+  });
+
+  it("runs only the model tests that a pull request needs", () => {
+    expect(run("pull_request", "", "rust", ...modelTests).stdout).toBe("rust=true\nsummarize=false\nvoices=false\nwhisper=true\nwhistle=true\n");
+  });
+
+  it("runs every model test on a schedule and from Run workflow", () => {
+    for (const event of ["schedule", "workflow_dispatch"]) {
+      expect(run(event, "", ...modelTests).stdout, event).toBe("summarize=true\nvoices=true\nwhisper=true\nwhistle=true\n");
     }
   });
 
