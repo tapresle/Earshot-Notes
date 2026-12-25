@@ -31,13 +31,15 @@ flowchart LR
         title["TitleField"]
         controls["RecordingControls<br/>(consent reminder)"]
         exportOne["ExportMeetingButton"]
-        tabs["Tabs: My notes, Summary, Chat<br/>(panels stay mounted)"]
+        tabs["Tabs: My notes, Summary, Chat,<br/>and Marks when there are marks<br/>(panels stay mounted)"]
         notepad["Notepad<br/>autosaves after 500 ms"]
         summary["SummaryPanel<br/>Markdown, ModelSetup"]
         chat["ChatPanel<br/>Markdown with citation buttons,<br/>ModelSetup"]
         tabs --> notepad
         tabs --> summary
+        marks["MarksPanel<br/>each mark with its lines"]
         tabs --> chat
+        tabs --> marks
     end
     meeting --> mv
 
@@ -54,10 +56,12 @@ flowchart LR
     settings --> sv
 
     chat -- "showSegment: scroll and<br/>highlight a cited line" --> transcript
+    marks -- "showSegment" --> transcript
     chat -- "NotepadHandle.select:<br/>select a cited passage" --> notepad
 ```
 
 - **State lives in hooks.** `useMeetingList` loads the list in pages, and searches it. `useSummary` and `useChat` follow their jobs through events. `useAutosave` saves notes in order, and does not lose the last edit. `SummaryDraftsProvider` holds a summary edit that you did not save, above the meeting view.
+- **The transcript and the Marks tab share one copy.** `OpenTranscriptProvider` holds the lines and marks of the open meeting. `TranscriptPanel` and `MarksPanel` both read them there.
 - **A search match opens the meeting at its place.** `SearchMatches` shows the matches of a meeting. `App` keeps the match that you selected until `MeetingView` or `TranscriptPanel` has loaded and shown it.
 - **Model output is Markdown, never HTML.** `features/summary/Markdown.tsx` shows summaries and answers. Its `citation` prop turns groups such as `[S3]` and `[N1]` into buttons.
 - **`ModelSetup`** (the download panel) shows only in the visible tab. So the **Summary** tab and the **Chat** tab never both listen to download events.
@@ -87,11 +91,11 @@ sequenceDiagram
     A--)C: handler(payload)
 ```
 
-`src/lib/api/` declares 96 commands and these events:
+`src/lib/api/` declares 97 commands and these events:
 
 | Events | Sent by | Used by |
 |---|---|---|
-| `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `src-tauri/src/startup/transcription.rs` | `TranscriptPanel`, `useSummary` |
+| `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `src-tauri/src/startup/transcription.rs` | `useTranscript`, `TranscriptPanel` (previews), `useSummary` |
 | `recording:changed` | `commands::recording` | `App` |
 | `recording:issue` | `commands::recording`, from the capture threads | `RecordingControls` |
 | `marks:changed` | `commands::marks`, after a mark is saved or removed | `useMarks`, which reads the marks of the meeting again |

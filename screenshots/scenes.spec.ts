@@ -325,6 +325,17 @@ test("marked lines", async ({ page }) => {
   await expect(page).toHaveScreenshot("marked-lines.png");
 });
 
+test("marks tab", async ({ page }) => {
+  await open(page, "marks-tab");
+  await openMeeting(page, "Customer call");
+  await page.getByRole("tab", { name: "Marks" }).click();
+  const marks = page.getByRole("tabpanel", { name: "Marks" });
+  await expect(marks.getByRole("listitem")).toHaveCount(3);
+  await expect(marks.getByText("Transcripts, mostly in Markdown.").first()).toBeVisible();
+  await expect(marks.getByText("No speech near this mark.")).toBeVisible();
+  await expect(page).toHaveScreenshot("marks-tab.png");
+});
+
 test("recording-scrolled", async ({ page }) => {
   await open(page, "recording-scrolled");
   await openMeeting(page, "Customer call");

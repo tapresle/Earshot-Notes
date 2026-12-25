@@ -33,10 +33,19 @@
 - The overlay hides a failure after 2 seconds, because it has no room for text. The main window keeps the message until you try again.
   Code: `const hides = outcome?.kind === "marked" || (outcome?.kind === "failed" && hideFailure);`
 
+### `src/features/marks/MarksPanel.tsx`
+
+- A mark with no lines can mean three things: the transcript still loads, the transcript cannot be read, or no one spoke. Each one has its own text, so the tab never says that no one spoke when it does not know.
+  Code: `const NO_LINES`
+- The tab can go away while it has the focus. You removed the last mark, or a new read found no marks. This runs just before React removes the panel, while the panel still has the focus. Then the focus goes to the **My notes** tab. If the focus is somewhere else, such as on a transcript line, it stays there.
+  Code: `if (panel?.contains(document.activeElement)) onClosedWithFocus();`
+- After you remove a mark, the focus goes to the entry after it, or to the one before it. So you can remove several marks with the keyboard. If you moved the focus to a different place, it stays there.
+  Code: `function focusNeighbor()`
+
 ### `src/features/marks/useMarks.ts`
 
 - Each change reads all the marks of the meeting again. Two reads can finish in the wrong order, so only the newest read counts.
-  Code: `if (cancelled || thisRead !== newestRead) return;`
+  Code: `if (thisRead !== newestRead.current) return;`
 
 ### `src/features/meetings/ContextMenu.tsx`
 
@@ -70,6 +79,11 @@
   Code: `if (match !== followedMatch)`
 - The meeting can load after you started to type somewhere else. If the notes took the focus then, your next key would replace the selected line, and autosave would store the loss. So nothing takes the focus while you type in a text field.
   Code: `if (match.place === "notes" && !isTyping()) notepad.current?.select(match.passage);`
+
+- The **Marks** tab shows when the meeting has a mark, and also when the marks cannot be read. Without a tab, a failed read looks like a meeting without marks.
+  Code: `const hasMarksTab = marks.length > 0 || marksError !== null;`
+- When the **Marks** tab goes away, this changes the open tab to **My notes**, and does not only hide the panel. So a new mark does not open the **Marks** tab again by itself.
+  Code: `if (tab === "marks" && !hasMarksTab) setTab("notes");`
 
 ### `src/features/meetings/SearchMatches.tsx`
 
@@ -240,20 +254,35 @@
 - **Remove mark** goes away when the mark is gone. This can be before or after the command returns. Then nothing has the focus, so the line takes it. If you moved the focus to a different place, it stays there.
   Code: `if (focused === document.body || lineRef.current?.contains(focused)) lineRef.current?.focus();`
 
+### `src/features/transcript/OpenTranscriptProvider.tsx`
+
+- This holds the lines and the marks of the open meeting. The transcript panel and the **Marks** tab both read them here. An edit or a rename sends no event. With a copy in each place, one copy would show old text.
+  Code: the whole file
+- While **Settings** or setup is open, no meeting is open here. So the transcript loads again when you come back, with the changes that you made to the vocabulary.
+  Code: `<OpenTranscriptProvider meetingId={view === "meetings" ? selectedId : null}>` in `src/App.tsx`
+
+### `src/features/transcript/transcriptLines.ts`
+
+- Echo removal can send an older copy of a line just after you edit it. This keeps your edit on the screen.
+  Code: `export function withLiveLine(`
+- Earshot Notes can find echo after it already showed it. Then it removes it, and remembers the removal. So a transcript that loaded before the removal cannot bring the echo back.
+  Code: `export function withoutLines(`
+
+### `src/features/transcript/useTranscript.ts`
+
+- The state says which meeting it belongs to. An event or a late answer for a different meeting changes nothing. So the listeners register one time, and need no list of what is open.
+  Code: `setOpen((current) => (current.meetingId === id ? { ...current, ...next(current) } : current));`
+- This listens for new segments before it reads the transcript. So no segment can come between the two and get lost. If it cannot listen, it still reads the saved lines.
+  Code: `if (!cancelled) setListening(true);`
+
 ### `src/features/transcript/TranscriptPanel.tsx`
 
 - The editor belongs to the pane, not to the open meeting. A recording that stops can open another meeting while you type. Your text then stays, and a save still changes the correct line.
   Code: `const [editing, setEditing] = useState<TranscriptSegment | null>(null);`
-- Echo removal can send an older copy of a line just after you edit it. This keeps your edit on the screen.
-  Code: `function mergeLive(`
 - The pane itself scrolls. `MeetingTranscript` watches it to tell if you follow the latest text.
   Code: `const panelRef = useRef<HTMLElement>(null);`
 - While you are at the bottom, the pane follows new text. When you scroll up, it stops. When you scroll back down, or use the jump control, it follows again.
   Code: `const [following, setFollowing] = useState(true);`
-- Earshot Notes can find echo after it already showed it. Then it removes it, and remembers the removal. So a transcript that loaded before the removal cannot bring the echo back.
-  Code: `const removed = new Set<number>();`
-- The panel listens for new segments before it loads the transcript. So no segment can come between the two and get lost.
-  Code: `Promise.all([`
 - The preview of a source stays until the worker clears it, after the final segment replaces it. This includes the last previews after the recording stops.
   Code: `const tentative = Object.values(previews).sort((a, b) => a.startMs - b.startMs);`
 - This text is outside the live region, because it changes every second until its segment is final.

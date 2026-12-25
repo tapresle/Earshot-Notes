@@ -898,6 +898,10 @@ body {
   margin-top: 4px;
 }
 
+.mark-line .segment-time {
+  font-size: 12px;
+}
+
 .mark-text {
   display: block;
 }
