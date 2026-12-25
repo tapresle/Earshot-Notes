@@ -353,6 +353,25 @@
 - This trims the terms the same way as the real command, which also checks them.
   Code: `state.vocabulary = (terms as VocabularyTerm[]).map((t) => (`
 
+## Decisions
+
+### Where the window lists marked moments
+
+#### Decision
+
+A meeting with marks has a **Marks** tab after **Chat** (#403). The tab and the transcript read one shared copy of the lines and marks, in `OpenTranscriptProvider`.
+
+#### Options
+
+- **One shared copy, above the meeting and the transcript.** Both places always show the same text.
+- **A second copy for the tab.** It needs no change to the transcript. But an edit or a rename sends no event, so one copy would show old text.
+- **State in `App`, passed down.** This is also one copy. But then the whole window draws again for each new line.
+
+#### Why
+
+In a long meeting, you had to scroll through the transcript to find the lines that you marked. A list is only useful if it agrees with the transcript, so the two cannot have separate copies.
+
 ## Changes
 
 - 2026-12-16: Merged from `20261202-user-interface-notes.md`.
+- 2026-12-25: Added "Where the window lists marked moments".
