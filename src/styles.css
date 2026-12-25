@@ -846,10 +846,12 @@ body {
   margin-bottom: 8px;
 }
 
+.marks-panel:focus,
 .mark-entry:focus {
   outline: none;
 }
 
+.marks-panel:focus-visible,
 .mark-entry:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;

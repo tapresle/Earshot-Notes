@@ -96,6 +96,7 @@ function MeetingTranscript({
     const unlisten = api.onTranscriptPreview((preview) => {
       if (preview.meetingId === meetingId) setPreviews((p) => withPreview(p, preview));
     });
+    unlisten.catch((error: unknown) => console.error("couldn't subscribe to the transcript preview", error));
     return () => {
       unlisten.then((stop) => stop()).catch(() => {});
     };

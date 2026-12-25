@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { api, type Mark, type TranscriptSegment } from "../../lib/api";
 import { formatOffset } from "../transcript/formatOffset";
 import { useOpenTranscript } from "../transcript/OpenTranscriptProvider";
@@ -17,38 +17,60 @@ const NO_LINES: Record<TranscriptLoad["kind"], string> = {
 
 const entryElementId = (markId: number) => `mark-${markId}`;
 
+function useFocusOnClose(ref: RefObject<HTMLElement | null>, moveFocus: () => void) {
+  useLayoutEffect(() => {
+    const closing = ref.current;
+    return () => {
+      if (closing?.contains(document.activeElement)) moveFocus();
+    };
+  }, [ref, moveFocus]);
+}
+
 export function MarksPanel({ onClosedWithFocus }: { onClosedWithFocus: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const { marks, marksError, readMarksAgain, segments, load } = useOpenTranscript();
 
-  useLayoutEffect(() => {
-    const panel = panelRef.current;
-    return () => {
-      if (panel?.contains(document.activeElement)) onClosedWithFocus();
-    };
-  }, [onClosedWithFocus]);
+  const focusPanel = useCallback(() => panelRef.current?.focus(), []);
+  useFocusOnClose(panelRef, onClosedWithFocus);
+
+  const shownLines = load.kind === "ready" ? segments : [];
 
   return (
-    <div ref={panelRef}>
+    <div ref={panelRef} tabIndex={-1} className="marks-panel">
       {marksError !== null && (
-        <div className="inline-error" role="alert">
-          <p>Marks can't be shown. {marksError}</p>
-          <button type="button" className="button" onClick={readMarksAgain}>
-            Try again
-          </button>
-        </div>
+        <MarksError message={marksError} onRetry={readMarksAgain} onClosedWithFocus={focusPanel} />
       )}
       <ol className="marks">
         {marks.map((mark, index) => (
           <MarkEntry
             key={mark.id}
             mark={mark}
-            lines={segments.filter((line) => isMarked([mark], line.startMs, line.endMs))}
+            lines={shownLines.filter((line) => isMarked([mark], line.startMs, line.endMs))}
             withoutLines={NO_LINES[load.kind]}
             neighborId={(marks[index + 1] ?? marks[index - 1])?.id}
           />
         ))}
       </ol>
+    </div>
+  );
+}
+
+interface MarksErrorProps {
+  message: string;
+  onRetry: () => void;
+  onClosedWithFocus: () => void;
+}
+
+function MarksError({ message, onRetry, onClosedWithFocus }: MarksErrorProps) {
+  const errorRef = useRef<HTMLDivElement>(null);
+  useFocusOnClose(errorRef, onClosedWithFocus);
+
+  return (
+    <div ref={errorRef} className="inline-error" role="alert">
+      <p>Marks can't be shown. {message}</p>
+      <button type="button" className="button" onClick={onRetry}>
+        Try again
+      </button>
     </div>
   );
 }

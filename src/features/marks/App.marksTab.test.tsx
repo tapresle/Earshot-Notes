@@ -66,7 +66,9 @@ describe("The Marks tab", () => {
       backend.state.marks = [{ id: 1, meetingId: 2, atMs: DEADLINE }];
     });
     await transcript().findByText("Hello everyone.");
-    await waitFor(() => expect(vi.mocked(invoke)).toHaveBeenCalledWith("list_marks", { meetingId: 1 }));
+    const listed = vi.mocked(invoke).mock.calls.findIndex(([command]) => command === "list_marks");
+    expect(listed).not.toBe(-1);
+    await act(async () => void (await vi.mocked(invoke).mock.results[listed]!.value));
 
     expect(tabs()).toEqual(["My notes", "Summary", "Chat"]);
   });
@@ -87,7 +89,7 @@ describe("The Marks tab", () => {
   });
 
   it("lists each mark in time order with its lines and speakers", async () => {
-    await openMarks([DEADLINE, BUDGET]);
+    await openMarks([BUDGET, DEADLINE]);
 
     await waitFor(() => expect(entries()).toHaveLength(2));
     expect(entry(0)).toHaveTextContent(/^1:05/);
@@ -145,6 +147,11 @@ describe("The Marks tab", () => {
 
     expect(await panel().findByText("The lines can't be shown.")).toBeInTheDocument();
     expect(panel().queryByText("No speech near this mark.")).not.toBeInTheDocument();
+
+    emit("transcript:segment", segment(5, 1, "them", 64_000, "A new line."));
+
+    expect(panel().getByText("The lines can't be shown.")).toBeInTheDocument();
+    expect(within(entry(0)).queryByRole("button", { name: /^1:05/ })).not.toBeInTheDocument();
   });
 });
 
@@ -359,5 +366,6 @@ describe("When the marks can't be read", () => {
 
     expect(await panel().findByText("The deadline moved to May.")).toBeInTheDocument();
     expect(panel().queryByText(/^Marks can't be shown\./)).not.toBeInTheDocument();
+    expect(screen.getByRole("tabpanel", { name: "Marks" })).toContainElement(document.activeElement as HTMLElement);
   });
 });

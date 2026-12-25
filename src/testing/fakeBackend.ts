@@ -153,6 +153,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
   const marksOf = (meetingId: number): Mark[] =>
     state.marks
       .filter((mark) => mark.meetingId === meetingId)
+      .sort((a, b) => a.atMs - b.atMs || a.id - b.id)
       .map(({ id, atMs }) => ({ id, fromMs: Math.max(0, atMs - MARK_REACH_MS), toMs: atMs }));
 
   const instructions = (): SummaryInstructions => ({

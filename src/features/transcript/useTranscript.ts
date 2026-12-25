@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, type TranscriptSegment } from "../../lib/api";
 import { NO_LINES, withLines, withLiveLine, withoutLines, type TranscriptLines } from "./transcriptLines";
 
@@ -21,12 +21,17 @@ export function useTranscript(meetingId: number | null) {
     setOpen((current) => (current.meetingId === id ? { ...current, ...next(current) } : current));
   }, []);
 
+  const newestRead = useRef(0);
   const read = useCallback(
     (id: number) => {
+      const thisRead = ++newestRead.current;
+      const finish = (next: (current: OpenLines) => Partial<OpenLines>) => {
+        if (thisRead === newestRead.current) change(id, next);
+      };
       api
         .listTranscript(id)
-        .then((loaded) => change(id, ({ lines }) => ({ lines: withLines(lines, loaded ?? []), load: { kind: "ready" } })))
-        .catch((error: unknown) => change(id, () => ({ load: { kind: "error", message: errorMessage(error) } })));
+        .then((loaded) => finish(({ lines }) => ({ lines: withLines(lines, loaded ?? []), load: { kind: "ready" } })))
+        .catch((error: unknown) => finish(() => ({ load: { kind: "error", message: errorMessage(error) } })));
     },
     [change],
   );

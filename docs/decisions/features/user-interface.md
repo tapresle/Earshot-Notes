@@ -38,7 +38,11 @@
 - A mark with no lines can mean three things: the transcript still loads, the transcript cannot be read, or no one spoke. Each one has its own text, so the tab never says that no one spoke when it does not know.
   Code: `const NO_LINES`
 - The tab can go away while it has the focus. You removed the last mark, or a new read found no marks. This runs just before React removes the panel, while the panel still has the focus. Then the focus goes to the **My notes** tab. If the focus is somewhere else, such as on a transcript line, it stays there.
-  Code: `if (panel?.contains(document.activeElement)) onClosedWithFocus();`
+  Code: `useFocusOnClose(panelRef, onClosedWithFocus);`
+- **Try again** goes away when the marks load. If it had the focus, the panel takes it, so you can continue with the keyboard.
+  Code: `useFocusOnClose(errorRef, onClosedWithFocus);`
+- Lines can arrive live while the transcript itself cannot be shown. The entries then show no lines, because a click would have no place to go.
+  Code: `const shownLines = load.kind === "ready" ? segments : [];`
 - After you remove a mark, the focus goes to the entry after it, or to the one before it. So you can remove several marks with the keyboard. If you moved the focus to a different place, it stays there.
   Code: `function focusNeighbor()`
 
@@ -270,8 +274,10 @@
 
 ### `src/features/transcript/useTranscript.ts`
 
-- The state says which meeting it belongs to. An event or a late answer for a different meeting changes nothing. So the listeners register one time, and need no list of what is open.
+- The state says which meeting it belongs to. An event or an answer for a different meeting changes nothing. So the listeners register one time, and need no list of what is open.
   Code: `setOpen((current) => (current.meetingId === id ? { ...current, ...next(current) } : current));`
+- Two reads of the same meeting can finish in the wrong order, for example when you open **Settings** and come back. Only the newest read counts, so an older one cannot bring back old text.
+  Code: `if (thisRead === newestRead.current) change(id, next);`
 - This listens for new segments before it reads the transcript. So no segment can come between the two and get lost. If it cannot listen, it still reads the saved lines.
   Code: `if (!cancelled) setListening(true);`
 
