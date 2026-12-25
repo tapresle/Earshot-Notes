@@ -142,7 +142,7 @@ fn snap_on_main_thread(app: &AppHandle, dropped: Point) -> Point {
         let _ = sender.send(snap(&handle, dropped));
     });
     if let Err(error) = queued {
-        log::error!("couldn't move the recording overlay to an edge: {error}");
+        log::error!("couldn't move the recording overlay to a side: {error}");
         return dropped;
     }
     snapped.recv().unwrap_or(dropped)
@@ -157,18 +157,18 @@ fn snap(app: &AppHandle, dropped: Point) -> Point {
         Ok(screens) => screens,
         Err(error) => {
             log::warn!(
-                "couldn't read the screens to move the recording overlay to an edge: {error}"
+                "couldn't read the screens to move the recording overlay to a side: {error}"
             );
             return dropped;
         }
     };
-    let snapped = shape::snap_to_edge(dropped, MARGIN, &screens);
+    let snapped = shape::snap_to_side(dropped, MARGIN, &screens);
     if snapped == dropped {
         return dropped;
     }
     let before = overlay.placed().replace(snapped);
     if let Err(error) = set_origin(&window, shape::window_origin(snapped)) {
-        log::error!("couldn't move the recording overlay to an edge: {error}");
+        log::error!("couldn't move the recording overlay to a side: {error}");
         *overlay.placed() = before;
         return dropped;
     }

@@ -82,7 +82,7 @@ fn hover_survives_crossing_the_gaps_to_every_button() {
 fn keeps_room_for_the_mark_and_mute_buttons_below_the_top_of_the_work_area() {
     let dropped = Point { x: 1470, y: 40 };
 
-    let snapped = snap_to_edge(dropped, MARGIN, &[screen()]);
+    let snapped = snap_to_side(dropped, MARGIN, &[screen()]);
 
     assert_eq!(
         snapped,
@@ -97,7 +97,7 @@ fn keeps_room_for_the_mark_and_mute_buttons_below_the_top_of_the_work_area() {
 fn keeps_room_for_the_stop_button_above_the_bottom_of_the_work_area() {
     let dropped = Point { x: 1470, y: 900 };
 
-    let snapped = snap_to_edge(dropped, MARGIN, &[screen()]);
+    let snapped = snap_to_side(dropped, MARGIN, &[screen()]);
 
     assert_eq!(
         snapped,
@@ -112,7 +112,7 @@ fn keeps_room_for_the_stop_button_above_the_bottom_of_the_work_area() {
 fn leaves_the_height_of_a_waveform_with_room_on_both_sides() {
     let dropped = Point { x: 1400, y: 400 };
 
-    let snapped = snap_to_edge(dropped, MARGIN, &[screen()]);
+    let snapped = snap_to_side(dropped, MARGIN, &[screen()]);
 
     assert_eq!(snapped, Point { x: 1470, y: 400 });
 }
@@ -180,7 +180,7 @@ fn places_the_waveform_at_the_middle_of_the_right_edge_by_default() {
 
 #[test]
 fn a_waveform_dropped_at_the_very_top_of_the_screen_still_moves_inside() {
-    let snapped = snap_to_edge(Point { x: 1470, y: 0 }, MARGIN, &[screen()]);
+    let snapped = snap_to_side(Point { x: 1470, y: 0 }, MARGIN, &[screen()]);
 
     assert_eq!(
         snapped,
@@ -199,7 +199,7 @@ fn a_waveform_at_the_top_of_a_lower_screen_stays_on_that_screen() {
         work_area: rect(0, 982, 1512, 982),
     };
 
-    let snapped = snap_to_edge(Point { x: 1470, y: 985 }, MARGIN, &[upper, lower]);
+    let snapped = snap_to_side(Point { x: 1470, y: 985 }, MARGIN, &[upper, lower]);
 
     assert_eq!(
         snapped,
@@ -225,4 +225,57 @@ fn keeps_a_saved_waveform_at_the_top_of_a_lower_screen_on_that_screen() {
     let placed = place(Some(Point { x: 8, y: 985 }), MARGIN, &screens, &[lower]);
 
     assert_eq!(placed, Point { x: 8, y: 982 + 88 });
+}
+
+fn placed_from_saved(saved: Point) -> Point {
+    let frames = [screen().frame];
+    let screens = Screens {
+        main_work_area: screen().work_area,
+        all: &frames,
+    };
+    place(Some(saved), MARGIN, &screens, &[screen()])
+}
+
+#[test]
+fn an_old_saved_position_at_the_top_moves_to_the_nearer_side() {
+    let top = 37 + 88;
+
+    assert_eq!(
+        placed_from_saved(Point { x: 600, y: top }),
+        Point { x: 8, y: top }
+    );
+    assert_eq!(
+        placed_from_saved(Point { x: 900, y: top }),
+        Point { x: 1470, y: top }
+    );
+}
+
+#[test]
+fn an_old_saved_position_at_the_bottom_moves_to_the_nearer_side() {
+    let bottom = 917 - 48 - 34;
+
+    assert_eq!(
+        placed_from_saved(Point { x: 600, y: bottom }),
+        Point { x: 8, y: bottom }
+    );
+    assert_eq!(
+        placed_from_saved(Point { x: 900, y: bottom }),
+        Point { x: 1470, y: bottom }
+    );
+}
+
+#[test]
+fn a_waveform_dropped_at_the_top_or_bottom_goes_to_a_side_with_the_whole_panel_inside() {
+    let work_area = screen().work_area;
+
+    for dropped in [Point { x: 600, y: 40 }, Point { x: 900, y: 900 }] {
+        let snapped = snap_to_side(dropped, MARGIN, &[screen()]);
+        let panel = window_origin(snapped);
+
+        assert!([8, 1470].contains(&panel.x));
+        assert!(panel.y >= work_area.origin.y + 8);
+        assert!(
+            panel.y + PANEL.height as i32 + 8 <= work_area.origin.y + work_area.size.height as i32
+        );
+    }
 }
