@@ -3,6 +3,10 @@ use std::process::Command;
 
 const WORKFLOW: &str = include_str!("../../.github/workflows/rust.yml");
 const TEST_WITHOUT_CONDITION: &str = "gguf_context";
+const ALWAYS_RUN: [&str; 2] = [
+    "- run: cargo test --workspace --lib --bins --test gguf_context",
+    "- run: cargo test --workspace --doc",
+];
 
 fn cargo_test_targets() -> BTreeSet<String> {
     let output = Command::new(env!("CARGO"))
@@ -29,6 +33,10 @@ fn cargo_test_targets() -> BTreeSet<String> {
         .collect()
 }
 
+fn workflow_lines() -> Vec<&'static str> {
+    WORKFLOW.lines().map(str::trim).collect()
+}
+
 fn tests_that_run(line: &str) -> impl Iterator<Item = &str> {
     line.split("--test ")
         .skip(1)
@@ -47,15 +55,37 @@ fn the_rust_workflow_runs_every_integration_test() {
 }
 
 #[test]
-fn each_model_test_in_the_rust_workflow_has_its_own_condition() {
-    let lines: Vec<&str> = WORKFLOW.lines().map(str::trim).collect();
+fn the_rust_workflow_always_runs_the_other_tests() {
+    let lines = workflow_lines();
 
-    for pair in lines.windows(2) {
-        for test in tests_that_run(pair[1]).filter(|test| *test != TEST_WITHOUT_CONDITION) {
-            assert_eq!(
-                pair[0],
-                format!("if: needs.changes.outputs.{test} != 'false'")
-            );
+    for step in ALWAYS_RUN {
+        let position = lines.iter().position(|line| *line == step);
+        let next = position.and_then(|index| lines.get(index + 1));
+        assert!(
+            next.is_some_and(|line| line.starts_with("- ")),
+            "missing, or followed by a condition: {step}"
+        );
+    }
+}
+
+#[test]
+fn each_model_test_in_the_rust_workflow_has_its_own_condition() {
+    let lines = workflow_lines();
+
+    for test in cargo_test_targets() {
+        if test == TEST_WITHOUT_CONDITION {
+            continue;
         }
+        let output = format!("{test}: ${{{{ steps.changes.outputs.{test} }}}}");
+        let condition = format!("if: needs.changes.outputs.{test} != 'false'");
+        let command = format!("run: cargo test --workspace --test {test}");
+
+        assert!(lines.contains(&output.as_str()), "missing: {output}");
+        assert!(
+            lines
+                .windows(2)
+                .any(|pair| pair == [condition.as_str(), command.as_str()]),
+            "missing: {condition}, then {command}"
+        );
     }
 }

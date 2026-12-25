@@ -59,7 +59,7 @@
   Code: `key: cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name...`
 - The virtual GPU of the hosted runner needs minutes to run the tiny test model. The CPU needs seconds. So the tests use the CPU.
   Code: `EARSHOT_TEST_CPU: "1"`
-- Four tests run a real model, and they take about 161 seconds of the job (#406). So each of them has its own step and its own condition, and runs only when a file that it depends on changes. One step runs all the other tests, and one step runs the doc tests. Together, the steps run the same tests as `cargo test --workspace`. Every step has `--workspace`, so Cargo builds the dependencies with the same features each time and can use them again. A skipped test still compiles, because clippy checks all targets.
+- Four tests run a real model, and they take about 3 minutes of the job (#406). So each of them has its own step and its own condition, and runs only when a file that it depends on changes. One step runs all the other tests, and one step runs the doc tests. Together, the steps run the same tests as `cargo test --workspace`. Every step has `--workspace`, so Cargo builds the dependencies with the same features each time and can use them again. The compiler still checks the types of a skipped test, because clippy runs on all targets. The steps do not build the two eval examples, as `cargo test --workspace` does. Clippy checks their types too.
   Code: `- run: cargo test --workspace --lib --bins --test gguf_context`
 - The condition compares with `'false'`, not with `'true'`. If someone forgets an output in the `changes` job, its value is empty, and the test runs.
   Code: `if: needs.changes.outputs.summarize != 'false'`
@@ -175,8 +175,8 @@
   Code: `RUN_WHEN_CHANGED`
 - The two macOS checks have a shorter list for a push to `main`. The pull request already ran them, and macOS runners are scarce. The list has only the files that a shared cache or the job itself depends on. A pull request can read a cache only from its own runs or from `main`. So a push that changes a cache key must run the job on `main`, or later pull requests lose the cache. When you add a file to a cache key in `rust.yml` or `screenshots.yml`, add it here too.
   Code: `RUN_WHEN_PUSHED`
-- Each of the four model tests has a list too. The list comes from the `use` lines of the test, and from what those modules use. It also has the fixtures of the test. An entry is a whole module, not one file, so a new file in the module is on the list.
-  - A list leaves out a module that the test only compiles. For example, `llm/mod.rs` declares `llm::worker`, which uses `chat`. No model test calls the worker, so `chat` is on no list. `lib.rs` declares every module, but it changes no behavior of a model test, so it is on no list either.
+- Each of the four model tests has a list too. The list comes from the `use` lines of the test, and from what those modules use. It also has the fixtures of the test. An entry covers a module and everything in its folder, so a new file in the module is on the list.
+  - A list leaves out a module that the test only compiles. For example, `llm/mod.rs` declares `llm::worker`, which uses `chat`. No model test calls the worker, so `chat` is on no list. `lib.rs` declares every module, but it changes no behavior of a model test, so it is on no list either. The `macos-audio` crate is the one exception: `audio` uses it to capture sound, and the whistle test only compiles that part. The crate stays on the list of that test, because the test covers the rest of the path of the audio.
   - When a test or a module on its list starts to use another module, add that module here. If you forget it, a failure can stay hidden until the Monday run.
 
   Code: `summarize: [`, `voices: [`, `whisper: [`, `whistle: [`
@@ -346,8 +346,10 @@
 
 - `rust.yml` names each test in `src-tauri/tests/`. So a new test file would never run in CI if someone forgot to add it. This test asks Cargo for its test targets and compares them with the names in the workflow. It covers the other workspace crates too. It is a Rust test because the Rust job runs for every change in `src-tauri/`, and the frontend job does not.
   Code: `the_rust_workflow_runs_every_integration_test`
-- Each model test must have the condition with its own name on the line before its command. A copied step with the wrong name would skip the wrong test.
+- Each model test must have an output, a condition, and a command with its own name. A copied line with the wrong name would skip the wrong test.
   Code: `each_model_test_in_the_rust_workflow_has_its_own_condition`
+- The steps for all the other tests must stay as they are, with no condition.
+  Code: `the_rust_workflow_always_runs_the_other_tests`
 
 ## Decisions
 
