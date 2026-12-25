@@ -407,8 +407,21 @@ Options:
 2. Never run them on a push. Then a change to a cache key saves no cache on `main`, and pull requests lose the shared cache.
 3. Use a shorter list for pushes. This is the decision. It keeps the shared cache and uses fewer macOS runners.
 
+### When each model test runs
+
+Four Rust tests run a real model: `summarize`, `voices`, `whisper`, and `whistle`. When the Rust job runs in CI, each one runs only if a file on its own list changed. A change to a file that all four depend on runs all four. The Monday run and **Run workflow** also run all four. The job always runs every other Rust test ([#406](https://github.com/tapresle/Earshot-Notes/issues/406)).
+
+Options:
+
+1. Run all four each time the Rust job runs. They take about 3 minutes of the job, also when a change can't affect them.
+2. Use one list for all four. The estimate in #406 looked at 85 Rust commits. 61 of them changed a file on such a list, so each of those would run all four.
+3. Use one list for each test. This is the decision. It saves more time, because a change runs only the tests that have the changed file on their lists. The estimate in #406 was an average saving of about 60 seconds for each of the 85 commits.
+
+The risk is a list that misses a file. The test is then skipped, and a failure can stay hidden until the Monday run. This risk is acceptable, because the Monday run and the manual run before each release run all four.
+
 ## Changes
 
 - 2026-12-13: Added "How to check the command names".
 - 2026-12-16: Merged from `20261202-build-and-tooling-notes.md`, `20261213-command-contract-test.md`.
 - 2026-12-25: Added "When the macOS jobs run".
+- 2026-12-25: Added "When each model test runs".
