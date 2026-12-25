@@ -4,7 +4,11 @@ export const CHECKS = ["rust", "screenshots", "frontend", "notices", "deny"] as 
 
 export type Check = (typeof CHECKS)[number];
 
-export type Base = { kind: "all" } | { kind: "diff"; base: string; fetch: boolean };
+export type ComparedEvent = "pull_request" | "push";
+
+export type Base = { kind: "all" } | { kind: "diff"; event: ComparedEvent; base: string; fetch: boolean };
+
+export type Changes = { kind: "all" } | { kind: "files"; event: ComparedEvent; files: string[] };
 
 type Matches = (path: string) => boolean;
 
@@ -20,12 +24,16 @@ const file =
 
 const cargoManifest: Matches = (path) => path.startsWith("src-tauri/") && path.endsWith("/Cargo.toml");
 
-const npmManifests = [file("package.json"), file("package-lock.json")];
+const packageLock = file("package-lock.json");
+const npmManifests = [file("package.json"), packageLock];
 const cargoLock = file("src-tauri/Cargo.lock");
+const nativeScripts = [file("scripts/fetch-native.sh"), file("scripts/build-whisper.sh")];
 const ciWorkflow = file(".github/workflows/ci.yml");
+const rustWorkflow = file(".github/workflows/rust.yml");
+const screenshotsWorkflow = file(".github/workflows/screenshots.yml");
 
 const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
-  rust: [folder("src-tauri/"), file("scripts/fetch-native.sh"), file("scripts/build-whisper.sh"), file(".github/workflows/rust.yml")],
+  rust: [folder("src-tauri/"), ...nativeScripts, rustWorkflow],
   screenshots: [
     folder("src/"),
     file("index.html"),
@@ -36,7 +44,7 @@ const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
     file("playwright.config.ts"),
     file("vite.config.ts"),
     ...npmManifests,
-    file(".github/workflows/screenshots.yml"),
+    screenshotsWorkflow,
   ],
   frontend: [
     folder("src/"),
@@ -70,25 +78,42 @@ const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
   deny: [cargoManifest, cargoLock, file("src-tauri/deny.toml"), ciWorkflow],
 };
 
+const RUN_WHEN_PUSHED: Partial<Record<Check, Matches[]>> = {
+  rust: [
+    cargoLock,
+    file("src-tauri/rust-toolchain.toml"),
+    file("src-tauri/.cargo/config.toml"),
+    folder("src-tauri/crates/whisper-sys/native/"),
+    ...nativeScripts,
+    rustWorkflow,
+  ],
+  screenshots: [packageLock, screenshotsWorkflow],
+};
+
 const NO_EARLIER_COMMIT = /^0*$/;
 
-export function runsCheck(check: Check, changedFiles: string[]): boolean {
-  const patterns = RUN_WHEN_CHANGED[check];
+function filesThatRun(check: Check, event: ComparedEvent): Matches[] {
+  const pushList = event === "push" ? RUN_WHEN_PUSHED[check] : undefined;
+  return pushList ?? RUN_WHEN_CHANGED[check];
+}
+
+export function runsCheck(check: Check, event: ComparedEvent, changedFiles: string[]): boolean {
+  const patterns = filesThatRun(check, event);
   return changedFiles.some((path) => patterns.some((matches) => matches(path)));
 }
 
 export function diffBase(event: string, before: string | undefined): Base {
   if (event === "pull_request") {
-    return { kind: "diff", base: "HEAD^1", fetch: false };
+    return { kind: "diff", event, base: "HEAD^1", fetch: false };
   }
   if (event === "push" && before !== undefined && !NO_EARLIER_COMMIT.test(before)) {
-    return { kind: "diff", base: before, fetch: true };
+    return { kind: "diff", event, base: before, fetch: true };
   }
   return { kind: "all" };
 }
 
-export function renderOutputs(checks: Check[], changes: string[] | "all"): string {
-  return checks.map((check) => `${check}=${changes === "all" || runsCheck(check, changes)}\n`).join("");
+export function renderOutputs(checks: Check[], changes: Changes): string {
+  return checks.map((check) => `${check}=${changes.kind === "all" || runsCheck(check, changes.event, changes.files)}\n`).join("");
 }
 
 export function readChecks(args: string[]): Check[] {
@@ -108,19 +133,20 @@ function git(args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8" });
 }
 
-function readChangedFiles(base: Base): string[] | "all" {
+function readChanges(base: Base): Changes {
   if (base.kind === "all") {
-    return "all";
+    return base;
   }
   if (base.fetch) {
     git(["fetch", "--no-tags", "--depth=1", "origin", base.base]);
   }
-  return git(["diff", "--name-only", "--no-renames", base.base, "HEAD"]).split("\n").filter(Boolean);
+  const files = git(["diff", "--name-only", "--no-renames", base.base, "HEAD"]).split("\n").filter(Boolean);
+  return { kind: "files", event: base.event, files };
 }
 
 function main() {
   const checks = readChecks(process.argv.slice(2));
-  const changes = readChangedFiles(diffBase(process.env.EVENT ?? "", process.env.BEFORE));
+  const changes = readChanges(diffBase(process.env.EVENT ?? "", process.env.BEFORE));
   process.stdout.write(renderOutputs(checks, changes));
 }
 
