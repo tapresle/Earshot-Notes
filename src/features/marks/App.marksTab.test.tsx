@@ -115,7 +115,7 @@ describe("The Marks tab", () => {
 
     expect(await panel().findByText("No speech near this mark.")).toBeInTheDocument();
     expect(entry(0)).toHaveTextContent(/^6:40/);
-    expect(panel().queryByRole("button", { name: /6:40.*No speech/ })).not.toBeInTheDocument();
+    expect(within(entry(0)).queryByRole("button", { name: /^6:40/ })).not.toBeInTheDocument();
   });
 
   it("doesn't say that no one spoke while the transcript loads", async () => {
@@ -191,6 +191,33 @@ describe("The Marks tab follows the transcript", () => {
 
     expect(await panel().findByText("Cy Park")).toBeInTheDocument();
     expect(panel().queryByText("Ava Stone")).not.toBeInTheDocument();
+  });
+});
+
+describe("Go from a mark to the transcript", () => {
+  const line = (text: string) => transcript().getByText(text).closest("li")!;
+  const link = () => panel().findByRole("button", { name: /^1:05 .*The deadline moved to May\./ });
+
+  it("highlights the first marked line and keeps the Marks tab open", async () => {
+    const { user } = await openMarks([DEADLINE, BUDGET]);
+
+    await user.click(await link());
+
+    expect(line("The deadline moved to May.")).toHaveClass("is-cited");
+    expect(line("The deadline moved to May.")).toHaveFocus();
+    expect(line("Then we start on Monday.")).not.toHaveClass("is-cited");
+    expect(line("The budget is approved.")).not.toHaveClass("is-cited");
+    expect(openTab()).toBe("Marks");
+  });
+
+  it("works with the keyboard", async () => {
+    const { user } = await openMarks([DEADLINE]);
+    (await link()).focus();
+
+    await user.keyboard("{Enter}");
+
+    expect(line("The deadline moved to May.")).toHaveClass("is-cited");
+    expect(openTab()).toBe("Marks");
   });
 });
 

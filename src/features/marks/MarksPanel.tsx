@@ -1,6 +1,7 @@
 import type { Mark, TranscriptSegment } from "../../lib/api";
 import { formatOffset } from "../transcript/formatOffset";
 import { useOpenTranscript } from "../transcript/OpenTranscriptProvider";
+import { showSegment } from "../transcript/showSegment";
 import { speakerName } from "../transcript/speakerColors";
 import { speakerLabel } from "../transcript/speakerLabel";
 import type { TranscriptLoad } from "../transcript/useTranscript";
@@ -46,13 +47,23 @@ interface MarkEntryProps {
 }
 
 function MarkEntry({ mark, lines, withoutLines }: MarkEntryProps) {
+  const [first] = lines;
+  const time = <time className="mark-time">{formatOffset(mark.toMs)}</time>;
+
   return (
     <li className="mark-entry">
-      <time className="mark-time">{formatOffset(mark.toMs)}</time>{" "}
-      {lines.length === 0 && <span className="mark-line mark-without-lines">{withoutLines}</span>}
-      {lines.map((line) => (
-        <MarkedLine key={line.id} line={line} />
-      ))}
+      {first === undefined ? (
+        <p className="mark-without-lines">
+          {time} {withoutLines}
+        </p>
+      ) : (
+        <button type="button" className="mark-link" onClick={() => showSegment(first.id, first.startMs)}>
+          {time}{" "}
+          {lines.map((line) => (
+            <MarkedLine key={line.id} line={line} />
+          ))}
+        </button>
+      )}
     </li>
   );
 }
