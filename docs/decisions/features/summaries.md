@@ -189,6 +189,26 @@ Options considered:
 - **Store the change when a recording starts.** Then a recording with no speech would also make the summary partial, and each way to start a recording would need the update.
 - **Only edited summaries.** Then a summary that you did not edit would still say that it covers the whole meeting after you record more.
 
+### Whether marked moments change a summary
+
+#### Context
+
+While a meeting records, you can mark an important moment (#395). The plan was that the summary covers what the marked lines say. [Marked moments in summaries](../../benchmarks/20261224-marked-moments.md) has the measurements.
+
+#### Decision
+
+Marks do not change a summary. They show in the transcript and in exports only. The model gets the same prompt with and without marks.
+
+#### Options
+
+- **A label on each marked line in the transcript.** In one pass, it kept no more marked details and lost other details.
+- **The marked lines again, in a block after the transcript.** In one pass, it kept a few more marked details, but it lost more of the other details. It made no clear difference if the lines had a label.
+- **No change to the summary.** Marks cannot push anything out.
+
+#### Why
+
+A summary that loses details that nobody marked is worse than a summary that ignores marks. In condensed meetings, marks of 15 and 30 seconds showed no clear gain, so they do not justify the extra code.
+
 ## Changes
 
 - 2026-10-16: Added "Number of passes for a summary".
@@ -196,3 +216,4 @@ Options considered:
 - 2026-12-23: Added "Contents of a copied summary".
 - 2026-12-24: Added "What happens to an edited summary".
 - 2026-12-24: Added "When a summary is partial".
+- 2026-12-24: Added "Whether marked moments change a summary".

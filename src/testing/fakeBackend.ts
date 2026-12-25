@@ -1,6 +1,7 @@
 import type {
   CallApp,
   ChatMessage,
+  Mark,
   MeetingDetail,
   ModelRecord,
   Summary,
@@ -12,6 +13,7 @@ import type {
 } from "../lib/api";
 import { trimWhiteSpace } from "../lib/text";
 import { containsEveryTerm, searchMatches, searchTerms, type Searchable } from "./fakeSearch";
+import { isMarked } from "../features/marks/isMarked";
 import { instructionLength } from "../features/settings/instructionLength";
 
 type Args = Record<string, unknown>;
@@ -34,6 +36,7 @@ Structure:
 export const FAKE_READING_RULES = `- Only state what the transcript or notes support. Never invent names, numbers, dates, or decisions.
 - "Me" is the note-taker. "Meeting Participants" is everyone else on the call.
 - Reply with the notes only, no preamble.`;
+const MARK_REACH_MS = 30_000;
 const MAX_MATCHES = 50;
 const MAX_INSTRUCTION_CHARS = 6000;
 
@@ -42,6 +45,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
   const previousSummaries = new Map<number, Summary>();
   const heardTexts = new Map<number, string>();
   let nextId = Math.max(0, ...seed.map((m) => m.id)) + 1;
+  let nextMarkId = 1;
   const notFound = { kind: "notFound", missing: "meeting", message: "meeting doesn't exist" };
   const state = {
     listError: null as unknown,
@@ -96,6 +100,14 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     muteRequests: [] as boolean[],
     muteDone: null as Promise<void> | null,
     mutedRead: null as Promise<boolean> | null,
+    marks: [] as { id: number; meetingId: number; atMs: number }[],
+    audioMs: 0,
+    markError: null as unknown,
+    markDone: null as Promise<void> | null,
+    marksRead: null as Promise<void> | null,
+    listMarksError: null as unknown,
+    removeMarksError: null as unknown,
+    removeMarksDone: null as Promise<void> | null,
     callStart: "ask" as string,
     notificationPermission: "allowed" as string,
     speakerNaming: { zoom: false, slack: false } as Record<CallApp, boolean>,
@@ -137,6 +149,11 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     updateCheckError: null as unknown,
     openedReleasePage: null as string | null,
   };
+
+  const marksOf = (meetingId: number): Mark[] =>
+    state.marks
+      .filter((mark) => mark.meetingId === meetingId)
+      .map(({ id, atMs }) => ({ id, fromMs: Math.max(0, atMs - MARK_REACH_MS), toMs: atMs }));
 
   const instructions = (): SummaryInstructions => ({
     default: FAKE_DEFAULT_INSTRUCTIONS,
@@ -262,6 +279,33 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       const renamed = segments.filter((s) => s.meetingId === meetingId && s.source === "them" && s.speaker === from);
       for (const segment of renamed) segment.speaker = name;
       return renamed.map((segment) => ({ ...segment }));
+    },
+    mark_moment: async () => {
+      if (state.markError) {
+        await state.markDone;
+        throw state.markError;
+      }
+      if (state.recording === null) throw { kind: "conflict", message: "nothing is recording" };
+      state.marks.push({ id: nextMarkId++, meetingId: state.recording, atMs: state.audioMs });
+      await state.markDone;
+    },
+    list_marks: async ({ meetingId }) => {
+      if (state.listMarksError) throw state.listMarksError;
+      const listed = marksOf(meetingId as number);
+      await state.marksRead;
+      return listed;
+    },
+    remove_marks: async ({ segmentId }) => {
+      if (state.removeMarksError) throw state.removeMarksError;
+      const line = segments.find((s) => s.id === segmentId);
+      if (!line) throw { kind: "notFound", missing: "transcriptLine", message: "transcript line doesn't exist" };
+      const covering = new Set(
+        marksOf(line.meetingId)
+          .filter((mark) => isMarked([mark], line.startMs, line.endMs))
+          .map((mark) => mark.id),
+      );
+      state.marks = state.marks.filter((mark) => !covering.has(mark.id));
+      await state.removeMarksDone;
     },
     edit_transcript_line: ({ segmentId, text }) => {
       if (state.editError) throw state.editError;

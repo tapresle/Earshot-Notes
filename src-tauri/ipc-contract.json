@@ -67,6 +67,9 @@
       "meetingId"
     ],
     "launch_at_login": [],
+    "list_marks": [
+      "meetingId"
+    ],
     "list_meetings": [
       "query",
       "after",
@@ -75,6 +78,7 @@
     "list_transcript": [
       "meetingId"
     ],
+    "mark_moment": [],
     "meeting_matches": [
       "id",
       "query"
@@ -95,6 +99,9 @@
     "recording_muted": [],
     "recording_overlay": [],
     "recordings_size": [],
+    "remove_marks": [
+      "segmentId"
+    ],
     "remove_model": [
       "modelId"
     ],
@@ -214,6 +221,7 @@
     "chat:failed",
     "chat:progress",
     "chat:text",
+    "marks:changed",
     "meeting:open",
     "model:download-done",
     "model:download-failed",

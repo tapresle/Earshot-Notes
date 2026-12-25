@@ -7,6 +7,7 @@ use jiff::tz::TimeZone;
 use serde::Serialize;
 
 use crate::chat::citations;
+use crate::marks::is_marked;
 use crate::store::{ChatMessage, ChatRole, Citation, ExportMeeting};
 
 const MAX_SLUG_CHARS: usize = 60;
@@ -65,11 +66,16 @@ pub fn render_meeting(meeting: &ExportMeeting, tz: &TimeZone) -> String {
         out.push_str("_No transcript._\n");
     }
     for segment in &meeting.segments {
+        let text = segment.text.trim();
+        let text = if is_marked(&meeting.marks, segment) {
+            format!("**{text}**")
+        } else {
+            text.to_owned()
+        };
         out.push_str(&format!(
-            "**{}** [{}] {}\n",
+            "**{}** [{}] {text}\n",
             segment.speaker_label(),
             clock(segment.start_ms),
-            segment.text.trim()
         ));
     }
     out

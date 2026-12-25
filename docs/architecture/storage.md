@@ -38,6 +38,7 @@ erDiagram
     meetings ||--o{ transcript_segments : "has"
     meetings ||--o{ summaries : "has"
     meetings ||--o{ chat_messages : "has"
+    meetings ||--o{ marks : "has"
     transcript_segments ||--o| voice_embeddings : "has"
     models ||..o{ summaries : "model_id (kept after removal)"
     models ||..o{ chat_messages : "model_id"
@@ -87,6 +88,11 @@ erDiagram
         TEXT model_id "NULL for questions"
         INTEGER created_at
     }
+    marks {
+        INTEGER id PK
+        INTEGER meeting_id FK
+        INTEGER at_ms "time of the click in the meeting"
+    }
     voice_embeddings {
         INTEGER segment_id PK,FK
         BLOB embedding "a voiceprint"
@@ -117,6 +123,7 @@ erDiagram
 - No table points to `models`. So summaries and answers keep the ID of the model after you remove the model.
 - Whisper has no row in `models`. It counts as installed when its file is in `models/`.
 - Voiceprints in `voice_embeddings` stay for one day. At app start and after each stop, `voices::job::delete_expired` deletes the voiceprints of meetings that started more than a day before. Turning off **Group speakers by voice** deletes all of them.
+- `marks` holds only the time of each click. `marks::Mark` works out the lines that a mark covers: the 30 seconds before the click, and the line that someone says at the click.
 - A crash or a forced quit can leave a meeting marked as recording. At start, `close_interrupted_recordings` sets `ended_at` on each of these meetings.
 
 ## Settings
@@ -189,6 +196,7 @@ flowchart LR
 | Meetings, notes, paging | `src-tauri/src/store/meetings.rs` |
 | Segments, recording start and end | `src-tauri/src/store/transcript.rs`, `src-tauri/src/store/transcribed.rs` |
 | Search | `src-tauri/src/store/search.rs`, `src-tauri/src/store/search/` |
+| Marked moments | `src-tauri/src/store/marks.rs`, `src-tauri/src/marks.rs` |
 | Edits to transcript lines | `src-tauri/src/store/corrections.rs` |
 | Summaries, chat, models, settings, vocabulary | `src-tauri/src/store/summaries.rs`, `chat.rs`, `models.rs`, `settings.rs`, `vocabulary.rs` |
 | Export queries | `src-tauri/src/store/export.rs` |

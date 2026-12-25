@@ -87,13 +87,14 @@ sequenceDiagram
     A--)C: handler(payload)
 ```
 
-`src/lib/api/` declares 93 commands and these events:
+`src/lib/api/` declares 96 commands and these events:
 
 | Events | Sent by | Used by |
 |---|---|---|
 | `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `src-tauri/src/startup/transcription.rs` | `TranscriptPanel`, `useSummary` |
 | `recording:changed` | `commands::recording` | `App` |
 | `recording:issue` | `commands::recording`, from the capture threads | `RecordingControls` |
+| `marks:changed` | `commands::marks`, after a mark is saved or removed | `useMarks`, which reads the marks of the meeting again |
 | `meeting:open` | the menu bar (`tray.rs`), when you stop a recording there | `App`, which shows that meeting |
 | `summary:progress`, `summary:text`, `summary:done`, `summary:failed` | the model worker | `useSummary`; on `summary:done`, `App` and `MeetingView` also pick up a new title |
 | `chat:progress`, `chat:text`, `chat:done`, `chat:failed` | the model worker | `useChat` |
@@ -134,6 +135,7 @@ The real `App` shows in all three. The app bundle holds only `index.html` and `o
 | Commands, events, types | `src/lib/api/` |
 | Meeting list, search, selection, meeting view | `src/features/meetings/` |
 | Notes, transcript, summary, chat | `src/features/notepad/`, `transcript/`, `summary/`, `chat/` |
+| Marked moments | `src/features/marks/` |
 | Recording controls and consent | `src/features/recording/` |
 | Settings, setup, model download panel, export | `src/features/settings/`, `setup/`, `models/`, `export/` |
 | Recording overlay, its own window and entry point | `src/features/overlay/`, `overlay.html` |

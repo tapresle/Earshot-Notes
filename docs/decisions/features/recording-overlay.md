@@ -2,7 +2,7 @@
 
 ## Notes
 
-While a meeting records, Earshot Notes shows a small floating overlay at the edge of the screen (#331). It draws one live waveform. Each bar shows the louder of **Me** and **Meeting Participants**. While the mouse is over the overlay, a **Mute your microphone** button shows above the waveform and a **Stop recording** button shows below it (#332, #333). While mute is on, the mute button stays, with a red microphone. The overlay is a second window, `overlay.html`. **Show recording overlay** in **Settings** turns it off.
+While a meeting records, Earshot Notes shows a small floating overlay at the edge of the screen (#331). It draws one live waveform. Each bar shows the louder of **Me** and **Meeting Participants**. While the mouse is over the overlay, two buttons show above the waveform: **Mark important moment**, and **Mute your microphone** under it. A **Stop recording** button shows below the waveform (#332, #333, #395). While mute is on, the mute button stays, with a red microphone. The overlay is a second window, `overlay.html`. **Show recording overlay** in **Settings** turns it off.
 
 ### `src-tauri/src/overlay/window.rs`
 
@@ -26,7 +26,7 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `let before = overlay.placed().replace(snapped);`
 - WebKit follows the mouse only while its window is the key window, and the overlay never is. So CSS `:hover` never works in the overlay. A native tracking area that is always active tells Rust when the mouse enters and leaves. Rust sends `overlay:hover` only when the pointer enters a visible control or leaves the panel. `tauri-nspanel` has its own mouse tracking, but its callbacks come through a new window delegate. That delegate replaces the delegate of Tauri, and Tauri then sends no `Moved` events, so drags would stop being saved.
   Code: `macos_audio::track_hover(window.ns_window()?, move |inside| {`
-- The panel always measures 34 by 114 points. The saved position refers to the waveform. Subtracting 40 points from the saved vertical position keeps the waveform in the same place, even for positions saved before the fixed panel.
+- The panel always measures 34 by 154 points. The saved position refers to the waveform. Subtracting 80 points from the saved vertical position keeps the waveform in the same place, even for positions saved before the fixed panel.
   Code: `let anchor = shape::anchor(origin);`
 - When the pointer enters a hidden button area, the panel passes clicks to the window underneath. Once the buttons appear, the whole panel stays active so you can cross the gaps to reach them.
   Code: `panel.setIgnoresMouseEvents(inside && !hovered);`
@@ -50,12 +50,12 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 - AppKit measures the pointer from the bottom of the panel. The waveform starts 40 points up, and the microphone starts 80 points up. Only visible controls can start hover.
   Code: `pub fn accepts_pointer(self, y_from_bottom: f64) -> bool {`
-- The room for each button is the 6 px gap and the 34 px button in `src/styles.css`. Change them together.
-  Code: `const BUTTON_ROOM: u32 = 40;`
-- The entire panel stays inside the work area after a drag. At the top and bottom edges, the waveform sits 48 points from the edge: the 8-point margin plus 40 points for a button and its gap.
+- The room for each button is the 6 px gap and the 34 px button in `src/styles.css`. Change them together. Two buttons fit above the waveform, and one fits below it.
+  Code: `const ROOM_ABOVE: u32 = 2 * BUTTON_ROOM;`
+- The entire panel stays inside the work area after a drag. At the top edge, the waveform sits 88 points from the edge: the 8-point margin plus 80 points for two buttons and their gaps. At the bottom edge, it sits 48 points from the edge. The middle of the panel is not the middle of the waveform. So the screen comes from the waveform, and the limits come from the panel.
   Code: `pub fn snap_to_edge(point: Point, margin: u32, screens: &[Screen]) -> Point {`
-- Placing the overlay also moves it to an edge. A position saved before #333 can be closer than 48 points to the top or the bottom, and the next show moves it in.
-  Code: `snap_to_edge(anchor(reach), margin, edges)`
+- Placing the overlay also moves it to an edge. A position from an older version can be too close to the top or the bottom, and the next show moves it in.
+  Code: `placement::place(saved, WAVEFORM, margin, screens),`
 
 ### `src-tauri/src/overlay/saver.rs`
 
@@ -66,8 +66,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 - A saved position counts only when the middle of the overlay is on a connected screen. A position on a screen that is now gone, or mostly off the edge, goes back to the right edge of the main screen.
   Code: `fn is_on_a_screen(position: Point, overlay: Size, screens: &[Rect]) -> bool {`
-- After a drag, the overlay moves to the nearest edge of the work area of its screen. The work area leaves out the menu bar and the Dock, so the overlay never goes under them. Earshot Notes finds the screen from its whole frame, not its work area. So an overlay that you drop on the menu bar or the Dock still finds its screen, and moves inside the work area. The overlay keeps its place along that edge, and stays the margin away from the edge. In a corner, it stays inside the margin on both sides. When the middle of the overlay is on no screen, the overlay stays where it is, and the next show puts it back on a screen.
-  Code: `pub fn snap_to_edge(`
+- After a drag, the overlay moves to the nearest edge of the work area of its screen. The work area leaves out the menu bar and the Dock, so the overlay never goes under them. Earshot Notes finds the screen from its whole frame, not its work area. So an overlay that you drop on the menu bar or the Dock still finds its screen, and moves inside the work area. The overlay keeps its place along that edge, and stays the margin away from the edge. In a corner, it stays inside the margin on both sides. When the middle of the waveform is on no screen, the overlay stays where it is, and the next show puts it back on a screen.
+  Code: `pub fn move_to_edge(`
 
 ### `src-tauri/crates/macos-audio/native/hover.m`
 
@@ -145,10 +145,12 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 - A source sends levels only while audio arrives. If both devices go away, the bars would stop on their last values and still look like sound. So the bars fall to silence when no level comes for 600 ms. That is three times the 200 ms between levels, so one late level does not drop the bars. When only one source stops, the other source moves the waveform.
   Code: `export const SILENT_AFTER_MS = 600;`
-- The waveform button opens Earshot Notes, the mute button turns mute on and off, and the stop button stops the recording. A press on any of them can also move the overlay. A press that moves 3 pixels or more starts a drag, and the click after it does nothing. A smaller movement is a click, because a hand moves a little during a click.
+- The waveform button opens Earshot Notes, the mark button marks the moment, the mute button turns mute on and off, and the stop button stops the recording. A press on any of them can also move the overlay. A press that moves 3 pixels or more starts a drag, and the click after it does nothing. A smaller movement is a click, because a hand moves a little during a click.
   Code: `const DRAG_DISTANCE = 3;`
 - The mute button shows above the waveform while the mouse is over the overlay or while muted. The stop button shows below the waveform only while the mouse is over the overlay.
   Code: `{(hovered || muted) && <MuteButton muted={muted} disabled={muting} onClick={toggleMuteUnlessDragged} />}`
+- The mark button stays for 2 seconds after a mark, also when the mouse leaves. A check in a filled bookmark means that the mark is saved. An exclamation mark means that it is not saved. So the answer does not depend on color, and a mark that failed never looks like one that worked. When the mouse leaves, a click on the bookmark goes to the app below it, as for all hidden rows. To mark again, move the mouse over the waveform first.
+  Code: `{(hovered || outcome) && <MarkButton`
 - The stop button turns off while its stop runs, so a second click sends no second stop. A stop that fails writes to the console and turns the button on again, so you can try again. A stop needs no confirmation, because a dialog would take focus from the call.
   Code: `.finally(() => setStopping(false));`
 - The mute button works the same way: it turns off while its request runs, and a request that fails writes to the console. The button changes only when `recording:muted` arrives, so it never shows a mute that did not happen.
@@ -161,8 +163,8 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 ### `src/styles.css`
 
-- The overlay has one fixed row per control. Hiding either button leaves its row empty, so the waveform never moves.
-  Code: `grid-template-rows: repeat(3, 34px);`
+- The overlay has one fixed row per control. Hiding a button leaves its row empty, so the waveform never moves.
+  Code: `grid-template-rows: repeat(4, 34px);`
 
 - The bars have their own color, `--overlay-bar`. It is the violet of the website and the app icon. The app accent is blue, and a change to it changes every control in the app.
   Code: `--overlay-bar: #6d28d9;`
@@ -195,7 +197,7 @@ The overlay must show during a full-screen call. Only the panel can do that.
 
 On first use, the overlay is at the right edge of the main screen, at the vertical center. You can drag it. When you release it, it moves to the nearest edge of its screen, and Earshot Notes saves that position. If the center of the saved waveform falls outside all connected screens, the overlay returns to the right edge of the main screen.
 
-Each time the overlay appears, Earshot Notes moves it to the nearest edge of the work area and reserves space for both buttons. At the top and bottom, the waveform sits 48 points from the edge: 40 points for a button and its gap, plus an 8-point margin. This also moves older saved positions inward if they leave too little room.
+Each time the overlay appears, Earshot Notes moves it to the nearest edge of the work area and reserves space for all three buttons. The waveform sits 88 points from the top edge and 48 points from the bottom edge: 40 points for each button and its gap, plus an 8-point margin. This also moves older saved positions inward if they leave too little room.
 
 #### Why
 
@@ -245,9 +247,9 @@ The owner chose one waveform on 2026-12-17. The overlay is a cue that a meeting 
 
 #### Decision
 
-When you move the pointer over the overlay, **Mute your microphone** appears above the waveform and **Stop recording** appears below it (#332, #333). The panel reserves 40 points on each side of the waveform, even at the bottom of the screen. The waveform stays in place. When the pointer leaves, the stop button disappears. The mute button stays visible only if the microphone is muted.
+When you move the pointer over the overlay, **Mark important moment** and **Mute your microphone** appear above the waveform, and **Stop recording** appears below it (#332, #333, #395). The mark button is above the mute button. A wrong click there can only mute you, but beside the stop button it could end the recording. The panel reserves 80 points above the waveform and 40 points below it, even at the edges of the screen. The waveform stays in place. When the pointer leaves, the stop button disappears. The mark button stays for 2 seconds after a mark, to show the result. The mute button stays visible only if the microphone is muted.
 
-A native tracking area in `macos-audio` tells Rust when the pointer enters and leaves. Rust then resizes the panel.
+A native tracking area in `macos-audio` tells Rust when the pointer enters and leaves. The panel keeps its size, and Rust tells the window to show or hide the buttons.
 
 #### Options
 
@@ -288,3 +290,5 @@ Earshot Notes substitutes silence before it saves audio, measures levels, or sen
 - 2026-12-19: Changed "Where the recording overlay starts": each time the overlay appears, it moves to an edge with room for both buttons.
 - 2026-12-19: Changed "How the recording overlay shows its stop button": stop stays below the waveform on hover, even at the bottom edge, because mute needs the space above it.
 - 2026-12-19: Added "How mute works in the recording overlay".
+- 2026-12-24: Changed "Where the recording overlay starts": the waveform sits 88 points from the top edge, to make room for the mark button.
+- 2026-12-24: Changed "How the recording overlay shows its stop button": the mark button goes above mute, where a wrong click cannot stop the recording.

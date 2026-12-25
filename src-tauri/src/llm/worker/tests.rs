@@ -1107,3 +1107,30 @@ fn a_stop_keeps_an_edited_summary() {
     assert!(h.events.try_recv().is_err());
     assert_eq!(h.store.latest_summary(h.meeting_id).unwrap(), Some(edited));
 }
+
+#[test]
+fn a_mark_changes_nothing_that_a_summary_or_chat_sends_to_the_model() {
+    let sent_with = |marked: bool| {
+        let h = harness(None, true);
+        if marked {
+            h.store.insert_mark(h.meeting_id, 3_000).unwrap();
+        }
+        h.worker.summarize(&h.store, h.meeting_id, true).unwrap();
+        done(&h.events);
+        h.worker
+            .ask(&h.store, h.meeting_id, "When do we ship?")
+            .unwrap();
+        while !matches!(
+            h.chat.recv_timeout(Duration::from_secs(5)).unwrap(),
+            ChatEvent::Done { .. } | ChatEvent::Failed { .. }
+        ) {}
+        let requests = h.requests.lock().unwrap().clone();
+        let systems = h.systems.lock().unwrap().clone();
+        (requests, systems)
+    };
+
+    let unmarked = sent_with(false);
+
+    assert!(unmarked.0.len() >= 2);
+    assert_eq!(sent_with(true), unmarked);
+}

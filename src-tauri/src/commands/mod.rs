@@ -2,6 +2,7 @@ pub mod call_settings;
 pub mod chat;
 pub mod corrections;
 pub mod export;
+pub mod marks;
 pub mod meetings;
 pub mod model_settings;
 pub mod models;

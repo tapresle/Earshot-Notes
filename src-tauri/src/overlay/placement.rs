@@ -32,14 +32,14 @@ pub struct Screen {
     pub work_area: Rect,
 }
 
-pub fn snap_to_edge(position: Point, overlay: Size, margin: u32, screens: &[Screen]) -> Point {
-    let Some(screen) = screens
+pub fn screen_under(position: Point, overlay: Size, screens: &[Screen]) -> Option<&Screen> {
+    screens
         .iter()
         .find(|screen| screen.frame.contains(middle(position, overlay)))
-    else {
-        return position;
-    };
-    let inside = Inside::new(screen.work_area, overlay, margin);
+}
+
+pub fn move_to_edge(position: Point, overlay: Size, margin: u32, work_area: Rect) -> Point {
+    let inside = Inside::new(work_area, overlay, margin);
     let x = position.x.clamp(inside.left, inside.right);
     let y = position.y.clamp(inside.top, inside.bottom);
     let gaps = [

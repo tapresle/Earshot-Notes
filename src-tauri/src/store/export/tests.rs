@@ -46,6 +46,20 @@ fn seeded() -> (Store, i64, i64) {
 }
 
 #[test]
+fn loads_the_marks_of_each_meeting() {
+    let (store, a, b) = seeded();
+    store.insert_mark(b, 400).unwrap();
+    store.insert_mark(a, 2_200).unwrap();
+
+    let meetings = store.export_meetings(None).unwrap();
+
+    assert_eq!(meetings[0].marks, store.list_marks(a).unwrap());
+    assert_eq!(meetings[1].marks, store.list_marks(b).unwrap());
+    assert_eq!(meetings[0].marks.len(), 1);
+    assert_eq!(meetings[1].marks.len(), 1);
+}
+
+#[test]
 fn loads_every_meeting_with_its_transcript_and_latest_summary() {
     let (store, a, b) = seeded();
 

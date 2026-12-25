@@ -71,6 +71,11 @@
 - A restore returns the words that transcription heard, with the current vocabulary. Without the vocabulary, its next save would change the line again. A restore does not look for echo again, because a restore that deletes the line would be a surprise.
   Code: `pub fn restore_segment(&self, id: i64) -> Result<TranscriptSegment, StoreError>`
 
+### `src-tauri/src/store/marks.rs`
+
+- **Remove mark** on a line removes every mark that covers the line. If one mark stayed, the line would still be bold after you removed its mark.
+  Code: `pub fn remove_marks_on(`
+
 ### `src-tauri/src/store/summaries.rs`
 
 - The window shows only the newest summary of a meeting. The search index holds every summary, so search uses this rule to keep words that are only in an older summary out of the results. The export uses the same rule.

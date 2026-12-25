@@ -230,5 +230,6 @@ flowchart TB
 | Kept audio | `src-tauri/src/recordings.rs` |
 | Worker, engines, filler cleanup, phantom filter, echo | `src-tauri/src/transcribe/` |
 | Vocabulary terms and corrections | `src-tauri/src/vocabulary.rs`, `src-tauri/src/store/transcribed.rs` |
+| Marked moments, and the audio clock that times them | `src-tauri/src/commands/marks.rs`, `src-tauri/src/marks.rs`, `src-tauri/src/recording/clock.rs` |
 | Level meter for the recording overlay | `src-tauri/src/recording/levels.rs`, `src-tauri/src/overlay.rs` |
 | Voiceprints, grouping, labels, and renames | `src-tauri/src/voices/`, `src-tauri/src/store/voices.rs` |

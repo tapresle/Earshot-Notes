@@ -25,6 +25,12 @@ fn one_screen() -> [Rect; 1] {
     [main_screen()]
 }
 
+fn snap_to_edge(position: Point, overlay: Size, margin: u32, screens: &[Screen]) -> Point {
+    screen_under(position, overlay, screens).map_or(position, |screen| {
+        move_to_edge(position, overlay, margin, screen.work_area)
+    })
+}
+
 #[test]
 fn places_the_overlay_at_the_right_edge_of_the_main_screen_at_its_middle() {
     let all = one_screen();

@@ -23,6 +23,21 @@
 - Settings and setup have no transcript next to them. So they also use the width of the transcript.
   Code: `<div className={view === "meetings" ? "app-shell" : "app-shell is-wide"}>`
 
+### `src/features/marks/isMarked.ts`
+
+- The core also has this test, for exports and to remove marks. Both sides check their copy against `src-tauri/tests/fixtures/shared/marked-lines.json`. So the lines that you see in bold are the lines that the export shows in bold.
+  Code: the whole file
+
+### `src/features/marks/useMarkMoment.ts`
+
+- The overlay hides a failure after 2 seconds, because it has no room for text. The main window keeps the message until you try again.
+  Code: `const hides = outcome?.kind === "marked" || (outcome?.kind === "failed" && hideFailure);`
+
+### `src/features/marks/useMarks.ts`
+
+- Each change reads all the marks of the meeting again. Two reads can finish in the wrong order, so only the newest read counts.
+  Code: `if (cancelled || thisRead !== newestRead) return;`
+
 ### `src/features/meetings/ContextMenu.tsx`
 
 - Focus goes back to the meeting first. If the item opens a dialog, the dialog then takes the focus.
@@ -219,6 +234,11 @@
 
 - The focus goes to **Not now**. You save an edit with Enter, and a second Enter must not change other meetings.
   Code: `useEffect(() => dismiss.current?.focus(), [error]);`
+
+### `src/features/transcript/TranscriptLine.tsx`
+
+- **Remove mark** goes away when the mark is gone. This can be before or after the command returns. Then nothing has the focus, so the line takes it. If you moved the focus to a different place, it stays there.
+  Code: `if (focused === document.body || lineRef.current?.contains(focused)) lineRef.current?.focus();`
 
 ### `src/features/transcript/TranscriptPanel.tsx`
 

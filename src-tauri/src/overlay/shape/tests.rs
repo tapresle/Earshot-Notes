@@ -35,22 +35,22 @@ const HOVERED_AND_MUTED: Controls = Controls {
 };
 
 #[test]
-fn the_panel_always_centers_the_waveform() {
+fn the_panel_has_room_for_two_buttons_above_the_waveform_and_one_below() {
     let point = Point { x: 1470, y: 400 };
     assert_eq!(
         PANEL,
         Size {
             width: 34,
-            height: 114
+            height: 154
         }
     );
-    assert_eq!(window_origin(point), Point { x: 1470, y: 360 });
+    assert_eq!(window_origin(point), Point { x: 1470, y: 320 });
     assert_eq!(anchor(window_origin(point)), point);
 }
 
 #[test]
 fn entering_a_hidden_slot_does_not_reveal_the_controls_or_take_clicks() {
-    for y in [0.0, 33.0, 39.5, 74.0, 79.5, 80.0, 113.5] {
+    for y in [0.0, 33.0, 39.5, 74.0, 79.5, 80.0, 113.5, 120.0, 153.5] {
         assert!(!PLAIN.accepts_pointer(y));
     }
     for y in [40.0, 57.0, 73.5] {
@@ -59,25 +59,27 @@ fn entering_a_hidden_slot_does_not_reveal_the_controls_or_take_clicks() {
 }
 
 #[test]
-fn the_visible_muted_microphone_can_start_hover_but_the_stop_slot_cannot() {
+fn the_visible_muted_microphone_can_start_hover_but_the_hidden_buttons_cannot() {
     assert!(MUTED.accepts_pointer(80.0));
     assert!(MUTED.accepts_pointer(113.5));
     assert!(MUTED.accepts_pointer(57.0));
     assert!(!MUTED.accepts_pointer(78.0));
+    assert!(!MUTED.accepts_pointer(114.5));
+    assert!(!MUTED.accepts_pointer(130.0));
     assert!(!MUTED.accepts_pointer(16.0));
 }
 
 #[test]
-fn hover_survives_crossing_the_gaps_to_both_buttons() {
+fn hover_survives_crossing_the_gaps_to_every_button() {
     for controls in [HOVERED, HOVERED_AND_MUTED] {
-        for y in [0.0, 36.5, 57.0, 77.0, 113.5] {
+        for y in [0.0, 36.5, 57.0, 77.0, 113.5, 117.0, 153.5] {
             assert!(controls.accepts_pointer(y));
         }
     }
 }
 
 #[test]
-fn keeps_room_for_the_mute_button_below_the_top_of_the_work_area() {
+fn keeps_room_for_the_mark_and_mute_buttons_below_the_top_of_the_work_area() {
     let dropped = Point { x: 1470, y: 40 };
 
     let snapped = snap_to_edge(dropped, MARGIN, &[screen()]);
@@ -86,7 +88,7 @@ fn keeps_room_for_the_mute_button_below_the_top_of_the_work_area() {
         snapped,
         Point {
             x: 1470,
-            y: 37 + 48
+            y: 37 + 88
         }
     );
 }
@@ -124,7 +126,7 @@ fn moves_a_saved_position_without_room_for_the_buttons_inside() {
     };
 
     let placed = place(
-        Some(Point { x: 1470, y: 45 }),
+        Some(Point { x: 1470, y: 85 }),
         MARGIN,
         &screens,
         &[screen()],
@@ -134,7 +136,7 @@ fn moves_a_saved_position_without_room_for_the_buttons_inside() {
         placed,
         Point {
             x: 1470,
-            y: 37 + 48
+            y: 37 + 88
         }
     );
 }
@@ -174,4 +176,53 @@ fn places_the_waveform_at_the_middle_of_the_right_edge_by_default() {
             y: 37 + (880 - 34) / 2
         }
     );
+}
+
+#[test]
+fn a_waveform_dropped_at_the_very_top_of_the_screen_still_moves_inside() {
+    let snapped = snap_to_edge(Point { x: 1470, y: 0 }, MARGIN, &[screen()]);
+
+    assert_eq!(
+        snapped,
+        Point {
+            x: 1470,
+            y: 37 + 88
+        }
+    );
+}
+
+#[test]
+fn a_waveform_at_the_top_of_a_lower_screen_stays_on_that_screen() {
+    let upper = screen();
+    let lower = Screen {
+        frame: rect(0, 982, 1512, 982),
+        work_area: rect(0, 982, 1512, 982),
+    };
+
+    let snapped = snap_to_edge(Point { x: 1470, y: 985 }, MARGIN, &[upper, lower]);
+
+    assert_eq!(
+        snapped,
+        Point {
+            x: 1470,
+            y: 982 + 88
+        }
+    );
+}
+
+#[test]
+fn keeps_a_saved_waveform_at_the_top_of_a_lower_screen_on_that_screen() {
+    let frames = [rect(0, 982, 1512, 982)];
+    let screens = Screens {
+        main_work_area: rect(0, 982, 1512, 982),
+        all: &frames,
+    };
+    let lower = Screen {
+        frame: frames[0],
+        work_area: frames[0],
+    };
+
+    let placed = place(Some(Point { x: 8, y: 985 }), MARGIN, &screens, &[lower]);
+
+    assert_eq!(placed, Point { x: 8, y: 982 + 88 });
 }

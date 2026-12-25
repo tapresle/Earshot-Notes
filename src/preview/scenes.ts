@@ -271,6 +271,13 @@ export const scenes: Record<string, () => FakeBackend> = {
     return backend;
   },
 
+  "marked-lines": () => {
+    const call = meeting(6, "Customer call", 4, 30, "- Import from Markdown transcripts");
+    const backend = withHistory([call], transcript(6, LONG_CALL_TRANSCRIPT, 100));
+    backend.state.marks = [{ id: 1, meetingId: 6, atMs: 49_000 }];
+    return backend;
+  },
+
   "recording-scrolled": () => {
     const call = meeting(6, "Customer call", 4, null, "- Import from Markdown transcripts\n- ");
     const backend = withHistory([call], transcript(6, LONG_CALL_TRANSCRIPT, 100));

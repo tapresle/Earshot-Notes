@@ -3,16 +3,19 @@ use std::collections::HashMap;
 use rusqlite::params;
 
 use super::chat::{CHAT_COLUMNS, chat_from_row};
+use super::marks::mark_from_row;
 use super::meetings::{MEETING_COLUMNS, meeting_from_row};
 use super::summaries::{IS_NEWEST_SUMMARY, SUMMARY_COLUMNS, summary_from_row};
 use super::transcript::{SEGMENT_COLUMNS, segment_from_row};
 use super::{ChatMessage, Meeting, Store, StoreError, Summary, TranscriptSegment};
+use crate::marks::Mark;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportMeeting {
     pub meeting: Meeting,
     pub notes_markdown: String,
     pub segments: Vec<TranscriptSegment>,
+    pub marks: Vec<Mark>,
     pub summary: Option<Summary>,
     pub chat: Vec<ChatMessage>,
 }
@@ -34,6 +37,7 @@ impl Store {
                     meeting: meeting_from_row(row)?,
                     notes_markdown: row.get(5)?,
                     segments: Vec::new(),
+                    marks: Vec::new(),
                     summary: None,
                     chat: Vec::new(),
                 })
@@ -56,6 +60,21 @@ impl Store {
             let segment = segment?;
             if let Some(&i) = index.get(&segment.meeting_id) {
                 meetings[i].segments.push(segment);
+            }
+        }
+
+        let mut stmt = conn.prepare(
+            "SELECT id, at_ms, meeting_id FROM marks
+             WHERE ?1 IS NULL OR meeting_id IN (SELECT value FROM json_each(?1))
+             ORDER BY meeting_id, at_ms, id",
+        )?;
+        let marks = stmt.query_map(params![filter], |row| {
+            Ok((row.get::<_, i64>(2)?, mark_from_row(row)?))
+        })?;
+        for mark in marks {
+            let (meeting_id, mark) = mark?;
+            if let Some(&i) = index.get(&meeting_id) {
+                meetings[i].marks.push(mark);
             }
         }
 

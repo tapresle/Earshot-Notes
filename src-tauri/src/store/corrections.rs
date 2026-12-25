@@ -63,7 +63,7 @@ impl Store {
     }
 }
 
-fn segment(conn: &Connection, id: i64) -> Result<TranscriptSegment, StoreError> {
+pub(super) fn segment(conn: &Connection, id: i64) -> Result<TranscriptSegment, StoreError> {
     conn.query_row(
         &format!("SELECT {SEGMENT_COLUMNS} FROM transcript_segments WHERE id = ?1"),
         [id],

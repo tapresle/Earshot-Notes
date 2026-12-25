@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { api, errorMessage, type SearchMatch, type Source, type TranscriptPreview, type TranscriptSegment } from "../../lib/api";
 import { isTyping } from "../../lib/isTyping";
+import { isMarked } from "../marks/isMarked";
+import { useMarks } from "../marks/useMarks";
 import { formatOffset } from "./formatOffset";
 import { isNearBottom } from "./nearBottom";
 import { EditLineDialog } from "./EditLineDialog";
@@ -8,7 +10,7 @@ import { RenameSpeakerDialog } from "./RenameSpeakerDialog";
 import { showSegment } from "./showSegment";
 import { speakerName, withSpeakers, type SpeakerColors } from "./speakerColors";
 import { speakerLabel } from "./speakerLabel";
-import { TranscriptLine } from "./TranscriptLine";
+import { LineText, TranscriptLine } from "./TranscriptLine";
 
 interface TranscriptPanelProps {
   meetingId: number | null;
@@ -111,6 +113,7 @@ function MeetingTranscript({
   onEdit: (segment: TranscriptSegment) => void;
 }) {
   const [{ segments, colors }, setTranscript] = useState<Transcript>(EMPTY);
+  const { marks, marksError, readMarksAgain } = useMarks(meetingId);
   const [previews, setPreviews] = useState<Previews>({});
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -225,11 +228,20 @@ function MeetingTranscript({
             : "No transcript yet. Start recording to transcribe this meeting."}
         </p>
       )}
+      {marksError !== null && (
+        <div className="inline-error" role="alert">
+          <p>Marked lines can't be shown. {marksError}</p>
+          <button type="button" className="button" onClick={readMarksAgain}>
+            Try again
+          </button>
+        </div>
+      )}
       <ol className="transcript" aria-live="polite">
         {segments.map((segment) => (
           <TranscriptLine
             key={segment.id}
             segment={segment}
+            marked={isMarked(marks, segment.startMs, segment.endMs)}
             colors={colorSpeakers ? colors : null}
             onRename={setRenaming}
             onEdit={onEdit}
@@ -244,7 +256,7 @@ function MeetingTranscript({
                 {speakerLabel[preview.source]} <time className="segment-time">{formatOffset(preview.startMs)}</time>
               </span>
               <p>
-                {preview.text}
+                <LineText text={preview.text} marked={isMarked(marks, preview.startMs, Infinity)} />
                 <span className="sr-only"> (still listening)</span>
               </p>
             </li>
