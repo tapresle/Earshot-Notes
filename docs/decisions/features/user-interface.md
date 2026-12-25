@@ -25,7 +25,7 @@
 
 ### `src/features/marks/isMarked.ts`
 
-- The core also has this test, for summaries and exports. Both sides check their copy against `src-tauri/tests/fixtures/shared/marked-lines.json`. So the lines that you see in bold are the lines that the summary gets.
+- The core also has this test, for exports and to remove marks. Both sides check their copy against `src-tauri/tests/fixtures/shared/marked-lines.json`. So the lines that you see in bold are the lines that the export shows in bold.
   Code: the whole file
 
 ### `src/features/marks/useMarkMoment.ts`
