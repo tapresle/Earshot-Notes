@@ -58,7 +58,13 @@
 - The build writes full paths into its files. So the key includes everything that those paths depend on. The checkout folder has the name of the repository in it. So a cache from before a rename is not used. The runner image sets the Homebrew paths. One example is the folder of OpenSSL, which has a version in its name. The CMake cache of llama.cpp stores that path. So a cache from a different image is not used either.
   Code: `key: cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name...`
 - The virtual GPU of the hosted runner needs minutes to run the tiny test model. The CPU needs seconds. So the tests use the CPU.
-  Code: `- run: cargo test --workspace`
+  Code: `EARSHOT_TEST_CPU: "1"`
+- Four tests run a real model, and they take about 3 minutes of the job (#406). So each of them has its own step and its own condition, and runs only when a file that it depends on changes. One step runs all the other tests, and one step runs the doc tests. Together, the steps run the same tests as `cargo test --workspace`. Every step has `--workspace`, so Cargo builds the dependencies with the same features each time and can use them again. The compiler still checks the types of a skipped test, because clippy runs on all targets. The steps do not build the two eval examples, as `cargo test --workspace` does. Clippy checks their types too.
+  Code: `- run: cargo test --workspace --lib --bins --test gguf_context`
+- The condition compares with `'false'`, not with `'true'`. If someone forgets an output in the `changes` job, its value is empty, and the test runs.
+  Code: `if: needs.changes.outputs.summarize != 'false'`
+- A skipped step writes nothing to the log. So this step writes one line for each model test that the job skips.
+  Code: `- name: Name the model tests that this run skips`
 
 ### `.github/workflows/screenshots.yml`
 
@@ -169,6 +175,15 @@
   Code: `RUN_WHEN_CHANGED`
 - The two macOS checks have a shorter list for a push to `main`. The pull request already ran them, and macOS runners are scarce. The list has only the files that a shared cache or the job itself depends on. A pull request can read a cache only from its own runs or from `main`. So a push that changes a cache key must run the job on `main`, or later pull requests lose the cache. When you add a file to a cache key in `rust.yml` or `screenshots.yml`, add it here too.
   Code: `RUN_WHEN_PUSHED`
+- Each of the four model tests has a list too. The list comes from the `use` lines of the test, and from what those modules use. It also has the fixtures of the test. An entry covers a module and everything in its folder, so a new file in the module is on the list.
+  - A list leaves out a module that the test only compiles. For example, `llm/mod.rs` declares `llm::worker`, which uses `chat`. No model test calls the worker, so `chat` is on no list. `lib.rs` declares every module, but it changes no behavior of a model test, so it is on no list either. The `macos-audio` crate is the one exception: `audio` uses it to capture sound, and the whistle test only compiles that part. The crate stays on the list of that test, because the test covers the rest of the path of the audio.
+  - When a test or a module on its list starts to use another module, add that module here. If you forget it, a failure can stay hidden until the Monday run.
+
+  Code: `summarize: [`, `voices: [`, `whisper: [`, `whistle: [`
+- All four model tests run when a file that they share changes. `Store` uses the migrations, `marks`, `vocabulary`, and `transcribe/echo`, so those count with the store. The app links or loads the native engines in one process, so a change to `needle-sys` or `whisper-sys` can break any of the four. A change to this script can make a list wrong, so it runs all four when the Rust job runs.
+  Code: `everyModelTest`
+- The push list for Rust is part of what every model test depends on. So when the Rust job runs on a push to `main`, all four model tests run.
+  Code: `sharedRustInputs`
 - Some frontend tests read files on the Rust side, such as the command contract, the shared fixtures, `Cargo.lock`, and the model pins. So a change to one of those files also runs the frontend check. The frontend check also typechecks and lints the Playwright files, so a change to them runs it too. When a frontend test starts to read another Rust-side file, add the file here.
   Code: `frontend: [`
 - A pull request compares the merge commit with its first parent, the base. A push compares with the commit before the push, which the shallow checkout does not have, so the script fetches it. A push with no earlier commit, a manual run, and a scheduled run run every check.
@@ -326,6 +341,15 @@
   Code: `let minimumStroke = 2.0`
 - The SVG is white. The script uses it as a mask, so the template is black.
   Code: `ctx.saveGState()`
+
+### `src-tauri/src/tests_in_ci.rs`
+
+- `rust.yml` names each test in `src-tauri/tests/`. So a new test file would never run in CI if someone forgot to add it. This test asks Cargo for its test targets and compares them with the names in the workflow. It covers the other workspace crates too. It is a Rust test because the Rust job runs for every change in `src-tauri/`, and the frontend job does not.
+  Code: `the_rust_workflow_runs_every_integration_test`
+- Each model test must have an output, a condition, and a command with its own name. A copied line with the wrong name would skip the wrong test.
+  Code: `each_model_test_in_the_rust_workflow_has_its_own_condition`
+- The steps for all the other tests must stay as they are, with no condition.
+  Code: `the_rust_workflow_always_runs_the_other_tests`
 
 ## Decisions
 
