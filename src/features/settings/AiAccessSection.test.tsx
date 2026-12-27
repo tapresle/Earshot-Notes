@@ -27,7 +27,7 @@ it("is off by default, warns you, and shows no setup options", async () => {
 
   expect(option).not.toBeChecked();
   expect(screen.getByText(/may send what they read to their own AI provider/)).toBeInTheDocument();
-  expect(screen.getByText(/any program that you run on this Mac can read your meetings/)).toBeInTheDocument();
+  expect(screen.getByText(/any program on this Mac that connects through MCP can read your meetings, not only the apps that you set up/)).toBeInTheDocument();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 

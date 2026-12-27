@@ -18,7 +18,7 @@ Earshot Notes never sends your meetings anywhere. If you turn on access for AI a
 - **On-device:** transcription, summaries, and chat run on your Mac. Earshot Notes stores audio, transcripts, notes, summaries, and chats only there.
 - **Nothing to sign up for:** no account, no cloud service, no subscription, and no analytics. The app's logs stay on your Mac too.
 - **Works offline:** once a local AI model is downloaded, Earshot Notes makes no network requests on its own. The only ones it ever makes are the model downloads you start, and a check for a newer version when you press **Check for updates** in **Settings**.
-- **Encrypted:** Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app or a terminal tool can't open it. While you let AI apps read your meetings, any program that you run on your Mac can read them through Earshot Notes. Encryption doesn't cover kept audio recordings, Markdown exports, text that you copy, or backups from before the encryption. It also can't stop a program that sees your screen or that has administrator control of your Mac.
+- **Encrypted:** Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app or a terminal tool can't open it. While you let AI apps read your meetings, any program on your Mac that connects to Earshot Notes through the Model Context Protocol (MCP) can read them. Encryption doesn't cover kept audio recordings, Markdown exports, text that you copy, or backups from before the encryption. It also can't stop a program that sees your screen or that has administrator control of your Mac.
 - **AI apps only if you ask:** **Let AI apps read your meetings** is off by default, and you confirm it with Touch ID or your Mac password. You can turn it off at any time, and that works at once. See [Let AI apps read your meetings](#let-ai-apps-read-your-meetings).
 - **No recordings by default:** audio is transcribed and discarded. It's kept only if you turn on **Keep audio recordings** in **Settings**.
 - **Voiceprints only if you ask:** **Group speakers by voice** is off by default. When you turn it on, Earshot Notes keeps a voiceprint of each participant's line on your Mac for one day, so it can compare voices. It never exports or logs them, and it deletes them all when you turn the setting off. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or delete it.
@@ -95,7 +95,7 @@ An AI app on your Mac, such as Claude Code or Claude Desktop, can find your meet
 **Before you turn it on:**
 
 - The apps that you connect can read all your meetings, and may send what they read to their own AI provider. The rules of that provider then apply.
-- While access is on, any program that you run on your Mac can read your meetings through this server. An MCP server can't know which program started it.
+- While access is on, any program on your Mac that connects through MCP can read your meetings, not only the apps that you set up. An MCP server can't know which program started it.
 - People in a meeting can say things that try to steer an AI app. Earshot Notes marks meeting text as information, but the AI app decides what to do with it.
 
 **To connect an AI app:**

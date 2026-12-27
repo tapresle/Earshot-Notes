@@ -42,8 +42,9 @@ export function AiAccessSection() {
       )}
       <p className="settings-help">
         AI apps that you connect can read the notes, summaries, and transcripts of all your meetings, and may send what
-        they read to their own AI provider. They can't change anything. While this is on, any program that you run on
-        this Mac can read your meetings this way, because Earshot Notes can't tell which program asks.
+        they read to their own AI provider. They connect through the Model Context Protocol (MCP), and they can't change
+        anything. Earshot Notes can't tell which app connects. So while this is on, any program on this Mac that connects
+        through MCP can read your meetings, not only the apps that you set up.
       </p>
       {access?.state === "onFromTemporaryFolder" && (
         <p className="settings-help">
