@@ -65,7 +65,7 @@ An AI app that you connect starts the program of Earshot Notes a second time, as
 flowchart LR
     aiapp["AI app"] -- "tool call, on standard input" --> server["earshot mcp<br/>(src-tauri/src/mcp/)"]
     server --> open["Read the key,<br/>open the database read-only"]
-    open --> on{"Is access on?"}
+    open --> on{"Is access on, in the<br/>database and the keychain?"}
     on -- "no" --> refuse["Refuse, and say how<br/>to turn it on"]
     on -- "yes" --> read["search_meetings<br/>get_meeting<br/>get_transcript"]
     read -- "JSON, on standard output" --> aiapp

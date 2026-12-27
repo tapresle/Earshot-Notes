@@ -1,45 +1,85 @@
 use super::*;
+use crate::vault::keeper::testing::FakeKeeper;
 
-fn is_on(store: &Store) -> bool {
-    store.switch(LET_AI_APPS_READ).unwrap()
+fn is_on(store: &Store, keeper: &FakeKeeper) -> (bool, bool) {
+    (
+        store.switch(LET_AI_APPS_READ).unwrap(),
+        keeper.allows_ai_apps().unwrap(),
+    )
+}
+
+fn mac() -> (Store, FakeKeeper) {
+    (Store::open_in_memory().unwrap(), FakeKeeper::default())
+}
+
+fn mac_with_access_on() -> (Store, FakeKeeper) {
+    let (store, keeper) = mac();
+    store.set_switch(LET_AI_APPS_READ, true).unwrap();
+    keeper.allow_ai_apps(true).unwrap();
+    (store, keeper)
 }
 
 #[test]
 fn a_confirmed_owner_turns_access_on() {
-    let store = Store::open_in_memory().unwrap();
+    let (store, keeper) = mac();
 
-    assert!(set_ai_access_in(&store, true, || OwnerCheck::Confirmed).unwrap());
+    assert!(set_ai_access_in(&store, &keeper, true, || OwnerCheck::Confirmed).unwrap());
 
-    assert!(is_on(&store));
+    assert_eq!(is_on(&store, &keeper), (true, true));
 }
 
 #[test]
 fn access_stays_off_when_you_cancel() {
-    let store = Store::open_in_memory().unwrap();
+    let (store, keeper) = mac();
 
-    assert!(!set_ai_access_in(&store, true, || OwnerCheck::Declined).unwrap());
+    assert!(!set_ai_access_in(&store, &keeper, true, || OwnerCheck::Declined).unwrap());
 
-    assert!(!is_on(&store));
+    assert_eq!(is_on(&store, &keeper), (false, false));
 }
 
 #[test]
 fn access_stays_off_without_a_mac_password() {
-    let store = Store::open_in_memory().unwrap();
+    let (store, keeper) = mac();
 
-    let error = set_ai_access_in(&store, true, || OwnerCheck::Unavailable).unwrap_err();
+    let error = set_ai_access_in(&store, &keeper, true, || OwnerCheck::Unavailable).unwrap_err();
 
     assert_eq!(error.kind, ErrorKind::Unavailable);
-    assert!(!is_on(&store));
+    assert_eq!(is_on(&store, &keeper), (false, false));
 }
 
 #[test]
 fn turning_access_off_asks_nothing() {
-    let store = Store::open_in_memory().unwrap();
-    store.set_switch(LET_AI_APPS_READ, true).unwrap();
+    let (store, keeper) = mac_with_access_on();
 
-    assert!(!set_ai_access_in(&store, false, || panic!("asked the owner")).unwrap());
+    assert!(!set_ai_access_in(&store, &keeper, false, || panic!("asked the owner")).unwrap());
 
-    assert!(!is_on(&store));
+    assert_eq!(is_on(&store, &keeper), (false, false));
+}
+
+#[test]
+fn a_keychain_error_never_leaves_access_on() {
+    let (store, keeper) = mac();
+    keeper.fail_with(Some(-25308));
+    assert!(set_ai_access_in(&store, &keeper, true, || OwnerCheck::Confirmed).is_err());
+    assert!(!store.switch(LET_AI_APPS_READ).unwrap());
+
+    let (store, keeper) = mac_with_access_on();
+    keeper.fail_with(Some(-25308));
+    assert!(set_ai_access_in(&store, &keeper, false, || panic!("asked the owner")).is_err());
+    assert!(!store.switch(LET_AI_APPS_READ).unwrap());
+}
+
+#[test]
+fn settings_show_access_as_on_only_with_the_setting_and_the_permission() {
+    let (store, keeper) = mac_with_access_on();
+    assert!(lets_ai_apps_read(&store, &keeper).unwrap());
+
+    keeper.allow_ai_apps(false).unwrap();
+    assert!(!lets_ai_apps_read(&store, &keeper).unwrap());
+
+    let (store, keeper) = mac();
+    keeper.allow_ai_apps(true).unwrap();
+    assert!(!lets_ai_apps_read(&store, &keeper).unwrap());
 }
 
 #[test]

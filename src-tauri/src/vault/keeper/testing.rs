@@ -9,6 +9,7 @@ pub(crate) struct FakeKeeper {
     loses_keys: bool,
     fails_with: Mutex<Option<i32>>,
     keeps_deleted_keys: Mutex<bool>,
+    allows_ai_apps: Mutex<bool>,
 }
 
 impl FakeKeeper {
@@ -61,6 +62,17 @@ impl KeyKeeper for FakeKeeper {
             return Err(KeeperError::Keychain(-25308));
         }
         self.keys.lock().unwrap().remove(slot);
+        Ok(())
+    }
+
+    fn allows_ai_apps(&self) -> Result<bool, KeeperError> {
+        self.check()?;
+        Ok(*self.allows_ai_apps.lock().unwrap())
+    }
+
+    fn allow_ai_apps(&self, allow: bool) -> Result<(), KeeperError> {
+        self.check()?;
+        *self.allows_ai_apps.lock().unwrap() = allow;
         Ok(())
     }
 }

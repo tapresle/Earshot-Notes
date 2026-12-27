@@ -119,6 +119,7 @@ If you move Earshot Notes to another folder, connect your AI apps again, because
 2. Quit Earshot Notes on both Macs.
 3. Move the folder `~/Library/Application Support/com.tedpresley.earshot` to the same place on the new Mac. Migration Assistant and a full backup do this for you. If you copy it yourself, copy the whole folder. If the new Mac already has that folder, replace it. This deletes the meetings that you made on the new Mac.
 4. Open Earshot Notes on the new Mac, and enter the recovery key. You do this one time.
+5. If you let AI apps read your meetings on the old Mac, turn that on again in **Settings** > **AI apps**.
 
 Keep the old Mac's folder until you see your meetings on the new Mac.
 

@@ -4,6 +4,7 @@ use super::super::testing::Mac;
 use super::*;
 use crate::store::encrypted;
 use crate::store::settings::LET_AI_APPS_READ;
+use crate::vault::keeper::KeyKeeper;
 use crate::vault::testing::{key, unencrypted_database};
 
 fn set_schema(mac: &Mac, change: i64) {
@@ -22,6 +23,7 @@ fn access_is_off_until_you_turn_it_on() {
     assert!(matches!(mac.access().open().err(), Some(AccessError::Off)));
 
     app.set_switch(LET_AI_APPS_READ, true).unwrap();
+    mac.keeper.allow_ai_apps(true).unwrap();
 
     assert!(mac.access().open().is_ok());
 }
@@ -35,6 +37,34 @@ fn a_connected_app_loses_access_when_you_turn_it_off() {
     app.set_switch(LET_AI_APPS_READ, false).unwrap();
 
     assert!(matches!(connected.open().err(), Some(AccessError::Off)));
+}
+
+#[test]
+fn an_old_copy_of_the_database_does_not_turn_access_on_again() {
+    let (mac, app) = Mac::with_access_on();
+    drop(app);
+    let database = mac.folder().join(DATABASE_FILE);
+    let old_copy = mac.folder().join("old-copy.db");
+    std::fs::copy(&database, &old_copy).unwrap();
+    mac.open_the_app()
+        .set_switch(LET_AI_APPS_READ, false)
+        .unwrap();
+    mac.keeper.allow_ai_apps(false).unwrap();
+
+    std::fs::copy(&old_copy, &database).unwrap();
+
+    assert!(mac.open_the_app().switch(LET_AI_APPS_READ).unwrap());
+    assert!(matches!(mac.access().open().err(), Some(AccessError::Off)));
+}
+
+#[test]
+fn a_permission_without_the_setting_does_not_open_a_new_database() {
+    let mac = Mac::new();
+    mac.open_the_app();
+
+    mac.keeper.allow_ai_apps(true).unwrap();
+
+    assert!(matches!(mac.access().open().err(), Some(AccessError::Off)));
 }
 
 #[test]
@@ -92,7 +122,6 @@ fn a_database_from_an_older_app_is_not_migrated() {
 #[test]
 fn a_missing_or_wrong_key_means_locked_and_makes_no_key() {
     let (mac, _app) = Mac::with_access_on();
-    use crate::vault::keeper::KeyKeeper;
     mac.keeper.delete(&KeySlot::Current).unwrap();
 
     assert!(matches!(

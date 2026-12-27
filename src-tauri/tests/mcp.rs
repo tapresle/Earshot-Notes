@@ -4,6 +4,7 @@ use std::process::{Child, Command, Stdio};
 
 use earshot_lib::store::Store;
 use earshot_lib::store::settings::LET_AI_APPS_READ;
+use earshot_lib::vault::keeper::{KeyFile, KeyKeeper};
 use earshot_lib::vault::key::DatabaseKey;
 use serde_json::{Value, json};
 
@@ -45,6 +46,9 @@ fn the_program_answers_an_ai_app_and_leaves_no_trace() {
     let home = tempfile::tempdir().unwrap();
     let app = open_the_app(home.path());
     app.set_switch(LET_AI_APPS_READ, true).unwrap();
+    KeyFile::new(home.path().join(DEVELOPMENT_FOLDER))
+        .allow_ai_apps(true)
+        .unwrap();
     let id = app.create_meeting("Xylophonist").unwrap().id;
     let mut server = start_the_server(home.path());
     let mut answers = BufReader::new(server.stdout.take().unwrap()).lines();

@@ -54,7 +54,14 @@ impl Access {
             .map_err(AccessError::Key)?
             .ok_or(AccessError::Locked)?;
         let store = Store::open_read_only(&database, &key).map_err(from_store)?;
-        if store.switch(LET_AI_APPS_READ).map_err(from_store)? {
+        let turned_on = store.switch(LET_AI_APPS_READ).map_err(from_store)?;
+        if turned_on
+            && self
+                .place
+                .keeper
+                .allows_ai_apps()
+                .map_err(AccessError::Key)?
+        {
             Ok(store)
         } else {
             Err(AccessError::Off)

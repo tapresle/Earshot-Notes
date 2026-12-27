@@ -9,6 +9,8 @@ use super::{CommandError, CommandResult, ErrorKind, blocking};
 use crate::mcp::setup::{Setup, runs_from_a_temporary_folder};
 use crate::store::Store;
 use crate::store::settings::LET_AI_APPS_READ;
+use crate::vault::keeper::KeyKeeper;
+use crate::vault::state::Vault;
 
 const TURN_ON_REASON: &str = "let AI apps read your meetings";
 
@@ -20,24 +22,35 @@ pub enum AiAccess {
     On { setup: Setup },
 }
 
+fn lets_ai_apps_read(store: &Store, keeper: &dyn KeyKeeper) -> CommandResult<bool> {
+    Ok(store.switch(LET_AI_APPS_READ)? && keeper.allows_ai_apps()?)
+}
+
 fn set_ai_access_in(
     store: &Store,
+    keeper: &dyn KeyKeeper,
     enabled: bool,
     confirm: impl FnOnce() -> OwnerCheck,
 ) -> CommandResult<bool> {
     if enabled {
         match confirm() {
             OwnerCheck::Confirmed => {}
-            OwnerCheck::Declined => return Ok(store.switch(LET_AI_APPS_READ)?),
+            OwnerCheck::Declined => return lets_ai_apps_read(store, keeper),
             OwnerCheck::Unavailable => return Err(no_mac_password()),
         }
     }
-    store.set_switch(LET_AI_APPS_READ, enabled)?;
+    if enabled {
+        keeper.allow_ai_apps(true)?;
+        store.set_switch(LET_AI_APPS_READ, true)?;
+    } else {
+        store.set_switch(LET_AI_APPS_READ, false)?;
+        keeper.allow_ai_apps(false)?;
+    }
     log::info!(
         "access for AI apps turned {}",
         if enabled { "on" } else { "off" }
     );
-    Ok(enabled)
+    lets_ai_apps_read(store, keeper)
 }
 
 fn no_mac_password() -> CommandError {
@@ -68,16 +81,23 @@ fn describe(on: bool) -> CommandResult<AiAccess> {
 }
 
 #[tauri::command]
-pub async fn ai_access(store: State<'_, Arc<Store>>) -> CommandResult<AiAccess> {
-    let store = Arc::clone(&store);
-    blocking(move || describe(store.switch(LET_AI_APPS_READ)?)).await
+pub async fn ai_access(
+    store: State<'_, Arc<Store>>,
+    vault: State<'_, Arc<Vault>>,
+) -> CommandResult<AiAccess> {
+    let (store, keeper) = (Arc::clone(&store), Arc::clone(&vault.place.keeper));
+    blocking(move || describe(lets_ai_apps_read(&store, &*keeper)?)).await
 }
 
 #[tauri::command]
-pub async fn set_ai_access(store: State<'_, Arc<Store>>, enabled: bool) -> CommandResult<AiAccess> {
-    let store = Arc::clone(&store);
+pub async fn set_ai_access(
+    store: State<'_, Arc<Store>>,
+    vault: State<'_, Arc<Vault>>,
+    enabled: bool,
+) -> CommandResult<AiAccess> {
+    let (store, keeper) = (Arc::clone(&store), Arc::clone(&vault.place.keeper));
     blocking(move || {
-        describe(set_ai_access_in(&store, enabled, || {
+        describe(set_ai_access_in(&store, &*keeper, enabled, || {
             confirm_owner(TURN_ON_REASON)
         })?)
     })

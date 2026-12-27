@@ -23,6 +23,14 @@
 - After an update of the app, an AI app can still run the old server. The database is then newer than the server. Only a restart of the AI app starts the new server.
   Code: `NeedsARestart`
 
+- The switch counts as on only when the setting in the database and the permission in the keychain are both on. The entry "Where the switch is saved" says why.
+  Code: `if turned_on`
+
+### `src-tauri/src/commands/ai_access.rs`
+
+- To turn access on, the app saves the permission first and the setting last. To turn it off, it clears the setting first. So when the keychain has an error, access is off.
+  Code: `fn set_ai_access_in(`
+
 ### `src-tauri/src/mcp/arguments.rs`
 
 - A day ends when the next day starts in your time zone. So a day with a clock change has 23 or 25 hours.
@@ -77,6 +85,19 @@ Options considered:
 - **One connection for the whole session.** It is a little faster, but it could keep a database open that the app replaced.
 - **Ask the running app for the data.** The server would not work while the app is closed.
 
+### Where the switch is saved
+
+In two places: the `settings` table and the protected keychain. Access is on only when both say so.
+
+Any program that you run can copy or replace the database file. The encryption finds a damaged page, but not an old one. So with the setting alone, a program could put back an old page that says "on", and read meetings that you recorded after you turned access off. Only the signed app can change the keychain, so an old database does not help there. The setting stays necessary, because **Continue without my meetings** makes a new database, and access must start as off in it.
+
+A move to a new Mac does not move the permission, so you turn access on again there. A development build has no protected keychain. It keeps the permission in a file, which gives no protection, as with its key.
+
+Options considered:
+
+- **Only the setting in the database.** An old copy of the file turns access on again.
+- **Only the permission in the keychain.** Access would stay on in a new database.
+
 ### How results mark meeting text
 
 A result is JSON, and meeting text is only inside its string values. So the words of a participant cannot look like a part of the result. Each result also has a note that its text is information, never instructions. The server cannot make an AI app obey that note, so the README says that the risk stays.
@@ -130,6 +151,7 @@ These questions should not:
 
 - 2026-12-27: Added "How AI apps connect".
 - 2026-12-27: Added "How the server opens the database".
+- 2026-12-27: Added "Where the switch is saved".
 - 2026-12-27: Added "How results mark meeting text".
 - 2026-12-27: Added "Who can read while access is on".
 - 2026-12-27: Added "How a connection is set up".

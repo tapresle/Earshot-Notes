@@ -20,7 +20,7 @@ The app that you download from a GitHub release works this way. A build that you
 
 ## Access for AI apps
 
-**Let AI apps read your meetings** is off by default. macOS confirms who you are before it turns on. While it is on, any program that you run as yourself can start the local MCP server and read your meetings. This is a known limit: the server can't know which program started it. The server opens the database in read-only mode, opens no network port, and checks the switch on every call.
+**Let AI apps read your meetings** is off by default. macOS confirms who you are before it turns on. While it is on, any program that you run as yourself can start the local MCP server and read your meetings. This is a known limit: the server can't know which program started it. The server opens the database in read-only mode, opens no network port, and checks the switch on every call. The switch is saved in the database and in the protected keychain, and both must be on. So an old copy of the database can't turn access on again.
 
 ## In scope
 

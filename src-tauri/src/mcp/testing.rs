@@ -8,6 +8,7 @@ use super::access::Access;
 use super::{runtime, serve};
 use crate::store::Store;
 use crate::store::settings::LET_AI_APPS_READ;
+use crate::vault::keeper::KeyKeeper;
 use crate::vault::keeper::testing::FakeKeeper;
 use crate::vault::open::DATABASE_FILE;
 use crate::vault::place::Place;
@@ -39,6 +40,7 @@ impl Mac {
         let mac = Self::new();
         let app = mac.open_the_app();
         app.set_switch(LET_AI_APPS_READ, true).unwrap();
+        mac.keeper.allow_ai_apps(true).unwrap();
         (mac, app)
     }
 
