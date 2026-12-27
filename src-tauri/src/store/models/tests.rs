@@ -18,7 +18,7 @@ fn record(id: &str, sha256: &str) -> ModelRecord {
 #[test]
 fn stores_and_finds_models_by_checksum() {
     let store = Store::open_in_memory().unwrap();
-    let added = store.add_model(&record("a", "aaa")).unwrap();
+    let added = store.save_model(&record("a", "aaa")).unwrap();
 
     assert_eq!(store.model_by_sha256("aaa").unwrap(), Some(added));
     assert_eq!(store.model_by_sha256("zzz").unwrap(), None);
@@ -27,18 +27,37 @@ fn stores_and_finds_models_by_checksum() {
 #[test]
 fn rejects_a_duplicate_checksum() {
     let store = Store::open_in_memory().unwrap();
-    store.add_model(&record("a", "same")).unwrap();
+    store.save_model(&record("a", "same")).unwrap();
 
-    assert!(store.add_model(&record("b", "same")).is_err());
+    assert!(store.save_model(&record("b", "same")).is_err());
+}
+
+#[test]
+fn saving_a_model_again_replaces_its_record() {
+    let store = Store::open_in_memory().unwrap();
+    store
+        .save_model_keeping_selection(&record("a", "old"))
+        .unwrap();
+    store
+        .save_model_keeping_selection(&record("b", "other"))
+        .unwrap();
+
+    let saved = store
+        .save_model_keeping_selection(&record("a", "new"))
+        .unwrap();
+
+    assert_eq!(store.list_models().unwrap().len(), 2);
+    assert_eq!(store.model_by_sha256("old").unwrap(), None);
+    assert_eq!(store.selected_model().unwrap(), Some(saved));
 }
 
 #[test]
 fn uses_the_newest_model_until_one_is_selected() {
     let store = Store::open_in_memory().unwrap();
     assert_eq!(store.selected_model().unwrap(), None);
-    store.add_model(&record("first", "1")).unwrap();
+    store.save_model(&record("first", "1")).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(2));
-    store.add_model(&record("second", "2")).unwrap();
+    store.save_model(&record("second", "2")).unwrap();
 
     assert_eq!(store.selected_model().unwrap().unwrap().id, "second");
 
@@ -49,9 +68,9 @@ fn uses_the_newest_model_until_one_is_selected() {
 #[test]
 fn deleting_the_selected_model_falls_back_to_the_newest_remaining() {
     let store = Store::open_in_memory().unwrap();
-    store.add_model(&record("first", "1")).unwrap();
+    store.save_model(&record("first", "1")).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(2));
-    store.add_model(&record("second", "2")).unwrap();
+    store.save_model(&record("second", "2")).unwrap();
     store.select_model("first").unwrap();
 
     store.delete_model("first").unwrap();
@@ -64,8 +83,8 @@ fn deleting_the_selected_model_falls_back_to_the_newest_remaining() {
 #[test]
 fn deleting_another_model_keeps_the_selection() {
     let store = Store::open_in_memory().unwrap();
-    store.add_model(&record("first", "1")).unwrap();
-    store.add_model(&record("second", "2")).unwrap();
+    store.save_model(&record("first", "1")).unwrap();
+    store.save_model(&record("second", "2")).unwrap();
     store.select_model("first").unwrap();
 
     store.delete_model("second").unwrap();
@@ -88,11 +107,11 @@ fn adding_a_model_selects_it_only_when_it_is_the_first() {
     let store = Store::open_in_memory().unwrap();
 
     let first = store
-        .add_model_keeping_selection(&record("first", "1"))
+        .save_model_keeping_selection(&record("first", "1"))
         .unwrap();
     std::thread::sleep(std::time::Duration::from_millis(2));
     store
-        .add_model_keeping_selection(&record("second", "2"))
+        .save_model_keeping_selection(&record("second", "2"))
         .unwrap();
 
     assert_eq!(store.selected_model().unwrap(), Some(first));

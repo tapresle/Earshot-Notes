@@ -68,6 +68,8 @@
   Code: `const STALL_LIMIT: Duration = Duration::from_secs(60);`
 - This downloads `model` to `models_dir/<file name>`, checks its size and checksum, and returns the path of the file. If an earlier try left part of the file, the download continues from there. If you cancel, or the network fails, Earshot Notes keeps the part, so the next try continues. If the finished file fails the check, Earshot Notes deletes it.
   Code: `pub fn fetch_verified(`
+- Whisper and the voice model use `fetch_verified`, because the app finds them by their file names. A local AI model has a record in the database, so `download` can give its file another name.
+  Code: `file_place::for_download(model, models_dir, store)?`
 - This downloads over HTTPS with ureq. It follows the redirect from Hugging Face to its CDN.
   Code: `pub struct HttpFetch`
 
@@ -98,12 +100,25 @@
   Code: `pub fn display_order(id: &str, size_bytes: u64) -> (bool, u64)`
 - This gives the context limit for an installed model. For a known model, it is the limit in the list and the file is not read. For any other checksum, it reads the GGUF header of the file and measures a safe limit from it.
   Code: `pub fn resolve_context_limit(path: &Path, sha256: &str) -> Result<usize, GenerateError>`
-- This copies a GGUF file into `models_dir` and records it. It becomes the summary model only when no other model is installed. If the file is already installed, this returns the record that is there.
+- This copies a GGUF file into `models_dir` and records it. It becomes the summary model only when no other model is installed. If the file is already installed, this returns the record that is there. If it is a new file for a known model that is installed, it replaces the old file (#421).
   Code: `pub fn import(`
+- This names the unfinished copy. The import copies to this file first, and then renames it. A running job can still have the old file open. A rename lets that job finish with the old contents. A copy over the old file would change the contents while the job reads them.
+  Code: `fn copying_path(id: &str, models_dir: &Path) -> PathBuf`
 - This deletes the file of an installed model, and forgets the model. Earshot Notes deletes only a file inside `models_dir`. If the record points to a file anywhere else, Earshot Notes only forgets the record.
   Code: `pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord, Remove...`
 - This tells if `path` is a file under `dir`. It follows symlinks and `..` to find out.
   Code: `fn is_inside(path: &Path, dir: &Path) -> bool`
+
+### `src-tauri/src/models/file_place.rs`
+
+- This picks the path for the file of a model. When a release pins a new file for a known model, the ID stays the same. Then the new file takes the path of the old one, and the app keeps one file for that model (#421).
+  Code: `fn installed_file(`
+- An import can run while a download finishes. This lock lets only one of them choose a name, rename its file, and save the record. Without it, both could choose the same free name. A copy or a download is slow, so it finishes before the lock.
+  Code: `pub fn save_alone() -> MutexGuard<'static, ()>`
+- A download uses the normal file name, so the app can find the file again when it makes a new database. It overwrites a leftover file that no record uses. It takes a name with a number only when another installed model has the normal name (#420). This is true even when the file of that model is missing, so two records never point to one file. A new database does not find a file that has a name with a number. You then download that model again.
+  Code: `pub fn for_download(`
+- The usual macOS file system ignores case in file names. So `Model.gguf` and `model.gguf` are one file.
+  Code: `fn same_file_name(a: &Path, b: &Path) -> bool`
 
 ### `src-tauri/src/models/gguf.rs`
 

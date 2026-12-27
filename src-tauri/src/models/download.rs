@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use super::{KnownModel, sha256_file};
+use super::{KnownModel, file_place, sha256_file};
 use crate::store::{ModelRecord, Store, StoreError};
 
 pub struct Fetched {
@@ -68,9 +68,12 @@ pub fn download(
     if let Some(existing) = store.model_by_sha256(model.sha256)? {
         return Ok(existing);
     }
-    let dest = fetch_verified(model, models_dir, fetch, cancel, on_progress)?;
+    let part = fetch_verified_part(model, models_dir, fetch, cancel, on_progress)?;
+    let _saving = file_place::save_alone();
+    let dest = file_place::for_download(model, models_dir, store)?;
+    std::fs::rename(&part, &dest)?;
 
-    Ok(store.add_model_keeping_selection(&model.record(&dest))?)
+    Ok(store.save_model_keeping_selection(&model.record(&dest))?)
 }
 
 pub fn fetch_verified(
@@ -80,9 +83,21 @@ pub fn fetch_verified(
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(Phase),
 ) -> Result<PathBuf, DownloadError> {
-    std::fs::create_dir_all(models_dir)?;
+    let part = fetch_verified_part(model, models_dir, fetch, cancel, on_progress)?;
     let dest = models_dir.join(model.file_name);
-    let part = partial_path(&dest);
+    std::fs::rename(&part, &dest)?;
+    Ok(dest)
+}
+
+fn fetch_verified_part(
+    model: &KnownModel,
+    models_dir: &Path,
+    fetch: &dyn Fetch,
+    cancel: &AtomicBool,
+    on_progress: &mut dyn FnMut(Phase),
+) -> Result<PathBuf, DownloadError> {
+    std::fs::create_dir_all(models_dir)?;
+    let part = partial_path(&models_dir.join(model.file_name));
 
     let offset = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
     if offset < model.size_bytes {
@@ -103,8 +118,7 @@ pub fn fetch_verified(
         let _ = std::fs::remove_file(&part);
         return Err(DownloadError::Corrupt);
     }
-    std::fs::rename(&part, &dest)?;
-    Ok(dest)
+    Ok(part)
 }
 
 pub fn partial_path(dest: &Path) -> PathBuf {

@@ -1,4 +1,5 @@
 pub mod download;
+mod file_place;
 pub mod gguf;
 pub mod manager;
 pub mod transcription;
@@ -230,6 +231,7 @@ pub fn import(
     }
 
     let known = known.iter().find(|k| k.sha256 == sha256);
+    let id = known.map_or_else(|| local_id(&sha256), |k| k.id.to_owned());
     let file_name = match known {
         Some(k) => k.file_name.to_owned(),
         None => source
@@ -238,11 +240,10 @@ pub fn import(
             .unwrap_or_else(|| "model.gguf".into()),
     };
     std::fs::create_dir_all(models_dir)?;
-    let dest = unique_path(&models_dir.join(file_name));
-    std::fs::copy(source, &dest)?;
-
-    let record = ModelRecord {
-        id: known.map_or_else(|| format!("local-{}", &sha256[..12]), |k| k.id.to_owned()),
+    let copying = copying_path(&id, models_dir);
+    let size_bytes = std::fs::metadata(source)?.len();
+    let record_at = |dest: &Path| ModelRecord {
+        id: id.clone(),
         display_name: known.map_or_else(
             || {
                 source
@@ -253,19 +254,48 @@ pub fn import(
             |k| k.display_name.to_owned(),
         ),
         file_path: dest.to_string_lossy().into_owned(),
-        size_bytes: std::fs::metadata(&dest)?.len() as i64,
-        sha256,
+        size_bytes: size_bytes as i64,
+        sha256: sha256.clone(),
         source: ModelSource::Import,
         source_url: known.map(KnownModel::url),
         version: known.map(|k| k.version.to_owned()),
         min_runtime: known.map(|k| k.min_runtime.to_owned()),
         added_at: 0,
     };
-    let saved = store.add_model_keeping_selection(&record);
+    let saved = std::fs::copy(source, &copying)
+        .map_err(ImportError::from)
+        .and_then(|_| {
+            let _saving = file_place::save_alone();
+            let dest = file_place::for_import(&id, &file_name, models_dir, store)?;
+            save_import(&copying, &dest, &record_at(&dest), store)
+        });
     if saved.is_err() {
-        let _ = std::fs::remove_file(&dest);
+        let _ = std::fs::remove_file(&copying);
+    }
+    saved
+}
+
+fn save_import(
+    copying: &Path,
+    dest: &Path,
+    record: &ModelRecord,
+    store: &Store,
+) -> Result<ModelRecord, ImportError> {
+    let is_new = !dest.exists();
+    std::fs::rename(copying, dest)?;
+    let saved = store.save_model_keeping_selection(record);
+    if saved.is_err() && is_new {
+        let _ = std::fs::remove_file(dest);
     }
     Ok(saved?)
+}
+
+fn local_id(sha256: &str) -> String {
+    format!("local-{}", &sha256[..12])
+}
+
+fn copying_path(id: &str, models_dir: &Path) -> PathBuf {
+    models_dir.join(format!("{id}.copying"))
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -323,21 +353,6 @@ pub fn sha256_file(path: &Path) -> io::Result<String> {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect())
-}
-
-fn unique_path(path: &Path) -> PathBuf {
-    if !path.exists() {
-        return path.to_path_buf();
-    }
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let ext = path
-        .extension()
-        .map(|e| format!(".{}", e.to_string_lossy()))
-        .unwrap_or_default();
-    (2..)
-        .map(|n| path.with_file_name(format!("{stem}-{n}{ext}")))
-        .find(|p| !p.exists())
-        .expect("an unused name exists")
 }
 
 #[cfg(test)]

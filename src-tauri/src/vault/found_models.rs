@@ -8,7 +8,7 @@ pub fn register(store: &Store, models_dir: &Path) -> Result<(), StoreError> {
     for model in KNOWN_MODELS {
         let path = models_dir.join(model.file_name);
         if is_downloaded(model, &path) && store.model_by_sha256(model.sha256)?.is_none() {
-            store.add_model_keeping_selection(&model.record(&path))?;
+            store.save_model_keeping_selection(&model.record(&path))?;
         }
     }
     Ok(())
