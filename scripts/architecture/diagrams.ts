@@ -454,7 +454,7 @@ export const SECTIONS: Section[] = [
     diagram: voices,
     notes: [
       "The voiceprint comes from the sound that the Transcriber already has. The app saves no audio for it.",
-      "The app deletes each voiceprint one day after its meeting starts. It deletes all of them when you turn the setting off. It never exports or logs them.",
+      "The app deletes each voiceprint one day after its meeting starts. It deletes all of them when you turn the setting off. It never exports or logs them. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or delete it.",
       "A name from Zoom or Slack never changes, and a name that you typed never changes. The app labels only lines with no name, or lines that it labeled before.",
       "A meeting that you stop and start again is grouped as one meeting.",
     ],

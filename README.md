@@ -20,7 +20,7 @@ Your meetings stay on your Mac.
 - **Works offline:** once a local AI model is downloaded, Earshot Notes makes no network requests on its own. The only ones it ever makes are the model downloads you start, and a check for a newer version when you press **Check for updates** in **Settings**.
 - **Encrypted:** Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app or a terminal tool can't open it. Encryption doesn't cover kept audio recordings, Markdown exports, text that you copy, or backups from before the encryption. It also can't stop a program that sees your screen or that has administrator control of your Mac.
 - **No recordings by default:** audio is transcribed and discarded. It's kept only if you turn on **Keep audio recordings** in **Settings**.
-- **Voiceprints only if you ask:** **Group speakers by voice** is off by default. When you turn it on, Earshot Notes keeps a voiceprint of each participant's line on your Mac for one day, so it can compare voices. It never exports or logs them, and it deletes them all when you turn the setting off.
+- **Voiceprints only if you ask:** **Group speakers by voice** is off by default. When you turn it on, Earshot Notes keeps a voiceprint of each participant's line on your Mac for one day, so it can compare voices. It never exports or logs them, and it deletes them all when you turn the setting off. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or delete it.
 - **Free and open source:** licensed under the GNU General Public License, version 3, so anyone can check these claims in the code.
 
 ## How it's different
