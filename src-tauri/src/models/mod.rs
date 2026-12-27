@@ -1,4 +1,5 @@
 pub mod download;
+mod file_place;
 pub mod gguf;
 pub mod manager;
 pub mod transcription;
@@ -230,6 +231,7 @@ pub fn import(
     }
 
     let known = known.iter().find(|k| k.sha256 == sha256);
+    let id = known.map_or_else(|| format!("local-{}", &sha256[..12]), |k| k.id.to_owned());
     let file_name = match known {
         Some(k) => k.file_name.to_owned(),
         None => source
@@ -238,11 +240,12 @@ pub fn import(
             .unwrap_or_else(|| "model.gguf".into()),
     };
     std::fs::create_dir_all(models_dir)?;
-    let dest = unique_path(&models_dir.join(file_name));
-    std::fs::copy(source, &dest)?;
+    let dest = file_place::for_import(&id, &file_name, models_dir, store)?;
+    let is_new = !dest.exists();
+    copy_whole(source, &dest)?;
 
     let record = ModelRecord {
-        id: known.map_or_else(|| format!("local-{}", &sha256[..12]), |k| k.id.to_owned()),
+        id,
         display_name: known.map_or_else(
             || {
                 source
@@ -261,11 +264,22 @@ pub fn import(
         min_runtime: known.map(|k| k.min_runtime.to_owned()),
         added_at: 0,
     };
-    let saved = store.add_model_keeping_selection(&record);
-    if saved.is_err() {
+    let saved = store.save_model_keeping_selection(&record);
+    if saved.is_err() && is_new {
         let _ = std::fs::remove_file(&dest);
     }
     Ok(saved?)
+}
+
+fn copy_whole(source: &Path, dest: &Path) -> io::Result<()> {
+    let mut unfinished = dest.as_os_str().to_os_string();
+    unfinished.push(".copying");
+    let copied =
+        std::fs::copy(source, &unfinished).and_then(|_| std::fs::rename(&unfinished, dest));
+    if copied.is_err() {
+        let _ = std::fs::remove_file(&unfinished);
+    }
+    copied
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -323,21 +337,6 @@ pub fn sha256_file(path: &Path) -> io::Result<String> {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect())
-}
-
-fn unique_path(path: &Path) -> PathBuf {
-    if !path.exists() {
-        return path.to_path_buf();
-    }
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let ext = path
-        .extension()
-        .map(|e| format!(".{}", e.to_string_lossy()))
-        .unwrap_or_default();
-    (2..)
-        .map(|n| path.with_file_name(format!("{stem}-{n}{ext}")))
-        .find(|p| !p.exists())
-        .expect("an unused name exists")
 }
 
 #[cfg(test)]

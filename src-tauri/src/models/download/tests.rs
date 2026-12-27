@@ -130,21 +130,23 @@ fn downloads_verifies_records_and_selects_a_first_model() {
     );
 }
 
+fn record(id: &str) -> ModelRecord {
+    ModelRecord {
+        id: id.into(),
+        display_name: id.into(),
+        file_path: format!("/models/{id}.gguf"),
+        size_bytes: 1,
+        sha256: id.repeat(64)[..64].into(),
+        source: ModelSource::Import,
+        source_url: None,
+        version: None,
+        min_runtime: None,
+        added_at: 0,
+    }
+}
+
 fn installed(store: &Store, id: &str) -> ModelRecord {
-    store
-        .add_model(&ModelRecord {
-            id: id.into(),
-            display_name: id.into(),
-            file_path: format!("/models/{id}.gguf"),
-            size_bytes: 1,
-            sha256: id.repeat(64)[..64].into(),
-            source: ModelSource::Import,
-            source_url: None,
-            version: None,
-            min_runtime: None,
-            added_at: 0,
-        })
-        .unwrap()
+    store.save_model(&record(id)).unwrap()
 }
 
 #[test]
@@ -486,6 +488,175 @@ fn reuses_a_model_that_is_already_installed() {
 
     assert!(again.is_ok());
     assert!(server.requests.lock().unwrap().is_empty());
+}
+
+fn imported(store: &Store, path: &Path, contents: &[u8]) -> ModelRecord {
+    std::fs::write(path, contents).unwrap();
+    store
+        .save_model(&ModelRecord {
+            file_path: path.to_string_lossy().into_owned(),
+            ..record("imported")
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_download_keeps_an_imported_model_with_the_same_file_name() {
+    let bytes = data(1000);
+    let model = model_for(&bytes);
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["test.gguf", "TEST.gguf"] {
+        let store = Store::open_in_memory().unwrap();
+        let import = imported(&store, &dir.path().join(name), b"imported");
+
+        let downloaded = run(&model, dir.path(), &store, &FakeServer::new(&bytes))
+            .0
+            .unwrap();
+
+        assert_eq!(std::fs::read(&import.file_path).unwrap(), b"imported");
+        assert_eq!(std::fs::read(&downloaded.file_path).unwrap(), bytes);
+        assert!(downloaded.file_path.ends_with("test-2.gguf"));
+        assert_eq!(store.model_by_id("imported").unwrap(), Some(import));
+    }
+}
+
+#[test]
+fn a_download_never_takes_the_name_of_an_installed_model_whose_file_is_missing() {
+    let bytes = data(1000);
+    let model = model_for(&bytes);
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let missing = imported(&store, &dir.path().join("test.gguf"), b"imported");
+    std::fs::remove_file(&missing.file_path).unwrap();
+
+    let downloaded = run(&model, dir.path(), &store, &FakeServer::new(&bytes))
+        .0
+        .unwrap();
+
+    assert_ne!(downloaded.file_path, missing.file_path);
+}
+
+#[test]
+fn a_download_replaces_a_file_that_no_model_uses() {
+    let bytes = data(1000);
+    let model = model_for(&bytes);
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let leftover = dir.path().join("test.gguf");
+    std::fs::write(&leftover, b"leftover").unwrap();
+
+    let downloaded = run(&model, dir.path(), &store, &FakeServer::new(&bytes))
+        .0
+        .unwrap();
+
+    assert_eq!(Path::new(&downloaded.file_path), leftover);
+    assert_eq!(std::fs::read(&leftover).unwrap(), bytes);
+}
+
+struct MovedPin {
+    dir: tempfile::TempDir,
+    store: Store,
+    old: ModelRecord,
+    old_bytes: Vec<u8>,
+    new: KnownModel,
+    new_bytes: Vec<u8>,
+}
+
+fn moved_pin() -> MovedPin {
+    let (old_bytes, new_bytes) = (data(1000), data(2000));
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let old = run(
+        &model_for(&old_bytes),
+        dir.path(),
+        &store,
+        &FakeServer::new(&old_bytes),
+    )
+    .0
+    .unwrap();
+    installed(&store, "other");
+    let new = KnownModel {
+        version: "test v2",
+        ..model_for(&new_bytes)
+    };
+    MovedPin {
+        dir,
+        store,
+        old,
+        old_bytes,
+        new,
+        new_bytes,
+    }
+}
+
+#[test]
+fn a_new_file_for_a_known_model_replaces_the_old_one() {
+    let pin = moved_pin();
+    let server = FakeServer::new(&pin.new_bytes);
+
+    let saved = run(&pin.new, pin.dir.path(), &pin.store, &server)
+        .0
+        .unwrap();
+
+    assert_eq!(saved.file_path, pin.old.file_path);
+    assert_eq!(std::fs::read(&saved.file_path).unwrap(), pin.new_bytes);
+    assert_eq!(saved.version.as_deref(), Some("test v2"));
+    assert_eq!(pin.store.list_models().unwrap().len(), 2);
+    assert_eq!(pin.store.selected_model().unwrap(), Some(saved));
+}
+
+#[test]
+fn a_new_file_that_does_not_arrive_leaves_the_old_model_in_place() {
+    let pin = moved_pin();
+    let mut failing = FakeServer::new(&pin.new_bytes);
+    failing.fail_after = Some(1500);
+    let wrong_contents = FakeServer::new(&vec![7; pin.new_bytes.len()]);
+
+    for server in [failing, wrong_contents] {
+        let result = run(&pin.new, pin.dir.path(), &pin.store, &server).0;
+
+        assert!(result.is_err());
+        assert_eq!(std::fs::read(&pin.old.file_path).unwrap(), pin.old_bytes);
+        assert_eq!(pin.store.selected_model().unwrap(), Some(pin.old.clone()));
+    }
+}
+
+#[test]
+fn a_cancelled_new_file_leaves_the_old_model_in_place() {
+    let pin = moved_pin();
+
+    let result = download(
+        &pin.new,
+        pin.dir.path(),
+        &pin.store,
+        &FakeServer::new(&pin.new_bytes),
+        &AtomicBool::new(true),
+        &mut |_| {},
+    );
+
+    assert!(matches!(result, Err(DownloadError::Cancelled)));
+    assert_eq!(std::fs::read(&pin.old.file_path).unwrap(), pin.old_bytes);
+    assert_eq!(pin.store.selected_model().unwrap(), Some(pin.old));
+}
+
+#[test]
+fn a_model_found_by_its_file_name_always_gets_that_name() {
+    let bytes = data(1000);
+    let dir = tempfile::tempdir().unwrap();
+    let usual = dir.path().join("test.gguf");
+    std::fs::write(&usual, b"older").unwrap();
+
+    let path = fetch_verified(
+        &model_for(&bytes),
+        dir.path(),
+        &FakeServer::new(&bytes),
+        &AtomicBool::new(false),
+        &mut |_| {},
+    )
+    .unwrap();
+
+    assert_eq!(path, usual);
+    assert_eq!(std::fs::read(&usual).unwrap(), bytes);
 }
 
 #[test]

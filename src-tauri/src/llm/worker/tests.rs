@@ -131,7 +131,7 @@ fn harness_with(setup: Setup) -> Harness {
         .unwrap();
     if with_model {
         store
-            .add_model(&ModelRecord {
+            .save_model(&ModelRecord {
                 id: "test-model".into(),
                 display_name: "Test".into(),
                 file_path: "/models/test.gguf".into(),
@@ -473,7 +473,7 @@ fn refuses_an_empty_meeting_up_front() {
 fn reports_a_model_that_fails_to_load() {
     let h = harness(None, false);
     h.store
-        .add_model(&ModelRecord {
+        .save_model(&ModelRecord {
             id: "broken".into(),
             display_name: "Broken".into(),
             file_path: "/x.gguf".into(),
@@ -591,7 +591,7 @@ fn loads_the_newly_selected_model() {
     let h = harness(None, true);
     summarize_once(&h);
     h.store
-        .add_model(&ModelRecord {
+        .save_model(&ModelRecord {
             id: "other-model".into(),
             display_name: "Other".into(),
             file_path: "/models/other.gguf".into(),

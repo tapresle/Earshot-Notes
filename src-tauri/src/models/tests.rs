@@ -1,9 +1,18 @@
 use super::*;
+use crate::store::encrypted;
+use crate::vault::testing::key;
 
 fn fake_gguf(dir: &Path, name: &str, body: &[u8]) -> PathBuf {
     let path = dir.join(name);
     std::fs::write(&path, [b"GGUF".as_slice(), body].concat()).unwrap();
     path
+}
+
+fn known_file(source: &Path) -> KnownModel {
+    KnownModel {
+        sha256: Box::leak(sha256_file(source).unwrap().into_boxed_str()),
+        ..QWEN_3_5_4B
+    }
 }
 
 #[test]
@@ -108,6 +117,68 @@ fn keeps_both_files_when_names_collide() {
 }
 
 #[test]
+fn importing_a_new_file_of_a_known_model_replaces_the_old_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let old_file = fake_gguf(dir.path(), "old.gguf", b"old");
+    let old = import(&old_file, &models, &store, &[known_file(&old_file)]).unwrap();
+    let other = fake_gguf(dir.path(), "other.gguf", b"other");
+    import(&other, &models, &store, &[]).unwrap();
+    let new_file = fake_gguf(dir.path(), "new.gguf", b"new weights");
+
+    let new = import(&new_file, &models, &store, &[known_file(&new_file)]).unwrap();
+
+    assert_eq!(new.file_path, old.file_path);
+    assert_eq!(
+        std::fs::read(&new.file_path).unwrap(),
+        std::fs::read(&new_file).unwrap()
+    );
+    assert_eq!(new.size_bytes, 15);
+    assert_eq!(store.selected_model().unwrap(), Some(new));
+    assert_eq!(std::fs::read_dir(&models).unwrap().count(), 2);
+}
+
+fn store_with_a_second_connection(dir: &Path) -> (Store, rusqlite::Connection) {
+    let path = dir.join("test.db");
+    let store = Store::open(&path, &key(1)).unwrap();
+    let other = encrypted::connect_existing(&path, &key(1)).unwrap();
+    (store, other)
+}
+
+const REFUSE_MODELS: &str = "CREATE TRIGGER refuse BEFORE INSERT ON models
+     BEGIN SELECT RAISE(ABORT, 'refused'); END";
+
+#[test]
+fn an_import_that_cannot_be_saved_leaves_no_new_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let models = dir.path().join("models");
+    let (store, database) = store_with_a_second_connection(dir.path());
+    database.execute_batch(REFUSE_MODELS).unwrap();
+    let source = fake_gguf(dir.path(), "m.gguf", b"weights");
+
+    assert!(import(&source, &models, &store, &[]).is_err());
+
+    assert_eq!(std::fs::read_dir(&models).unwrap().count(), 0);
+}
+
+#[test]
+fn a_replacement_that_cannot_be_saved_keeps_a_usable_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let models = dir.path().join("models");
+    let (store, database) = store_with_a_second_connection(dir.path());
+    let old_file = fake_gguf(dir.path(), "old.gguf", b"old");
+    let old = import(&old_file, &models, &store, &[known_file(&old_file)]).unwrap();
+    database.execute_batch(REFUSE_MODELS).unwrap();
+    let new_file = fake_gguf(dir.path(), "new.gguf", b"new");
+
+    assert!(import(&new_file, &models, &store, &[known_file(&new_file)]).is_err());
+
+    assert!(Path::new(&old.file_path).exists());
+    assert_eq!(store.selected_model().unwrap(), Some(old));
+}
+
+#[test]
 fn removes_the_file_and_the_record() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open_in_memory().unwrap();
@@ -146,7 +217,7 @@ fn never_deletes_a_file_outside_the_models_folder() {
     let outside = fake_gguf(dir.path(), "outside.gguf", b"keep");
     let sneaky = models.join("..").join("outside.gguf");
     let record = store
-        .add_model(&ModelRecord {
+        .save_model(&ModelRecord {
             id: "elsewhere".into(),
             display_name: "Elsewhere".into(),
             file_path: sneaky.to_string_lossy().into_owned(),

@@ -92,8 +92,8 @@ flowchart TB
     knownq{"Matches a registry entry?"}
     asKnown["Use the entry's id, name, version,<br/>file name, and context limit"]
     asLocal["id local-&lt;hash prefix&gt;,<br/>name from the file name,<br/>32K context"]
-    copy["Copy into models/<br/>(unique name)"]
-    row["Add the models row;<br/>selected only if it's the first model"]
+    copy["Copy into models/<br/>(unique name, or in place of<br/>the old file of the same model)"]
+    row["Add or update the models row;<br/>selected only if it's the first model"]
     cmd --> pick --> header
     pick -- "cancel" --> none["Returns null"]
     header -- "no" --> notModel["ImportError::NotAModel"]
@@ -126,6 +126,7 @@ The next recording reads `transcription_model` when it starts. A recording that 
 | Concern | Code |
 |---|---|
 | Registry, display order, import, removal | `src-tauri/src/models/mod.rs` |
+| Where the file of a model goes | `src-tauri/src/models/file_place.rs` |
 | Download, resume, verify | `src-tauri/src/models/download.rs` |
 | One download at a time, events | `src-tauri/src/models/manager.rs`, `src-tauri/src/commands/models.rs` |
 | Whistle and Whisper selection | `src-tauri/src/models/transcription.rs`, `src-tauri/src/commands/transcription.rs` |

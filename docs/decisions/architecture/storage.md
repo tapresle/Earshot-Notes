@@ -58,8 +58,8 @@
 
 - This setting holds the ID of the selected model. Without it, Earshot Notes uses the newest installed model.
   Code: `const SELECTED_MODEL: &str = "selected_model_id";`
-- This records a new model, and does not change the model that summaries use. The model in use stays selected. If this is the first model, it becomes the selected model. Earshot Notes saves the model in use as the selection on purpose. Without a selection, summaries would change to the newest model, which is the one just added.
-  Code: `pub fn add_model_keeping_selection(`
+- This records a model, or updates the record that has the same ID. It does not change the model that summaries use. The model in use stays selected. If this is the first model, it becomes the selected model. Earshot Notes saves the model in use as the selection on purpose. Without a selection, summaries would change to the newest model, which is the one just saved.
+  Code: `pub fn save_model_keeping_selection(`
 - This forgets a model. If the selection pointed to that model, it forgets the selection too. Then summaries use the newest model that is left.
   Code: `pub fn delete_model(&self, id: &str) -> Result<(), StoreError>`
 - This gives the selected model. If no model is selected, or the selected model is gone, it gives the newest model.

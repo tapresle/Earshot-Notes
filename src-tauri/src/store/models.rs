@@ -61,11 +61,21 @@ fn from_row(row: &Row) -> rusqlite::Result<ModelRecord> {
 }
 
 impl Store {
-    pub fn add_model(&self, model: &ModelRecord) -> Result<ModelRecord, StoreError> {
+    pub fn save_model(&self, model: &ModelRecord) -> Result<ModelRecord, StoreError> {
         let added_at = now_ms();
         self.conn().execute(
             &format!(
-                "INSERT INTO models ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
+                "INSERT INTO models ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                 ON CONFLICT (id) DO UPDATE SET
+                     display_name = excluded.display_name,
+                     file_path = excluded.file_path,
+                     size_bytes = excluded.size_bytes,
+                     sha256 = excluded.sha256,
+                     source = excluded.source,
+                     source_url = excluded.source_url,
+                     version = excluded.version,
+                     min_runtime = excluded.min_runtime,
+                     added_at = excluded.added_at"
             ),
             params![
                 model.id,
@@ -86,12 +96,12 @@ impl Store {
         })
     }
 
-    pub fn add_model_keeping_selection(
+    pub fn save_model_keeping_selection(
         &self,
         model: &ModelRecord,
     ) -> Result<ModelRecord, StoreError> {
         let in_use = self.selected_model()?;
-        let saved = self.add_model(model)?;
+        let saved = self.save_model(model)?;
         self.select_model(in_use.as_ref().map_or(&saved.id, |m| &m.id))?;
         Ok(saved)
     }
