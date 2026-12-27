@@ -1,3 +1,4 @@
+import { aiAccessApi } from "./aiAccess";
 import { appApi } from "./app";
 import { audioInputApi } from "./audioInput";
 import { callsApi } from "./calls";
@@ -17,6 +18,7 @@ import { transcriptionApi } from "./transcription";
 import { vaultApi } from "./vault";
 import { vocabularyApi } from "./vocabulary";
 
+export * from "./aiAccess";
 export * from "./app";
 export * from "./audioInput";
 export * from "./calls";
@@ -56,4 +58,5 @@ export const api = {
   ...setupApi,
   ...appApi,
   ...vaultApi,
+  ...aiAccessApi,
 };

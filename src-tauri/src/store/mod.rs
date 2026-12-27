@@ -24,13 +24,15 @@ pub use chat::{ChatMessage, ChatRole, Citation, NewExchange};
 pub use corrections::EditedSegment;
 pub use export::ExportMeeting;
 pub use meetings::{
-    DEFAULT_TITLE, MAX_PAGE_SIZE, Meeting, MeetingCursor, MeetingDetail, MeetingPage,
+    DEFAULT_TITLE, HeldBetween, MAX_PAGE_SIZE, Meeting, MeetingCursor, MeetingDetail, MeetingPage,
 };
 pub use models::{ModelRecord, ModelSource};
-pub use search::{ExcerptPiece, Match, MeetingMatches, Place};
+pub use search::{ExcerptPiece, MAX_SEARCH_WORDS, Match, MeetingMatches, Place, search_words};
 pub use summaries::{NewSummary, Summary};
 pub use transcribed::Saved;
-pub use transcript::{NewSegment, Source, TranscriptSegment};
+pub use transcript::{
+    NewSegment, Source, SpokenBetween, TranscriptCursor, TranscriptPage, TranscriptSegment,
+};
 pub use vocabulary::{TeachError, VocabularyEffect};
 pub use voices::{VoiceLabel, VoiceLine};
 
@@ -50,6 +52,10 @@ pub enum StoreError {
         "the database was created by a newer version of the app (schema {found}, this build supports {supported})"
     )]
     SchemaTooNew { found: i64, supported: usize },
+    #[error(
+        "the database was last opened by an older version of the app (schema {found}, this build needs {needed})"
+    )]
+    SchemaTooOld { found: i64, needed: usize },
     #[error("the key doesn't open the database")]
     KeyDoesNotOpen,
     #[error("the old meetings couldn't be copied: {0}")]

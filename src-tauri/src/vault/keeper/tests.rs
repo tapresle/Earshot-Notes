@@ -106,3 +106,17 @@ fn a_key_that_does_not_read_back_is_not_saved() {
         Err(KeeperError::NotSaved)
     ));
 }
+
+#[test]
+fn ai_apps_are_allowed_only_between_on_and_off() {
+    let dir = tempfile::tempdir().unwrap();
+    let keeper = KeyFile::new(dir.path().to_path_buf());
+    assert!(!keeper.allows_ai_apps().unwrap());
+
+    keeper.allow_ai_apps(true).unwrap();
+    assert!(keeper.allows_ai_apps().unwrap());
+
+    keeper.allow_ai_apps(false).unwrap();
+    keeper.allow_ai_apps(false).unwrap();
+    assert!(!keeper.allows_ai_apps().unwrap());
+}

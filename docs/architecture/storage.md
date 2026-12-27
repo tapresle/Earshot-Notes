@@ -57,6 +57,22 @@ flowchart TD
 - **Locked meetings** in **Settings** restores or deletes a folder that **Continue without my meetings** made (`vault::locked`). `store::merge` copies the old meetings in one transaction, with new IDs. Then the kept audio moves to the new IDs. The setting `unfinished_restores` holds the restores whose audio still has to move, and the next start finishes them.
 - **What encryption doesn't cover:** kept audio recordings, exports, copied text, and old backups.
 
+## Access for AI apps
+
+An AI app that you connect starts the program of Earshot Notes a second time, as `earshot mcp`. This process is an MCP server. It reads the same database as the app, but it can never write to it. **Let AI apps read your meetings** is off by default.
+
+```mermaid
+flowchart LR
+    aiapp["AI app"] -- "tool call, on standard input" --> server["earshot mcp<br/>(src-tauri/src/mcp/)"]
+    server --> open["Read the key,<br/>open the database read-only"]
+    open --> on{"Is access on, in the<br/>database and the keychain?"}
+    on -- "no" --> refuse["Refuse, and say how<br/>to turn it on"]
+    on -- "yes" --> read["search_meetings<br/>get_meeting<br/>get_transcript"]
+    read -- "JSON, on standard output" --> aiapp
+```
+
+The server does these steps for each call, and then closes the database. So it works while the app is open, closed, or recording, and a change of the switch works at once. [Access for AI apps](../decisions/features/ai-app-access.md) explains the choices.
+
 ## Database schema
 
 A migration is a numbered SQL file in `src-tauri/migrations/`. `store::migrations` applies them in order, and uses `PRAGMA user_version` to know which ones already ran.

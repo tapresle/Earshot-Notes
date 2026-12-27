@@ -27,6 +27,8 @@ pub trait KeyKeeper: Send + Sync {
     fn read(&self, slot: &KeySlot) -> Result<Option<DatabaseKey>, KeeperError>;
     fn save(&self, slot: &KeySlot, key: &DatabaseKey) -> Result<(), KeeperError>;
     fn delete(&self, slot: &KeySlot) -> Result<(), KeeperError>;
+    fn allows_ai_apps(&self) -> Result<bool, KeeperError>;
+    fn allow_ai_apps(&self, allow: bool) -> Result<(), KeeperError>;
 }
 
 pub fn save_and_check(
@@ -41,6 +43,8 @@ pub fn save_and_check(
         Err(KeeperError::NotSaved)
     }
 }
+
+const AI_APPS_FILE: &str = "ai-apps-allowed";
 
 pub struct KeyFile {
     dir: PathBuf,
@@ -87,6 +91,19 @@ impl KeyKeeper for KeyFile {
 
     fn delete(&self, slot: &KeySlot) -> Result<(), KeeperError> {
         Ok(remove_if_present(&self.path(slot))?)
+    }
+
+    fn allows_ai_apps(&self) -> Result<bool, KeeperError> {
+        Ok(self.dir.join(AI_APPS_FILE).try_exists()?)
+    }
+
+    fn allow_ai_apps(&self, allow: bool) -> Result<(), KeeperError> {
+        let file = self.dir.join(AI_APPS_FILE);
+        if allow {
+            Ok(fs::write(file, "")?)
+        } else {
+            Ok(remove_if_present(&file)?)
+        }
     }
 }
 

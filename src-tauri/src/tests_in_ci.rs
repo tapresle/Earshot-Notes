@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 use std::process::Command;
 
 const WORKFLOW: &str = include_str!("../../.github/workflows/rust.yml");
-const TEST_WITHOUT_CONDITION: &str = "gguf_context";
+const TESTS_WITHOUT_CONDITION: [&str; 2] = ["gguf_context", "mcp"];
 const ALWAYS_RUN: [&str; 2] = [
-    "- run: cargo test --workspace --lib --bins --test gguf_context",
+    "- run: cargo test --workspace --lib --bins --test gguf_context --test mcp",
     "- run: cargo test --workspace --doc",
 ];
 
@@ -73,7 +73,7 @@ fn each_model_test_in_the_rust_workflow_has_its_own_condition() {
     let lines = workflow_lines();
 
     for test in cargo_test_targets() {
-        if test == TEST_WITHOUT_CONDITION {
+        if TESTS_WITHOUT_CONDITION.contains(&test.as_str()) {
             continue;
         }
         let output = format!("{test}: ${{{{ steps.changes.outputs.{test} }}}}");

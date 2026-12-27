@@ -7,6 +7,7 @@
       "term",
       "heardAs"
     ],
+    "ai_access": [],
     "ask_meeting": [
       "meetingId",
       "question"
@@ -147,6 +148,9 @@
       "modelId"
     ],
     "selected_model": [],
+    "set_ai_access": [
+      "enabled"
+    ],
     "set_call_start": [
       "start"
     ],

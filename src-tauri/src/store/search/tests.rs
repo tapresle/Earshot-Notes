@@ -57,7 +57,7 @@ fn quotes_each_word_as_a_prefix() {
     );
     assert_eq!(terms("say \"hi\""), vec!["\"say\"*", "\"\"\"hi\"\"\"*"]);
     assert!(terms(" -- * \" ").is_empty());
-    assert_eq!(terms(&"word ".repeat(20)).len(), MAX_TERMS);
+    assert_eq!(terms(&"word ".repeat(20)).len(), MAX_SEARCH_WORDS);
 }
 
 #[test]

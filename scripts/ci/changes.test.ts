@@ -135,6 +135,7 @@ const rustFilesThatRunNoModelTest = [
   "src-tauri/src/overlay/window.rs",
   "src-tauri/src/speakers/zoom.rs",
   "src-tauri/tests/gguf_context.rs",
+  "src-tauri/tests/mcp.rs",
   "src-tauri/tests/fixtures/shared/speaker-labels.json",
   "src-tauri/tauri.conf.json",
 ];

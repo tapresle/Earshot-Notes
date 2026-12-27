@@ -1,4 +1,6 @@
 import type {
+  AiAccess,
+  AiSetup,
   CallApp,
   ChatMessage,
   Mark,
@@ -39,6 +41,13 @@ export const FAKE_READING_RULES = `- Only state what the transcript or notes sup
 - "Me" is the note-taker. "Meeting Participants" is everyone else on the call.
 - Reply with the notes only, no preamble.`;
 export const FAKE_RECOVERY_KEY = "7M4Q-0D9X-K2VT-R8HC-5NWE-3BZA-GY61-PJ4S-T0QK-8XDF-M2R7-VC9H-1NEW-B53G";
+const FAKE_PROGRAM = "/Applications/Earshot Notes.app/Contents/MacOS/earshot";
+export const FAKE_AI_SETUP: AiSetup = {
+  program: FAKE_PROGRAM,
+  argument: "mcp",
+  prompt: `Connect the Earshot Notes MCP server to this app.\n- Command: ${FAKE_PROGRAM}`,
+  jsonConfiguration: JSON.stringify({ mcpServers: { earshot: { command: FAKE_PROGRAM, args: ["mcp"] } } }),
+};
 const MARK_REACH_MS = 30_000;
 const MAX_MATCHES = 50;
 const MAX_INSTRUCTION_CHARS = 6000;
@@ -163,6 +172,8 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     meetingsToRestore: [] as MeetingDetail[],
     restored: [] as { name: string; recoveryKey: string | null }[],
     recoveryKeyError: null as unknown,
+    aiAccess: { state: "off" } as AiAccess,
+    aiAccessError: null as unknown,
     confirmRecoveryKeyError: null as unknown,
     ownerConfirms: true,
   };
@@ -245,6 +256,13 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     delete_locked_meetings: ({ name }) => {
       if (state.lockedError) throw state.lockedError;
       state.locked = state.locked.filter((locked) => locked.name !== name);
+    },
+    ai_access: () => state.aiAccess,
+    set_ai_access: ({ enabled }) => {
+      if (state.aiAccessError) throw state.aiAccessError;
+      if (enabled && !state.ownerConfirms) return state.aiAccess;
+      state.aiAccess = enabled ? { state: "on", setup: FAKE_AI_SETUP } : { state: "off" };
+      return state.aiAccess;
     },
     show_recovery_key: () => {
       if (state.recoveryKeyError) throw state.recoveryKeyError;

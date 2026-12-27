@@ -148,10 +148,10 @@ fn seeks_pages_through_the_creation_index() {
     let store = store();
     let conn = store.conn();
     let cursor = MeetingCursor {
-        created_at: 1,
+        sorted_by: 1,
         id: 1,
     };
-    let (sql, params) = page_query(&MeetingFilter::All, cursor, 1);
+    let (sql, params) = page_query(&MeetingFilter::default(), cursor, 1);
     let plan: Vec<String> = conn
         .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
         .unwrap()
@@ -365,4 +365,19 @@ fn late_results_of_a_deleted_meeting_stay_out_of_a_new_meeting() {
     assert_eq!(store.latest_summary(created.id).unwrap(), None);
     let title = store.get_meeting(created.id).unwrap().meeting.title;
     assert_eq!(title, DEFAULT_TITLE);
+}
+
+#[test]
+fn the_window_gets_and_sends_the_cursor_as_created_at() {
+    let cursor = MeetingCursor {
+        sorted_by: 1,
+        id: 2,
+    };
+    let sent = serde_json::json!({ "createdAt": 1, "id": 2 });
+
+    assert_eq!(serde_json::to_value(cursor).unwrap(), sent);
+    assert_eq!(
+        serde_json::from_value::<MeetingCursor>(sent).unwrap(),
+        cursor
+    );
 }

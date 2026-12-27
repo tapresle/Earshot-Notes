@@ -20,13 +20,7 @@ const MIGRATIONS: &[&str] = &[
 ];
 
 pub fn apply(conn: &mut Connection) -> Result<(), StoreError> {
-    let current: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    if current as usize > MIGRATIONS.len() {
-        return Err(StoreError::SchemaTooNew {
-            found: current,
-            supported: MIGRATIONS.len(),
-        });
-    }
+    let current = version(conn)?;
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
         let tx = conn.transaction()?;
         tx.execute_batch(sql)?;
@@ -34,6 +28,26 @@ pub fn apply(conn: &mut Connection) -> Result<(), StoreError> {
         tx.commit()?;
     }
     Ok(())
+}
+
+pub fn require_current(conn: &Connection) -> Result<(), StoreError> {
+    let found = version(conn)?;
+    let needed = MIGRATIONS.len();
+    if (found as usize) < needed {
+        return Err(StoreError::SchemaTooOld { found, needed });
+    }
+    Ok(())
+}
+
+fn version(conn: &Connection) -> Result<i64, StoreError> {
+    let found: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if found as usize > MIGRATIONS.len() {
+        return Err(StoreError::SchemaTooNew {
+            found,
+            supported: MIGRATIONS.len(),
+        });
+    }
+    Ok(found)
 }
 
 #[cfg(test)]

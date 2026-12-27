@@ -116,6 +116,10 @@
             <p>List the names your meetings use, and what transcription mishears them as, so transcripts and summaries spell them right.</p>
           </li>
           <li>
+            <h3>Works with your AI apps, if you want</h3>
+            <p>Let an AI app on your Mac, such as Claude Code or Claude Desktop, find and read your meetings through a local MCP server. It can't change anything. In <strong>Settings</strong>, turn on access and copy the setup prompt into your app. The <a href="https://github.com/tapresle/Earshot-Notes#let-ai-apps-read-your-meetings">setup steps</a> cover other apps too. Apps that you connect may send what they read to their own AI provider.</p>
+          </li>
+          <li>
             <h3>Find and export</h3>
             <p>Search titles, notes, and transcripts, and export any meeting to Markdown. Untitled meetings are named from their summaries.</p>
           </li>
@@ -175,11 +179,11 @@
     <section class="section alt" aria-labelledby="privacy-title">
       <div class="container">
         <h2 id="privacy-title">Private by design</h2>
-        <p class="section-lead">Your meetings stay on your Mac.</p>
+        <p class="section-lead">Earshot Notes never sends your meetings anywhere. If you turn on access for AI apps, the apps you connect can read them, and may send them to their own AI provider.</p>
         <ul class="cards">
           <li>
             <h3>On your Mac</h3>
-            <p>Transcription, summaries, and chat run on your Mac. Audio, transcripts, notes, summaries, and chats are stored on it and nowhere else.</p>
+            <p>Transcription, summaries, and chat run on your Mac. Earshot Notes stores audio, transcripts, notes, summaries, and chats only there.</p>
           </li>
           <li>
             <h3>Nothing to sign up for</h3>
@@ -191,7 +195,11 @@
           </li>
           <li>
             <h3>Encrypted</h3>
-            <p>Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app can't open it. Encryption doesn't cover kept audio recordings, exports, or text that you copy.</p>
+            <p>Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app can't open it. While you let AI apps read your meetings, any program on your Mac that connects to Earshot Notes through the Model Context Protocol (MCP) can read them. Encryption doesn't cover kept audio recordings, exports, or text that you copy.</p>
+          </li>
+          <li>
+            <h3>AI apps only if you ask</h3>
+            <p><strong>Let AI apps read your meetings</strong> is off by default, and you confirm it with Touch ID or your Mac password. You can turn it off at any time, and that works at once.</p>
           </li>
           <li>
             <h3>No recordings by default</h3>
