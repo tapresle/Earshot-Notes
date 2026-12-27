@@ -10,6 +10,7 @@ import { MicrophoneSection } from "./MicrophoneSection";
 import { SpeechDetectionSection } from "./SpeechDetectionSection";
 import { AudioRecordingsSection } from "./AudioRecordingsSection";
 import { LocalModelSection } from "./LocalModelSection";
+import { EncryptionSection } from "./EncryptionSection";
 import { UpdatesSection } from "./UpdatesSection";
 import { VocabularySection } from "./VocabularySection";
 
@@ -38,6 +39,7 @@ export function SettingsView({ recording, onShowSetup }: { recording: boolean; o
       <AudioRecordingsSection recording={recording} />
       <LocalModelSection />
       <SummariesSection />
+      <EncryptionSection />
       <UpdatesSection />
       <section className="settings-section" aria-labelledby="export-heading">
         <h2 id="export-heading">Export</h2>
