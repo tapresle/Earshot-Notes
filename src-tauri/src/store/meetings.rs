@@ -44,9 +44,16 @@ impl MeetingCursor {
     };
 }
 
-pub(super) enum MeetingFilter {
-    All,
-    MatchingEveryTerm(Vec<String>),
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct HeldBetween {
+    pub from_ms: Option<i64>,
+    pub before_ms: Option<i64>,
+}
+
+#[derive(Default)]
+pub(super) struct MeetingFilter {
+    pub(super) every_term: Vec<String>,
+    pub(super) held: HeldBetween,
 }
 
 #[derive(Default)]
@@ -63,17 +70,23 @@ fn page_query(filter: &MeetingFilter, after: MeetingCursor, fetch: i64) -> (Stri
     let mut params = Parameters::default();
     let created_at = params.bind(Value::Integer(after.created_at));
     let id = params.bind(Value::Integer(after.id));
-    let filter: String = match filter {
-        MeetingFilter::All => String::new(),
-        MeetingFilter::MatchingEveryTerm(terms) => terms
-            .iter()
-            .map(|term| meeting_contains(&params.bind(Value::Text(term.clone()))))
-            .collect(),
-    };
+    let mut conditions: String = filter
+        .every_term
+        .iter()
+        .map(|term| meeting_contains(&params.bind(Value::Text(term.clone()))))
+        .collect();
+    if let Some(from) = filter.held.from_ms {
+        let from = params.bind(Value::Integer(from));
+        conditions.push_str(&format!(" AND {HELD_AT} >= {from}"));
+    }
+    if let Some(before) = filter.held.before_ms {
+        let before = params.bind(Value::Integer(before));
+        conditions.push_str(&format!(" AND {HELD_AT} < {before}"));
+    }
     let limit = params.bind(Value::Integer(fetch));
     let sql = format!(
         "SELECT {MEETING_COLUMNS} FROM meetings m
-         WHERE (m.created_at, m.id) < ({created_at}, {id}) {filter}
+         WHERE (m.created_at, m.id) < ({created_at}, {id}) {conditions}
          ORDER BY m.created_at DESC, m.id DESC LIMIT {limit}"
     );
     (sql, params.0)
@@ -105,6 +118,8 @@ impl MeetingPage {
         }
     }
 }
+
+const HELD_AT: &str = "COALESCE(m.started_at, m.created_at)";
 
 pub(super) const MEETING_COLUMNS: &str = "m.id, m.title, m.created_at, m.started_at, m.ended_at";
 
@@ -164,7 +179,7 @@ impl Store {
         after: Option<MeetingCursor>,
         limit: u32,
     ) -> Result<MeetingPage, StoreError> {
-        self.page_of_meetings(&MeetingFilter::All, after, limit)
+        self.page_of_meetings(&MeetingFilter::default(), after, limit)
     }
 
     pub(super) fn page_of_meetings(

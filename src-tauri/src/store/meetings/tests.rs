@@ -151,7 +151,7 @@ fn seeks_pages_through_the_creation_index() {
         created_at: 1,
         id: 1,
     };
-    let (sql, params) = page_query(&MeetingFilter::All, cursor, 1);
+    let (sql, params) = page_query(&MeetingFilter::default(), cursor, 1);
     let plan: Vec<String> = conn
         .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
         .unwrap()

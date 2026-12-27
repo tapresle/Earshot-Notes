@@ -6,7 +6,7 @@ pub use matches::{Match, MeetingMatches, Place};
 
 use super::meetings::MeetingFilter;
 use super::summaries::IS_NEWEST_SUMMARY;
-use super::{MeetingCursor, MeetingPage, Store, StoreError};
+use super::{HeldBetween, MeetingCursor, MeetingPage, Store, StoreError};
 
 const MAX_TERMS: usize = 8;
 
@@ -44,14 +44,23 @@ impl Store {
         after: Option<MeetingCursor>,
         limit: u32,
     ) -> Result<MeetingPage, StoreError> {
-        let terms = terms(query);
-        let mut page = self.page_of_meetings(
-            &MeetingFilter::MatchingEveryTerm(terms.clone()),
-            after,
-            limit,
-        )?;
+        self.find_meetings(query, HeldBetween::default(), after, limit)
+    }
+
+    pub fn find_meetings(
+        &self,
+        query: &str,
+        held: HeldBetween,
+        after: Option<MeetingCursor>,
+        limit: u32,
+    ) -> Result<MeetingPage, StoreError> {
+        let filter = MeetingFilter {
+            every_term: terms(query),
+            held,
+        };
+        let mut page = self.page_of_meetings(&filter, after, limit)?;
         let meeting_ids: Vec<i64> = page.meetings.iter().map(|meeting| meeting.id).collect();
-        page.matches = self.best_matches(&meeting_ids, &terms)?;
+        page.matches = self.best_matches(&meeting_ids, &filter.every_term)?;
         Ok(page)
     }
 }

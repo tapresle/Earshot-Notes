@@ -72,6 +72,46 @@ impl TranscriptSegment {
     }
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct SpokenBetween {
+    pub from_ms: Option<i64>,
+    pub before_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TranscriptCursor {
+    pub start_ms: i64,
+    pub id: i64,
+}
+
+impl TranscriptCursor {
+    const START: Self = Self {
+        start_ms: i64::MIN,
+        id: i64::MIN,
+    };
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TranscriptPage {
+    pub segments: Vec<TranscriptSegment>,
+    pub next: Option<TranscriptCursor>,
+}
+
+impl TranscriptPage {
+    fn from_rows(mut segments: Vec<TranscriptSegment>, limit: usize) -> Self {
+        let more = segments.len() > limit;
+        segments.truncate(limit);
+        let next = segments
+            .last()
+            .filter(|_| more)
+            .map(|last| TranscriptCursor {
+                start_ms: last.start_ms,
+                id: last.id,
+            });
+        Self { segments, next }
+    }
+}
+
 impl Store {
     pub fn recording_offset(&self, meeting_id: i64) -> Result<i64, StoreError> {
         let started_at: Option<i64> = self
@@ -129,6 +169,37 @@ impl Store {
             .query_map([meeting_id], segment_from_row)?
             .collect::<Result<_, _>>()?;
         Ok(segments)
+    }
+
+    pub fn transcript_page(
+        &self,
+        meeting_id: i64,
+        spoken: SpokenBetween,
+        after: Option<TranscriptCursor>,
+        limit: usize,
+    ) -> Result<TranscriptPage, StoreError> {
+        let after = after.unwrap_or(TranscriptCursor::START);
+        let conn = self.conn();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {SEGMENT_COLUMNS} FROM transcript_segments
+             WHERE meeting_id = ?1 AND (start_ms, id) > (?2, ?3)
+               AND end_ms >= ?4 AND start_ms < ?5
+             ORDER BY start_ms, id LIMIT ?6"
+        ))?;
+        let segments = stmt
+            .query_map(
+                params![
+                    meeting_id,
+                    after.start_ms,
+                    after.id,
+                    spoken.from_ms.unwrap_or(i64::MIN),
+                    spoken.before_ms.unwrap_or(i64::MAX),
+                    limit as i64 + 1,
+                ],
+                segment_from_row,
+            )?
+            .collect::<Result<_, _>>()?;
+        Ok(TranscriptPage::from_rows(segments, limit))
     }
 }
 

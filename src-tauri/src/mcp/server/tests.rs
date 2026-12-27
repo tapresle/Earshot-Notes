@@ -1,3 +1,6 @@
+mod get_transcript;
+mod search_meetings;
+
 use serde_json::json;
 
 use super::super::testing::{Mac, VERSIONS, json_of, refusal_of, text_of};
@@ -138,6 +141,16 @@ fn while_access_is_off_every_tool_refuses_and_says_how_to_turn_it_on() {
             assert!(!answer.to_string().contains("Xylophonist"));
         }
     }
+}
+
+#[test]
+fn while_access_is_off_a_bad_argument_still_says_how_to_turn_it_on() {
+    let mac = Mac::new();
+    mac.open_the_app();
+
+    let answer = mac.call("search_meetings", json!({ "from_date": "last week" }));
+
+    assert!(refusal_of(&answer).contains("Let AI apps read your meetings"));
 }
 
 #[test]
