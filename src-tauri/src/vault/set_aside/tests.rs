@@ -111,3 +111,28 @@ fn a_start_without_an_unfinished_move_changes_nothing() {
     assert!(dir.path().join("earshot.db").exists());
     assert_eq!(keeper.read(&KeySlot::Current).unwrap(), Some(key(1)));
 }
+
+#[test]
+fn a_move_never_replaces_a_file_that_already_moved() {
+    let dir = data_folder();
+    let keeper = FakeKeeper::holding(key(1));
+    let moving = begin(dir.path(), &keeper, "2026-12-26").unwrap();
+    std::fs::rename(dir.path().join("earshot.db"), moving.join("earshot.db")).unwrap();
+    std::fs::write(dir.path().join("earshot.db"), "").unwrap();
+
+    assert!(finish_moves(dir.path(), &keeper).is_err());
+
+    assert!(Store::open(&moving.join("earshot.db"), &key(1)).is_ok());
+}
+
+#[test]
+fn a_folder_with_a_different_name_starts_no_move() {
+    let dir = data_folder();
+    let keeper = FakeKeeper::holding(key(1));
+    std::fs::create_dir(dir.path().join("example.moving")).unwrap();
+
+    finish_moves(dir.path(), &keeper).unwrap();
+
+    assert!(dir.path().join("earshot.db").exists());
+    assert_eq!(keeper.read(&KeySlot::Current).unwrap(), Some(key(1)));
+}

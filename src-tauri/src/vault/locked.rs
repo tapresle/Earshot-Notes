@@ -6,7 +6,7 @@ use super::open::DATABASE_FILE;
 use super::place::Place;
 use super::set_aside::{LOCKED_PREFIX, MOVING, RECORDINGS_DIR};
 use crate::recordings::dir_size;
-use crate::store::encrypted::connect;
+use crate::store::encrypted::connect_existing;
 use crate::store::merge::UnfinishedRestore;
 use crate::store::{Store, StoreError};
 
@@ -72,7 +72,7 @@ pub fn list(place: &Place, store: &Store) -> Result<Vec<LockedMeetings>, LockedE
 
 fn saved_key_opens(place: &Place, name: &str) -> bool {
     let saved = place.keeper.read(&KeySlot::Locked(name.to_owned()));
-    matches!(saved, Ok(Some(key)) if connect(&place.dir.join(name).join(DATABASE_FILE), &key).is_ok())
+    matches!(saved, Ok(Some(key)) if connect_existing(&place.dir.join(name).join(DATABASE_FILE), &key).is_ok())
 }
 
 pub fn restore(
@@ -114,6 +114,7 @@ fn finish_restore(
     restore: &UnfinishedRestore,
 ) -> Result<(), LockedError> {
     move_audio(place, store, restore)?;
+    store.write_to_disk()?;
     remove_folder(place, &restore.folder)?;
     store.finish_restore(restore)?;
     Ok(())

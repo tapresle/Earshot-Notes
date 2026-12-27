@@ -112,20 +112,37 @@ fn locked_when_the_key_does_not_open(error: StoreError) -> OpenError {
 
 pub fn unlock(place: &Place, typed: &str) -> Result<(), UnlockError> {
     let key = DatabaseKey::from_recovery_key(typed)?;
-    encrypted::connect(&place.dir.join(DATABASE_FILE), &key).map_err(|error| match error {
-        StoreError::KeyDoesNotOpen => UnlockError::OtherDatabase,
-        error => UnlockError::Store(error),
-    })?;
+    encrypted::connect_existing(&place.dir.join(DATABASE_FILE), &key).map_err(
+        |error| match error {
+            StoreError::KeyDoesNotOpen => UnlockError::OtherDatabase,
+            error => UnlockError::Store(error),
+        },
+    )?;
     save_and_check(&*place.keeper, &KeySlot::Current, &key)?;
     Ok(())
 }
 
 pub fn continue_without_meetings(place: &Place, date: &str) -> Result<(), ContinueError> {
-    if !matches!(open(place, &|| {}), Err(OpenError::Locked(_))) {
+    if !is_locked(place) {
         return Err(ContinueError::NotLocked);
     }
     set_aside(&place.dir, &*place.keeper, date)?;
     Ok(())
+}
+
+fn is_locked(place: &Place) -> bool {
+    let database = place.dir.join(DATABASE_FILE);
+    if !matches!(DatabaseFile::read(&database), Ok(DatabaseFile::Encrypted)) {
+        return false;
+    }
+    match place.keeper.read(&KeySlot::Current) {
+        Ok(None) => true,
+        Ok(Some(key)) => matches!(
+            encrypted::connect_existing(&database, &key),
+            Err(StoreError::KeyDoesNotOpen)
+        ),
+        Err(_) => false,
+    }
 }
 
 #[cfg(test)]

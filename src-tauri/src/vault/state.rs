@@ -27,6 +27,7 @@ impl From<&OpenError> for Status {
 pub struct Vault {
     pub place: Place,
     status: Mutex<Status>,
+    changing: Mutex<()>,
 }
 
 impl Vault {
@@ -34,6 +35,7 @@ impl Vault {
         Self {
             place,
             status: Mutex::new(Status::Opening),
+            changing: Mutex::new(()),
         }
     }
 
@@ -60,6 +62,10 @@ impl Vault {
             *status = Status::Opening;
         }
         stopped
+    }
+
+    pub fn change_alone(&self) -> MutexGuard<'_, ()> {
+        self.changing.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn lock(&self) -> MutexGuard<'_, Status> {

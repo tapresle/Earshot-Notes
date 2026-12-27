@@ -33,7 +33,7 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 - Hiding the panel can prevent the mouse exit event. Resetting the controls and mouse handling on hide keeps the next recording from inheriting hover or ignoring clicks.
   Code: `let previous = std::mem::take(&mut *self.controls());`
 - If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
-  Code: `pub fn create(app: &App) {`
+  Code: `pub fn create(app: &AppHandle) {`
 - `contentProtected` hides the overlay from older capture tools only. On macOS 15.4 and later, ScreenCaptureKit can still capture it. So the app and the docs never say that a screen share hides the overlay.
   Code: `.content_protected(true)`
 

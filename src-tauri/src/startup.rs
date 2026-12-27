@@ -3,7 +3,7 @@ mod model_worker;
 mod speaker_names;
 mod transcription;
 
-pub(crate) use meetings::open_meetings;
+pub(crate) use meetings::{OpenedAtLogin, open_meetings, show_status};
 
 use model_worker::spawn_model_worker;
 use speaker_names::watch_speakers;

@@ -43,6 +43,13 @@ impl Store {
         merged
     }
 
+    pub fn write_to_disk(&self) -> Result<(), StoreError> {
+        let conn = self.conn();
+        conn.pragma_update(None, "checkpoint_fullfsync", true)?;
+        conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        Ok(())
+    }
+
     pub fn unfinished_restores(&self) -> Result<Vec<UnfinishedRestore>, StoreError> {
         unfinished_restores(&self.conn())
     }

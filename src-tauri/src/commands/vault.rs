@@ -5,7 +5,7 @@ use tauri::{AppHandle, State};
 
 use super::{CommandError, CommandResult, ErrorKind, blocking};
 use crate::recording::Recorder;
-use crate::startup::open_meetings;
+use crate::startup::{open_meetings, show_status};
 use crate::store::Store;
 use crate::store::settings::RECOVERY_KEY_SAVED;
 use crate::vault::keeper::{KeeperError, KeySlot};
@@ -71,6 +71,18 @@ fn require_locked(vault: &Vault) -> CommandResult<()> {
     }
 }
 
+fn stop_after_a_failed_move(app: &AppHandle, error: &ContinueError) {
+    if let ContinueError::SetAside(error) = error {
+        log::error!("couldn't set the meeting database aside: {error}");
+        show_status(
+            app,
+            Status::Failed {
+                message: error.to_string(),
+            },
+        );
+    }
+}
+
 fn try_again(app: &AppHandle, vault: &Vault) {
     if vault.begin_again() {
         open_meetings(app);
@@ -122,6 +134,7 @@ pub async fn unlock_vault(
 ) -> CommandResult<()> {
     let vault = Arc::clone(&vault);
     blocking(move || {
+        let _change = vault.change_alone();
         require_locked(&vault)?;
         unlock(&vault.place, &recovery_key)?;
         try_again(&app, &vault);
@@ -134,9 +147,11 @@ pub async fn unlock_vault(
 pub async fn set_vault_aside(app: AppHandle, vault: State<'_, Arc<Vault>>) -> CommandResult<()> {
     let vault = Arc::clone(&vault);
     blocking(move || {
+        let _change = vault.change_alone();
         require_locked(&vault)?;
         let today = jiff::ZonedDateTime::now().date().to_string();
-        continue_without_meetings(&vault.place, &today)?;
+        continue_without_meetings(&vault.place, &today)
+            .inspect_err(|error| stop_after_a_failed_move(&app, error))?;
         log::info!("set a locked meeting database aside");
         try_again(&app, &vault);
         Ok(())
@@ -196,11 +211,21 @@ pub async fn restore_locked_meetings(
     let recorder = Arc::clone(&recorder);
     blocking(move || {
         require_no_recording(&recorder)?;
-        let restored = locked::restore(&vault.place, &store, &name, recovery_key.as_deref())?;
-        log::info!("restored {} locked meetings", restored.meetings);
-        Ok(restored)
+        restore_in(&vault, &store, &name, recovery_key.as_deref())
     })
     .await
+}
+
+fn restore_in(
+    vault: &Vault,
+    store: &Store,
+    name: &str,
+    typed: Option<&str>,
+) -> CommandResult<Restored> {
+    let _change = vault.change_alone();
+    let restored = locked::restore(&vault.place, store, name, typed)?;
+    log::info!("restored {} locked meetings", restored.meetings);
+    Ok(restored)
 }
 
 #[tauri::command]
@@ -211,6 +236,7 @@ pub async fn delete_locked_meetings(
 ) -> CommandResult<()> {
     let (store, vault) = (Arc::clone(&store), Arc::clone(&vault));
     blocking(move || {
+        let _change = vault.change_alone();
         locked::delete(&vault.place, &store, &name)?;
         log::info!("deleted locked meetings");
         Ok(())

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, ErrorCode, OptionalExtension};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension};
 
 use super::{Store, StoreError};
 use crate::vault::key::DatabaseKey;
@@ -14,7 +14,15 @@ impl Store {
 }
 
 pub(crate) fn connect(path: &Path, key: &DatabaseKey) -> Result<Connection, StoreError> {
-    let conn = Connection::open(path)?;
+    use_key(Connection::open(path)?, key)
+}
+
+pub(crate) fn connect_existing(path: &Path, key: &DatabaseKey) -> Result<Connection, StoreError> {
+    let flags = OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE;
+    use_key(Connection::open_with_flags(path, flags)?, key)
+}
+
+fn use_key(conn: Connection, key: &DatabaseKey) -> Result<Connection, StoreError> {
     require_encryption(&conn)?;
     conn.pragma_update(None, "key", raw_key(key))
         .map_err(|_| StoreError::KeyDoesNotOpen)?;

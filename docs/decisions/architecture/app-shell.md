@@ -95,13 +95,15 @@
 - Libraries that Earshot Notes uses write only problems to the log. Earshot Notes itself also writes what it did.
   Code: `.level(log::LevelFilter::Warn)`
 - Earshot Notes loads Whistle only from the app bundle. The signature of the app covers that file. Nothing checks a file in your data folder. So Earshot Notes never loads Whistle from your data folder (#366). A new Whistle model comes in a new version of the app.
-  Code: `let whistle_model = transcribe::whistle::bundled_model(&app.path().resource_dir()?);`
+  Code: `transcribe::whistle::bundled_model(&resources),` in `src-tauri/src/startup/meetings.rs`
 - The window starts hidden (see `tauri.conf.json`). So when the app opens at login, it can stay in the menu bar, and the window does not show for a moment.
-  Code: `if macos_audio::launched_as_login_item()`
+  Code: `if opened_at_login`
+- macOS answers this question correctly only while the app finishes its launch. The database opens later, on its own thread. So setup asks one time and keeps the answer.
+  Code: `let opened_at_login = macos_audio::launched_as_login_item();`
 - When you quit, Earshot Notes stops the call watch first. So no call can start a recording while the app closes.
   Code: `app.state::<CallWatch>().stop();`
 - At launch, Earshot Notes starts the watch for calls if **Record calls automatically** is on. No recording runs at launch, so **Stop recording when a call ends** starts nothing here. If the watch fails, Earshot Notes writes it to the log. The setting stays on, so the app tries again at the next launch.
-  Code: `fn watch_calls_if_on(app: &tauri::AppHandle)`
+  Code: `if let Err(error) = call_detection::sync(app)` in `src-tauri/src/startup/meetings.rs`
 
 ### `src-tauri/src/startup/transcription.rs`
 

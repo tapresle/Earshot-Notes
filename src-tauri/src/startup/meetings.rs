@@ -16,7 +16,10 @@ use crate::vault::set_aside::RECORDINGS_DIR;
 use crate::vault::state::{Status, Vault};
 use crate::{events, overlay, transcribe, tray, voices, window};
 
+pub(crate) struct OpenedAtLogin(pub bool);
+
 pub(crate) fn open_meetings(app: &AppHandle) {
+    show_status(app, Status::Opening);
     let handle = app.clone();
     let spawned = std::thread::Builder::new()
         .name("open-meetings".into())
@@ -36,9 +39,13 @@ fn open_and_start(app: &AppHandle) {
     let vault = app.state::<Arc<Vault>>();
     let on_converting = || {
         log::info!("encrypting the meeting database");
-        set_status(app, Status::Encrypting);
+        show_status(app, Status::Encrypting);
     };
-    match open(&vault.place, &on_converting) {
+    let opened = {
+        let _change = vault.change_alone();
+        open(&vault.place, &on_converting)
+    };
+    match opened {
         Ok(store) => {
             let handle = app.clone();
             let started = app.run_on_main_thread(move || start(&handle, Arc::new(store)));
@@ -54,11 +61,11 @@ fn open_and_start(app: &AppHandle) {
 }
 
 fn show_stop(app: &AppHandle, status: Status) {
-    set_status(app, status);
+    show_status(app, status);
     window::show(app);
 }
 
-fn set_status(app: &AppHandle, status: Status) {
+pub(crate) fn show_status(app: &AppHandle, status: Status) {
     app.state::<Arc<Vault>>().set(status.clone());
     if let Err(error) = app.emit(events::VAULT_CHANGED, status) {
         log::warn!("couldn't tell the UI that the database status changed: {error}");
@@ -91,7 +98,10 @@ fn start(app: &AppHandle, store: Arc<Store>) {
             Err(error) => log::error!("couldn't read the transcription model: {error}"),
         }
     }
-    let show_window = !macos_audio::launched_as_login_item() || must_save_recovery_key(&store);
+    let show_window = must_show_window(
+        app.state::<OpenedAtLogin>().0,
+        must_save_recovery_key(&store),
+    );
 
     app.manage(Arc::new(spawn_model_worker(app, store.clone())));
     app.manage(store);
@@ -107,10 +117,14 @@ fn start(app: &AppHandle, store: Arc<Store>) {
     }
 
     tray::allow_recording(app);
-    set_status(app, Status::Ready);
+    show_status(app, Status::Ready);
     if show_window {
         window::show(app);
     }
+}
+
+fn must_show_window(opened_at_login: bool, must_save_recovery_key: bool) -> bool {
+    opened_at_login && must_save_recovery_key
 }
 
 fn must_save_recovery_key(store: &Store) -> bool {
@@ -122,3 +136,6 @@ fn must_save_recovery_key(store: &Store) -> bool {
             true
         })
 }
+
+#[cfg(test)]
+mod tests;

@@ -92,7 +92,9 @@ pub fn run() {
             let place = Place::new(&installed_dir, macos_audio::keychain_group());
             app.manage(Arc::new(Vault::new(place)));
             tray::create(app)?;
-            if macos_audio::launched_as_login_item() {
+            let opened_at_login = macos_audio::launched_as_login_item();
+            app.manage(startup::OpenedAtLogin(opened_at_login));
+            if opened_at_login {
                 log::info!("opened at login; staying in the menu bar");
                 window::hide_dock_icon(app.handle());
             } else {

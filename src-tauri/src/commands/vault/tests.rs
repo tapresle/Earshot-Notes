@@ -101,3 +101,23 @@ fn meetings_are_restored_only_when_nothing_records() {
     assert_eq!(error.kind, ErrorKind::Conflict);
     stop_recording(&store, &recorder).unwrap();
 }
+
+#[test]
+fn a_restore_waits_for_another_change_to_finish() {
+    let vault = Arc::new(vault(FakeKeeper::default()));
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let (done, finished) = std::sync::mpsc::channel();
+    let other_change = vault.change_alone();
+
+    let (its_vault, its_store) = (vault.clone(), store.clone());
+    let restore = std::thread::spawn(move || {
+        let _ = restore_in(&its_vault, &its_store, "earshot-locked-2026-12-26", None);
+        done.send(()).unwrap();
+    });
+
+    let wait = std::time::Duration::from_millis(300);
+    assert!(finished.recv_timeout(wait).is_err());
+    drop(other_change);
+    finished.recv().unwrap();
+    restore.join().unwrap();
+}

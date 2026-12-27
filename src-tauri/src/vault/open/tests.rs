@@ -253,3 +253,39 @@ fn opening_finishes_a_restore_that_a_quit_interrupted() {
     assert!(!folder.exists());
     assert!(store.unfinished_restores().unwrap().is_empty());
 }
+
+fn mac_with_a_move_that_failed_partway() -> Mac {
+    let mac = mac(FakeKeeper::holding(key(2)));
+    encrypted_database(&mac.database(), &key(1));
+    mac.keeper.fail_deletes(true);
+    assert!(matches!(
+        continue_without_meetings(&mac.place, DATE),
+        Err(ContinueError::SetAside(_))
+    ));
+    mac.keeper.fail_deletes(false);
+    mac
+}
+
+#[test]
+fn a_recovery_key_after_a_failed_move_never_replaces_the_old_meetings() {
+    let mac = mac_with_a_move_that_failed_partway();
+
+    assert!(unlock(&mac.place, &key(1).recovery_key()).is_err());
+    assert!(!mac.database().exists());
+
+    assert_eq!(meetings(&mac.open().unwrap()), 0);
+    let locked = mac.place.dir.join("earshot-locked-2026-12-26/earshot.db");
+    assert_eq!(meetings(&Store::open(&locked, &key(1)).unwrap()), 5);
+}
+
+#[test]
+fn a_check_for_locked_meetings_makes_no_database() {
+    let mac = mac_with_a_move_that_failed_partway();
+
+    assert!(matches!(
+        continue_without_meetings(&mac.place, DATE),
+        Err(ContinueError::NotLocked)
+    ));
+
+    assert!(!mac.database().exists());
+}

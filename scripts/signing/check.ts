@@ -97,7 +97,7 @@ function prepare(profilePath: string, identity: string, folder: string) {
 
 function checkApp(app: string) {
   const signed = readApp(app);
-  stopOn(appProblems(signed, appIdentifier(), new Date()));
+  stopOn(appProblems(signed, appIdentifier(), new Date(), Boolean(process.env.EARSHOT_PROVISIONING_PROFILE)));
   const result = signed.profile
     ? "The keychain entitlement and the provisioning profile match"
     : "The app has no keychain entitlement and no provisioning profile";

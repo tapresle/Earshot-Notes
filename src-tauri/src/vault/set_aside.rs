@@ -31,7 +31,7 @@ pub fn set_aside(dir: &Path, keeper: &dyn KeyKeeper, date: &str) -> Result<Strin
 pub fn finish_moves(dir: &Path, keeper: &dyn KeyKeeper) -> Result<(), SetAsideError> {
     for entry in std::fs::read_dir(dir)? {
         let path = entry?.path();
-        if path.is_dir() && file_name(&path).ends_with(MOVING) {
+        if is_unfinished_move(&path) {
             finish(dir, keeper, &path)?;
         }
     }
@@ -50,15 +50,27 @@ fn begin(dir: &Path, keeper: &dyn KeyKeeper, date: &str) -> Result<PathBuf, SetA
 
 fn finish(dir: &Path, keeper: &dyn KeyKeeper, moving: &Path) -> Result<PathBuf, SetAsideError> {
     for name in MOVED {
-        match std::fs::rename(dir.join(name), moving.join(name)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
-            _ => {}
-        }
+        move_without_replacing(&dir.join(name), &moving.join(name))?;
     }
     keeper.delete(&KeySlot::Current)?;
     let folder = dir.join(file_name(moving).trim_end_matches(MOVING));
     std::fs::rename(moving, &folder)?;
     Ok(folder)
+}
+
+fn move_without_replacing(from: &Path, to: &Path) -> io::Result<()> {
+    if !from.try_exists()? {
+        return Ok(());
+    }
+    if to.try_exists()? {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    std::fs::rename(from, to)
+}
+
+fn is_unfinished_move(path: &Path) -> bool {
+    let name = file_name(path);
+    path.is_dir() && name.starts_with(LOCKED_PREFIX) && name.ends_with(MOVING)
 }
 
 fn unused_name(dir: &Path, date: &str) -> String {

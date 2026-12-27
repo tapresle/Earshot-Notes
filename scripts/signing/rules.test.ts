@@ -45,14 +45,21 @@ describe("a provisioning profile before the build", () => {
 });
 
 describe("a finished app", () => {
-  const problems = (change: Partial<SignedApp>) => appProblems({ ...APP, ...change }, IDENTIFIER, NOW);
+  const problems = (change: Partial<SignedApp>) => appProblems({ ...APP, ...change }, IDENTIFIER, NOW, true);
 
   it("accepts an app whose profile matches its signature", () => {
     expect(problems({})).toEqual([]);
   });
 
   it("accepts an app with neither the entitlement nor a profile", () => {
-    expect(problems({ applicationId: null, keychainGroups: [], profile: null })).toEqual([]);
+    const app = { ...APP, applicationId: null, keychainGroups: [], profile: null };
+    expect(appProblems(app, IDENTIFIER, NOW, false)).toEqual([]);
+  });
+
+  it("stops when the build asked for a profile and the app has none", () => {
+    expect(problems({ applicationId: null, keychainGroups: [], profile: null })).toEqual([
+      expect.stringMatching(/no provisioning profile/),
+    ]);
   });
 
   it("stops when the app has the entitlement but no profile", () => {

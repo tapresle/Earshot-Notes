@@ -39,13 +39,14 @@ export function profileProblems(profile: Profile, identifier: string, certificat
   return problems;
 }
 
-export function appProblems(app: SignedApp, identifier: string, now: Date): string[] {
+export function appProblems(app: SignedApp, identifier: string, now: Date, needsProfile: boolean): string[] {
   const { profile } = app;
   const hasEntitlement = app.applicationId !== null || app.keychainGroups.length > 0;
   if (profile === null) {
-    return hasEntitlement
-      ? ["The app has the keychain entitlement but no provisioning profile, so it doesn't start on other Macs."]
-      : [];
+    if (hasEntitlement) {
+      return ["The app has the keychain entitlement but no provisioning profile, so it doesn't start on other Macs."];
+    }
+    return needsProfile ? ["The app has no provisioning profile, but EARSHOT_PROVISIONING_PROFILE is set."] : [];
   }
   const id = appId(profile, identifier);
   const problems = profileProblems(profile, identifier, app.certificate === null ? [] : [app.certificate], now);

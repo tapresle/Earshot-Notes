@@ -8,6 +8,7 @@ pub(crate) struct FakeKeeper {
     keys: Mutex<HashMap<KeySlot, DatabaseKey>>,
     loses_keys: bool,
     fails_with: Mutex<Option<i32>>,
+    keeps_deleted_keys: Mutex<bool>,
 }
 
 impl FakeKeeper {
@@ -26,6 +27,10 @@ impl FakeKeeper {
 
     pub(crate) fn fail_with(&self, status: Option<i32>) {
         *self.fails_with.lock().unwrap() = status;
+    }
+
+    pub(crate) fn fail_deletes(&self, fail: bool) {
+        *self.keeps_deleted_keys.lock().unwrap() = fail;
     }
 
     fn check(&self) -> Result<(), KeeperError> {
@@ -52,6 +57,9 @@ impl KeyKeeper for FakeKeeper {
 
     fn delete(&self, slot: &KeySlot) -> Result<(), KeeperError> {
         self.check()?;
+        if *self.keeps_deleted_keys.lock().unwrap() {
+            return Err(KeeperError::Keychain(-25308));
+        }
         self.keys.lock().unwrap().remove(slot);
         Ok(())
     }

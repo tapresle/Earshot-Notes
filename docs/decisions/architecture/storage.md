@@ -9,6 +9,8 @@
 
 ### `src-tauri/src/store/encrypted.rs`
 
+- SQLite creates a file that is missing, and an empty database accepts any key. So a check of a key uses this, which never creates a file.
+  Code: `pub(crate) fn connect_existing(`
 - SQLCipher takes any key without an error. The first read of the file shows if the key is right. So this reads the list of tables, and "not a database" then means a wrong key.
   Code: `pub(crate) fn connect(path: &Path, key: &DatabaseKey) -> Result<Connection, StoreError>`
 - Plain SQLite ignores `PRAGMA key` and writes a file with no encryption. So this first asks for the version of SQLCipher, and stops when there is none.
@@ -172,13 +174,21 @@
 
 - The keychain can say "no key" or give an error that passes, such as a locked keychain. Only "no key" and "wrong key" show the recovery screen. An error that passes never offers to continue without the meetings.
   Code: `pub fn open(place: &Place, on_converting: &dyn Fn()) -> Result<Store, OpenError>`
-- This tries to open the database again before it moves it. So it never sets aside a database that opens.
+- This checks again that the saved key does not open the database before it moves it. So it never sets aside a database that opens. The check changes nothing on the disk.
   Code: `pub fn continue_without_meetings(place: &Place, date: &str) -> Result<(), ContinueError>`
 
 ### `src-tauri/src/vault/set_aside.rs`
 
 - The folder has a name that ends in `.moving` until every file is in it. The next start finds that name and finishes the move before it opens anything. So a new database never starts beside half of the old files.
   Code: `pub fn finish_moves(dir: &Path, keeper: &dyn KeyKeeper) -> Result<(), SetAsideError>`
+
+- A rename replaces a file that is already there. So this stops when the old database already moved. Without this check, an empty file could replace it.
+  Code: `fn move_without_replacing(from: &Path, to: &Path) -> io::Result<()>`
+
+### `src-tauri/src/vault/state.rs`
+
+- Only one change to the database file or its key runs at a time. Each change takes this lock first, and then checks if it is still allowed.
+  Code: `pub fn change_alone(&self) -> MutexGuard<'_, ()>`
 
 ### `src-tauri/src/vocabulary.rs`
 
