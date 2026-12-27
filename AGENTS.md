@@ -201,7 +201,20 @@ Each release has notes in `docs/releases/vX.Y.Z.md`. To make a release:
 9. After the GitHub release is published, update the website in its own pull request from the updated `main`. Name the branch `chore/website-X.Y.Z`.
    1. Compare `site/index.html` with the new release notes and with the README at the tag (`git show vX.Y.Z:README.md`). Describe the features that the release added, and remove claims that are no longer true.
    2. Update the version on the page, in each place that shows it.
-   3. Run `./scripts/site-images.sh` when the screenshots or the app icon changed since the previous release.
+   3. Rebuild the images from the files at the tag, because `main` can already have newer screenshots. The last command puts the files of `main` back, so the pull request changes only `site/`.
+
+      ```bash
+      git restore --source=vX.Y.Z -- docs/screenshots src-tauri/icons/source/icon.png
+      ```
+
+      ```bash
+      ./scripts/site-images.sh
+      ```
+
+      ```bash
+      git restore -- docs/screenshots src-tauri/icons/source/icon.png
+      ```
+
    4. Ask before you merge. The merge publishes the page.
 
 ## Agent skills
