@@ -26,7 +26,7 @@
   Code: `fn copied_value(table: &str, column: &str, offsets: &Offsets) -> Option<String>`
 - SQLite moves the merged rows from its log into the database file, and this then asks the disk to keep them. The locked copy is deleted only after that. So a power loss cannot lose both.
   Code: `pub fn write_to_disk(&self) -> Result<(), StoreError>`
-- A restored line that you did not edit loses its `heard_text`. So its corrected text becomes the text that the vocabulary starts from. An edited line keeps `heard_text`, because **Restore** on the line needs it.
+- A restored line that you did not edit loses its `heard_text`. So its corrected text becomes the text that the vocabulary starts from. An edited line keeps `heard_text`, because **Restore original** needs it.
   Code: `("transcript_segments", "heard_text") => {`
 - The old database can hold a record of another folder that it merged, but whose audio did not move yet. This takes over that record, so the app does not offer that folder again. The record must not name the folder that you restore now. That name then belonged to an older folder.
   Code: `fn carried_restores(`

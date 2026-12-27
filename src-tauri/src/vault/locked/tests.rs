@@ -299,3 +299,41 @@ fn an_old_record_with_the_name_of_the_restored_folder_is_ignored() {
     assert!(mac.folder().join("recordings/1/0-me.wav").exists());
     assert_eq!(mac.store.unfinished_restores().unwrap().len(), 1);
 }
+
+fn block_audio(mac: &Mac, meeting: i64) {
+    let folder = mac.place.dir.join(format!("recordings/{meeting}"));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("0-me.wav"), "in the way").unwrap();
+}
+
+#[test]
+fn one_blocked_restore_does_not_stop_the_others_at_the_next_start() {
+    let mac = mac_locked_again_before_the_audio_moved("2026-12-27");
+    let second = "earshot-locked-2026-12-27";
+    let database = mac.place.dir.join(second).join("earshot.db");
+    let merged = mac.store.merge(&database, &key(2), second).unwrap();
+    block_audio(&mac, 2);
+
+    assert!(finish_restores(&mac.place, &mac.store).is_err());
+
+    assert_eq!(mac.audio(6).as_deref(), Some("old audio"));
+    assert_eq!(mac.audio(2).as_deref(), Some("in the way"));
+    assert_eq!(mac.store.unfinished_restores().unwrap(), [merged.restore]);
+}
+
+#[test]
+fn a_blocked_older_folder_stays_for_the_next_start() {
+    let mac = mac_locked_again_before_the_audio_moved("2026-12-27");
+    let second = "earshot-locked-2026-12-27";
+    block_audio(&mac, 6);
+
+    let restored = restore(&mac.place, &mac.store, second, Some(&key(2).recovery_key())).unwrap();
+
+    assert!(!restored.audio_moved);
+    assert!(!mac.place.dir.join(second).exists());
+    assert!(mac.folder().join("recordings/4/0-me.wav").exists());
+    std::fs::remove_dir_all(mac.place.dir.join("recordings/6")).unwrap();
+    finish_restores(&mac.place, &mac.store).unwrap();
+    assert_eq!(mac.audio(6).as_deref(), Some("old audio"));
+    assert!(!mac.folder().exists());
+}

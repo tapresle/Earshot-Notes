@@ -337,3 +337,18 @@ fn a_restored_line_that_you_edited_keeps_the_words_that_were_heard() {
         "open the blue fin ledger now"
     );
 }
+
+#[test]
+fn undoing_an_edit_on_a_restored_line_brings_back_its_corrected_text() {
+    let two = two_databases_with_a_corrected_line();
+    two.merge().unwrap();
+    let (line, corrected) = last_line_of_the_first_old_meeting(&two.current, 2);
+    two.current.edit_segment(line, "close the ledger").unwrap();
+
+    two.current.restore_segment(line).unwrap();
+
+    assert_eq!(
+        last_line_of_the_first_old_meeting(&two.current, 2).1,
+        corrected
+    );
+}

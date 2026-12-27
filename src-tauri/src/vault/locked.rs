@@ -105,10 +105,14 @@ pub fn restore(
 }
 
 pub fn finish_restores(place: &Place, store: &Store) -> Result<(), LockedError> {
+    let mut first_error = None;
     for restore in store.unfinished_restores()? {
-        finish_restore(place, store, &restore)?;
+        if let Err(error) = finish_restore(place, store, &restore) {
+            log::error!("couldn't move the audio of restored meetings: {error}");
+            first_error = first_error.or(Some(error));
+        }
     }
-    Ok(())
+    first_error.map_or(Ok(()), Err)
 }
 
 fn finish_restore(
