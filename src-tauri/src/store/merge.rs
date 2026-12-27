@@ -1,3 +1,4 @@
+use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -45,8 +46,12 @@ impl Store {
 
     pub fn write_to_disk(&self) -> Result<(), StoreError> {
         let conn = self.conn();
-        conn.pragma_update(None, "checkpoint_fullfsync", true)?;
         conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        if let Some(path) = conn.path().filter(|path| !path.is_empty()) {
+            File::open(path)
+                .and_then(|database| database.sync_all())
+                .map_err(StoreError::NotOnDisk)?;
+        }
         Ok(())
     }
 

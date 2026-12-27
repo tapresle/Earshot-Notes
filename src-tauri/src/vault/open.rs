@@ -52,6 +52,8 @@ pub enum UnlockError {
 pub enum ContinueError {
     #[error("the meeting database isn't locked")]
     NotLocked,
+    #[error("the key for your meetings can't be read right now: {0}")]
+    Key(#[from] KeeperError),
     #[error(transparent)]
     SetAside(#[from] SetAsideError),
 }
@@ -123,26 +125,25 @@ pub fn unlock(place: &Place, typed: &str) -> Result<(), UnlockError> {
 }
 
 pub fn continue_without_meetings(place: &Place, date: &str) -> Result<(), ContinueError> {
-    if !is_locked(place) {
+    if !is_locked(place)? {
         return Err(ContinueError::NotLocked);
     }
     set_aside(&place.dir, &*place.keeper, date)?;
     Ok(())
 }
 
-fn is_locked(place: &Place) -> bool {
+fn is_locked(place: &Place) -> Result<bool, KeeperError> {
     let database = place.dir.join(DATABASE_FILE);
     if !matches!(DatabaseFile::read(&database), Ok(DatabaseFile::Encrypted)) {
-        return false;
+        return Ok(false);
     }
-    match place.keeper.read(&KeySlot::Current) {
-        Ok(None) => true,
-        Ok(Some(key)) => matches!(
+    Ok(match place.keeper.read(&KeySlot::Current)? {
+        None => true,
+        Some(key) => matches!(
             encrypted::connect_existing(&database, &key),
             Err(StoreError::KeyDoesNotOpen)
         ),
-        Err(_) => false,
-    }
+    })
 }
 
 #[cfg(test)]

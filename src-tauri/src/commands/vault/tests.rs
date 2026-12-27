@@ -121,3 +121,19 @@ fn a_restore_waits_for_another_change_to_finish() {
     finished.recv().unwrap();
     restore.join().unwrap();
 }
+
+#[test]
+fn only_a_failed_move_stops_the_recovery_screen() {
+    let failed_move = ContinueError::SetAside(KeeperError::Keychain(-25308).into());
+
+    assert!(matches!(
+        status_after(&failed_move),
+        Some(Status::Failed { .. })
+    ));
+    for nothing_moved in [
+        ContinueError::NotLocked,
+        ContinueError::Key(KeeperError::Keychain(-25308)),
+    ] {
+        assert_eq!(status_after(&nothing_moved), None);
+    }
+}

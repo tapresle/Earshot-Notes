@@ -12,7 +12,7 @@
 - SQLite creates a file that is missing, and an empty database accepts any key. So a check of a key uses this, which never creates a file.
   Code: `pub(crate) fn connect_existing(`
 - SQLCipher takes any key without an error. The first read of the file shows if the key is right. So this reads the list of tables, and "not a database" then means a wrong key.
-  Code: `pub(crate) fn connect(path: &Path, key: &DatabaseKey) -> Result<Connection, StoreError>`
+  Code: `fn use_key(conn: Connection, key: &DatabaseKey) -> Result<Connection, StoreError>`
 - Plain SQLite ignores `PRAGMA key` and writes a file with no encryption. So this first asks for the version of SQLCipher, and stops when there is none.
   Code: `fn require_encryption(conn: &Connection) -> Result<(), StoreError>`
 
@@ -24,6 +24,8 @@
   Code: `"ATTACH DATABASE ?1 AS old KEY ?2"`
 - This adds a fixed number to each old ID. A column that a later migration adds is copied with no change here. A new table, or a new kind of reference, needs a rule. The test `every_table_and_every_reference_has_a_merge_rule` fails until you decide.
   Code: `fn copied_value(table: &str, column: &str, offsets: &Offsets) -> Option<String>`
+- SQLite moves the merged rows from its log into the database file, and this then asks the disk to keep them. The locked copy is deleted only after that. So a power loss cannot lose both.
+  Code: `pub fn write_to_disk(&self) -> Result<(), StoreError>`
 - Chat citations hold the IDs of transcript lines inside JSON. SQL cannot see them, so this changes them one answer at a time.
   Code: `fn move_citations(tx: &Transaction, last_chat: i64, offset: i64) -> Result<(), StoreError>`
 

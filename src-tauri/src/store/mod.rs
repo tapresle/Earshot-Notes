@@ -54,6 +54,8 @@ pub enum StoreError {
     KeyDoesNotOpen,
     #[error("the old meetings couldn't be copied: {0}")]
     WorkingCopy(std::io::Error),
+    #[error("the restored meetings couldn't be written to the disk: {0}")]
+    NotOnDisk(std::io::Error),
     #[error("the sources of an old chat answer can't be read")]
     UnreadableCitations,
     #[error("this build can't encrypt the database")]

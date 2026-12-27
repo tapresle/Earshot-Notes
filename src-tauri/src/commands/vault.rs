@@ -32,7 +32,7 @@ impl From<ContinueError> for CommandError {
         Self {
             kind: match error {
                 ContinueError::NotLocked => ErrorKind::Conflict,
-                ContinueError::SetAside(_) => ErrorKind::Unavailable,
+                ContinueError::Key(_) | ContinueError::SetAside(_) => ErrorKind::Unavailable,
             },
             message: error.to_string(),
         }
@@ -71,15 +71,19 @@ fn require_locked(vault: &Vault) -> CommandResult<()> {
     }
 }
 
+fn status_after(error: &ContinueError) -> Option<Status> {
+    match error {
+        ContinueError::SetAside(error) => Some(Status::Failed {
+            message: error.to_string(),
+        }),
+        ContinueError::NotLocked | ContinueError::Key(_) => None,
+    }
+}
+
 fn stop_after_a_failed_move(app: &AppHandle, error: &ContinueError) {
-    if let ContinueError::SetAside(error) = error {
-        log::error!("couldn't set the meeting database aside: {error}");
-        show_status(
-            app,
-            Status::Failed {
-                message: error.to_string(),
-            },
-        );
+    log::error!("couldn't continue without the meetings: {error}");
+    if let Some(status) = status_after(error) {
+        show_status(app, status);
     }
 }
 

@@ -212,7 +212,7 @@ fn a_keychain_error_never_sets_a_database_aside() {
 
     assert!(matches!(
         continue_without_meetings(&mac.place, DATE),
-        Err(ContinueError::NotLocked)
+        Err(ContinueError::Key(KeeperError::Keychain(-25308)))
     ));
 
     assert!(mac.place.dir.join(DATABASE_FILE).exists());

@@ -88,6 +88,7 @@ impl From<StoreError> for CommandError {
             | StoreError::KeyDoesNotOpen
             | StoreError::NoEncryption
             | StoreError::WorkingCopy(_)
+            | StoreError::NotOnDisk(_)
             | StoreError::UnreadableCitations
             | StoreError::Sqlite(_) => ErrorKind::Internal,
         };
