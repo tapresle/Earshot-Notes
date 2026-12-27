@@ -164,6 +164,23 @@ fn an_import_that_cannot_be_saved_leaves_no_new_file() {
 }
 
 #[test]
+fn an_import_that_cannot_get_its_name_leaves_no_unfinished_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let models = dir.path().join("models");
+    let store = Store::open_in_memory().unwrap();
+    let old_file = fake_gguf(dir.path(), "old.gguf", b"old");
+    let old = import(&old_file, &models, &store, &[known_file(&old_file)]).unwrap();
+    std::fs::remove_file(&old.file_path).unwrap();
+    std::fs::create_dir(&old.file_path).unwrap();
+    let new_file = fake_gguf(dir.path(), "new.gguf", b"new");
+
+    let result = import(&new_file, &models, &store, &[known_file(&new_file)]);
+
+    assert!(matches!(result, Err(ImportError::Io(_))), "{result:?}");
+    assert!(!copying_path(QWEN_3_5_4B.id, &models).exists());
+}
+
+#[test]
 fn a_replacement_that_cannot_be_saved_keeps_a_usable_file() {
     let dir = tempfile::tempdir().unwrap();
     let models = dir.path().join("models");

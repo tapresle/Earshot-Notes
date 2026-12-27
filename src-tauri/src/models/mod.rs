@@ -241,12 +241,9 @@ pub fn import(
     };
     std::fs::create_dir_all(models_dir)?;
     let copying = copying_path(&id, models_dir);
-    let size = std::fs::copy(source, &copying).inspect_err(|_| {
-        let _ = std::fs::remove_file(&copying);
-    })?;
-
-    let record = ModelRecord {
-        id,
+    let size_bytes = std::fs::metadata(source)?.len();
+    let record_at = |dest: &Path| ModelRecord {
+        id: id.clone(),
         display_name: known.map_or_else(
             || {
                 source
@@ -256,35 +253,39 @@ pub fn import(
             },
             |k| k.display_name.to_owned(),
         ),
-        file_path: String::new(),
-        size_bytes: size as i64,
-        sha256,
+        file_path: dest.to_string_lossy().into_owned(),
+        size_bytes: size_bytes as i64,
+        sha256: sha256.clone(),
         source: ModelSource::Import,
         source_url: known.map(KnownModel::url),
         version: known.map(|k| k.version.to_owned()),
         min_runtime: known.map(|k| k.min_runtime.to_owned()),
         added_at: 0,
     };
-    save_import(&copying, &file_name, record, models_dir, store)
+    let saved = std::fs::copy(source, &copying)
+        .map_err(ImportError::from)
+        .and_then(|_| {
+            let _saving = file_place::save_alone();
+            let dest = file_place::for_import(&id, &file_name, models_dir, store)?;
+            save_import(&copying, &dest, &record_at(&dest), store)
+        });
+    if saved.is_err() {
+        let _ = std::fs::remove_file(&copying);
+    }
+    saved
 }
 
 fn save_import(
     copying: &Path,
-    file_name: &str,
-    record: ModelRecord,
-    models_dir: &Path,
+    dest: &Path,
+    record: &ModelRecord,
     store: &Store,
 ) -> Result<ModelRecord, ImportError> {
-    let _saving = file_place::save_alone();
-    let dest = file_place::for_import(&record.id, file_name, models_dir, store)?;
     let is_new = !dest.exists();
-    std::fs::rename(copying, &dest)?;
-    let saved = store.save_model_keeping_selection(&ModelRecord {
-        file_path: dest.to_string_lossy().into_owned(),
-        ..record
-    });
+    std::fs::rename(copying, dest)?;
+    let saved = store.save_model_keeping_selection(record);
     if saved.is_err() && is_new {
-        let _ = std::fs::remove_file(&dest);
+        let _ = std::fs::remove_file(dest);
     }
     Ok(saved?)
 }
