@@ -150,8 +150,12 @@ impl Store {
 
     pub fn close_interrupted_recordings(&self) -> Result<usize, StoreError> {
         Ok(self.conn().execute(
-            "UPDATE meetings SET ended_at = ?1 WHERE started_at IS NOT NULL AND ended_at IS NULL",
-            [now_ms()],
+            "UPDATE meetings SET ended_at = started_at + MAX(
+                 COALESCE((SELECT MAX(end_ms) FROM transcript_segments WHERE meeting_id = meetings.id), 0),
+                 COALESCE((SELECT MAX(at_ms) FROM marks WHERE meeting_id = meetings.id), 0)
+             )
+             WHERE started_at IS NOT NULL AND ended_at IS NULL",
+            [],
         )?)
     }
 

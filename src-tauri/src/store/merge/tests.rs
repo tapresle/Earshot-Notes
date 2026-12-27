@@ -119,6 +119,26 @@ fn moves_notes_transcripts_summaries_chats_and_marks() {
 }
 
 #[test]
+fn an_interrupted_old_meeting_ends_with_its_last_line_or_mark() {
+    let two = two_databases();
+    let old = Store::open(&two.old(), &key(1)).unwrap();
+    let started_at = 1_700_000_000_000;
+    old.conn()
+        .execute(
+            "UPDATE meetings SET started_at = ?1, ended_at = NULL WHERE id = 4",
+            [started_at],
+        )
+        .unwrap();
+    old.insert_mark(4, 90_000).unwrap();
+    drop(old);
+
+    two.merge().unwrap();
+
+    let meeting = two.current.get_meeting(5).unwrap().meeting;
+    assert_eq!(meeting.ended_at, Some(started_at + 90_000));
+}
+
+#[test]
 fn a_chat_answer_still_points_at_its_own_line() {
     let two = two_databases();
 

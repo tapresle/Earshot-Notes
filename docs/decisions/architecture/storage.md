@@ -128,7 +128,7 @@
 
 - This tells where in the meeting a new recording begins, in milliseconds. The first recording starts at 0. A later recording continues the time line of the meeting.
   Code: `pub fn recording_offset(&self, meeting_id: i64) -> Result<i64, StoreError>`
-- A crash or a forced quit can leave a recording open. This closes those recordings. Call it one time, when the app starts.
+- A crash or a forced quit can leave a recording open. This closes those recordings. The app can start again days later, so the current time is wrong as the end time. The end is the end of the last line or the last mark, whichever is later. With no lines and no marks, it is the start time (#419). Call it one time, when the app starts. A restore of locked meetings also calls it, on its copy of the old database.
   Code: `pub fn close_interrupted_recordings(&self) -> Result<usize, StoreError>`
 
 ### `src-tauri/src/store/vocabulary.rs`

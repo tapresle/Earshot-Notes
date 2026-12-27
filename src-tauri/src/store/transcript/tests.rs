@@ -68,27 +68,88 @@ fn resuming_continues_the_timeline_and_reopens_the_meeting() {
     );
 }
 
+const STARTED_LONG_AGO: i64 = 1_700_000_000_000;
+
+fn interrupted_meeting(store: &Store, title: &str) -> i64 {
+    let meeting = store.create_meeting(title).unwrap();
+    store
+        .conn()
+        .execute(
+            "UPDATE meetings SET started_at = ?1 WHERE id = ?2",
+            params![STARTED_LONG_AGO, meeting.id],
+        )
+        .unwrap();
+    meeting.id
+}
+
+fn ended_at(store: &Store, meeting_id: i64) -> Option<i64> {
+    store.get_meeting(meeting_id).unwrap().meeting.ended_at
+}
+
 #[test]
-fn closes_interrupted_recordings() {
+fn an_interrupted_recording_ends_with_the_line_that_ends_last() {
     let store = Store::open_in_memory().unwrap();
-    let open = store.create_meeting("Open").unwrap();
-    let never = store.create_meeting("Never recorded").unwrap();
-    store.begin_recording(open.id).unwrap();
+    let meeting = interrupted_meeting(&store, "Sync");
+    let long_line = NewSegment {
+        end_ms: 28_000,
+        ..segment(meeting, Source::Them, 1000, "a long answer")
+    };
+    store.insert_segment(long_line).unwrap();
+    store
+        .insert_segment(segment(meeting, Source::Me, 5000, "a short reply"))
+        .unwrap();
+    store.insert_mark(meeting, 20_000).unwrap();
 
     assert_eq!(store.close_interrupted_recordings().unwrap(), 1);
 
-    assert!(
-        store
-            .get_meeting(open.id)
-            .unwrap()
-            .meeting
-            .ended_at
-            .is_some()
-    );
-    assert_eq!(
-        store.get_meeting(never.id).unwrap().meeting.started_at,
-        None
-    );
+    assert_eq!(ended_at(&store, meeting), Some(STARTED_LONG_AGO + 28_000));
+}
+
+#[test]
+fn an_interrupted_recording_ends_at_a_mark_after_its_last_line() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = interrupted_meeting(&store, "Sync");
+    store
+        .insert_segment(segment(meeting, Source::Me, 5000, "the last line"))
+        .unwrap();
+    store.insert_mark(meeting, 9000).unwrap();
+
+    store.close_interrupted_recordings().unwrap();
+
+    assert_eq!(ended_at(&store, meeting), Some(STARTED_LONG_AGO + 9000));
+}
+
+#[test]
+fn an_interrupted_recording_without_lines_or_marks_ends_when_it_started() {
+    let store = Store::open_in_memory().unwrap();
+    let empty = interrupted_meeting(&store, "Empty");
+    let other = interrupted_meeting(&store, "Other");
+    store
+        .insert_segment(segment(other, Source::Me, 5000, "in another meeting"))
+        .unwrap();
+
+    assert_eq!(store.close_interrupted_recordings().unwrap(), 2);
+
+    assert_eq!(ended_at(&store, empty), Some(STARTED_LONG_AGO));
+}
+
+#[test]
+fn closing_interrupted_recordings_leaves_other_meetings_alone() {
+    let store = Store::open_in_memory().unwrap();
+    let never = store.create_meeting("Never recorded").unwrap();
+    let ended = store.create_meeting("Ended").unwrap();
+    store.begin_recording(ended.id).unwrap();
+    store.end_recording(ended.id).unwrap();
+    store
+        .insert_segment(segment(ended.id, Source::Me, 5000, "a line"))
+        .unwrap();
+    let saved_end = ended_at(&store, ended.id);
+
+    assert_eq!(store.close_interrupted_recordings().unwrap(), 0);
+
+    assert_eq!(ended_at(&store, ended.id), saved_end);
+    let never = store.get_meeting(never.id).unwrap().meeting;
+    assert_eq!((never.started_at, never.ended_at), (None, None));
 }
 
 #[test]
