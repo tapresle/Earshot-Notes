@@ -47,6 +47,7 @@
       "resources/licenses/whisper.cpp-LICENSE.txt": "licenses/whisper.cpp-LICENSE.txt",
       "resources/licenses/sherpa-onnx-LICENSE.txt": "licenses/sherpa-onnx-LICENSE.txt",
       "resources/licenses/onnxruntime-LICENSE.txt": "licenses/onnxruntime-LICENSE.txt",
+      "resources/licenses/sqlcipher-LICENSE.txt": "licenses/sqlcipher-LICENSE.txt",
       "resources/licenses/third-party-notices.txt": "licenses/third-party-notices.txt"
     },
     "macOS": {
