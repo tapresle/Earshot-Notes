@@ -1,6 +1,6 @@
 # Architecture
 
-Earshot Notes is a macOS app that lives in the menu bar. It records both sides of a meeting: your voice and the voices of the other people. It turns both into text on your Mac. Then a local AI model can summarize the meeting and answer your questions about it. Nothing leaves your Mac, with exceptions that you start yourself: the model downloads and the check for updates.
+Earshot Notes is a macOS app that lives in the menu bar. It records both sides of a meeting: your voice and the voices of the other people. It turns both into text on your Mac. Then a local AI model can summarize the meeting and answer your questions about it. Earshot Notes sends nothing off your Mac, with exceptions that you start yourself: the model downloads and the check for updates. If you turn on access for AI apps, the apps that you connect can read your meetings, and may send them on.
 
 For a plain-language version with diagrams, for readers who do not write code, see the [architecture overview](overview.md).
 
@@ -11,7 +11,7 @@ This page shows the big picture. Each part of the app has its own page:
 | [Recording and transcription](recording-and-transcription.md) | Audio capture, the per-source pipeline, speech segmentation, Whistle and Whisper, echo and vocabulary correction, grouping speakers by voice |
 | [Local AI model](local-ai-model.md) | `ModelWorker`, keeping the model loaded, summaries with condensing, chat with citations |
 | [Models and downloads](models-and-downloads.md) | The pinned registry, verified downloads, GGUF import, choosing the summary and transcription models |
-| [Storage](storage.md) | The SQLite schema, full-text search, settings, and files on disk |
+| [Storage](storage.md) | The SQLite schema, full-text search, settings, files on disk, and the read-only access of AI apps |
 | [User interface](user-interface.md) | The React app, `src/lib/api/`, commands and events, and the fake backend used by tests and screenshots |
 | [App shell and lifecycle](app-shell-and-lifecycle.md) | Startup, the menu bar and window, the recording overlay, quitting safely, and the network boundary |
 
@@ -30,6 +30,7 @@ flowchart LR
         exportdir[("Folder you choose<br/>Markdown exports")]
         tcc["macOS privacy settings<br/>microphone and<br/>system audio access"]
     end
+    aiapp["AI app that you connect<br/>starts earshot mcp"]
     hf["Hugging Face<br/>pinned model files"]
     gh["GitHub API<br/>latest release"]
 
@@ -39,13 +40,14 @@ flowchart LR
     app <--> disk
     app --> exportdir
     app -. "permission checks" .-> tcc
+    disk -. "read-only, while<br/>access is on" .-> aiapp
     app -. "download a model<br/>(you start it)" .-> hf
     app -. "Check for updates<br/>(you press it)" .-> gh
 ```
 
 ## Containers
 
-The app is one Tauri 2 process with two halves. The window is a React app that runs in the system webview. The core, written in Rust, does the work. The window asks the core to do things through commands. The core tells the window about changes through events. The core does slow work on threads of its own, so the window never freezes.
+The app is one Tauri 2 process with two halves. (An AI app that you connect starts a second, small process of the same program. See [Access for AI apps](storage.md#access-for-ai-apps).) The window is a React app that runs in the system webview. The core, written in Rust, does the work. The window asks the core to do things through commands. The core tells the window about changes through events. The core does slow work on threads of its own, so the window never freezes.
 
 ```mermaid
 flowchart TB

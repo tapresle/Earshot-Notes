@@ -13,12 +13,13 @@ Earshot Notes transcribes your calls, gives you a notepad while you talk, and tu
 
 ## Private by design
 
-Your meetings stay on your Mac.
+Earshot Notes never sends your meetings anywhere. If you turn on access for AI apps, the apps you connect can read them, and may send them to their own AI provider.
 
-- **On-device:** transcription, summaries, and chat run on your Mac. Audio, transcripts, notes, summaries, and chats are stored on it and nowhere else.
+- **On-device:** transcription, summaries, and chat run on your Mac. Earshot Notes stores audio, transcripts, notes, summaries, and chats only there.
 - **Nothing to sign up for:** no account, no cloud service, no subscription, and no analytics. The app's logs stay on your Mac too.
 - **Works offline:** once a local AI model is downloaded, Earshot Notes makes no network requests on its own. The only ones it ever makes are the model downloads you start, and a check for a newer version when you press **Check for updates** in **Settings**.
-- **Encrypted:** Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app or a terminal tool can't open it. Encryption doesn't cover kept audio recordings, Markdown exports, text that you copy, or backups from before the encryption. It also can't stop a program that sees your screen or that has administrator control of your Mac.
+- **Encrypted:** Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app or a terminal tool can't open it. While you let AI apps read your meetings, any program that you run on your Mac can read them through Earshot Notes. Encryption doesn't cover kept audio recordings, Markdown exports, text that you copy, or backups from before the encryption. It also can't stop a program that sees your screen or that has administrator control of your Mac.
+- **AI apps only if you ask:** **Let AI apps read your meetings** is off by default, and you confirm it with Touch ID or your Mac password. You can turn it off at any time, and that works at once. See [Let AI apps read your meetings](#let-ai-apps-read-your-meetings).
 - **No recordings by default:** audio is transcribed and discarded. It's kept only if you turn on **Keep audio recordings** in **Settings**.
 - **Voiceprints only if you ask:** **Group speakers by voice** is off by default. When you turn it on, Earshot Notes keeps a voiceprint of each participant's line on your Mac for one day, so it can compare voices. It never exports or logs them, and it deletes them all when you turn the setting off. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or delete it.
 - **Free and open source:** licensed under the GNU General Public License, version 3, so anyone can check these claims in the code.
@@ -86,6 +87,31 @@ You decide which model writes your notes.
 4. Download a local AI model from the checklist or from **Settings**. Qwen3.5 4B, the recommended model, is 2.7 GB.
 
 The first time that Earshot Notes opens, it shows a recovery key. Save it somewhere safe, such as a password manager. If your Mac loses its key, or you move to a new Mac, only the recovery key opens your meetings. Nobody can get it back for you.
+
+## Let AI apps read your meetings
+
+An AI app on your Mac, such as Claude Code or Claude Desktop, can find your meetings and read your notes, summaries, and transcripts. Then you can ask it questions across meetings, such as "What did we decide about the launch this month?" Earshot Notes has a local [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server for this. The server only reads. It can't change, record, or delete anything, and it opens no network port.
+
+**Before you turn it on:**
+
+- The apps that you connect can read all your meetings, and may send what they read to their own AI provider. The rules of that provider then apply.
+- While access is on, any program that you run on your Mac can read your meetings through this server. An MCP server can't know which program started it.
+- People in a meeting can say things that try to steer an AI app. Earshot Notes marks meeting text as information, but the AI app decides what to do with it.
+
+**To connect an AI app:**
+
+1. In **Settings** > **AI apps**, turn on **Let AI apps read your meetings**, and confirm with Touch ID or your Mac password.
+2. Click **Copy setup prompt**, and paste the prompt into your AI app. An app that can change its own configuration then makes the connection.
+3. If your app can't do that, add a local (stdio) MCP server in its settings. Copy the program and the argument from **Settings** > **AI apps**.
+
+For example:
+
+- **Claude Code:** click **Copy Claude Code command**, and run the command in a terminal.
+- **Claude Desktop:** in its settings, open **Developer** and click **Edit Config**. Click **Copy JSON configuration** in Earshot Notes, and add it to the file. Keep the servers that are already there. Then restart Claude Desktop.
+
+This works with every AI app that can start a local MCP server. AI apps that can connect only to a server on the internet can't use it.
+
+If you move Earshot Notes to another folder, connect your AI apps again, because the path of the program changes.
 
 ## Move to a new Mac
 

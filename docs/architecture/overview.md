@@ -107,6 +107,7 @@ Everything that Earshot Notes keeps is in one folder on your Mac. Most of it is 
 - Voiceprints for Group speakers by voice stay in the database for one day. A locked copy keeps them, encrypted, until you restore or delete it.
 - macOS keeps the key of the database, and gives it only to Earshot Notes. If the key is gone, your recovery key opens the database.
 - The recordings folder is not encrypted, so that you can play the files in other apps.
+- If you turn on access for AI apps, the apps that you connect can read your notes, summaries, and transcripts. They can't change them. Those apps may send what they read to their own AI provider. The access is off until you turn it on.
 
 Code: `src-tauri/src/store/`, `src-tauri/src/vault/`, `src-tauri/migrations/`
 

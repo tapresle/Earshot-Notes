@@ -576,6 +576,15 @@ test("encrypting the meetings", async ({ page }) => {
   await expect(page).toHaveScreenshot("encrypting-meetings.png");
 });
 
+test("access for AI apps", async ({ page }) => {
+  await open(page, "ai-apps");
+  await sidebar(page).getByRole("button", { name: "Settings" }).click();
+  const section = page.getByRole("region", { name: "AI apps" });
+  await expect(section.getByRole("button", { name: "Copy setup prompt" })).toBeVisible();
+  await section.getByRole("heading", { name: "AI apps" }).evaluate((heading) => heading.scrollIntoView());
+  await expect(page).toHaveScreenshot("ai-apps.png");
+});
+
 test("encryption settings", async ({ page }) => {
   await open(page, "locked-meetings");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();

@@ -6,6 +6,7 @@ import {
   segment,
   testModel,
   type FakeBackend,
+  FAKE_AI_SETUP,
 } from "../testing/fakeBackend";
 
 const MINUTE = 60_000;
@@ -370,6 +371,12 @@ export const scenes: Record<string, () => FakeBackend> = {
   settings: () => {
     const backend = withHistory();
     backend.state.vocabulary = [{ term: "Bluefin Ledger", heardAs: ["blue fin ledger", "bluefinn ledger"] }];
+    return backend;
+  },
+
+  "ai-apps": () => {
+    const backend = withHistory();
+    backend.state.aiAccess = { state: "on", setup: FAKE_AI_SETUP };
     return backend;
   },
 

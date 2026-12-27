@@ -60,7 +60,7 @@
 - The virtual GPU of the hosted runner needs minutes to run the tiny test model. The CPU needs seconds. So the tests use the CPU.
   Code: `EARSHOT_TEST_CPU: "1"`
 - Four tests run a real model, and they take about 3 minutes of the job (#406). So each of them has its own step and its own condition, and runs only when a file that it depends on changes. One step runs all the other tests, and one step runs the doc tests. Together, the steps run the same tests as `cargo test --workspace`. Every step has `--workspace`, so Cargo builds the dependencies with the same features each time and can use them again. The compiler still checks the types of a skipped test, because clippy runs on all targets. The steps do not build the two eval examples, as `cargo test --workspace` does. Clippy checks their types too.
-  Code: `- run: cargo test --workspace --lib --bins --test gguf_context`
+  Code: `- run: cargo test --workspace --lib --bins --test gguf_context --test mcp`
 - The condition compares with `'false'`, not with `'true'`. If someone forgets an output in the `changes` job, its value is empty, and the test runs.
   Code: `if: needs.changes.outputs.summarize != 'false'`
 - A skipped step writes nothing to the log. So this step writes one line for each model test that the job skips.
