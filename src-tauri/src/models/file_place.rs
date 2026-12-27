@@ -1,7 +1,14 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
 use super::{KnownModel, is_inside};
 use crate::store::{Store, StoreError};
+
+static SAVING: Mutex<()> = Mutex::new(());
+
+pub fn save_alone() -> MutexGuard<'static, ()> {
+    SAVING.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 pub fn for_import(
     id: &str,

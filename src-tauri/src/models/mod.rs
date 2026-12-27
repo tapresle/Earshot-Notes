@@ -231,7 +231,7 @@ pub fn import(
     }
 
     let known = known.iter().find(|k| k.sha256 == sha256);
-    let id = known.map_or_else(|| format!("local-{}", &sha256[..12]), |k| k.id.to_owned());
+    let id = known.map_or_else(|| local_id(&sha256), |k| k.id.to_owned());
     let file_name = match known {
         Some(k) => k.file_name.to_owned(),
         None => source
@@ -240,9 +240,10 @@ pub fn import(
             .unwrap_or_else(|| "model.gguf".into()),
     };
     std::fs::create_dir_all(models_dir)?;
-    let dest = file_place::for_import(&id, &file_name, models_dir, store)?;
-    let is_new = !dest.exists();
-    copy_whole(source, &dest)?;
+    let copying = copying_path(&id, models_dir);
+    let size = std::fs::copy(source, &copying).inspect_err(|_| {
+        let _ = std::fs::remove_file(&copying);
+    })?;
 
     let record = ModelRecord {
         id,
@@ -255,8 +256,8 @@ pub fn import(
             },
             |k| k.display_name.to_owned(),
         ),
-        file_path: dest.to_string_lossy().into_owned(),
-        size_bytes: std::fs::metadata(&dest)?.len() as i64,
+        file_path: String::new(),
+        size_bytes: size as i64,
         sha256,
         source: ModelSource::Import,
         source_url: known.map(KnownModel::url),
@@ -264,22 +265,36 @@ pub fn import(
         min_runtime: known.map(|k| k.min_runtime.to_owned()),
         added_at: 0,
     };
-    let saved = store.save_model_keeping_selection(&record);
+    save_import(&copying, &file_name, record, models_dir, store)
+}
+
+fn save_import(
+    copying: &Path,
+    file_name: &str,
+    record: ModelRecord,
+    models_dir: &Path,
+    store: &Store,
+) -> Result<ModelRecord, ImportError> {
+    let _saving = file_place::save_alone();
+    let dest = file_place::for_import(&record.id, file_name, models_dir, store)?;
+    let is_new = !dest.exists();
+    std::fs::rename(copying, &dest)?;
+    let saved = store.save_model_keeping_selection(&ModelRecord {
+        file_path: dest.to_string_lossy().into_owned(),
+        ..record
+    });
     if saved.is_err() && is_new {
         let _ = std::fs::remove_file(&dest);
     }
     Ok(saved?)
 }
 
-fn copy_whole(source: &Path, dest: &Path) -> io::Result<()> {
-    let mut unfinished = dest.as_os_str().to_os_string();
-    unfinished.push(".copying");
-    let copied =
-        std::fs::copy(source, &unfinished).and_then(|_| std::fs::rename(&unfinished, dest));
-    if copied.is_err() {
-        let _ = std::fs::remove_file(&unfinished);
-    }
-    copied
+fn local_id(sha256: &str) -> String {
+    format!("local-{}", &sha256[..12])
+}
+
+fn copying_path(id: &str, models_dir: &Path) -> PathBuf {
+    models_dir.join(format!("{id}.copying"))
 }
 
 #[derive(Debug, thiserror::Error)]

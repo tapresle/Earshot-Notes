@@ -1,6 +1,7 @@
 use super::*;
 use crate::store::encrypted;
 use crate::vault::testing::key;
+use std::time::{Duration, Instant};
 
 fn fake_gguf(dir: &Path, name: &str, body: &[u8]) -> PathBuf {
     let path = dir.join(name);
@@ -176,6 +177,90 @@ fn a_replacement_that_cannot_be_saved_keeps_a_usable_file() {
 
     assert!(Path::new(&old.file_path).exists());
     assert_eq!(store.selected_model().unwrap(), Some(old));
+}
+
+#[test]
+fn a_job_that_reads_the_old_file_keeps_its_contents() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let old_file = fake_gguf(dir.path(), "old.gguf", b"old");
+    let old = import(&old_file, &models, &store, &[known_file(&old_file)]).unwrap();
+    let mut in_use = File::open(&old.file_path).unwrap();
+    let new_file = fake_gguf(dir.path(), "new.gguf", b"new");
+
+    import(&new_file, &models, &store, &[known_file(&new_file)]).unwrap();
+
+    let mut contents = Vec::new();
+    in_use.read_to_end(&mut contents).unwrap();
+    assert_eq!(contents, b"GGUFold");
+}
+
+#[test]
+fn a_replacement_that_cannot_be_copied_leaves_the_old_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let old_file = fake_gguf(dir.path(), "old.gguf", b"old");
+    let old = import(&old_file, &models, &store, &[known_file(&old_file)]).unwrap();
+    std::fs::create_dir(copying_path(QWEN_3_5_4B.id, &models)).unwrap();
+    let new_file = fake_gguf(dir.path(), "new.gguf", b"new");
+
+    let result = import(&new_file, &models, &store, &[known_file(&new_file)]);
+
+    assert!(matches!(result, Err(ImportError::Io(_))), "{result:?}");
+    assert_eq!(std::fs::read(&old.file_path).unwrap(), b"GGUFold");
+    assert_eq!(store.selected_model().unwrap(), Some(old));
+}
+
+#[test]
+fn a_new_file_never_replaces_one_outside_the_models_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let outside = fake_gguf(dir.path(), "outside.gguf", b"old");
+    store
+        .save_model(&known_file(&outside).record(&outside))
+        .unwrap();
+    let new_file = fake_gguf(dir.path(), "new.gguf", b"new");
+
+    let new = import(&new_file, &models, &store, &[known_file(&new_file)]).unwrap();
+
+    assert_eq!(std::fs::read(&outside).unwrap(), b"GGUFold");
+    assert!(Path::new(&new.file_path).starts_with(&models));
+}
+
+#[test]
+fn an_import_keeps_a_model_that_was_saved_while_it_copied() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    std::fs::create_dir(&models).unwrap();
+    let source = fake_gguf(dir.path(), "m.gguf", b"imported");
+    let copying = copying_path(&local_id(&sha256_file(&source).unwrap()), &models);
+    let downloaded = models.join("m.gguf");
+
+    let imported = std::thread::scope(|scope| {
+        let saving = file_place::save_alone();
+        let import = scope.spawn(|| import(&source, &models, &store, &[]).unwrap());
+        let started = Instant::now();
+        while !copying.exists() {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "no copy started"
+            );
+            std::thread::yield_now();
+        }
+        std::fs::write(&downloaded, b"downloaded").unwrap();
+        store
+            .save_model(&known_file(&downloaded).record(&downloaded))
+            .unwrap();
+        drop(saving);
+        import.join().unwrap()
+    });
+
+    assert_eq!(std::fs::read(&downloaded).unwrap(), b"downloaded");
+    assert!(imported.file_path.ends_with("m-2.gguf"));
 }
 
 #[test]

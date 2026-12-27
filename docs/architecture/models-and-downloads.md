@@ -64,8 +64,8 @@ sequenceDiagram
     T-->>UI: download-progress (Verifying)
     T->>Disk: check size and SHA-256
     alt matches
-        T->>Disk: rename .part to the final name
-        T->>Store: add the model row (summary models only)
+        T->>Disk: rename .part to the final name<br/>(with a number if another model has that name)
+        T->>Store: add or update the model row (summary models only)
         T-->>UI: download-done
     else doesn't match
         T->>Disk: delete .part

@@ -69,6 +69,7 @@ pub fn download(
         return Ok(existing);
     }
     let part = fetch_verified_part(model, models_dir, fetch, cancel, on_progress)?;
+    let _saving = file_place::save_alone();
     let dest = file_place::for_download(model, models_dir, store)?;
     std::fs::rename(&part, &dest)?;
 
