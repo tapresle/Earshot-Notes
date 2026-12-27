@@ -18,7 +18,7 @@
 
 ### `src-tauri/src/mcp/access.rs`
 
-- Each call opens the database again. The switch is a setting in that database, so the check and the read always use the same database. This stays correct after **Continue without my meetings** replaces the file. To open and read takes less than 1 ms.
+- Each call opens the database again. One half of the switch is a setting in that database, so the check and the read always use the same database. This stays correct after **Continue without my meetings** replaces the file. To open and read takes less than 1 ms.
   Code: `pub(super) fn open(&self) -> Result<Store, AccessError>`
 - After an update of the app, an AI app can still run the old server. The database is then newer than the server. Only a restart of the AI app starts the new server.
   Code: `NeedsARestart`
@@ -28,8 +28,10 @@
 
 ### `src-tauri/src/commands/ai_access.rs`
 
-- To turn access on, the app saves the permission first and the setting last. To turn it off, it clears the setting first. So when the keychain has an error, access is off.
+- To turn access on, the app saves the permission first and the setting last. To turn it off, it tries to clear both, also when one of them fails. Either one is enough to stop access.
   Code: `fn set_ai_access_in(`
+- An error can leave the permission in the keychain while the setting is off. An old copy of the database could then turn access on again. So each time **Settings** reads the state and the setting is off, the app deletes the permission again.
+  Code: `fn lets_ai_apps_read(`
 
 ### `src-tauri/src/mcp/arguments.rs`
 
@@ -38,7 +40,7 @@
 - `to_time` includes the whole second that it names, because results show times in whole seconds. A line that starts at 65.4 seconds shows as `00:01:05`.
   Code: `before_ms: to.map(|seconds| (seconds + 1) * 1000)`
 
-- The search of the store drops words without a letter or a number, and every word after the eighth. A person sees that in the window. An AI app does not, so the server refuses such a query.
+- The search of the store drops words without a letter or a number, and every word after the eighth. A person sees that in the window. An AI app does not, so the server refuses a query with no usable word, or with more than eight.
   Code: `pub(super) fn key_words(query: Option<&str>)`
 
 ### `src-tauri/src/mcp/results.rs`

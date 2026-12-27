@@ -13,7 +13,7 @@ pub(super) enum ArgumentError {
     Order(&'static str, &'static str),
     #[error("cursor must be the next_cursor from the result before.")]
     Cursor,
-    #[error("query must have one to eight key words, each with a letter or a number.")]
+    #[error("query must have one to eight key words, and a key word needs a letter or a number.")]
     Query,
 }
 

@@ -1,5 +1,7 @@
 use super::*;
+use crate::store::encrypted;
 use crate::vault::keeper::testing::FakeKeeper;
+use crate::vault::testing::key;
 
 fn is_on(store: &Store, keeper: &FakeKeeper) -> (bool, bool) {
     (
@@ -67,6 +69,40 @@ fn a_keychain_error_never_leaves_access_on() {
     keeper.fail_with(Some(-25308));
     assert!(set_ai_access_in(&store, &keeper, false, || panic!("asked the owner")).is_err());
     assert!(!store.switch(LET_AI_APPS_READ).unwrap());
+}
+
+#[test]
+fn a_database_that_cannot_be_written_never_leaves_access_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("earshot.db");
+    let store = Store::open(&file, &key(1)).unwrap();
+    let keeper = FakeKeeper::default();
+    store.set_switch(LET_AI_APPS_READ, true).unwrap();
+    keeper.allow_ai_apps(true).unwrap();
+    encrypted::connect(&file, &key(1))
+        .unwrap()
+        .execute_batch(
+            "CREATE TRIGGER no_writes BEFORE DELETE ON settings
+             BEGIN SELECT RAISE(ABORT, 'the disk is full'); END",
+        )
+        .unwrap();
+
+    assert!(set_ai_access_in(&store, &keeper, false, || panic!("asked the owner")).is_err());
+
+    assert_eq!(is_on(&store, &keeper), (true, false));
+}
+
+#[test]
+fn a_permission_that_an_error_left_behind_is_removed_when_settings_open() {
+    let (store, keeper) = mac_with_access_on();
+    keeper.fail_with(Some(-25308));
+    set_ai_access_in(&store, &keeper, false, || panic!("asked the owner")).unwrap_err();
+    keeper.fail_with(None);
+    assert_eq!(is_on(&store, &keeper), (false, true));
+
+    assert!(!lets_ai_apps_read(&store, &keeper).unwrap());
+
+    assert_eq!(is_on(&store, &keeper), (false, false));
 }
 
 #[test]

@@ -173,11 +173,11 @@ fn a_bad_query_date_or_cursor_is_refused_with_the_reason() {
     for (arguments, reason) in [
         (
             json!({ "query": "???" }),
-            "query must have one to eight key words, each with a letter or a number.",
+            "query must have one to eight key words, and a key word needs a letter or a number.",
         ),
         (
             json!({ "query": "one two three four five six seven eight nine" }),
-            "query must have one to eight key words, each with a letter or a number.",
+            "query must have one to eight key words, and a key word needs a letter or a number.",
         ),
         (
             json!({ "from_date": "last week" }),

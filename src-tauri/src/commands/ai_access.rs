@@ -23,7 +23,13 @@ pub enum AiAccess {
 }
 
 fn lets_ai_apps_read(store: &Store, keeper: &dyn KeyKeeper) -> CommandResult<bool> {
-    Ok(store.switch(LET_AI_APPS_READ)? && keeper.allows_ai_apps()?)
+    if store.switch(LET_AI_APPS_READ)? {
+        return Ok(keeper.allows_ai_apps()?);
+    }
+    if let Err(error) = keeper.allow_ai_apps(false) {
+        log::warn!("couldn't remove the permission for AI apps: {error}");
+    }
+    Ok(false)
 }
 
 fn set_ai_access_in(
@@ -43,8 +49,10 @@ fn set_ai_access_in(
         keeper.allow_ai_apps(true)?;
         store.set_switch(LET_AI_APPS_READ, true)?;
     } else {
-        store.set_switch(LET_AI_APPS_READ, false)?;
-        keeper.allow_ai_apps(false)?;
+        let setting = store.set_switch(LET_AI_APPS_READ, false);
+        let permission = keeper.allow_ai_apps(false);
+        setting?;
+        permission?;
     }
     log::info!(
         "access for AI apps turned {}",
