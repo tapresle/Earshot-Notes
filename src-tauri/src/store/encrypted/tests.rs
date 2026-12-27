@@ -183,3 +183,18 @@ fn every_write_through_a_read_only_store_fails() {
         );
     }
 }
+
+#[test]
+fn an_unfinished_read_never_blocks_the_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = Store::open(&database(&dir), &key(1)).unwrap();
+    app.conn().busy_timeout(std::time::Duration::ZERO).unwrap();
+    let reader = Store::open_read_only(&database(&dir), &key(1)).unwrap();
+    reader.conn().execute_batch("BEGIN").unwrap();
+    assert_eq!(reader.list_meetings(None, 10).unwrap().meetings.len(), 0);
+
+    save_a_secret_meeting(&app);
+
+    assert_eq!(app.list_meetings(None, 10).unwrap().meetings.len(), 1);
+    assert_eq!(reader.list_meetings(None, 10).unwrap().meetings.len(), 0);
+}
