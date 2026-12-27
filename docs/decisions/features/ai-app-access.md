@@ -121,11 +121,12 @@ Options considered:
 
 ### How a connection is set up
 
-**Settings** gives a prompt that you paste into an AI agent, and the agent makes the connection. For other apps, it gives the program, the argument, a JSON configuration, and a command for Claude Code. Earshot Notes never changes the configuration of another app.
+**Settings** gives a prompt that you paste into an AI agent, and the agent makes the connection. For other apps, it gives the program, the argument, and a JSON configuration. **Settings** names no AI app. Earshot Notes never changes the configuration of another app.
 
 Options considered:
 
 - **A button that connects one app.** Each app has its own file and format. A mistake could delete the other servers of a person.
+- **A ready command for one app, such as Claude Code.** It helps the users of that app only, and the setup prompt already does the same there.
 - **An installer for each app.** It works for one app only, and needs a new release when that app changes.
 
 ### How to check that an AI app picks the right tool

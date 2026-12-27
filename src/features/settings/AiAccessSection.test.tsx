@@ -71,7 +71,6 @@ it.each([
   ["Copy program", FAKE_AI_SETUP.program],
   ["Copy argument", FAKE_AI_SETUP.argument],
   ["Copy JSON configuration", FAKE_AI_SETUP.jsonConfiguration],
-  ["Copy Claude Code command", FAKE_AI_SETUP.claudeCodeCommand],
 ])("%s puts its value on the clipboard", async (name, value) => {
   const { user } = await open(ON);
 
@@ -90,6 +89,20 @@ it("shows the setup prompt first, and the two values as text", async () => {
   const section = screen.getByRole("region", { name: "AI apps" });
   expect(within(section).getByText(FAKE_AI_SETUP.program)).toBeInTheDocument();
   expect(within(section).getByText(FAKE_AI_SETUP.argument)).toBeInTheDocument();
+});
+
+it("works for any AI app, so it names none", async () => {
+  await open(ON);
+
+  const buttons = await screen.findAllByRole("button");
+
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+    "Copy setup prompt",
+    "Copy program",
+    "Copy argument",
+    "Copy JSON configuration",
+  ]);
+  expect(screen.getByRole("region", { name: "AI apps" })).not.toHaveTextContent(/Claude|Cursor|Copilot|ChatGPT/);
 });
 
 it("says when a value can't be copied", async () => {

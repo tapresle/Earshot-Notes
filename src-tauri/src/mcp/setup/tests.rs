@@ -39,24 +39,6 @@ fn the_json_configuration_reads_back_with_any_path() {
 }
 
 #[test]
-fn a_shell_reads_the_claude_code_command_as_whole_words() {
-    for path in [INSTALLED, AWKWARD] {
-        let command = Setup::new(path).claude_code_command;
-        let script = format!("claude() {{ printf '%s\\n' \"$@\"; }}\n{command}");
-
-        let output = std::process::Command::new("/bin/zsh")
-            .args(["-f", "-c", &script])
-            .output()
-            .unwrap();
-
-        assert_eq!(
-            String::from_utf8(output.stdout).unwrap(),
-            format!("mcp\nadd\n--scope\nuser\nearshot\n--\n{path}\nmcp\n")
-        );
-    }
-}
-
-#[test]
 fn an_app_that_macos_runs_from_a_temporary_copy_has_no_lasting_path() {
     let temporary = "/private/var/folders/ab/cd/T/AppTranslocation/1234/d/Earshot Notes.app/Contents/MacOS/earshot";
 

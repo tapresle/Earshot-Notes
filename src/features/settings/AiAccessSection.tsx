@@ -68,7 +68,7 @@ function SetupOptions({ setup }: { setup: AiSetup }) {
     <div className="ai-setup">
       <h3>Connect an AI app</h3>
       <p className="settings-help">
-        Paste this prompt into an AI agent, such as Claude Code or Cursor. The agent connects itself to Earshot Notes.
+        Paste this prompt into your AI app. An app that can change its own settings then connects itself to Earshot Notes.
       </p>
       <div className="settings-row">
         <CopyButton label="Copy setup prompt" value={setup.prompt} onFailureChange={setCopyFailed} />
@@ -92,11 +92,6 @@ function SetupOptions({ setup }: { setup: AiSetup }) {
         <CopyButton
           label="Copy JSON configuration"
           value={setup.jsonConfiguration}
-          onFailureChange={setCopyFailed}
-        />
-        <CopyButton
-          label="Copy Claude Code command"
-          value={setup.claudeCodeCommand}
           onFailureChange={setCopyFailed}
         />
       </div>

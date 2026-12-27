@@ -47,7 +47,6 @@ export const FAKE_AI_SETUP: AiSetup = {
   argument: "mcp",
   prompt: `Connect the Earshot Notes MCP server to this app.\n- Command: ${FAKE_PROGRAM}`,
   jsonConfiguration: JSON.stringify({ mcpServers: { earshot: { command: FAKE_PROGRAM, args: ["mcp"] } } }),
-  claudeCodeCommand: `claude mcp add --scope user earshot -- '${FAKE_PROGRAM}' mcp`,
 };
 const MARK_REACH_MS = 30_000;
 const MAX_MATCHES = 50;

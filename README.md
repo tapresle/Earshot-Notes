@@ -106,7 +106,7 @@ An AI app on your Mac, such as Claude Code or Claude Desktop, can find your meet
 
 For example:
 
-- **Claude Code:** click **Copy Claude Code command**, and run the command in a terminal.
+- **Claude Code:** paste the setup prompt. Claude Code adds the server itself.
 - **Claude Desktop:** in its settings, open **Developer** and click **Edit Config**. Click **Copy JSON configuration** in Earshot Notes, and add it to the file. Keep the servers that are already there. Then restart Claude Desktop.
 
 This works with every AI app that can start a local MCP server. AI apps that can connect only to a server on the internet can't use it.

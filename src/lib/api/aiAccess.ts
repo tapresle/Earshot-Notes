@@ -5,7 +5,6 @@ export interface AiSetup {
   argument: string;
   prompt: string;
   jsonConfiguration: string;
-  claudeCodeCommand: string;
 }
 
 export type AiAccess = { state: "off" } | { state: "onFromTemporaryFolder" } | { state: "on"; setup: AiSetup };

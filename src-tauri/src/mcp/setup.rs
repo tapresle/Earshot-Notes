@@ -12,7 +12,6 @@ pub struct Setup {
     pub argument: &'static str,
     pub prompt: String,
     pub json_configuration: String,
-    pub claude_code_command: String,
 }
 
 impl Setup {
@@ -22,10 +21,6 @@ impl Setup {
             argument: ARGUMENT,
             prompt: prompt(program),
             json_configuration: json_configuration(program),
-            claude_code_command: format!(
-                "claude mcp add --scope user {SERVER_NAME} -- {} {ARGUMENT}",
-                shell_word(program)
-            ),
         }
     }
 }
@@ -61,10 +56,6 @@ fn json_configuration(program: &str) -> String {
     let configuration =
         json!({ "mcpServers": { SERVER_NAME: { "command": program, "args": [ARGUMENT] } } });
     format!("{configuration:#}")
-}
-
-fn shell_word(text: &str) -> String {
-    format!("'{}'", text.replace('\'', r"'\''"))
 }
 
 #[cfg(test)]

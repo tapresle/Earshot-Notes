@@ -134,13 +134,7 @@ fn the_setup_values_show_only_while_access_is_on() {
     );
     let on = sent(true, installed);
     assert_eq!(on["state"], "on");
-    for field in [
-        "program",
-        "argument",
-        "prompt",
-        "jsonConfiguration",
-        "claudeCodeCommand",
-    ] {
+    for field in ["program", "argument", "prompt", "jsonConfiguration"] {
         assert!(on["setup"][field].is_string(), "{field}");
     }
 }
