@@ -142,10 +142,43 @@ fn keeps_only_the_days_you_ask_for() {
 }
 
 #[test]
-fn a_bad_date_or_cursor_is_refused_with_the_reason() {
+fn sorts_by_the_time_of_the_meeting_across_pages_and_dates() {
+    let (mac, app) = Mac::with_access_on();
+    meeting_on(&mac, &app, "Prepared early", "2026-03-20T09:00:00");
+    for number in 1..=21 {
+        meeting_on(
+            &mac,
+            &app,
+            &format!("Meeting {number}"),
+            "2026-03-10T09:00:00",
+        );
+    }
+    meeting_on(&mac, &app, "Too old", "2026-02-10T09:00:00");
+    let mut arguments = json!({ "from_date": "2026-03-01" });
+
+    let first = json_of(&mac.call("search_meetings", arguments.clone()));
+    arguments["cursor"] = first["next_cursor"].clone();
+    let second = json_of(&mac.call("search_meetings", arguments));
+
+    assert_eq!(titles(&first).len(), 20);
+    assert_eq!(titles(&first)[..2], ["Prepared early", "Meeting 21"]);
+    assert_eq!(titles(&second), ["Meeting 2", "Meeting 1"]);
+    assert_eq!(second["next_cursor"], json!(null));
+}
+
+#[test]
+fn a_bad_query_date_or_cursor_is_refused_with_the_reason() {
     let (mac, _app) = Mac::with_access_on();
 
     for (arguments, reason) in [
+        (
+            json!({ "query": "???" }),
+            "query must have one to eight key words, each with a letter or a number.",
+        ),
+        (
+            json!({ "query": "one two three four five six seven eight nine" }),
+            "query must have one to eight key words, each with a letter or a number.",
+        ),
         (
             json!({ "from_date": "last week" }),
             "from_date must be a date such as 2026-08-20.",

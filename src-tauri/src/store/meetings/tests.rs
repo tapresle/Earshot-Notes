@@ -148,7 +148,7 @@ fn seeks_pages_through_the_creation_index() {
     let store = store();
     let conn = store.conn();
     let cursor = MeetingCursor {
-        created_at: 1,
+        sorted_by: 1,
         id: 1,
     };
     let (sql, params) = page_query(&MeetingFilter::default(), cursor, 1);

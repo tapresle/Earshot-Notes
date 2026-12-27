@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::SERVER_NAME;
 use super::access::{Access, AccessError};
-use super::arguments::{ArgumentError, cursor, held_between, spoken_between};
+use super::arguments::{ArgumentError, cursor, held_between, key_words, spoken_between};
 use super::results::{MeetingResult, SearchResult, TranscriptResult};
 use crate::store::{MeetingCursor, Store, StoreError, TranscriptCursor};
 
@@ -110,9 +110,9 @@ It doesn't return notes, summaries, or transcripts: pass the meeting_id to get_m
             let tz = TimeZone::system();
             let held = held_between(search.from_date.as_deref(), search.to_date.as_deref(), &tz)?;
             let after = cursor(search.cursor.as_deref())?
-                .map(|(created_at, id)| MeetingCursor { created_at, id });
-            let query = search.query.as_deref().unwrap_or_default();
-            let page = store.find_meetings(query, held, after, MEETINGS_IN_A_PAGE)?;
+                .map(|(sorted_by, id)| MeetingCursor { sorted_by, id });
+            let query = key_words(search.query.as_deref())?;
+            let page = store.find_held_meetings(query, held, after, MEETINGS_IN_A_PAGE)?;
             Ok(SearchResult::new(page, &tz))
         })
     }

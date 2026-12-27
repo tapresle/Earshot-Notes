@@ -30,6 +30,9 @@
 - `to_time` includes the whole second that it names, because results show times in whole seconds. A line that starts at 65.4 seconds shows as `00:01:05`.
   Code: `before_ms: to.map(|seconds| (seconds + 1) * 1000)`
 
+- The search of the store drops words without a letter or a number, and every word after the eighth. A person sees that in the window. An AI app does not, so the server refuses such a query.
+  Code: `pub(super) fn key_words(query: Option<&str>)`
+
 ### `src-tauri/src/mcp/results.rs`
 
 - After a crash, a meeting has no end time until the app opens again. The server cannot tell this from a recording that runs now. So the text names both.
@@ -44,6 +47,11 @@
 
 - This opens the database for reading only, and never creates or migrates it. The database uses a write-ahead log, so a reader never blocks the app, also while it records.
   Code: `pub fn open_read_only(path: &Path, key: &DatabaseKey) -> Result<Self, StoreError>`
+
+### `src-tauri/src/store/meetings.rs`
+
+- The window sorts meetings by the time that you created them. AI apps get them by the time that they were held, because "my last call" can be a meeting that you prepared a week before. An index has only the first order. The second order sorts every meeting, which is fast enough for one search.
+  Code: `pub(super) enum NewestBy`
 
 ## Decisions
 

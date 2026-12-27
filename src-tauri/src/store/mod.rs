@@ -27,7 +27,7 @@ pub use meetings::{
     DEFAULT_TITLE, HeldBetween, MAX_PAGE_SIZE, Meeting, MeetingCursor, MeetingDetail, MeetingPage,
 };
 pub use models::{ModelRecord, ModelSource};
-pub use search::{ExcerptPiece, Match, MeetingMatches, Place};
+pub use search::{ExcerptPiece, MAX_SEARCH_WORDS, Match, MeetingMatches, Place, search_words};
 pub use summaries::{NewSummary, Summary};
 pub use transcribed::Saved;
 pub use transcript::{

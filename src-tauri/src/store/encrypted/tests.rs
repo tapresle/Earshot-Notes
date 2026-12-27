@@ -149,6 +149,27 @@ fn a_read_only_store_reads_after_the_app_closes() {
 }
 
 #[test]
+fn a_read_only_store_reads_what_a_crash_left_in_the_log() {
+    let dir = tempfile::tempdir().unwrap();
+    let after_crash = tempfile::tempdir().unwrap();
+    let app = Store::open(&database(&dir), &key(1)).unwrap();
+    app.conn()
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+        .unwrap();
+    save_a_secret_meeting(&app);
+    for file in ["earshot.db", "earshot.db-wal"] {
+        std::fs::copy(dir.path().join(file), after_crash.path().join(file)).unwrap();
+    }
+
+    let reader = Store::open_read_only(&database(&after_crash), &key(1)).unwrap();
+
+    assert_eq!(reader.list_meetings(None, 10).unwrap().meetings.len(), 1);
+    drop(reader);
+    let reopened = Store::open(&database(&after_crash), &key(1)).unwrap();
+    assert_eq!(reopened.list_meetings(None, 10).unwrap().meetings.len(), 1);
+}
+
+#[test]
 fn every_write_through_a_read_only_store_fails() {
     let dir = tempfile::tempdir().unwrap();
     let app = Store::open(&database(&dir), &key(1)).unwrap();

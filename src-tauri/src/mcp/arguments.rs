@@ -1,7 +1,7 @@
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
-use crate::store::{HeldBetween, SpokenBetween};
+use crate::store::{HeldBetween, MAX_SEARCH_WORDS, SpokenBetween, search_words};
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub(super) enum ArgumentError {
@@ -13,6 +13,17 @@ pub(super) enum ArgumentError {
     Order(&'static str, &'static str),
     #[error("cursor must be the next_cursor from the result before.")]
     Cursor,
+    #[error("query must have one to eight key words, each with a letter or a number.")]
+    Query,
+}
+
+pub(super) fn key_words(query: Option<&str>) -> Result<&str, ArgumentError> {
+    let query = query.unwrap_or_default().trim();
+    let words = search_words(query).count();
+    if words > MAX_SEARCH_WORDS || (words == 0 && !query.is_empty()) {
+        return Err(ArgumentError::Query);
+    }
+    Ok(query)
 }
 
 pub(super) fn held_between(

@@ -73,7 +73,7 @@ You decide which model writes your notes.
 1. Earshot Notes listens to your microphone and to your Mac's audio output.
 2. Whistle or Whisper transcribes each source on your Mac as you talk.
 3. When you ask for a summary, your notes and the transcript go to the local model you chose.
-4. The model writes your meeting notes, which stay on your Mac with the transcript.
+4. The model writes your meeting notes, and Earshot Notes stores them on your Mac with the transcript.
 
 ## Get started
 

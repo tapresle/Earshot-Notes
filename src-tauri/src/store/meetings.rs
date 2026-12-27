@@ -33,13 +33,14 @@ pub const MAX_PAGE_SIZE: u32 = 200;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MeetingCursor {
-    pub created_at: i64,
+    #[serde(rename = "createdAt")]
+    pub sorted_by: i64,
     pub id: i64,
 }
 
 impl MeetingCursor {
     const START: Self = Self {
-        created_at: i64::MAX,
+        sorted_by: i64::MAX,
         id: i64::MAX,
     };
 }
@@ -50,8 +51,32 @@ pub struct HeldBetween {
     pub before_ms: Option<i64>,
 }
 
+#[derive(Default, Clone, Copy)]
+pub(super) enum NewestBy {
+    #[default]
+    Created,
+    Held,
+}
+
+impl NewestBy {
+    fn column(self) -> &'static str {
+        match self {
+            Self::Created => "m.created_at",
+            Self::Held => HELD_AT,
+        }
+    }
+
+    fn time_of(self, meeting: &Meeting) -> i64 {
+        match self {
+            Self::Created => meeting.created_at,
+            Self::Held => meeting.started_at.unwrap_or(meeting.created_at),
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct MeetingFilter {
+    pub(super) newest_by: NewestBy,
     pub(super) every_term: Vec<String>,
     pub(super) held: HeldBetween,
 }
@@ -68,7 +93,7 @@ impl Parameters {
 
 fn page_query(filter: &MeetingFilter, after: MeetingCursor, fetch: i64) -> (String, Vec<Value>) {
     let mut params = Parameters::default();
-    let created_at = params.bind(Value::Integer(after.created_at));
+    let sorted_by = params.bind(Value::Integer(after.sorted_by));
     let id = params.bind(Value::Integer(after.id));
     let mut conditions: String = filter
         .every_term
@@ -84,10 +109,11 @@ fn page_query(filter: &MeetingFilter, after: MeetingCursor, fetch: i64) -> (Stri
         conditions.push_str(&format!(" AND {HELD_AT} < {before}"));
     }
     let limit = params.bind(Value::Integer(fetch));
+    let newest_by = filter.newest_by.column();
     let sql = format!(
         "SELECT {MEETING_COLUMNS} FROM meetings m
-         WHERE (m.created_at, m.id) < ({created_at}, {id}) {conditions}
-         ORDER BY m.created_at DESC, m.id DESC LIMIT {limit}"
+         WHERE ({newest_by}, m.id) < ({sorted_by}, {id}) {conditions}
+         ORDER BY {newest_by} DESC, m.id DESC LIMIT {limit}"
     );
     (sql, params.0)
 }
@@ -101,12 +127,12 @@ pub struct MeetingPage {
 }
 
 impl MeetingPage {
-    pub(super) fn from_rows(mut meetings: Vec<Meeting>, limit: u32) -> Self {
+    pub(super) fn from_rows(mut meetings: Vec<Meeting>, newest_by: NewestBy, limit: u32) -> Self {
         let more = meetings.len() > limit as usize;
         meetings.truncate(limit as usize);
         let next = match meetings.last() {
             Some(last) if more => Some(MeetingCursor {
-                created_at: last.created_at,
+                sorted_by: newest_by.time_of(last),
                 id: last.id,
             }),
             _ => None,
@@ -197,7 +223,7 @@ impl Store {
             .prepare_cached(&sql)?
             .query_map(params_from_iter(params), meeting_from_row)?
             .collect::<Result<_, _>>()?;
-        Ok(MeetingPage::from_rows(meetings, limit))
+        Ok(MeetingPage::from_rows(meetings, filter.newest_by, limit))
     }
 
     pub fn get_meeting(&self, id: i64) -> Result<MeetingDetail, StoreError> {

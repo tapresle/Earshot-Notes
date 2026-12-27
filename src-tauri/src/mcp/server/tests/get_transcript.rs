@@ -96,6 +96,25 @@ fn a_long_transcript_comes_in_parts_and_says_so() {
 }
 
 #[test]
+fn lines_that_start_together_are_not_lost_between_parts() {
+    let (mac, app) = Mac::with_access_on();
+    let id = app.create_meeting("Planning").unwrap().id;
+    for line in 0..201 {
+        say(&app, id, 1000, &format!("line {line}"));
+    }
+
+    let first = json_of(&mac.call("get_transcript", json!({ "meeting_id": id })));
+    let second = json_of(&mac.call(
+        "get_transcript",
+        json!({ "meeting_id": id, "cursor": first["next_cursor"] }),
+    ));
+
+    assert_eq!(times(&first).len(), 200);
+    assert_eq!(second["lines"][0]["text"], "line 200");
+    assert_eq!(times(&second).len(), 1);
+}
+
+#[test]
 fn returns_only_the_times_you_ask_for() {
     let (mac, app) = Mac::with_access_on();
     let id = meeting_with_lines(&app, 10);

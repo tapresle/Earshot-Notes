@@ -102,7 +102,7 @@ impl SearchResult {
                 .into_iter()
                 .map(|meeting| FoundMeeting::new(matches.remove(&meeting.id), meeting, tz))
                 .collect(),
-            next_cursor: page.next.map(|next| cursor_text(next.created_at, next.id)),
+            next_cursor: page.next.map(|next| cursor_text(next.sorted_by, next.id)),
         }
     }
 }

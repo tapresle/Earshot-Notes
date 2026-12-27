@@ -287,7 +287,7 @@ function AppShell() {
             (selectedId === null ? (
               <div className="empty-state">
                 <h1>{meetings.length === 0 && query === "" ? "Start your first meeting" : "Pick a meeting"}</h1>
-                <p>Take notes while the app transcribes on this device. Nothing leaves your computer.</p>
+                <p>Take notes while the app transcribes on this device. Earshot Notes never sends your meetings anywhere.</p>
               </div>
             ) : (
               <MeetingView

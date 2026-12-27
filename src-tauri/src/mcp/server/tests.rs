@@ -183,12 +183,15 @@ fn a_misspelled_argument_is_refused() {
 }
 
 #[test]
-fn the_server_describes_itself_and_marks_every_tool_as_read_only() {
+fn every_tool_is_read_only_and_says_when_to_use_it() {
     let mac = Mac::new();
 
     let tools = mac.request(VERSIONS[3], "tools/list", json!({}));
 
-    for tool in tools["result"]["tools"].as_array().unwrap() {
+    let tools = tools["result"]["tools"].as_array().unwrap();
+    let names: Vec<_> = tools.iter().map(|tool| tool["name"].clone()).collect();
+    assert_eq!(names, ["get_meeting", "get_transcript", "search_meetings"]);
+    for tool in tools {
         assert_eq!(tool["annotations"]["readOnlyHint"], true, "{tool}");
         let description = tool["description"].as_str().unwrap();
         for word in ["Returns", "Use it", "doesn't", "meeting"] {
