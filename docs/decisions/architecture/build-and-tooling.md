@@ -158,6 +158,8 @@
     4. Ad-hoc signing (`-`). The app runs on this Mac, but macOS asks for the microphone and audio permissions again after each new build.
   - Notarization needs a Developer ID identity and an App Store Connect API key: `APPLE_API_KEY` (the key ID), `APPLE_API_ISSUER` (the issuer ID), and `APPLE_API_KEY_PATH` (the `.p8` file).
   - The script stops before it builds when `APPLE_ID` or `APPLE_PASSWORD` is set. With an Apple ID, Tauri and `notarytool` put the password in the command line, where other processes can read it (#367).
+  - `EARSHOT_PROVISIONING_PROFILE` is the path of the provisioning profile. With it, the app gets the keychain entitlement and the profile inside it. A notarized build stops without it, because the app would open the development folder instead of your meetings.
+  - The script reads the finished app, and the copy in the disk image, and stops when the entitlement and the profile don't match.
   - Tauri notarizes and staples the app. Then this script signs, notarizes, and staples the disk image, and checks both with Gatekeeper. Without credentials, the build is signed but not notarized, and the script tells you so.
 
   Code: the whole file
@@ -214,6 +216,13 @@
   ```
 
   Code: the whole file
+
+### `scripts/signing/check.ts`
+
+- This reads the finished app, not the settings of the build. An app with the keychain entitlement but no profile still starts on a Mac that has the profile installed. So a test on the Mac that built it can't find the mistake.
+  Code: `function checkApp(app: string)`
+- The build script of `sqlcipher-src` can use OpenSSL without a warning when one of these variables is set.
+  Code: `function checkEnvironment()`
 
 ### `scripts/upstream/check.test.ts`
 
@@ -419,9 +428,20 @@ Options:
 
 The risk is a list that misses a file. The test is then skipped, and a failure can stay hidden until the Monday run. This risk is acceptable, because the Monday run and the manual run before each release run all four.
 
+### Where the provisioning profile comes from
+
+`scripts/build-macos.sh` reads the path of the profile from `EARSHOT_PROVISIONING_PROFILE`. It takes the team ID and the keychain group from the profile, and writes the entitlements and the Tauri settings for that build into `src-tauri/target/signing/`. The profile, its path, and the team ID are not in the repository. `src-tauri/Entitlements.plist` stays without the keychain entitlement, because macOS stops an app that has it but no profile.
+
+Options considered:
+
+- **The profile in the repository.** It holds no secret, but it names the account of the owner, and a build by someone else can't use it.
+- **The entitlement in `Entitlements.plist`.** Then each build without the profile would not start.
+- **A search for an installed profile.** The build could then take the wrong one without a message.
+
 ## Changes
 
 - 2026-12-13: Added "How to check the command names".
 - 2026-12-16: Merged from `20261202-build-and-tooling-notes.md`, `20261213-command-contract-test.md`.
 - 2026-12-25: Added "When the macOS jobs run".
 - 2026-12-25: Added "When each model test runs".
+- 2026-12-27: Added "Where the provisioning profile comes from".

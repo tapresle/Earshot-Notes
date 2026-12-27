@@ -18,6 +18,7 @@ Your meetings stay on your Mac.
 - **On-device:** transcription, summaries, and chat run on your Mac. Audio, transcripts, notes, summaries, and chats are stored on it and nowhere else.
 - **Nothing to sign up for:** no account, no cloud service, no subscription, and no analytics. The app's logs stay on your Mac too.
 - **Works offline:** once a local AI model is downloaded, Earshot Notes makes no network requests on its own. The only ones it ever makes are the model downloads you start, and a check for a newer version when you press **Check for updates** in **Settings**.
+- **Encrypted:** Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app or a terminal tool can't open it. Encryption doesn't cover kept audio recordings, Markdown exports, text that you copy, or backups from before the encryption. It also can't stop a program that sees your screen or that has administrator control of your Mac.
 - **No recordings by default:** audio is transcribed and discarded. It's kept only if you turn on **Keep audio recordings** in **Settings**.
 - **Voiceprints only if you ask:** **Group speakers by voice** is off by default. When you turn it on, Earshot Notes keeps a voiceprint of each participant's line on your Mac for one day, so it can compare voices. It never exports or logs them, and it deletes them all when you turn the setting off.
 - **Free and open source:** licensed under the GNU General Public License, version 3, so anyone can check these claims in the code.
@@ -83,6 +84,17 @@ You decide which model writes your notes.
 
    Earshot Notes asks for a third permission, **Accessibility**, only if you turn on **Name speakers in Zoom calls** or **Name speakers in Slack huddles** in **Settings**. It lets Earshot Notes read who is speaking in the Zoom or Slack window. The names stay on your Mac.
 4. Download a local AI model from the checklist or from **Settings**. Qwen3.5 4B, the recommended model, is 2.7 GB.
+
+The first time that Earshot Notes opens, it shows a recovery key. Save it somewhere safe, such as a password manager. If your Mac loses its key, or you move to a new Mac, only the recovery key opens your meetings. Nobody can get it back for you.
+
+## Move to a new Mac
+
+1. On the old Mac, check that you have your recovery key. **Settings** > **Encryption** > **Show recovery key** shows it.
+2. Quit Earshot Notes on both Macs.
+3. Move the folder `~/Library/Application Support/com.tedpresley.earshot` to the same place on the new Mac. Migration Assistant and a full backup do this for you. If you copy it yourself, copy the whole folder. If the new Mac already has that folder, replace it. This deletes the meetings that you made on the new Mac.
+4. Open Earshot Notes on the new Mac, and enter the recovery key. You do this one time.
+
+Keep the old Mac's folder until you see your meetings on the new Mac.
 
 What's new in each version is on the [releases page](https://github.com/tapresle/Earshot-Notes/releases).
 

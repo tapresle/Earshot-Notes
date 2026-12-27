@@ -97,16 +97,18 @@ Code: `src-tauri/src/llm/worker.rs`, `src-tauri/src/summarize/`, `src-tauri/src/
 
 ## Where your data lives
 
-Everything that Earshot Notes keeps is in one folder on your Mac. Most of it is in one database file.
+Everything that Earshot Notes keeps is in one folder on your Mac. Most of it is in one encrypted database file.
 
-![Everything is in one folder on your Mac. One database holds meetings and everything that belongs to them, plus settings, the model list, and a search index. Model files and kept audio sit beside it. The Whistle speech model ships inside the app.](overview/storage.svg)
+![Everything is in one folder on your Mac. One encrypted database holds meetings and everything that belongs to them, plus settings, the model list, and a search index. Model files and kept audio sit beside it. The Whistle speech model ships inside the app.](overview/storage.svg)
 
 - A meeting owns its notes, transcript, summaries, and chat. When you delete a meeting, all of these go with it.
 - Search looks at titles, notes, the newest summary, and the transcript at the same time. It shows where each meeting matched. It ignores capital letters and accents.
 - The app keeps one log file of at most 1 MB. The log never holds the words of your meetings.
 - Voiceprints for Group speakers by voice stay in the database for one day.
+- macOS keeps the key of the database, and gives it only to Earshot Notes. If the key is gone, your recovery key opens the database.
+- The recordings folder is not encrypted, so that you can play the files in other apps.
 
-Code: `src-tauri/src/store/`, `src-tauri/migrations/`
+Code: `src-tauri/src/store/`, `src-tauri/src/vault/`, `src-tauri/migrations/`
 
 ## How the app records calls by itself
 
@@ -126,6 +128,7 @@ The app runs in the menu bar. When you close the window, the app keeps running, 
 
 ![At start the app opens the database, closes cut-off recordings, loads the speech model, starts the AI helper, shows the menu bar icon, and shows the window. At quit it stops the call watch and recording, then frees the speech models and the AI model before it closes.](overview/start-and-quit.svg)
 
+- The app opens the database first. The window shows your meetings only after that.
 - If the speech model does not load, the rest of the app still works. Only recording is not available.
 - At quit, the app frees each model before it closes. If a model is still in the GPU when the app closes, the app crashes.
 
@@ -157,6 +160,8 @@ Code: `scripts/fetch-native.sh`, `scripts/build-whisper.sh`, `scripts/build-maco
 | Voiceprint | A list of numbers that describes the voice in one line. The app compares them to find the lines of one person. |
 | GGUF | The file type of a language model. You can download one or add your own. |
 | SQLite | A database that is one file on your Mac. Earshot Notes keeps it in earshot.db. |
+| SQLCipher | A version of SQLite that encrypts the whole database file. |
+| Recovery key | The key of your database in a form that you can save and type. It opens your meetings on a new Mac. |
 | Hugging Face | A website that hosts AI model files. The app downloads from it only when you ask. |
 | Thread | A worker inside the program that runs at the same time as the others. |
 
