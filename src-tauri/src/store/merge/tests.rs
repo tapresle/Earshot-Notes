@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::store::{Citation, NewSegment, Source};
 use crate::vault::testing::{SECRET, encrypted_database, key};
+use crate::vocabulary::{Term, Vocabulary};
 
 struct Two {
     dir: tempfile::TempDir,
@@ -262,5 +263,77 @@ fn every_table_and_every_reference_has_a_merge_rule() {
         ),
         ["meetings.id", "transcript_segments.id"],
         "decide in store/merge.rs how a restore changes the new reference"
+    );
+}
+
+fn vocabulary(term: &str, heard_as: &str) -> Vocabulary {
+    Vocabulary::new(vec![Term {
+        term: term.into(),
+        heard_as: vec![heard_as.into()],
+    }])
+    .unwrap()
+}
+
+fn two_databases_with_a_corrected_line() -> Two {
+    let two = two_databases();
+    let old = Store::open(&two.old(), &key(1)).unwrap();
+    old.insert_transcribed_segment(NewSegment {
+        meeting_id: 1,
+        source: Source::Me,
+        start_ms: 60_000,
+        end_ms: 61_000,
+        text: "open the blue fin ledger now".into(),
+        language: None,
+        speaker: None,
+    })
+    .unwrap();
+    old.set_vocabulary(&vocabulary("Bluefin Ledger", "blue fin ledger"))
+        .unwrap();
+    two
+}
+
+fn last_line_of_the_first_old_meeting(store: &Store, meeting: i64) -> (i64, String) {
+    let line = store.list_segments(meeting).unwrap().pop().unwrap();
+    (line.id, line.text)
+}
+
+#[test]
+fn a_restored_line_keeps_its_correction_when_the_vocabulary_changes() {
+    let two = two_databases_with_a_corrected_line();
+    two.merge().unwrap();
+    let corrected = "open the Bluefin Ledger now";
+    assert_eq!(
+        last_line_of_the_first_old_meeting(&two.current, 2).1,
+        corrected
+    );
+
+    let changed = two
+        .current
+        .set_vocabulary(&vocabulary("Kestrel", "kes trel"))
+        .unwrap();
+
+    assert_eq!(changed, 0);
+    assert_eq!(
+        last_line_of_the_first_old_meeting(&two.current, 2).1,
+        corrected
+    );
+}
+
+#[test]
+fn a_restored_line_that_you_edited_keeps_the_words_that_were_heard() {
+    let two = two_databases_with_a_corrected_line();
+    let old = Store::open(&two.old(), &key(1)).unwrap();
+    let (line, _) = last_line_of_the_first_old_meeting(&old, 1);
+    old.edit_segment(line, "close the ledger").unwrap();
+    drop(old);
+    two.merge().unwrap();
+    let (line, text) = last_line_of_the_first_old_meeting(&two.current, 2);
+    assert_eq!(text, "close the ledger");
+
+    two.current.restore_segment(line).unwrap();
+
+    assert_eq!(
+        last_line_of_the_first_old_meeting(&two.current, 2).1,
+        "open the blue fin ledger now"
     );
 }

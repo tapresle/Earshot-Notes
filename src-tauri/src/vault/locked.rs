@@ -91,13 +91,16 @@ pub fn restore(
     };
     let database = place.dir.join(name).join(DATABASE_FILE);
     let merged = store.merge(&database, &key, name)?;
-    let audio = finish_restore(place, store, &merged.restore);
-    if let Err(error) = &audio {
-        log::error!("couldn't move the audio of restored meetings: {error}");
+    let mut audio_moved = true;
+    for restore in std::iter::once(&merged.restore).chain(&merged.carried) {
+        if let Err(error) = finish_restore(place, store, restore) {
+            log::error!("couldn't move the audio of restored meetings: {error}");
+            audio_moved = false;
+        }
     }
     Ok(Restored {
         meetings: merged.meetings,
-        audio_moved: audio.is_ok(),
+        audio_moved,
     })
 }
 

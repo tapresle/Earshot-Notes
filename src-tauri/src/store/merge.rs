@@ -19,6 +19,7 @@ pub struct UnfinishedRestore {
 pub struct Merged {
     pub meetings: usize,
     pub restore: UnfinishedRestore,
+    pub carried: Vec<UnfinishedRestore>,
 }
 
 struct Offsets {
@@ -56,13 +57,13 @@ impl Store {
     }
 
     pub fn unfinished_restores(&self) -> Result<Vec<UnfinishedRestore>, StoreError> {
-        unfinished_restores(&self.conn())
+        unfinished_restores(&self.conn(), Schema::Current)
     }
 
     pub fn finish_restore(&self, restore: &UnfinishedRestore) -> Result<(), StoreError> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
-        let mut restores = unfinished_restores(&tx)?;
+        let mut restores = unfinished_restores(&tx, Schema::Current)?;
         restores.retain(|unfinished| unfinished != restore);
         save_unfinished_restores(&tx, &restores)?;
         Ok(tx.commit()?)
@@ -139,11 +140,17 @@ fn copy_meetings(conn: &mut Connection, folder: &str) -> Result<Merged, StoreErr
         folder: folder.to_owned(),
         meeting_offset: offsets.meeting,
     };
-    let mut restores = unfinished_restores(&tx)?;
+    let carried = carried_restores(&tx, &restore)?;
+    let mut restores = unfinished_restores(&tx, Schema::Current)?;
     restores.push(restore.clone());
+    restores.extend_from_slice(&carried);
     save_unfinished_restores(&tx, &restores)?;
     tx.commit()?;
-    Ok(Merged { meetings, restore })
+    Ok(Merged {
+        meetings,
+        restore,
+        carried,
+    })
 }
 
 fn copy_table(tx: &Transaction, table: &str, offsets: &Offsets) -> rusqlite::Result<usize> {
@@ -169,6 +176,9 @@ fn copied_value(table: &str, column: &str, offsets: &Offsets) -> Option<String> 
     match (table, column) {
         ("meetings", "id") | (_, "meeting_id") => Some(format!("{column} + {}", offsets.meeting)),
         ("transcript_segments", "id") => Some(format!("id + {}", offsets.segment)),
+        ("transcript_segments", "heard_text") => {
+            Some("CASE WHEN edited = 1 THEN heard_text END".to_owned())
+        }
         (_, "id") => None,
         _ => Some(column.to_owned()),
     }
@@ -197,13 +207,36 @@ fn move_citations(tx: &Transaction, last_chat: i64, offset: i64) -> Result<(), S
     Ok(())
 }
 
-fn unfinished_restores(conn: &Connection) -> Result<Vec<UnfinishedRestore>, StoreError> {
+fn carried_restores(
+    tx: &Transaction,
+    restore: &UnfinishedRestore,
+) -> Result<Vec<UnfinishedRestore>, StoreError> {
+    Ok(unfinished_restores(tx, Schema::Old)?
+        .into_iter()
+        .filter(|carried| carried.folder != restore.folder)
+        .map(|carried| UnfinishedRestore {
+            meeting_offset: carried.meeting_offset + restore.meeting_offset,
+            folder: carried.folder,
+        })
+        .collect())
+}
+
+#[derive(Clone, Copy)]
+enum Schema {
+    Current,
+    Old,
+}
+
+fn unfinished_restores(
+    conn: &Connection,
+    schema: Schema,
+) -> Result<Vec<UnfinishedRestore>, StoreError> {
+    let query = match schema {
+        Schema::Current => "SELECT value FROM main.settings WHERE key = ?1",
+        Schema::Old => "SELECT value FROM old.settings WHERE key = ?1",
+    };
     let saved: Option<String> = conn
-        .query_row(
-            "SELECT value FROM main.settings WHERE key = ?1",
-            [UNFINISHED_RESTORES],
-            |row| row.get(0),
-        )
+        .query_row(query, [UNFINISHED_RESTORES], |row| row.get(0))
         .optional()?;
     saved.map_or(Ok(Vec::new()), |saved| {
         serde_json::from_str(&saved).map_err(|error| StoreError::UnreadableSetting {

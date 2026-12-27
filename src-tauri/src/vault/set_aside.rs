@@ -39,7 +39,7 @@ pub fn finish_moves(dir: &Path, keeper: &dyn KeyKeeper) -> Result<(), SetAsideEr
 }
 
 fn begin(dir: &Path, keeper: &dyn KeyKeeper, date: &str) -> Result<PathBuf, SetAsideError> {
-    let name = unused_name(dir, date);
+    let name = unused_name(dir, date)?;
     if let Some(key) = keeper.read(&KeySlot::Current)? {
         save_and_check(keeper, &KeySlot::Locked(name.clone()), &key)?;
     }
@@ -73,17 +73,24 @@ fn is_unfinished_move(path: &Path) -> bool {
     path.is_dir() && name.starts_with(LOCKED_PREFIX) && name.ends_with(MOVING)
 }
 
-fn unused_name(dir: &Path, date: &str) -> String {
+fn unused_name(dir: &Path, date: &str) -> io::Result<String> {
     let first = format!("{LOCKED_PREFIX}{date}");
-    let taken =
-        |name: &str| dir.join(name).exists() || dir.join(format!("{name}{MOVING}")).exists();
-    if !taken(&first) {
-        return first;
+    let mut last_number = 0;
+    for entry in std::fs::read_dir(dir)? {
+        let name = file_name(&entry?.path());
+        last_number = last_number.max(folder_number(&name, &first).unwrap_or(0));
     }
-    (2..)
-        .map(|number| format!("{first}-{number}"))
-        .find(|name| !taken(name))
-        .unwrap_or(first)
+    Ok(match last_number {
+        0 => first,
+        number => format!("{first}-{}", number + 1),
+    })
+}
+
+fn folder_number(name: &str, first: &str) -> Option<u32> {
+    match name.trim_end_matches(MOVING).strip_prefix(first)? {
+        "" => Some(1),
+        rest => rest.strip_prefix('-')?.parse().ok(),
+    }
 }
 
 fn file_name(path: &Path) -> String {

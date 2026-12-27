@@ -136,3 +136,13 @@ fn a_folder_with_a_different_name_starts_no_move() {
     assert!(dir.path().join("earshot.db").exists());
     assert_eq!(keeper.read(&KeySlot::Current).unwrap(), Some(key(1)));
 }
+
+#[test]
+fn a_new_folder_never_gets_the_name_of_one_that_is_gone() {
+    let dir = data_folder();
+    std::fs::create_dir(dir.path().join(format!("{NAME}-2"))).unwrap();
+
+    let name = set_aside(dir.path(), &FakeKeeper::holding(key(1)), "2026-12-26").unwrap();
+
+    assert_eq!(name, format!("{NAME}-3"));
+}

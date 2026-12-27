@@ -26,6 +26,10 @@
   Code: `fn copied_value(table: &str, column: &str, offsets: &Offsets) -> Option<String>`
 - SQLite moves the merged rows from its log into the database file, and this then asks the disk to keep them. The locked copy is deleted only after that. So a power loss cannot lose both.
   Code: `pub fn write_to_disk(&self) -> Result<(), StoreError>`
+- A restored line that you did not edit loses its `heard_text`. So its corrected text becomes the text that the vocabulary starts from. An edited line keeps `heard_text`, because **Restore** on the line needs it.
+  Code: `("transcript_segments", "heard_text") => {`
+- The old database can hold a record of another folder that it merged, but whose audio did not move yet. This takes over that record, so the app does not offer that folder again. The record must not name the folder that you restore now. That name then belonged to an older folder.
+  Code: `fn carried_restores(`
 - Chat citations hold the IDs of transcript lines inside JSON. SQL cannot see them, so this changes them one answer at a time.
   Code: `fn move_citations(tx: &Transaction, last_chat: i64, offset: i64) -> Result<(), StoreError>`
 
@@ -170,7 +174,7 @@
 ### `src-tauri/src/vault/locked.rs`
 
 - After the merge, the meetings are back. A problem with their audio is then not an error of the restore. The next start tries to move the audio again.
-  Code: `audio_moved: audio.is_ok(),`
+  Code: `audio_moved = false;`
 
 ### `src-tauri/src/vault/open.rs`
 
@@ -184,6 +188,8 @@
 - The folder has a name that ends in `.moving` until every file is in it. The next start finds that name and finishes the move before it opens anything. So a new database never starts beside half of the old files.
   Code: `pub fn finish_moves(dir: &Path, keeper: &dyn KeyKeeper) -> Result<(), SetAsideError>`
 
+- A new folder gets a higher number than every folder of that day, also when a lower number is free. A record of an unfinished restore names its folder. With a used name, it could move or delete the wrong meetings.
+  Code: `fn unused_name(dir: &Path, date: &str) -> io::Result<String>`
 - A rename replaces a file that is already there. So this stops when the old database already moved. Without this check, an empty file could replace it.
   Code: `fn move_without_replacing(from: &Path, to: &Path) -> io::Result<()>`
 
@@ -289,8 +295,14 @@ Options considered:
 
 A restore copies the old meetings into the current database, in one transaction, and adds a fixed number to each old ID. Then it moves the kept audio to the new numbers. Your current settings stay. Models and voiceprints are not copied: models have paths that can be wrong, and voiceprints live for only one day. A row in `settings`, written in the same transaction, remembers audio that still has to move.
 
+The vocabulary is a setting, so it stays behind. A restored line keeps its corrected text, and that text becomes the base for later changes of the vocabulary. The cost is that you can no longer undo an old correction on a restored line. Lines that you edited still keep the words that were heard.
+
+The old database can itself hold an unfinished restore of another folder. The restore takes over that record in the same transaction, and finishes it. When you restore the other folder first, its meetings appear two times. Nothing is lost, and this is rare, so it stays as it is.
+
 Options considered:
 
+- **Copy the old vocabulary.** It would change your current settings.
+- **A mark in a folder that was merged.** It would hide the folder also when you cannot open the database that has its meetings. That folder can then be the only copy that you can open.
 - **Switch back to the old database.** The meetings that you made after **Continue without my meetings** would disappear.
 - **Keep the old IDs.** They are the same as the IDs of the new meetings.
 - **Export and import as Markdown.** This loses chats, citations, marks, and transcript times.
@@ -318,3 +330,4 @@ Options considered:
 - 2026-12-27: Added "What happens to a database you can't open".
 - 2026-12-27: Added "How a restore joins two databases".
 - 2026-12-27: Added "Data folder of development builds".
+- 2026-12-27: Changed "How a restore joins two databases". Restored lines keep their corrected text, because the next change of the vocabulary undid it. A restore also takes over unfinished restores, because a merged folder was offered again.

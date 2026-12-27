@@ -4,6 +4,7 @@ use std::sync::Arc;
 use super::*;
 use crate::vault::keeper::KeyKeeper;
 use crate::vault::keeper::testing::FakeKeeper;
+use crate::vault::open::{continue_without_meetings, open};
 use crate::vault::testing::{encrypted_database, key};
 
 const NAME: &str = "earshot-locked-2026-12-26";
@@ -211,4 +212,90 @@ fn only_a_listed_folder_can_be_deleted_or_restored() {
     }
 
     assert_eq!(mac.audio(1).as_deref(), Some("new audio"));
+}
+
+fn mac_locked_again_before_the_audio_moved(date: &str) -> Mac {
+    let mut mac = mac_with_locked_meetings();
+    mac.store
+        .merge(&mac.folder().join("earshot.db"), &key(1), NAME)
+        .unwrap();
+    mac.lock_again(date);
+    mac.store.create_meeting("Newest").unwrap();
+    mac
+}
+
+impl Mac {
+    fn lock_again(&mut self, date: &str) {
+        self.store = Store::open_in_memory().unwrap();
+        self.keeper.save(&KeySlot::Current, &key(9)).unwrap();
+        continue_without_meetings(&self.place, date).unwrap();
+        self.store = open(&self.place, &|| {}).unwrap();
+    }
+
+    fn names(&self) -> Vec<String> {
+        self.list().into_iter().map(|locked| locked.name).collect()
+    }
+}
+
+#[test]
+fn a_restore_also_finishes_the_restore_that_the_old_database_had_started() {
+    let mac = mac_locked_again_before_the_audio_moved("2026-12-27");
+    let second = "earshot-locked-2026-12-27";
+    assert_eq!(mac.names(), [second, NAME]);
+
+    let restored = restore(&mac.place, &mac.store, second, Some(&key(2).recovery_key())).unwrap();
+
+    assert_eq!(
+        restored,
+        Restored {
+            meetings: 6,
+            audio_moved: true
+        }
+    );
+    assert!(mac.names().is_empty());
+    assert!(!mac.folder().exists());
+    assert_eq!(mac.meetings(), 7);
+    assert_eq!(mac.store.get_meeting(6).unwrap().meeting.title, "Meeting 4");
+    assert_eq!(mac.audio(6).as_deref(), Some("old audio"));
+    assert_eq!(mac.audio(2).as_deref(), Some("new audio"));
+    assert!(mac.store.unfinished_restores().unwrap().is_empty());
+}
+
+#[test]
+fn a_restore_never_touches_a_folder_that_was_locked_later() {
+    let mut mac = mac_locked_again_before_the_audio_moved("2026-12-26");
+    let second = format!("{NAME}-2");
+    delete(&mac.place, &mac.store, NAME).unwrap();
+    mac.lock_again("2026-12-26");
+    assert_eq!(mac.names().len(), 2);
+
+    restore(
+        &mac.place,
+        &mac.store,
+        &second,
+        Some(&key(2).recovery_key()),
+    )
+    .unwrap();
+
+    assert_eq!(mac.names(), [format!("{NAME}-3")]);
+}
+
+#[test]
+fn an_old_record_with_the_name_of_the_restored_folder_is_ignored() {
+    let mut mac = mac_with_locked_meetings();
+    mac.store
+        .merge(&mac.folder().join("earshot.db"), &key(1), NAME)
+        .unwrap();
+    std::fs::remove_dir_all(mac.folder()).unwrap();
+    mac.lock_again("2026-12-26");
+    assert_eq!(mac.names(), [NAME]);
+    std::fs::create_dir_all(mac.place.dir.join("recordings/1")).unwrap();
+    std::fs::write(mac.place.dir.join("recordings/1/0-me.wav"), "in the way").unwrap();
+
+    let restored = restore(&mac.place, &mac.store, NAME, Some(&key(2).recovery_key())).unwrap();
+
+    assert!(!restored.audio_moved);
+    assert_eq!(mac.audio(2), None);
+    assert!(mac.folder().join("recordings/1/0-me.wav").exists());
+    assert_eq!(mac.store.unfinished_restores().unwrap().len(), 1);
 }
