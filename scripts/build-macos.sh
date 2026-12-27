@@ -46,12 +46,40 @@ if [[ ${#NOTARY_AUTH[@]} -gt 0 ]]; then
   NOTARIZE=true
 fi
 
+node scripts/signing/check.ts environment
+SIGNING="$ROOT/src-tauri/target/signing"
+TAURI_ARGS=()
+if [[ -n "${EARSHOT_PROVISIONING_PROFILE:-}" ]]; then
+  if [[ ! -f "$EARSHOT_PROVISIONING_PROFILE" ]]; then
+    echo "EARSHOT_PROVISIONING_PROFILE doesn't point to a file." >&2
+    exit 1
+  fi
+  node scripts/signing/check.ts prepare "$EARSHOT_PROVISIONING_PROFILE" "$APPLE_SIGNING_IDENTITY" "$SIGNING"
+  TAURI_ARGS=(-- --config "$SIGNING/tauri.json")
+elif [[ "$NOTARIZE" == true ]]; then
+  echo "A notarized build needs EARSHOT_PROVISIONING_PROFILE, the path of the provisioning profile." >&2
+  echo "Without it, the app can't use the protected keychain, and it opens an empty development folder instead of your meetings." >&2
+  echo "See docs/building.md." >&2
+  exit 1
+fi
+
 ./scripts/fetch-native.sh
 ./scripts/generate-notices.sh --check
-npm run tauri build
+npm run tauri build ${TAURI_ARGS[@]+"${TAURI_ARGS[@]}"}
 
 APP="$(ls -d src-tauri/target/release/bundle/macos/*.app)"
 DMG="$(ls src-tauri/target/release/bundle/dmg/*.dmg)"
+
+echo
+node scripts/signing/check.ts app "$APP"
+MOUNT="$(mktemp -d)"
+detach() {
+  hdiutil detach -quiet "$MOUNT" 2>/dev/null || true
+}
+trap detach EXIT
+hdiutil attach -nobrowse -readonly -quiet -mountpoint "$MOUNT" "$DMG"
+node scripts/signing/check.ts app "$MOUNT/$(basename "$APP")"
+hdiutil detach -quiet "$MOUNT"
 
 if [[ "$NOTARIZE" == true ]]; then
   echo
@@ -73,17 +101,18 @@ if [[ "$NOTARIZE" == true ]]; then
   spctl --assess --type exec -vv "$APP"
   xcrun stapler validate "$DMG"
   spctl --assess --type open --context context:primary-signature -vv "$DMG"
-  mount="$(mktemp -d)"
-  hdiutil attach -nobrowse -readonly -quiet -mountpoint "$mount" "$DMG"
-  trap 'hdiutil detach -quiet "$mount"' EXIT
-  xcrun stapler validate "$mount/$(basename "$APP")"
-  spctl --assess --type exec -vv "$mount/$(basename "$APP")"
+  hdiutil attach -nobrowse -readonly -quiet -mountpoint "$MOUNT" "$DMG"
+  xcrun stapler validate "$MOUNT/$(basename "$APP")"
+  spctl --assess --type exec -vv "$MOUNT/$(basename "$APP")"
 fi
 
 echo
 echo "Built:"
 echo "$APP"
 echo "$DMG"
+if [[ -z "${EARSHOT_PROVISIONING_PROFILE:-}" ]]; then
+  echo "No provisioning profile: this build uses the development data folder, not the meetings of the installed app."
+fi
 if [[ "$NOTARIZE" == true ]]; then
   echo "Notarized and stapled: the app and the disk image."
 else
