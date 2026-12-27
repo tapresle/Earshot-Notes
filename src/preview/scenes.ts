@@ -372,4 +372,39 @@ export const scenes: Record<string, () => FakeBackend> = {
     backend.state.vocabulary = [{ term: "Bluefin Ledger", heardAs: ["blue fin ledger", "bluefinn ledger"] }];
     return backend;
   },
+
+  "recovery-key": () => {
+    const backend = withHistory();
+    backend.state.recoveryKeySaved = false;
+    return backend;
+  },
+
+  "recovery-screen": () => {
+    const backend = createFakeBackend();
+    backend.state.vault = { state: "locked", reason: "noKey" };
+    return backend;
+  },
+
+  "meetings-not-opened": () => {
+    const backend = createFakeBackend();
+    backend.state.vault = {
+      state: "failed",
+      message: "the key for your meetings can't be read right now: the keychain returned error -25308",
+    };
+    return backend;
+  },
+
+  "encrypting-meetings": () => {
+    const backend = createFakeBackend();
+    backend.state.vault = { state: "encrypting" };
+    return backend;
+  },
+
+  "locked-meetings": () => {
+    const backend = withHistory();
+    backend.state.locked = [
+      { name: "earshot-locked-2026-10-02", date: "2026-10-02", sizeBytes: 48_000_000, needsRecoveryKey: true },
+    ];
+    return backend;
+  },
 };
