@@ -8,6 +8,8 @@ fn main() {
         "native/accessibility.m",
         "native/accessibility.h",
         "native/hover.m",
+        "native/keychain.m",
+        "native/keychain.h",
     ] {
         println!("cargo:rerun-if-changed={file}");
     }
@@ -15,6 +17,7 @@ fn main() {
         .file("native/audio_tap.m")
         .file("native/accessibility.m")
         .file("native/hover.m")
+        .file("native/keychain.m")
         .flag("-fobjc-arc")
         .flag("-Wall")
         .flag("-Wextra")
@@ -26,6 +29,8 @@ fn main() {
         "ApplicationServices",
         "CoreAudio",
         "Foundation",
+        "LocalAuthentication",
+        "Security",
         "ServiceManagement",
         "UserNotifications",
     ] {
