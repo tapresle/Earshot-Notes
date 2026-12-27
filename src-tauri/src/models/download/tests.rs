@@ -521,6 +521,40 @@ fn a_download_keeps_an_imported_model_with_the_same_file_name() {
 }
 
 #[test]
+fn a_download_keeps_a_model_that_was_saved_while_it_waited() {
+    let bytes = data(1000);
+    let model = model_for(&bytes);
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let part = partial_path(&dir.path().join("test.gguf"));
+
+    let (import, downloaded) = std::thread::scope(|scope| {
+        let saving = file_place::save_alone();
+        let download = scope.spawn(|| {
+            run(&model, dir.path(), &store, &FakeServer::new(&bytes))
+                .0
+                .unwrap()
+        });
+        let started = Instant::now();
+        while !part.exists() {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "no download started"
+            );
+            std::thread::yield_now();
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(part.exists(), "the download did not wait for its turn");
+        let import = imported(&store, &dir.path().join("test.gguf"), b"imported");
+        drop(saving);
+        (import, download.join().unwrap())
+    });
+
+    assert_eq!(std::fs::read(&import.file_path).unwrap(), b"imported");
+    assert_eq!(std::fs::read(&downloaded.file_path).unwrap(), bytes);
+}
+
+#[test]
 fn a_download_never_takes_the_name_of_an_installed_model_whose_file_is_missing() {
     let bytes = data(1000);
     let model = model_for(&bytes);

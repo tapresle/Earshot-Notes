@@ -251,6 +251,8 @@ fn an_import_keeps_a_model_that_was_saved_while_it_copied() {
             );
             std::thread::yield_now();
         }
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(copying.exists(), "the import did not wait for its turn");
         std::fs::write(&downloaded, b"downloaded").unwrap();
         store
             .save_model(&known_file(&downloaded).record(&downloaded))
