@@ -50,6 +50,10 @@ pub enum StoreError {
         "the database was created by a newer version of the app (schema {found}, this build supports {supported})"
     )]
     SchemaTooNew { found: i64, supported: usize },
+    #[error(
+        "the database was last opened by an older version of the app (schema {found}, this build needs {needed})"
+    )]
+    SchemaTooOld { found: i64, needed: usize },
     #[error("the key doesn't open the database")]
     KeyDoesNotOpen,
     #[error("the old meetings couldn't be copied: {0}")]

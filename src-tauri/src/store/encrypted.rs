@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension};
 
-use super::{Store, StoreError};
+use super::{Store, StoreError, migrations};
 use crate::vault::key::DatabaseKey;
 
 impl Store {
@@ -10,6 +11,15 @@ impl Store {
         let conn = connect(path, key)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         Self::init(conn)
+    }
+
+    pub fn open_read_only(path: &Path, key: &DatabaseKey) -> Result<Self, StoreError> {
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let conn = use_key(Connection::open_with_flags(path, flags)?, key)?;
+        migrations::require_current(&conn)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
     }
 }
 

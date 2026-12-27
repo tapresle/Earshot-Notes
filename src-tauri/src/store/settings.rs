@@ -25,6 +25,7 @@ pub const SHOW_RECORDING_OVERLAY: &str = "show_recording_overlay";
 pub const RECORDING_OVERLAY_POSITION: &str = "recording_overlay_position";
 pub const UNFINISHED_RESTORES: &str = "unfinished_restores";
 pub const RECOVERY_KEY_SAVED: &str = "recovery_key_saved";
+pub const LET_AI_APPS_READ: &str = "let_ai_apps_read";
 
 pub fn sensitivity_key(source: Source) -> &'static str {
     match source {

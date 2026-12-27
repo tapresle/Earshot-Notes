@@ -125,3 +125,61 @@ fn the_bundled_license_file_names_these_versions() {
         assert!(license.contains(&version), "{version}");
     }
 }
+
+#[test]
+fn a_read_only_store_reads_what_the_app_saves_while_both_are_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = Store::open(&database(&dir), &key(1)).unwrap();
+    let reader = Store::open_read_only(&database(&dir), &key(1)).unwrap();
+
+    save_a_secret_meeting(&app);
+
+    let found = reader.search_meetings(SECRET, None, 10).unwrap();
+    assert_eq!(found.meetings.len(), 1);
+}
+
+#[test]
+fn a_read_only_store_reads_after_the_app_closes() {
+    let dir = tempfile::tempdir().unwrap();
+    save_a_secret_meeting(&Store::open(&database(&dir), &key(1)).unwrap());
+
+    let reader = Store::open_read_only(&database(&dir), &key(1)).unwrap();
+
+    assert_eq!(reader.list_meetings(None, 10).unwrap().meetings.len(), 1);
+}
+
+#[test]
+fn every_write_through_a_read_only_store_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = Store::open(&database(&dir), &key(1)).unwrap();
+    save_a_secret_meeting(&app);
+    let meeting = app.list_meetings(None, 1).unwrap().meetings[0].id;
+    let reader = Store::open_read_only(&database(&dir), &key(1)).unwrap();
+
+    let writes: [(&str, Result<(), StoreError>); 7] = [
+        ("create", reader.create_meeting("new").map(drop)),
+        ("rename", reader.rename_meeting(meeting, "new").map(drop)),
+        ("notes", reader.update_notes(meeting, "new").map(drop)),
+        ("delete", reader.delete_meeting(meeting)),
+        ("record", reader.begin_recording(meeting)),
+        ("setting", reader.set_switch("example", true)),
+        (
+            "raw",
+            reader
+                .conn()
+                .execute_batch("DELETE FROM notes")
+                .map_err(Into::into),
+        ),
+    ];
+
+    for (name, result) in writes {
+        let Err(StoreError::Sqlite(error)) = result else {
+            panic!("{name} didn't fail with a database error");
+        };
+        assert_eq!(
+            error.sqlite_error_code(),
+            Some(ErrorCode::ReadOnly),
+            "{name}"
+        );
+    }
+}

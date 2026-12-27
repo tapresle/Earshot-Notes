@@ -1,3 +1,4 @@
+pub mod ai_access;
 pub mod call_settings;
 pub mod chat;
 pub mod corrections;
@@ -84,6 +85,7 @@ impl From<StoreError> for CommandError {
             },
             StoreError::SummaryReplaced | StoreError::NothingToRestore => ErrorKind::Conflict,
             StoreError::SchemaTooNew { .. }
+            | StoreError::SchemaTooOld { .. }
             | StoreError::UnreadableSetting { .. }
             | StoreError::KeyDoesNotOpen
             | StoreError::NoEncryption

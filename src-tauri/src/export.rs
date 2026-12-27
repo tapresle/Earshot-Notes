@@ -177,18 +177,18 @@ fn write_new(path: &Path, contents: &str) -> io::Result<PathBuf> {
     Err(io::Error::other("too many files with the same name"))
 }
 
-fn local(ms: i64, tz: &TimeZone) -> jiff::ZonedDateTime {
+pub(crate) fn local(ms: i64, tz: &TimeZone) -> jiff::ZonedDateTime {
     Timestamp::from_millisecond(ms)
         .unwrap_or(Timestamp::UNIX_EPOCH)
         .to_zoned_datetime(tz.clone())
 }
 
-fn clock(ms: i64) -> String {
+pub(crate) fn clock(ms: i64) -> String {
     let s = ms.max(0) / 1000;
     format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
-fn duration(ms: i64) -> String {
+pub(crate) fn duration(ms: i64) -> String {
     let minutes = (ms.max(0) + 30_000) / 60_000;
     if minutes < 60 {
         format!("{minutes}m")

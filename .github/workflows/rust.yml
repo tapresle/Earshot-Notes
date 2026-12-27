@@ -96,7 +96,7 @@ jobs:
           MODEL_TESTS: ${{ toJSON(needs.changes.outputs) }}
         run: |
           jq -r 'to_entries[] | select(.value == "false") | "Skipped the \(.key) model test: no file on its list changed."' <<< "$MODEL_TESTS"
-      - run: cargo test --workspace --lib --bins --test gguf_context
+      - run: cargo test --workspace --lib --bins --test gguf_context --test mcp
       - run: cargo test --workspace --doc
       - name: Run the summarize model test
         if: needs.changes.outputs.summarize != 'false'

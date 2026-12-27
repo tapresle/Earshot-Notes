@@ -14,6 +14,7 @@ mod events;
 pub mod export;
 pub mod llm;
 pub mod marks;
+pub mod mcp;
 pub mod models;
 pub mod overlay;
 pub mod recording;
@@ -277,6 +278,8 @@ registered_commands![
     vault::locked_meetings,
     vault::restore_locked_meetings,
     vault::delete_locked_meetings,
+    ai_access::ai_access,
+    ai_access::set_ai_access,
 ];
 
 #[cfg(test)]
