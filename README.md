@@ -90,7 +90,7 @@ The first time that Earshot Notes opens, it shows a recovery key. Save it somewh
 
 ## Let AI apps read your meetings
 
-An AI app on your Mac, such as Claude Code or Claude Desktop, can find your meetings and read your notes, summaries, and transcripts. Then you can ask it questions across meetings, such as "What did we decide about the launch this month?" Earshot Notes has a local [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server for this. The server only reads. It can't change, record, or delete anything, and it opens no network port.
+An AI app on your Mac, such as Claude Code or Claude Desktop, can find your meetings and read your notes, summaries, and transcripts. Then you can ask it questions across meetings, such as "What did Earshot hear about the launch this month?" Earshot Notes has a local [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server for this. The server only reads. It can't change, record, or delete anything, and it opens no network port.
 
 **Before you turn it on:**
 
@@ -108,6 +108,8 @@ For example:
 
 - **Claude Code:** paste the setup prompt. Claude Code adds the server itself.
 - **Claude Desktop:** in its settings, open **Developer** and click **Edit Config**. Click **Copy JSON configuration** in Earshot Notes, and add it to the file. Keep the servers that are already there. Then restart Claude Desktop.
+
+**Say "Earshot" in your question.** Earshot Notes asks AI apps to read your meetings only when you name Earshot or Earshot Notes, or continue a question that did. This is a request, and an AI app can ignore it. For a firm limit, set the app to ask you before it uses a tool, if it can.
 
 This works with every AI app that can start a local MCP server. AI apps that can connect only to a server on the internet can't use it.
 

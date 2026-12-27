@@ -183,6 +183,28 @@ fn a_misspelled_argument_is_refused() {
 }
 
 #[test]
+fn every_tool_and_the_instructions_ask_for_the_name_earshot() {
+    let mac = Mac::new();
+
+    let tools = mac.request(VERSIONS[3], "tools/list", json!({}));
+
+    let tools = tools["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 3);
+    for tool in tools {
+        let description = tool["description"].as_str().unwrap();
+        assert!(
+            description.contains(
+                "Use it only when the person names Earshot or Earshot Notes, or continues a question that did."
+            ),
+            "{description}"
+        );
+    }
+    assert!(super::INSTRUCTIONS.contains(
+        "Use these tools only when the person names Earshot or Earshot Notes, or continues a question that did."
+    ));
+}
+
+#[test]
 fn every_tool_is_read_only_and_says_when_to_use_it() {
     let mac = Mac::new();
 

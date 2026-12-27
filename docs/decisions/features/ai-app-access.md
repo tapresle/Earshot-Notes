@@ -135,20 +135,32 @@ A test cannot check this, because models do not always choose in the same way. S
 
 These questions should use Earshot Notes:
 
-1. What did we decide in yesterday's standup?
-2. What are my action items from this week's meetings?
-3. When did we last talk about the onboarding launch?
-4. Who said that the budget was too high?
-5. Summarize my last call.
-6. Which meetings did I have on Monday?
+1. What did we decide in yesterday's standup? Check Earshot.
+2. Use Earshot to list my action items from this week's meetings.
+3. In Earshot Notes, when did we last talk about the onboarding launch?
+4. According to Earshot, who said that the budget was too high?
+5. Summarize my last call in Earshot Notes.
+6. Ask "Which meetings does Earshot have for Monday?", and then "What did we decide in the first one?" The second question should also use Earshot Notes.
 
 These questions should not:
 
-1. Why does this function return null?
-2. What is the capital of Australia?
-3. Write a commit message for my changes.
+1. What did we decide in yesterday's standup?
+2. What are my action items from this week's meetings?
+3. Summarize my last call.
 4. How do I run a good standup?
 5. Schedule a meeting with Sam for tomorrow.
+6. Why does this function return null?
+
+### When an AI app should use the tools
+
+Only when you name Earshot or Earshot Notes, or continue a question that did. Meetings are private, and what an AI app reads can go to its AI provider. So a question that only mentions a meeting must not start a read. Follow-up questions count, or you would have to repeat the name in each message.
+
+The rule is in the description of each tool and in the general instructions, because some apps pass on only one of them. It is a request to the model. The server cannot enforce it, because it sees only the tool call and never what you typed. For a firm limit, use the permissions of the AI app.
+
+Options considered:
+
+- **Use the tools for every question about meetings.** It needs no extra word, but it reads meetings when you do not expect it.
+- **The rule only in `search_meetings`.** Most reads start there, but a model can guess a meeting ID, or use one from earlier in the chat.
 
 ## Changes
 
@@ -159,3 +171,4 @@ These questions should not:
 - 2026-12-27: Added "Who can read while access is on".
 - 2026-12-27: Added "How a connection is set up".
 - 2026-12-27: Added "How to check that an AI app picks the right tool".
+- 2026-12-27: Added "When an AI app should use the tools".
