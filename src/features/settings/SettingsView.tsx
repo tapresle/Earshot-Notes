@@ -11,6 +11,7 @@ import { SpeechDetectionSection } from "./SpeechDetectionSection";
 import { AudioRecordingsSection } from "./AudioRecordingsSection";
 import { LockedMeetingsSection } from "./LockedMeetingsSection";
 import { LocalModelSection } from "./LocalModelSection";
+import { AiAccessSection } from "./AiAccessSection";
 import { EncryptionSection } from "./EncryptionSection";
 import { UpdatesSection } from "./UpdatesSection";
 import { VocabularySection } from "./VocabularySection";
@@ -48,6 +49,7 @@ export function SettingsView({
       <AudioRecordingsSection recording={recording} />
       <LocalModelSection />
       <SummariesSection />
+      <AiAccessSection />
       <EncryptionSection />
       <LockedMeetingsSection recording={recording} onRestored={onMeetingsRestored} />
       <UpdatesSection />

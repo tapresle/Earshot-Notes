@@ -41,3 +41,30 @@ fn turning_access_off_asks_nothing() {
 
     assert!(!is_on(&store));
 }
+
+#[test]
+fn the_setup_values_show_only_while_access_is_on() {
+    let installed = Path::new("/Applications/Earshot Notes.app/Contents/MacOS/earshot");
+    let temporary = Path::new("/private/var/folders/x/AppTranslocation/1/d/earshot");
+    let sent = |on, program| serde_json::to_value(access_for(on, program)).unwrap();
+
+    assert_eq!(
+        sent(false, installed),
+        serde_json::json!({ "state": "off" })
+    );
+    assert_eq!(
+        sent(true, temporary),
+        serde_json::json!({ "state": "onFromTemporaryFolder" })
+    );
+    let on = sent(true, installed);
+    assert_eq!(on["state"], "on");
+    for field in [
+        "program",
+        "argument",
+        "prompt",
+        "jsonConfiguration",
+        "claudeCodeCommand",
+    ] {
+        assert!(on["setup"][field].is_string(), "{field}");
+    }
+}

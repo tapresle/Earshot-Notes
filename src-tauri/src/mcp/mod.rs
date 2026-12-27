@@ -2,6 +2,7 @@ mod access;
 mod arguments;
 mod results;
 mod server;
+pub mod setup;
 #[cfg(test)]
 mod testing;
 
@@ -18,6 +19,7 @@ use access::Access;
 use server::MeetingServer;
 
 pub const ARGUMENT: &str = "mcp";
+const SERVER_NAME: &str = "earshot";
 
 const APP_IDENTIFIER: &str = "com.tedpresley.earshot";
 

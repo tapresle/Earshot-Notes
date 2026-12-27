@@ -6,6 +6,7 @@ use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{ServerHandler, schemars, tool, tool_handler, tool_router};
 use serde::{Deserialize, Serialize};
 
+use super::SERVER_NAME;
 use super::access::{Access, AccessError};
 use super::arguments::{ArgumentError, cursor, held_between, spoken_between};
 use super::results::{MeetingResult, SearchResult, TranscriptResult};
@@ -170,7 +171,7 @@ impl ServerHandler for MeetingServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(
-                Implementation::new("earshot", env!("CARGO_PKG_VERSION"))
+                Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"))
                     .with_title("Earshot Notes"),
             )
             .with_instructions(INSTRUCTIONS)
