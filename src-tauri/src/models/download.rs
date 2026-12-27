@@ -6,7 +6,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use super::{KnownModel, sha256_file};
-use crate::store::{ModelRecord, ModelSource, Store, StoreError};
+use crate::store::{ModelRecord, Store, StoreError};
 
 pub struct Fetched {
     pub body: Box<dyn Read + Send>,
@@ -70,18 +70,7 @@ pub fn download(
     }
     let dest = fetch_verified(model, models_dir, fetch, cancel, on_progress)?;
 
-    Ok(store.add_model_keeping_selection(&ModelRecord {
-        id: model.id.to_owned(),
-        display_name: model.display_name.to_owned(),
-        file_path: dest.to_string_lossy().into_owned(),
-        size_bytes: model.size_bytes as i64,
-        sha256: model.sha256.to_owned(),
-        source: ModelSource::Download,
-        source_url: Some(model.url()),
-        version: Some(model.version.to_owned()),
-        min_runtime: Some(model.min_runtime.to_owned()),
-        added_at: 0,
-    })?)
+    Ok(store.add_model_keeping_selection(&model.record(&dest))?)
 }
 
 pub fn fetch_verified(

@@ -1,0 +1,8 @@
+[
+  { "state": "opening" },
+  { "state": "encrypting" },
+  { "state": "ready" },
+  { "state": "locked", "reason": "noKey" },
+  { "state": "locked", "reason": "keyDoesNotOpen" },
+  { "state": "failed", "message": "example" }
+]

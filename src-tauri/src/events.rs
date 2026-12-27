@@ -36,6 +36,7 @@ events! {
     VOICE_DOWNLOAD_DONE = "voice:download-done",
     VOICE_DOWNLOAD_FAILED = "voice:download-failed",
     VOICE_GROUPS = "voice:groups",
+    VAULT_CHANGED = "vault:changed",
 }
 
 #[derive(Clone, Copy)]

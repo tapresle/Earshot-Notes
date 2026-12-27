@@ -1,9 +1,10 @@
 mod chat;
 mod corrections;
+pub(crate) mod encrypted;
 mod export;
 mod marks;
 mod meetings;
-mod migrations;
+pub(crate) mod migrations;
 mod models;
 mod search;
 pub mod settings;
@@ -13,7 +14,6 @@ mod transcript;
 mod vocabulary;
 mod voices;
 
-use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -49,6 +49,10 @@ pub enum StoreError {
         "the database was created by a newer version of the app (schema {found}, this build supports {supported})"
     )]
     SchemaTooNew { found: i64, supported: usize },
+    #[error("the key doesn't open the database")]
+    KeyDoesNotOpen,
+    #[error("this build can't encrypt the database")]
+    NoEncryption,
     #[error("the saved {key} setting can't be read: {reason}")]
     UnreadableSetting { key: &'static str, reason: String },
     #[error("database error: {0}")]
@@ -60,12 +64,6 @@ pub struct Store {
 }
 
 impl Store {
-    pub fn open(path: &Path) -> Result<Self, StoreError> {
-        let conn = Connection::open(path)?;
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        Self::init(conn)
-    }
-
     pub fn open_in_memory() -> Result<Self, StoreError> {
         Self::init(Connection::open_in_memory()?)
     }

@@ -1,0 +1,85 @@
+use std::io;
+use std::path::{Path, PathBuf};
+
+use super::keeper::{KeeperError, KeyKeeper, KeySlot, save_and_check};
+
+pub const LOCKED_PREFIX: &str = "earshot-locked-";
+pub const RECORDINGS_DIR: &str = "recordings";
+const MOVING: &str = ".moving";
+
+const MOVED: [&str; 4] = [
+    "earshot.db",
+    "earshot.db-wal",
+    "earshot.db-shm",
+    RECORDINGS_DIR,
+];
+
+#[derive(Debug, thiserror::Error)]
+pub enum SetAsideError {
+    #[error(transparent)]
+    Key(#[from] KeeperError),
+    #[error("your old meetings couldn't be moved: {0}")]
+    Io(#[from] io::Error),
+}
+
+pub fn set_aside(dir: &Path, keeper: &dyn KeyKeeper, date: &str) -> Result<String, SetAsideError> {
+    let moving = begin(dir, keeper, date)?;
+    let folder = finish(dir, keeper, &moving)?;
+    Ok(file_name(&folder))
+}
+
+pub fn finish_moves(dir: &Path, keeper: &dyn KeyKeeper) -> Result<(), SetAsideError> {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() && file_name(&path).ends_with(MOVING) {
+            finish(dir, keeper, &path)?;
+        }
+    }
+    Ok(())
+}
+
+fn begin(dir: &Path, keeper: &dyn KeyKeeper, date: &str) -> Result<PathBuf, SetAsideError> {
+    let name = unused_name(dir, date);
+    if let Some(key) = keeper.read(&KeySlot::Current)? {
+        save_and_check(keeper, &KeySlot::Locked(name.clone()), &key)?;
+    }
+    let moving = dir.join(format!("{name}{MOVING}"));
+    std::fs::create_dir(&moving)?;
+    Ok(moving)
+}
+
+fn finish(dir: &Path, keeper: &dyn KeyKeeper, moving: &Path) -> Result<PathBuf, SetAsideError> {
+    for name in MOVED {
+        match std::fs::rename(dir.join(name), moving.join(name)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+    }
+    keeper.delete(&KeySlot::Current)?;
+    let folder = dir.join(file_name(moving).trim_end_matches(MOVING));
+    std::fs::rename(moving, &folder)?;
+    Ok(folder)
+}
+
+fn unused_name(dir: &Path, date: &str) -> String {
+    let first = format!("{LOCKED_PREFIX}{date}");
+    let taken =
+        |name: &str| dir.join(name).exists() || dir.join(format!("{name}{MOVING}")).exists();
+    if !taken(&first) {
+        return first;
+    }
+    (2..)
+        .map(|number| format!("{first}-{number}"))
+        .find(|name| !taken(name))
+        .unwrap_or(first)
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[cfg(test)]
+mod tests;

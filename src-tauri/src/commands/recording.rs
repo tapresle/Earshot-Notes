@@ -58,7 +58,7 @@ pub(crate) fn start(app: &AppHandle, meeting_id: i64) -> CommandResult<StartRepo
         }
     });
     let preferred_mic = store.setting(INPUT_DEVICE)?;
-    let engine = transcription::selected_engine(&store, &models_dir(app)?)?;
+    let engine = transcription::selected_engine(&store, &models_dir(app))?;
     let sources: Vec<(Source, CaptureStarter)> = vec![
         (
             Source::Me,
@@ -165,7 +165,7 @@ fn after_transcription(app: &AppHandle, store: &Store, meeting_id: i64) {
 
 fn group_then_summarize(app: &AppHandle, meeting_id: i64, summarize: bool) {
     let store = app.state::<Arc<Store>>();
-    let installed = models_dir(app).is_ok_and(|dir| voice_model_installed(&dir));
+    let installed = voice_model_installed(&models_dir(app));
     let now_ms = jiff::Timestamp::now().as_millisecond();
     group_before_summary(
         &store,

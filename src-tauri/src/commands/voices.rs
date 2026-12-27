@@ -28,7 +28,7 @@ pub async fn voice_model_status(
     app: AppHandle,
     downloads: State<'_, Downloads>,
 ) -> CommandResult<VoiceModelStatus> {
-    let dir = models_dir(&app)?;
+    let dir = models_dir(&app);
     let download = downloads
         .status()
         .filter(|(id, _)| id == VOICE_CAMPPLUS.id)
@@ -46,7 +46,7 @@ pub async fn voice_model_status(
 
 #[tauri::command]
 pub fn download_voice_model(app: AppHandle, downloads: State<'_, Downloads>) -> CommandResult<()> {
-    let dir = models_dir(&app)?;
+    let dir = models_dir(&app);
     let fetch = HttpFetch::default();
     downloads.start(
         &VOICE_CAMPPLUS,

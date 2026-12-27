@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tauri::{App, Emitter};
+use tauri::{AppHandle, Emitter};
 
 use crate::events;
 use crate::speakers::SpeakerNames;
@@ -10,13 +10,13 @@ use crate::transcribe::worker::TranscriptionWorker;
 use crate::voices::live::LineEmbedder;
 
 pub(crate) fn spawn_transcription(
-    app: &App,
+    app: &AppHandle,
     store: Arc<Store>,
     names: Arc<SpeakerNames>,
     whistle_model: PathBuf,
     voice_model: PathBuf,
 ) -> Result<TranscriptionWorker, String> {
-    let handle = app.handle().clone();
+    let handle = app.clone();
     let preview_handle = handle.clone();
     let preview_store = store.clone();
     let mut voices = LineEmbedder::new(voice_model);

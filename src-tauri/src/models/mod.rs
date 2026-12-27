@@ -43,6 +43,21 @@ impl KnownModel {
     pub fn page_url(&self) -> String {
         format!("https://huggingface.co/{}", self.repo)
     }
+
+    pub fn record(&self, path: &Path) -> ModelRecord {
+        ModelRecord {
+            id: self.id.to_owned(),
+            display_name: self.display_name.to_owned(),
+            file_path: path.to_string_lossy().into_owned(),
+            size_bytes: self.size_bytes as i64,
+            sha256: self.sha256.to_owned(),
+            source: ModelSource::Download,
+            source_url: Some(self.url()),
+            version: Some(self.version.to_owned()),
+            min_runtime: Some(self.min_runtime.to_owned()),
+            added_at: 0,
+        }
+    }
 }
 
 pub const QWEN_3_5_4B: KnownModel = KnownModel {

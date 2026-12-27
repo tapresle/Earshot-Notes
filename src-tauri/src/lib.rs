@@ -27,6 +27,7 @@ mod tests_in_ci;
 pub mod transcribe;
 pub mod tray;
 pub mod updates;
+pub mod vault;
 pub mod vocabulary;
 pub mod voices;
 pub mod window;
@@ -40,12 +41,10 @@ use call_detection::CallWatch;
 use commands::recording::Transcription;
 use llm::worker::ModelWorker;
 use recording::Recorder;
-use recordings::Recordings;
-use speakers::SpeakerNames;
 use store::Store;
+use vault::place::Place;
+use vault::state::Vault;
 
-const DATABASE_FILE: &str = "earshot.db";
-const RECORDINGS_DIR: &str = "recordings";
 const EXIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 const MAX_LOG_BYTES: u128 = 1_000_000;
 
@@ -89,55 +88,17 @@ pub fn run() {
             _ => {}
         })
         .setup(|app| {
-            let data_dir = app.path().app_data_dir()?;
-            std::fs::create_dir_all(&data_dir)?;
-
-            let store = Arc::new(Store::open(&data_dir.join(DATABASE_FILE))?);
-            match store.close_interrupted_recordings() {
-                Ok(0) => {}
-                Ok(n) => log::info!("closed {n} recordings interrupted by the last exit"),
-                Err(error) => log::error!("couldn't close interrupted recordings: {error}"),
-            }
-            voices::job::delete_expired(&store, jiff::Timestamp::now().as_millisecond());
-
-            let whistle_model = transcribe::whistle::bundled_model(&app.path().resource_dir()?);
-            let names = Arc::new(SpeakerNames::default());
-            let voice_model = models::voices::voice_model_path(&data_dir.join("models"));
-            let worker = startup::spawn_transcription(
-                app,
-                store.clone(),
-                names.clone(),
-                whistle_model,
-                voice_model,
-            );
-            if let Ok(worker) = &worker {
-                match models::transcription::selected_engine(&store, &data_dir.join("models")) {
-                    Ok(engine) => worker.preload(&engine),
-                    Err(error) => log::error!("couldn't read the transcription model: {error}"),
-                }
-            }
-            let model_worker = startup::spawn_model_worker(app, store.clone());
-
-            app.manage(store);
-            app.manage(Arc::new(Recorder::with_levels(overlay::level_sink(
-                app.handle(),
-            ))));
-            app.manage(Arc::new(Recordings::new(data_dir.join(RECORDINGS_DIR))));
-            app.manage(Arc::new(Transcription(worker)));
-            app.manage(Arc::new(model_worker));
-            app.manage(models::manager::Downloads::default());
-            app.manage(CallWatch::default());
-            startup::watch_speakers(app.handle(), names);
-
+            let installed_dir = app.path().app_data_dir()?;
+            let place = Place::new(&installed_dir, macos_audio::keychain_group());
+            app.manage(Arc::new(Vault::new(place)));
             tray::create(app)?;
-            overlay::create(app);
-            watch_calls_if_on(app.handle());
             if macos_audio::launched_as_login_item() {
                 log::info!("opened at login; staying in the menu bar");
                 window::hide_dock_icon(app.handle());
             } else {
                 window::show(app.handle());
             }
+            startup::open_meetings(app.handle());
             Ok(())
         })
         .invoke_handler(invoke_handler())
@@ -148,18 +109,51 @@ pub fn run() {
                 window::show(app);
             }
             if let RunEvent::Exit = event {
-                app.state::<CallWatch>().stop();
-                let store = app.state::<Arc<Store>>();
-                if let Err(error) = recording::stop_recording(&store, &app.state::<Arc<Recorder>>())
-                {
-                    log::error!("couldn't stop the recording on exit: {error}");
-                }
-                if let Ok(worker) = &app.state::<Arc<Transcription>>().0 {
-                    worker.shutdown(EXIT_TIMEOUT);
-                }
-                app.state::<Arc<ModelWorker>>().shutdown(EXIT_TIMEOUT);
+                stop_everything(app);
             }
         });
+}
+
+fn stop_everything(app: &tauri::AppHandle) {
+    if !app.state::<Arc<Vault>>().is_ready() {
+        return;
+    }
+    app.state::<CallWatch>().stop();
+    let store = app.state::<Arc<Store>>();
+    if let Err(error) = recording::stop_recording(&store, &app.state::<Arc<Recorder>>()) {
+        log::error!("couldn't stop the recording on exit: {error}");
+    }
+    if let Ok(worker) = &app.state::<Arc<Transcription>>().0 {
+        worker.shutdown(EXIT_TIMEOUT);
+    }
+    app.state::<Arc<ModelWorker>>().shutdown(EXIT_TIMEOUT);
+}
+
+const COMMANDS_BEFORE_MEETINGS_OPEN: &[&str] = &[
+    "vault_status",
+    "open_vault",
+    "unlock_vault",
+    "set_vault_aside",
+];
+
+fn may_run(command: &str, meetings_are_open: bool) -> bool {
+    meetings_are_open || COMMANDS_BEFORE_MEETINGS_OPEN.contains(&command)
+}
+
+fn invoke_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    let handler = registered_handler();
+    move |invoke| {
+        let is_open = invoke
+            .message
+            .webview_ref()
+            .state::<Arc<Vault>>()
+            .is_ready();
+        if may_run(invoke.message.command(), is_open) {
+            return handler(invoke);
+        }
+        invoke.resolver.reject(commands::meetings_are_not_open());
+        true
+    }
 }
 
 macro_rules! registered_commands {
@@ -167,7 +161,7 @@ macro_rules! registered_commands {
         #[cfg(test)]
         const COMMANDS: &[(&str, &str)] = &[$((stringify!($module), stringify!($command))),*];
 
-        fn invoke_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+        fn registered_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
             tauri::generate_handler![$(commands::$module::$command),*]
         }
     };
@@ -271,10 +265,14 @@ registered_commands![
     updates::open_release_page,
     vocabulary::vocabulary,
     vocabulary::set_vocabulary,
+    vault::vault_status,
+    vault::open_vault,
+    vault::unlock_vault,
+    vault::set_vault_aside,
+    vault::recovery_key_to_save,
+    vault::confirm_recovery_key_saved,
+    vault::show_recovery_key,
 ];
 
-fn watch_calls_if_on(app: &tauri::AppHandle) {
-    if let Err(error) = call_detection::sync(app) {
-        log::error!("couldn't watch for calls: {error}");
-    }
-}
+#[cfg(test)]
+mod tests;

@@ -1,5 +1,6 @@
 use super::*;
 use crate::store::{NewExchange, NewSummary};
+use crate::vault::key::DatabaseKey;
 
 fn store() -> Store {
     Store::open_in_memory().unwrap()
@@ -277,13 +278,13 @@ fn persists_across_reopen() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("notes.db");
     let id = {
-        let store = Store::open(&path).unwrap();
+        let store = Store::open(&path, &DatabaseKey::from_bytes([1; 32])).unwrap();
         let meeting = store.create_meeting("Kept").unwrap();
         store.update_notes(meeting.id, "remember this").unwrap();
         meeting.id
     };
 
-    let reopened = Store::open(&path).unwrap();
+    let reopened = Store::open(&path, &DatabaseKey::from_bytes([1; 32])).unwrap();
 
     assert_eq!(
         reopened.get_meeting(id).unwrap().notes_markdown,
@@ -321,12 +322,12 @@ fn never_gives_a_new_meeting_the_id_of_a_deleted_one() {
 fn remembers_deleted_ids_after_the_database_reopens() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("earshot.db");
-    let store = Store::open(&path).unwrap();
+    let store = Store::open(&path, &DatabaseKey::from_bytes([1; 32])).unwrap();
     let deleted = store.create_meeting("Gone").unwrap();
     store.delete_meeting(deleted.id).unwrap();
     drop(store);
 
-    let reopened = Store::open(&path).unwrap();
+    let reopened = Store::open(&path, &DatabaseKey::from_bytes([1; 32])).unwrap();
     let created = reopened.create_meeting("New").unwrap();
 
     assert!(created.id > deleted.id);

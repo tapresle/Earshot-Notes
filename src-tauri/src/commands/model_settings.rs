@@ -108,7 +108,7 @@ pub async fn remove_model(
     worker: State<'_, Arc<ModelWorker>>,
     model_id: String,
 ) -> CommandResult<()> {
-    let dir = models_dir(&app)?;
+    let dir = models_dir(&app);
     let (store, worker) = (Arc::clone(&store), Arc::clone(&worker));
     blocking(move || {
         worker.when_idle(|| {

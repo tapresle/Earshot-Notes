@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use serde_json::json;
-use tauri::{App, Emitter};
+use tauri::{AppHandle, Emitter};
 
 use crate::chat::job::ChatEvent;
 use crate::events;
@@ -12,8 +12,8 @@ use crate::models;
 use crate::store::{self, Store};
 use crate::summarize::job::SummaryEvent;
 
-pub(crate) fn spawn_model_worker(app: &App, store: Arc<Store>) -> ModelWorker {
-    let handle = app.handle().clone();
+pub(crate) fn spawn_model_worker(app: &AppHandle, store: Arc<Store>) -> ModelWorker {
+    let handle = app.clone();
     let load = Box::new(|model: &store::ModelRecord| {
         models::resolve_context_limit(std::path::Path::new(&model.file_path), &model.sha256)
             .and_then(|context_limit| {

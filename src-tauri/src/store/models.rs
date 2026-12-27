@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use rusqlite::{OptionalExtension, Row, params};
 use serde::Serialize;
 
@@ -114,6 +116,14 @@ impl Store {
                 from_row,
             )
             .optional()?)
+    }
+
+    pub fn set_model_path(&self, id: &str, path: &Path) -> Result<(), StoreError> {
+        self.conn().execute(
+            "UPDATE models SET file_path = ?1 WHERE id = ?2",
+            params![path.to_string_lossy(), id],
+        )?;
+        Ok(())
     }
 
     pub fn delete_model(&self, id: &str) -> Result<(), StoreError> {

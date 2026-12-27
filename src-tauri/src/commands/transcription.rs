@@ -70,7 +70,7 @@ pub async fn transcription_models(
     downloads: State<'_, Downloads>,
     transcription: State<'_, Arc<Transcription>>,
 ) -> CommandResult<TranscriptionModels> {
-    let dir = models_dir(&app)?;
+    let dir = models_dir(&app);
     let status = downloads.status();
     let unavailable = transcription.0.as_ref().err().cloned();
     let store = Arc::clone(&store);
@@ -116,7 +116,7 @@ pub async fn select_transcription_model(
     worker: State<'_, Arc<Transcription>>,
     model_id: String,
 ) -> CommandResult<()> {
-    let dir = models_dir(&app)?;
+    let dir = models_dir(&app);
     let store = Arc::clone(&store);
     let worker = Arc::clone(&worker);
     blocking(move || {
@@ -141,7 +141,7 @@ pub fn download_transcription_model(
             message: format!("there's no downloadable transcription model called {model_id}"),
         });
     }
-    let dir = models_dir(&app)?;
+    let dir = models_dir(&app);
     let fetch = HttpFetch::default();
     downloads.start(
         &WHISPER_TURBO,
@@ -170,7 +170,7 @@ pub async fn remove_transcription_model(
             message: format!("{model_id} can't be removed"),
         });
     }
-    let dir = models_dir(&app)?;
+    let dir = models_dir(&app);
     let store = Arc::clone(&store);
     let worker = Arc::clone(&worker);
     blocking(move || {

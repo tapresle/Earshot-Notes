@@ -1,0 +1,86 @@
+use std::path::PathBuf;
+
+use super::*;
+use crate::vault::keeper::testing::FakeKeeper;
+use crate::vault::open::LockedReason;
+use crate::vault::place::Place;
+use crate::vault::testing::key;
+
+fn vault(keeper: FakeKeeper) -> Vault {
+    Vault::new(Place {
+        dir: PathBuf::from("/tmp/example"),
+        keeper: Arc::new(keeper),
+        installed_models: None,
+    })
+}
+
+#[test]
+fn the_recovery_key_shows_until_it_is_confirmed() {
+    let store = Store::open_in_memory().unwrap();
+    let vault = vault(FakeKeeper::holding(key(1)));
+
+    for _ in 0..2 {
+        assert_eq!(
+            recovery_key_to_save_in(&store, &vault).unwrap(),
+            Some(key(1).recovery_key())
+        );
+    }
+    store.set_switch(RECOVERY_KEY_SAVED, true).unwrap();
+
+    assert_eq!(recovery_key_to_save_in(&store, &vault).unwrap(), None);
+}
+
+#[test]
+fn only_a_confirmed_owner_sees_the_recovery_key() {
+    let vault = vault(FakeKeeper::holding(key(1)));
+
+    assert_eq!(
+        recovery_key_after(OwnerCheck::Confirmed, &vault).unwrap(),
+        Some(key(1).recovery_key())
+    );
+    assert_eq!(
+        recovery_key_after(OwnerCheck::Declined, &vault).unwrap(),
+        None
+    );
+    assert_eq!(
+        recovery_key_after(OwnerCheck::Unavailable, &vault)
+            .unwrap_err()
+            .kind,
+        ErrorKind::Unavailable
+    );
+}
+
+#[test]
+fn only_a_locked_database_can_be_unlocked_or_set_aside() {
+    let vault = vault(FakeKeeper::default());
+    for status in [
+        Status::Opening,
+        Status::Encrypting,
+        Status::Ready,
+        Status::Failed {
+            message: "example".into(),
+        },
+    ] {
+        vault.set(status);
+        assert_eq!(
+            require_locked(&vault).unwrap_err().kind,
+            ErrorKind::Conflict
+        );
+    }
+
+    vault.set(Status::Locked {
+        reason: LockedReason::NoKey,
+    });
+    assert!(require_locked(&vault).is_ok());
+}
+
+#[test]
+fn a_wrong_recovery_key_is_the_users_to_correct() {
+    let error = CommandError::from(UnlockError::OtherDatabase);
+
+    assert_eq!(error.kind, ErrorKind::Invalid);
+    assert_eq!(
+        error.message,
+        "this recovery key is for a different database"
+    );
+}

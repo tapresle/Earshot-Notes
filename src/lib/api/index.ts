@@ -14,6 +14,7 @@ import { setupApi } from "./setup";
 import { speakersApi } from "./speakers";
 import { summariesApi } from "./summaries";
 import { transcriptionApi } from "./transcription";
+import { vaultApi } from "./vault";
 import { vocabularyApi } from "./vocabulary";
 
 export * from "./app";
@@ -33,6 +34,7 @@ export * from "./setup";
 export * from "./speakers";
 export * from "./summaries";
 export * from "./transcription";
+export * from "./vault";
 export * from "./vocabulary";
 
 export const api = {
@@ -53,4 +55,5 @@ export const api = {
   ...exportApi,
   ...setupApi,
   ...appApi,
+  ...vaultApi,
 };

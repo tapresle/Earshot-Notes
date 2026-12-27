@@ -12,6 +12,7 @@ use crate::models::download::{HttpFetch, Phase, download, partial_path};
 use crate::models::manager::{DownloadEvent, Downloads, EventSink, StartError};
 use crate::models::{self, ImportError, KNOWN_MODELS, KnownModel, QWEN_3_5_4B};
 use crate::store::{ModelRecord, Store};
+use crate::vault::state::Vault;
 
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -78,7 +79,7 @@ pub async fn available_models(
     store: State<'_, Arc<Store>>,
     downloads: State<'_, Downloads>,
 ) -> CommandResult<Vec<AvailableModel>> {
-    let dir = models_dir(&app)?;
+    let dir = models_dir(&app);
     let status = downloads.status();
     let store = Arc::clone(&store);
     blocking(move || {
@@ -131,7 +132,7 @@ pub fn download_model(
             kind: ErrorKind::Invalid,
             message: format!("there's no downloadable model called {model_id}"),
         })?;
-    let dir = models_dir(&app)?;
+    let dir = models_dir(&app);
     let store = Arc::clone(&store);
     let fetch = HttpFetch::default();
     downloads.start(
@@ -180,14 +181,8 @@ pub fn cancel_download(downloads: State<'_, Downloads>) -> bool {
     downloads.cancel()
 }
 
-pub fn models_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
-    app.path()
-        .app_data_dir()
-        .map(|dir| dir.join("models"))
-        .map_err(|e| CommandError {
-            kind: ErrorKind::Internal,
-            message: e.to_string(),
-        })
+pub fn models_dir(app: &AppHandle) -> PathBuf {
+    app.state::<Arc<Vault>>().place.models_dir()
 }
 
 impl From<ImportError> for CommandError {
@@ -215,7 +210,7 @@ pub async fn import_model(
     store: State<'_, Arc<Store>>,
 ) -> CommandResult<Option<ModelRecord>> {
     let store = Arc::clone(&store);
-    let models_dir = models_dir(&app)?;
+    let models_dir = models_dir(&app);
     blocking(move || import_picked(&Dialog(window), &models_dir, &store)).await
 }
 
