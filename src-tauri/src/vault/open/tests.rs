@@ -231,3 +231,25 @@ fn searching_works_after_an_update() {
 
     assert_eq!(found.meetings.len(), 5);
 }
+
+#[test]
+fn opening_finishes_a_restore_that_a_quit_interrupted() {
+    let mac = mac(FakeKeeper::default());
+    let folder = mac.database().with_file_name("earshot-locked-2026-12-26");
+    std::fs::create_dir_all(folder.join("recordings/4")).unwrap();
+    std::fs::write(folder.join("recordings/4/0-me.wav"), "old audio").unwrap();
+    let old = folder.join(DATABASE_FILE);
+    encrypted_database(&old, &key(1));
+    let store = mac.open().unwrap();
+    store
+        .merge(&old, &key(1), "earshot-locked-2026-12-26")
+        .unwrap();
+    drop(store);
+
+    let store = mac.open().unwrap();
+
+    assert_eq!(meetings(&store), 5);
+    assert!(mac.place.dir.join("recordings/4/0-me.wav").exists());
+    assert!(!folder.exists());
+    assert!(store.unfinished_restores().unwrap().is_empty());
+}

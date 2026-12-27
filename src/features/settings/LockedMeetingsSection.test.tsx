@@ -51,6 +51,18 @@ it("restores locked meetings with the recovery key", async () => {
   expect(screen.queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
 });
 
+it("says when the kept audio still has to move", async () => {
+  const { backend, user, onRestored } = open([{ ...LOCKED, needsRecoveryKey: false }]);
+  backend.state.lockedAudioMoves = false;
+
+  await user.click(await screen.findByRole("button", { name: "Restore" }));
+
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "Restored 5 meetings. Their kept audio couldn't be moved yet. Earshot Notes tries again the next time that it opens.",
+  );
+  expect(onRestored).toHaveBeenCalledTimes(1);
+});
+
 it("asks for no recovery key when this Mac still has it", async () => {
   const { backend, user } = open([{ ...LOCKED, needsRecoveryKey: false }]);
 

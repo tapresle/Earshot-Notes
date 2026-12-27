@@ -159,6 +159,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     recoveryKeySaved: true,
     locked: [] as LockedMeetings[],
     lockedError: null as unknown,
+    lockedAudioMoves: true,
     meetingsToRestore: [] as MeetingDetail[],
     restored: [] as { name: string; recoveryKey: string | null }[],
     recoveryKeyError: null as unknown,
@@ -239,7 +240,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.restored.push({ name: name as string, recoveryKey: recoveryKey as string | null });
       state.locked = state.locked.filter((locked) => locked.name !== name);
       for (const meeting of state.meetingsToRestore) meetings.set(meeting.id, { ...meeting });
-      return 5;
+      return { meetings: 5, audioMoved: state.lockedAudioMoves };
     },
     delete_locked_meetings: ({ name }) => {
       if (state.lockedError) throw state.lockedError;

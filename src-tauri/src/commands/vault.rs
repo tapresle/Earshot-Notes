@@ -9,7 +9,7 @@ use crate::startup::open_meetings;
 use crate::store::Store;
 use crate::store::settings::RECOVERY_KEY_SAVED;
 use crate::vault::keeper::{KeeperError, KeySlot};
-use crate::vault::locked::{self, LockedError, LockedMeetings};
+use crate::vault::locked::{self, LockedError, LockedMeetings, Restored};
 use crate::vault::open::{ContinueError, UnlockError, continue_without_meetings, unlock};
 use crate::vault::state::{Status, Vault};
 
@@ -55,7 +55,7 @@ impl From<LockedError> for CommandError {
             LockedError::NeedsRecoveryKey
             | LockedError::RecoveryKey(_)
             | LockedError::OtherDatabase => ErrorKind::Invalid,
-            LockedError::NotFound | LockedError::AudioExists(_) => ErrorKind::Conflict,
+            LockedError::NotFound => ErrorKind::Conflict,
             LockedError::Key(_) | LockedError::Io(_) => ErrorKind::Unavailable,
             LockedError::Store(store) => return store.into(),
         };
@@ -191,13 +191,13 @@ pub async fn restore_locked_meetings(
     recorder: State<'_, Arc<Recorder>>,
     name: String,
     recovery_key: Option<String>,
-) -> CommandResult<usize> {
+) -> CommandResult<Restored> {
     let (store, vault) = (Arc::clone(&store), Arc::clone(&vault));
     let recorder = Arc::clone(&recorder);
     blocking(move || {
         require_no_recording(&recorder)?;
         let restored = locked::restore(&vault.place, &store, &name, recovery_key.as_deref())?;
-        log::info!("restored {restored} locked meetings");
+        log::info!("restored {} locked meetings", restored.meetings);
         Ok(restored)
     })
     .await

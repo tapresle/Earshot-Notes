@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::*;
@@ -97,7 +98,13 @@ fn a_restore_brings_back_meetings_and_audio_under_the_same_new_number() {
 
     let restored = restore(&mac.place, &mac.store, NAME, Some(&key(1).recovery_key())).unwrap();
 
-    assert_eq!(restored, 5);
+    assert_eq!(
+        restored,
+        Restored {
+            meetings: 5,
+            audio_moved: true
+        }
+    );
     assert_eq!(mac.meetings(), 6);
     assert_eq!(mac.store.get_meeting(5).unwrap().meeting.title, "Meeting 4");
     assert_eq!(mac.audio(5).as_deref(), Some("old audio"));
@@ -153,15 +160,23 @@ fn audio_that_a_quit_left_behind_moves_at_the_next_start() {
 }
 
 #[test]
-fn audio_never_replaces_other_audio() {
+fn audio_that_cant_move_stays_and_the_restore_says_so() {
     let mac = mac_with_locked_meetings();
     std::fs::create_dir_all(mac.place.dir.join("recordings/5")).unwrap();
     std::fs::write(mac.place.dir.join("recordings/5/0-me.wav"), "other audio").unwrap();
 
-    assert!(restore(&mac.place, &mac.store, NAME, Some(&key(1).recovery_key())).is_err());
+    let restored = restore(&mac.place, &mac.store, NAME, Some(&key(1).recovery_key())).unwrap();
 
+    assert_eq!(
+        restored,
+        Restored {
+            meetings: 5,
+            audio_moved: false
+        }
+    );
     assert_eq!(mac.audio(5).as_deref(), Some("other audio"));
     assert!(mac.folder().join("recordings/4/0-me.wav").exists());
+    assert_eq!(mac.store.unfinished_restores().unwrap().len(), 1);
 }
 
 #[test]

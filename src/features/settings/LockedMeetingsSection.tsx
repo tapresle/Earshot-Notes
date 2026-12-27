@@ -1,6 +1,14 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { api, errorMessage, type LockedMeetings } from "../../lib/api";
+import { api, errorMessage, type LockedMeetings, type RestoredMeetings } from "../../lib/api";
 import { fileSize } from "./sizes";
+
+const AUDIO_MOVES_LATER =
+  " Their kept audio couldn't be moved yet. Earshot Notes tries again the next time that it opens.";
+
+function restoredMessage({ meetings, audioMoved }: RestoredMeetings): string {
+  const restored = `Restored ${meetings} ${meetings === 1 ? "meeting" : "meetings"}.`;
+  return audioMoved ? restored : restored + AUDIO_MOVES_LATER;
+}
 
 type Step = "none" | "restoring" | "deleting";
 
@@ -37,8 +45,8 @@ export function LockedMeetingsSection({ recording, onRestored }: { recording: bo
           meetings={meetings}
           recording={recording}
           onStart={() => setStatus(null)}
-          onRestored={(count) => {
-            finished(meetings.name, `Restored ${count} ${count === 1 ? "meeting" : "meetings"}.`);
+          onRestored={(restored) => {
+            finished(meetings.name, restoredMessage(restored));
             onRestored();
           }}
           onDeleted={() => finished(meetings.name, "Deleted the locked meetings.")}
@@ -68,7 +76,7 @@ function LockedRow({
   meetings: LockedMeetings;
   recording: boolean;
   onStart: () => void;
-  onRestored: (count: number) => void;
+  onRestored: (restored: RestoredMeetings) => void;
   onDeleted: () => void;
 }) {
   const [step, setStep] = useState<Step>("none");

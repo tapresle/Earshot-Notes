@@ -1,5 +1,4 @@
 use std::io;
-use std::path::PathBuf;
 
 use super::keeper::{KeeperError, KeySlot};
 use super::key::{DatabaseKey, RecoveryKeyError};
@@ -22,6 +21,13 @@ pub struct LockedMeetings {
     pub needs_recovery_key: bool,
 }
 
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Restored {
+    pub meetings: usize,
+    pub audio_moved: bool,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum LockedError {
     #[error("those locked meetings don't exist")]
@@ -34,8 +40,6 @@ pub enum LockedError {
     OtherDatabase,
     #[error("the key can't be read right now: {0}")]
     Key(#[from] KeeperError),
-    #[error("there's already other audio for a restored meeting, in {0}")]
-    AudioExists(PathBuf),
     #[error("the locked meetings couldn't be moved or deleted: {0}")]
     Io(#[from] io::Error),
     #[error(transparent)]
@@ -76,7 +80,7 @@ pub fn restore(
     store: &Store,
     name: &str,
     typed: Option<&str>,
-) -> Result<usize, LockedError> {
+) -> Result<Restored, LockedError> {
     require_listed(place, store, name)?;
     let key = match typed {
         Some(typed) => DatabaseKey::from_recovery_key(typed)?,
@@ -87,8 +91,14 @@ pub fn restore(
     };
     let database = place.dir.join(name).join(DATABASE_FILE);
     let merged = store.merge(&database, &key, name)?;
-    finish_restore(place, store, &merged.restore)?;
-    Ok(merged.meetings)
+    let audio = finish_restore(place, store, &merged.restore);
+    if let Err(error) = &audio {
+        log::error!("couldn't move the audio of restored meetings: {error}");
+    }
+    Ok(Restored {
+        meetings: merged.meetings,
+        audio_moved: audio.is_ok(),
+    })
 }
 
 pub fn finish_restores(place: &Place, store: &Store) -> Result<(), LockedError> {
@@ -130,11 +140,7 @@ fn move_audio(
         if !store.meeting_exists(new_id)? {
             continue;
         }
-        let audio = to.join(new_id.to_string());
-        if audio.exists() {
-            return Err(LockedError::AudioExists(audio));
-        }
-        std::fs::rename(entry.path(), audio)?;
+        std::fs::rename(entry.path(), to.join(new_id.to_string()))?;
     }
     Ok(())
 }
