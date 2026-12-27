@@ -169,7 +169,7 @@ erDiagram
 - Whisper has no row in `models`. It counts as installed when its file is in `models/`.
 - Voiceprints in `voice_embeddings` stay for one day. At app start and after each stop, `voices::job::delete_expired` deletes the voiceprints of meetings that started more than a day before. Turning off **Group speakers by voice** deletes all of them. The app can't change a locked database, so the locked copy keeps its encrypted voiceprints until you restore or delete it.
 - `marks` holds only the time of each click. `marks::Mark` works out the lines that a mark covers: the 30 seconds before the click, and the line that someone says at the click.
-- A crash or a forced quit can leave a meeting marked as recording. At start, `close_interrupted_recordings` sets `ended_at` on each of these meetings to the end of its last transcript line or its last mark, whichever is later.
+- A crash or a forced quit can leave a meeting marked as recording. At start, `close_interrupted_recordings` sets `ended_at` on each of these meetings to the end of its last transcript line or its last mark, whichever is later. With no lines and no marks, that is the start time.
 
 ## Settings
 
