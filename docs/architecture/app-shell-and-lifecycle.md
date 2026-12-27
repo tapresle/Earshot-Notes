@@ -6,7 +6,7 @@ Earshot Notes lives in the menu bar. You can close the window, and a recording c
 
 ## Startup
 
-When the app starts, it opens the database, loads the speech model, and makes the menu bar icon. If the speech model fails to load, the rest of the app still works. If macOS opened the app at login, the window stays hidden.
+When the app starts, it makes the menu bar icon and opens the database on its own thread. After that, it loads the speech model and starts everything else. When the database cannot open, the window shows the recovery screen or an error (see [Storage](storage.md#encryption)). If the speech model fails to load, the rest of the app still works. If macOS opened the app at login, the window stays hidden.
 
 ```mermaid
 sequenceDiagram
@@ -19,7 +19,9 @@ sequenceDiagram
     participant Win as window
 
     Tauri->>Tauri: logger (stderr + log file), dialog plugin
-    Tauri->>Store: open earshot.db, apply migrations
+    Tauri->>Tray: create the menu bar icon and menu,<br/>with recording not available yet
+    Tauri->>Store: read the key, encrypt an old database,<br/>open earshot.db, apply migrations
+    Note over Tauri,Store: This runs on its own thread. The window shows<br/>"Encrypting your meetings" when it encrypts.
     Tauri->>Store: close_interrupted_recordings
     Tauri->>Store: delete voiceprints older than a day
     Tauri->>TW: spawn: load Whistle from the app bundle
@@ -28,12 +30,12 @@ sequenceDiagram
     Tauri->>TW: preload(engine): load Whisper if chosen
     Tauri->>MW: spawn (no model loaded yet)
     Tauri->>Tauri: manage Store, Recorder, Recordings,<br/>Transcription, ModelWorker, Downloads, CallWatch
-    Tauri->>Tray: create the menu bar icon and menu
     Tauri->>Tauri: create the recording overlay panel, hidden
     opt record_calls is on
         Tauri->>Tauri: start watching for calls (call_detection::sync)
     end
-    alt opened at login
+    Tauri->>Tray: allow recording
+    alt opened at login, and the recovery key is saved
         Tauri->>Win: hide the Dock icon, stay in the menu bar
     else opened by you
         Tauri->>Win: show the window (it starts hidden)

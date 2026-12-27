@@ -80,7 +80,7 @@ flowchart TB
         sherpa["sherpa-onnx (static)<br/>CAM++ voice model"]
     end
 
-    db[("earshot.db")]
+    db[("earshot.db<br/>(encrypted)")]
 
     api -- "invoke(command)" --> commands
     commands -- "emit(event)" --> api

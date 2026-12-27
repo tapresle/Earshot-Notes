@@ -24,10 +24,14 @@
     ],
     "check_for_update": [],
     "color_speakers": [],
+    "confirm_recovery_key_saved": [],
     "create_meeting": [
       "title"
     ],
     "delete_all_recordings": [],
+    "delete_locked_meetings": [
+      "name"
+    ],
     "delete_meeting": [
       "id"
     ],
@@ -78,6 +82,7 @@
     "list_transcript": [
       "meetingId"
     ],
+    "locked_meetings": [],
     "mark_moment": [],
     "meeting_matches": [
       "id",
@@ -94,11 +99,13 @@
     "open_release_page": [
       "version"
     ],
+    "open_vault": [],
     "record_calls": [],
     "record_new_meetings": [],
     "recording_muted": [],
     "recording_overlay": [],
     "recordings_size": [],
+    "recovery_key_to_save": [],
     "remove_mark": [
       "markId"
     ],
@@ -122,6 +129,10 @@
     ],
     "request_mic_permission": [],
     "request_system_audio_permission": [],
+    "restore_locked_meetings": [
+      "name",
+      "recoveryKey"
+    ],
     "restore_previous_summary": [
       "meetingId",
       "summaryId"
@@ -189,12 +200,14 @@
     "set_summary_instructions": [
       "text"
     ],
+    "set_vault_aside": [],
     "set_vocabulary": [
       "terms"
     ],
     "setup_complete": [],
     "show_main_window": [],
     "show_recordings": [],
+    "show_recovery_key": [],
     "speaker_naming": [
       "app"
     ],
@@ -212,10 +225,14 @@
     "summary_instructions": [],
     "system_audio_permission": [],
     "transcription_models": [],
+    "unlock_vault": [
+      "recoveryKey"
+    ],
     "update_notes": [
       "id",
       "bodyMarkdown"
     ],
+    "vault_status": [],
     "vocabulary": [],
     "voice_model_status": []
   },
@@ -244,6 +261,7 @@
     "transcription:download-done",
     "transcription:download-failed",
     "transcription:download-progress",
+    "vault:changed",
     "voice:download-done",
     "voice:download-failed",
     "voice:download-progress",

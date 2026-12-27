@@ -1,6 +1,7 @@
 mod accessibility;
 mod app;
 mod c_strings;
+mod keychain;
 mod microphone;
 mod notifications;
 mod permissions;
@@ -14,6 +15,7 @@ pub use app::{
     LoginItem, hide_dock_icon, launched_as_login_item, login_item, mouse_button_down, set_app_icon,
     set_login_item, show_dock_icon, track_hover,
 };
+pub use keychain::{Keychain, KeychainError, OwnerCheck, confirm_owner, keychain_group};
 pub use microphone::{MicUser, mic_users, process_app_name};
 pub use notifications::{
     NotificationAnswers, NotificationPermission, NotifyError, ask, notification_permission,

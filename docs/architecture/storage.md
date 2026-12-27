@@ -2,14 +2,15 @@
 
 [Architecture overview](README.md)
 
-Everything that Earshot Notes keeps is in the app data folder (`~/Library/Application Support/com.tedpresley.earshot/`). The folder holds one SQLite database, the models that you downloaded or imported, and the kept audio when that setting is on. Logs go to `~/Library/Logs/com.tedpresley.earshot/`.
+Everything that Earshot Notes keeps is in the app data folder (`~/Library/Application Support/com.tedpresley.earshot/`). The folder holds one encrypted SQLite database, the models that you downloaded or imported, and the kept audio when that setting is on. Logs go to `~/Library/Logs/com.tedpresley.earshot/`.
 
 ## Files on disk
 
 ```mermaid
 flowchart LR
     subgraph data["App data folder"]
-        db[("earshot.db<br/>SQLite, WAL journal,<br/>foreign keys on")]
+        db[("earshot.db<br/>SQLite with SQLCipher,<br/>WAL journal, foreign keys on")]
+        lockedDb["earshot-locked-&lt;date&gt;/<br/>a database without a key, and its recordings/<br/>(after Continue without my meetings)"]
         subgraph models["models/"]
             gguf["*.gguf<br/>summary and chat models<br/>(downloaded or imported)"]
             whisperBin["ggml-large-v3-turbo-q5_0.bin<br/>Whisper, when downloaded"]
@@ -27,6 +28,34 @@ flowchart LR
     end
     logs["~/Library/Logs/.../Earshot Notes.log<br/>at most 1 MB, one file"]
 ```
+
+## Encryption
+
+SQLCipher encrypts the whole database file with a random 256-bit key, and also its `-wal` file. `vault::open::open` runs on its own thread at start, and every other part of the app waits for it.
+
+```mermaid
+flowchart TD
+    start["App start"] --> moves["Finish a move that a quit interrupted"]
+    moves --> file{"What is earshot.db?"}
+    file -- "missing" --> create["Save a new key, read it back,<br/>and create an encrypted database"]
+    file -- "not encrypted" --> convert["Save a new key, make an encrypted copy,<br/>compare it, replace the original"]
+    file -- "encrypted" --> key{"Does the saved key open it?"}
+    key -- "yes" --> ready["Ready: the window shows your meetings"]
+    key -- "no key, or the wrong key" --> locked["Recovery screen"]
+    key -- "the keychain has an error" --> failed["Only Try again"]
+    create --> ready
+    convert --> ready
+    locked -- "recovery key" --> ready
+    locked -- "Continue without my meetings" --> aside["Move the database and recordings/<br/>to earshot-locked-&lt;date&gt;/"]
+    aside --> create
+```
+
+- **Where the key is.** `vault::keychain` keeps it in the protected keychain, in the access group from the app's own signature. A build without that entitlement uses the folder `com.tedpresley.earshot.dev`, and `vault::keeper::KeyFile` keeps the key in the file `database.key` there.
+- **The recovery key** is the same key as 56 letters and numbers. The last few are a check, so a typing mistake shows at once (`vault::key`).
+- **The first start after an update** encrypts the old database (`vault::convert`). It compares every row of every table, the schema, and the version (`vault::compare`) before it replaces the original. When anything fails, the original stays, and the next start tries again.
+- **Before the database is open,** `may_run` in `lib.rs` refuses each command except the four that open it. `Status` in `vault::state` reaches the window through `vault_status` and the event `vault:changed`.
+- **Locked meetings** in **Settings** restores or deletes a folder that **Continue without my meetings** made (`vault::locked`). `store::merge` copies the old meetings in one transaction, with new IDs. Then the kept audio moves to the new IDs. The setting `unfinished_restores` holds the restores whose audio still has to move, and the next start finishes them.
+- **What encryption doesn't cover:** kept audio recordings, exports, copied text, and old backups.
 
 ## Database schema
 
@@ -122,7 +151,7 @@ erDiagram
 - A new meeting never gets the ID of a deleted meeting. `meeting_ids` has one row, which holds the last ID that a meeting got. `Store::create_meeting` adds one to it in the same transaction that saves the meeting. There is one exception. If you deleted the newest meeting before the update that added `meeting_ids`, the next meeting can get that ID one time.
 - No table points to `models`. So summaries and answers keep the ID of the model after you remove the model.
 - Whisper has no row in `models`. It counts as installed when its file is in `models/`.
-- Voiceprints in `voice_embeddings` stay for one day. At app start and after each stop, `voices::job::delete_expired` deletes the voiceprints of meetings that started more than a day before. Turning off **Group speakers by voice** deletes all of them.
+- Voiceprints in `voice_embeddings` stay for one day. At app start and after each stop, `voices::job::delete_expired` deletes the voiceprints of meetings that started more than a day before. Turning off **Group speakers by voice** deletes all of them. The app can't change a locked database, so the locked copy keeps its encrypted voiceprints until you restore or delete it.
 - `marks` holds only the time of each click. `marks::Mark` works out the lines that a mark covers: the 30 seconds before the click, and the line that someone says at the click.
 - A crash or a forced quit can leave a meeting marked as recording. At start, `close_interrupted_recordings` sets `ended_at` on each of these meetings.
 
@@ -140,6 +169,8 @@ Settings are rows of a key and a value in `settings`. The app reads and writes t
 | `vocabulary` | terms and mishearings, as JSON | recording start, each saved segment, prompts |
 | `summary_instructions` | your own summary instructions; absent means the default | each summary, when requested |
 | `keep_audio_recordings` | `on` to keep WAV files | recording start |
+| `recovery_key_saved` | `on` after you press **OK** in the recovery key message | when the window opens the meetings |
+| `unfinished_restores` | restored folders whose audio still has to move, as JSON; absent when there are none | app start, and each restore |
 | `setup_complete` | whether the setup checklist finished | when the window loads |
 | `record_new_meetings` | `on` to start a recording when you create a meeting | each new meeting |
 | `summarize_on_stop` | `on` to summarize a meeting when you stop its recording | each stop |
@@ -192,7 +223,9 @@ flowchart LR
 
 | Concern | Code |
 |---|---|
-| Connection, migrations | `src-tauri/src/store/mod.rs`, `src-tauri/src/store/migrations.rs` |
+| Connection, migrations | `src-tauri/src/store/mod.rs`, `src-tauri/src/store/encrypted.rs`, `src-tauri/src/store/migrations.rs` |
+| The key, the first encryption, the recovery screen, locked meetings | `src-tauri/src/vault/`, `src-tauri/src/startup/meetings.rs`, `src/features/vault/` |
+| Restoring locked meetings | `src-tauri/src/vault/locked.rs`, `src-tauri/src/store/merge.rs` |
 | Meetings, notes, paging | `src-tauri/src/store/meetings.rs` |
 | Segments, recording start and end | `src-tauri/src/store/transcript.rs`, `src-tauri/src/store/transcribed.rs` |
 | Search | `src-tauri/src/store/search.rs`, `src-tauri/src/store/search/` |

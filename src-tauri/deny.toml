@@ -32,6 +32,10 @@ unused-allowed-license = "allow"
 crate = "libbz2-rs-sys"
 allow = ["bzip2-1.0.6"]
 
+[[licenses.exceptions]]
+crate = "sqlcipher-src"
+allow = ["blessing", "WTFPL"]
+
 [licenses.private]
 ignore = true
 

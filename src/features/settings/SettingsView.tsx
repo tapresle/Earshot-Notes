@@ -9,11 +9,21 @@ import { RecordingSection } from "./RecordingSection";
 import { MicrophoneSection } from "./MicrophoneSection";
 import { SpeechDetectionSection } from "./SpeechDetectionSection";
 import { AudioRecordingsSection } from "./AudioRecordingsSection";
+import { LockedMeetingsSection } from "./LockedMeetingsSection";
 import { LocalModelSection } from "./LocalModelSection";
+import { EncryptionSection } from "./EncryptionSection";
 import { UpdatesSection } from "./UpdatesSection";
 import { VocabularySection } from "./VocabularySection";
 
-export function SettingsView({ recording, onShowSetup }: { recording: boolean; onShowSetup: () => void }) {
+export function SettingsView({
+  recording,
+  onShowSetup,
+  onMeetingsRestored,
+}: {
+  recording: boolean;
+  onShowSetup: () => void;
+  onMeetingsRestored: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
 
   async function showSetup() {
@@ -38,6 +48,8 @@ export function SettingsView({ recording, onShowSetup }: { recording: boolean; o
       <AudioRecordingsSection recording={recording} />
       <LocalModelSection />
       <SummariesSection />
+      <EncryptionSection />
+      <LockedMeetingsSection recording={recording} onRestored={onMeetingsRestored} />
       <UpdatesSection />
       <section className="settings-section" aria-labelledby="export-heading">
         <h2 id="export-heading">Export</h2>

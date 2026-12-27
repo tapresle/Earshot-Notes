@@ -111,7 +111,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
     let initial = view(&Status::Idle);
     let status = MenuItem::with_id(app, "status", &initial.status, false, None::<&str>)?;
     let detail = MenuItem::with_id(app, "detail", "", false, None::<&str>)?;
-    let toggle = MenuItem::with_id(app, TOGGLE, initial.toggle, true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, TOGGLE, initial.toggle, false, None::<&str>)?;
     let open = MenuItem::with_id(app, OPEN, "Open Earshot Notes", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, "Quit Earshot Notes", true, Some("CmdOrCtrl+Q"))?;
     let menu = Menu::with_items(
@@ -142,6 +142,16 @@ pub fn create(app: &App) -> tauri::Result<()> {
         shown: Status::Idle,
     }));
     Ok(())
+}
+
+pub fn allow_recording(app: &AppHandle) {
+    let Some(tray) = app.try_state::<Mutex<Tray>>() else {
+        return;
+    };
+    let tray = tray.lock().unwrap_or_else(|e| e.into_inner());
+    if let Err(error) = tray.toggle.set_enabled(true) {
+        log::warn!("couldn't turn on recording in the menu bar: {error}");
+    }
 }
 
 pub fn show_status(app: &AppHandle, status: Status) {

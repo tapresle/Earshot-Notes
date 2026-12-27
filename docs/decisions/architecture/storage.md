@@ -7,6 +7,32 @@
 - This deletes the meeting first, and then cancels its summary or chat answer. If the delete fails, the job continues. If the job saves between the two steps, the database refuses the save, because the meeting is gone. The cancel comes before the delete of the kept audio, so it also happens when that delete fails.
   Code: `fn delete_meeting_in(`
 
+### `src-tauri/src/store/encrypted.rs`
+
+- SQLite creates a file that is missing, and an empty database accepts any key. So a check of a key uses this, which never creates a file.
+  Code: `pub(crate) fn connect_existing(`
+- SQLCipher takes any key without an error. The first read of the file shows if the key is right. So this reads the list of tables, and "not a database" then means a wrong key.
+  Code: `fn use_key(conn: Connection, key: &DatabaseKey) -> Result<Connection, StoreError>`
+- Plain SQLite ignores `PRAGMA key` and writes a file with no encryption. So this first asks for the version of SQLCipher, and stops when there is none.
+  Code: `fn require_encryption(conn: &Connection) -> Result<(), StoreError>`
+
+### `src-tauri/src/store/merge.rs`
+
+- This opens and updates a copy of the old database, never the original. Then an old schema gets the newest migrations, and a failed restore leaves the old file as it was.
+  Code: `struct WorkingCopy(PathBuf);`
+- SQLite cannot attach a database inside a transaction. So the attach comes first, and everything after it is one transaction.
+  Code: `"ATTACH DATABASE ?1 AS old KEY ?2"`
+- This adds a fixed number to each old ID. A column that a later migration adds is copied with no change here. A new table, or a new kind of reference, needs a rule. The test `every_table_and_every_reference_has_a_merge_rule` fails until you decide.
+  Code: `fn copied_value(table: &str, column: &str, offsets: &Offsets) -> Option<String>`
+- SQLite moves the merged rows from its log into the database file, and this then asks the disk to keep them. The locked copy is deleted only after that. So a power loss cannot lose both.
+  Code: `pub fn write_to_disk(&self) -> Result<(), StoreError>`
+- A restored line that you did not edit loses its `heard_text`. So its corrected text becomes the text that the vocabulary starts from. An edited line keeps `heard_text`, because **Restore original** needs it.
+  Code: `("transcript_segments", "heard_text") => {`
+- The old database can hold a record of another folder that it merged, but whose audio did not move yet. This takes over that record, so the app does not offer that folder again. The record must not name the folder that you restore now. That name then belonged to an older folder.
+  Code: `fn carried_restores(`
+- Chat citations hold the IDs of transcript lines inside JSON. SQL cannot see them, so this changes them one answer at a time.
+  Code: `fn move_citations(tx: &Transaction, last_chat: i64, offset: i64) -> Result<(), StoreError>`
+
 ### `src-tauri/src/store/meetings.rs`
 
 - This makes a page from up to `limit + 1` rows. The extra row only shows that there is another page after this one.
@@ -121,6 +147,57 @@
 - In a test: a debug build takes about 2 seconds on Apple Silicon. Shared CI runners take several times longer. So this limit finds only a very large slowdown, such as matching that grows with the square of the size. `writes_only_the_segments_it_changes` is the test that stops writes to rows that did not change.
   Code: `assert!(`
 
+### `src-tauri/src/vault/compare.rs`
+
+- This compares every row, and not only the number of rows. It includes the hidden tables of the search indexes. It compares row IDs too, because the search indexes point to them.
+  Code: `pub fn require_same(original: &Connection, copy: &Connection) -> Result<(), CompareError>`
+
+### `src-tauri/src/vault/convert.rs`
+
+- This keeps the original locked until the encrypted copy replaces it. So a second copy of the app cannot write to a file that is about to go away.
+  Code: `locked_original: Connection,`
+- `sqlcipher_export` leaves the version of the copy at 0. Then every migration would run again, so this copies the version.
+  Code: `original.pragma_update(Some("encrypted"), "user_version", version)?;`
+- One rename replaces the original, so there is always one whole database. The unfinished copy has a different name, and the next start deletes it.
+  Code: `std::fs::rename(&copy.path, path).map_err(from_io)?;`
+
+### `src-tauri/src/vault/keeper.rs`
+
+- This reads the key back after it saves it. Without this check, the app could encrypt your meetings with a key that is not there at the next start.
+  Code: `pub fn save_and_check(`
+
+### `src-tauri/src/vault/key.rs`
+
+- The recovery key leaves out I, L, O, and U. When you type I, L, or O, it reads them as 1, 1, and 0. Capital letters, spaces, and hyphens do not matter.
+  Code: `fn character_value(char: char) -> Option<u8>`
+
+### `src-tauri/src/vault/locked.rs`
+
+- After the merge, the meetings are back. A problem with their audio is then not an error of the restore. The next start tries to move the audio again.
+  Code: `audio_moved = false;`
+
+### `src-tauri/src/vault/open.rs`
+
+- The keychain can say "no key" or give an error that passes, such as a locked keychain. Only "no key" and "wrong key" show the recovery screen. An error that passes never offers to continue without the meetings.
+  Code: `pub fn open(place: &Place, on_converting: &dyn Fn()) -> Result<Store, OpenError>`
+- This checks again that the saved key does not open the database before it moves it. So it never sets aside a database that opens. The check changes nothing on the disk.
+  Code: `pub fn continue_without_meetings(place: &Place, date: &str) -> Result<(), ContinueError>`
+
+### `src-tauri/src/vault/set_aside.rs`
+
+- The folder has a name that ends in `.moving` until every file is in it. The next start finds that name and finishes the move before it opens anything. So a new database never starts beside half of the old files.
+  Code: `pub fn finish_moves(dir: &Path, keeper: &dyn KeyKeeper) -> Result<(), SetAsideError>`
+
+- A new folder gets a higher number than every folder of that day, also when a lower number is free. A record of an unfinished restore names its folder. With a used name, it could move or delete the wrong meetings.
+  Code: `fn unused_name(dir: &Path, date: &str) -> io::Result<String>`
+- A rename replaces a file that is already there. So this stops when the old database already moved. Without this check, an empty file could replace it.
+  Code: `fn move_without_replacing(from: &Path, to: &Path) -> io::Result<()>`
+
+### `src-tauri/src/vault/state.rs`
+
+- Only one change to the database file or its key runs at a time. Each change takes this lock first, and then checks if it is still allowed.
+  Code: `pub fn change_alone(&self) -> MutexGuard<'_, ()>`
+
 ### `src-tauri/src/vocabulary.rs`
 
 - The terms go to needle as a C string, one term on each line. So a term cannot hold a NUL or a line break.
@@ -173,6 +250,72 @@ Options considered:
 - **Change the row in place, and keep the text of the model in a second column.** This works for transcript lines, because other data points to a line by its ID. For a summary, it keeps only the text of the model. It cannot go back to an edit that a new summary replaced.
 - **A separate table of edits.** Search, export, and the window would each have to join the new table.
 
+### Encryption of the meeting database
+
+SQLCipher encrypts the whole database, always, with no setting. The key is random, and it is in the protected keychain of macOS. macOS gives it only to a program that is signed with the certificate of Earshot Notes and has its provisioning profile. #413 tested this. SQLCipher comes from the `bundled-sqlcipher` feature of `rusqlite`, and uses the encryption functions in macOS.
+
+The costs are SQLite 3.54.1 instead of 3.55.0, and slower searches for very common words. In the worst case that #413 measured, with 720,000 transcript lines, a search took 344 ms instead of about 144 ms.
+
+Options considered:
+
+- **No encryption, only file permissions.** Any program that you run, such as a terminal tool, can read the file.
+- **Encryption of single columns.** The search indexes hold the words of the meetings, so they would stay readable.
+- **The older login keychain.** Another program can ask for the key, and one click gives it away.
+- **A password that you type at each start.** The app opens at login and records from the menu bar, so it must open without you.
+
+### Form of the recovery key
+
+The recovery key is the key of the database, written as 56 letters and numbers in groups of four. The last characters are a check. There is one key, so nothing else has to be kept in step.
+
+Options considered:
+
+- **A second key that unlocks the first one.** This lets you change the recovery key, but it needs one more secret file beside the database. A copy of the folder without that file would be lost.
+- **A list of words.** It is easier to say aloud, but it needs a word list, and most people paste the key from a password manager.
+
+### How an existing database becomes encrypted
+
+The first start after the update makes an encrypted copy, compares it with the original, and replaces the original with one rename. The original stays when anything fails, and the next start tries again. No unencrypted copy stays behind.
+
+Options considered:
+
+- **Encrypt when you choose to.** Then most databases would stay readable, and the app would need both paths for a long time.
+- **Keep the original as a backup.** It would leave the readable file that this story removes.
+- **Compare only the number of rows.** It is faster, but it cannot see a changed value.
+
+### What happens to a database you can't open
+
+Earshot Notes never deletes or replaces it. The recovery screen asks for the recovery key. **Continue without my meetings** moves the database and the kept audio into a folder, `earshot-locked-<date>`, and starts with an empty database and a new key. The audio moves too, because the new meetings start again from number 1, and audio is found by that number. When the keychain has an error that can pass, the app offers only **Try again**.
+
+Options considered:
+
+- **Start with an empty database at once.** You would think that your meetings are gone.
+- **Leave the audio in place.** A new meeting could then show or delete the audio of an old one.
+
+### How a restore joins two databases
+
+A restore copies the old meetings into the current database, in one transaction, and adds a fixed number to each old ID. Then it moves the kept audio to the new numbers. Your current settings stay. Models and voiceprints are not copied: models have paths that can be wrong, and voiceprints live for only one day. A row in `settings`, written in the same transaction, remembers audio that still has to move.
+
+The vocabulary is a setting, so it stays behind. A restored line keeps its corrected text, and that text becomes the base for later changes of the vocabulary. The cost is that you can no longer undo an old correction on a restored line. Lines that you edited still keep the words that were heard.
+
+The old database can itself hold an unfinished restore of another folder. The restore takes over that record in the same transaction, and finishes it. When you restore the other folder first, its meetings appear two times. Nothing is lost, and this is rare, so it stays as it is.
+
+Options considered:
+
+- **Copy the old vocabulary.** It would change your current settings.
+- **A mark in a folder that was merged.** It would hide the folder also when you cannot open the database that has its meetings. That folder can then be the only copy that you can open.
+- **Switch back to the old database.** The meetings that you made after **Continue without my meetings** would disappear.
+- **Keep the old IDs.** They are the same as the IDs of the new meetings.
+- **Export and import as Markdown.** This loses chats, citations, marks, and transcript times.
+
+### Data folder of development builds
+
+A build without the keychain entitlement uses the folder `com.tedpresley.earshot.dev`, with its own encrypted database, and a key in a file. It copies the downloaded models of the installed app one time. So a development build never touches real meetings.
+
+Options considered:
+
+- **The same folder, with no encryption.** A development build could write readable meetings, or see the real database as damaged.
+- **No start without the entitlement.** Contributors do not have the certificate, so they could not run the app.
+
 ## Changes
 
 - 2026-12-16: Merged from `20261202-storage-notes.md`.
@@ -181,3 +324,10 @@ Options considered:
 - 2026-12-23: Added "Which summaries search covers".
 - 2026-12-23: Added "How edited transcript lines keep the original words".
 - 2026-12-24: Added "How edited summaries are stored".
+- 2026-12-27: Added "Encryption of the meeting database".
+- 2026-12-27: Added "Form of the recovery key".
+- 2026-12-27: Added "How an existing database becomes encrypted".
+- 2026-12-27: Added "What happens to a database you can't open".
+- 2026-12-27: Added "How a restore joins two databases".
+- 2026-12-27: Added "Data folder of development builds".
+- 2026-12-27: Changed "How a restore joins two databases". Restored lines keep their corrected text, because the next change of the vocabulary undid it. A restore also takes over unfinished restores, because a merged folder was offered again.

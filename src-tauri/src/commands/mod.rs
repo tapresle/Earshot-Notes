@@ -15,8 +15,11 @@ pub mod setup;
 pub mod speakers;
 pub mod summaries;
 pub mod summary_settings;
+#[cfg(test)]
+mod testing;
 pub mod transcription;
 pub mod updates;
+pub mod vault;
 pub mod vocabulary;
 pub mod voices;
 
@@ -82,6 +85,11 @@ impl From<StoreError> for CommandError {
             StoreError::SummaryReplaced | StoreError::NothingToRestore => ErrorKind::Conflict,
             StoreError::SchemaTooNew { .. }
             | StoreError::UnreadableSetting { .. }
+            | StoreError::KeyDoesNotOpen
+            | StoreError::NoEncryption
+            | StoreError::WorkingCopy(_)
+            | StoreError::NotOnDisk(_)
+            | StoreError::UnreadableCitations
             | StoreError::Sqlite(_) => ErrorKind::Internal,
         };
         Self {
@@ -127,6 +135,13 @@ impl From<RecordingError> for CommandError {
             RecordingError::Thread(_) => ErrorKind::Internal,
         };
         Self { kind, message }
+    }
+}
+
+pub(crate) fn meetings_are_not_open() -> CommandError {
+    CommandError {
+        kind: ErrorKind::Unavailable,
+        message: "your meetings aren't open yet".into(),
     }
 }
 

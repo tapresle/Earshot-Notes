@@ -3,11 +3,13 @@ import type {
   ChatMessage,
   Mark,
   MeetingDetail,
+  LockedMeetings,
   ModelRecord,
   Summary,
   SummaryInstructions,
   TranscriptSegment,
   UpdateCheck,
+  VaultStatus,
   VocabularyOffer,
   VocabularyTerm,
 } from "../lib/api";
@@ -36,6 +38,7 @@ Structure:
 export const FAKE_READING_RULES = `- Only state what the transcript or notes support. Never invent names, numbers, dates, or decisions.
 - "Me" is the note-taker. "Meeting Participants" is everyone else on the call.
 - Reply with the notes only, no preamble.`;
+export const FAKE_RECOVERY_KEY = "7M4Q-0D9X-K2VT-R8HC-5NWE-3BZA-GY61-PJ4S-T0QK-8XDF-M2R7-VC9H-1NEW-B53G";
 const MARK_REACH_MS = 30_000;
 const MAX_MATCHES = 50;
 const MAX_INSTRUCTION_CHARS = 6000;
@@ -148,6 +151,20 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     updateCheck: { current: "0.1.6", latest: "0.1.6", newer: false, notes: "" } as UpdateCheck,
     updateCheckError: null as unknown,
     openedReleasePage: null as string | null,
+    vault: { state: "ready" } as VaultStatus,
+    vaultOpened: 0,
+    vaultSetAside: 0,
+    vaultSetAsideError: null as unknown,
+    unlockError: null as unknown,
+    recoveryKeySaved: true,
+    locked: [] as LockedMeetings[],
+    lockedError: null as unknown,
+    lockedAudioMoves: true,
+    meetingsToRestore: [] as MeetingDetail[],
+    restored: [] as { name: string; recoveryKey: string | null }[],
+    recoveryKeyError: null as unknown,
+    confirmRecoveryKeyError: null as unknown,
+    ownerConfirms: true,
   };
 
   const marksOf = (meetingId: number): Mark[] =>
@@ -192,6 +209,47 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
   };
 
   const handlers: Record<string, (args: Args) => unknown> = {
+    vault_status: () => state.vault,
+    open_vault: () => {
+      state.vaultOpened++;
+    },
+    unlock_vault: ({ recoveryKey }) => {
+      if (state.unlockError) throw state.unlockError;
+      if (recoveryKey !== FAKE_RECOVERY_KEY) {
+        throw { kind: "invalid", message: "this recovery key is for a different database" };
+      }
+    },
+    set_vault_aside: () => {
+      if (state.vaultSetAsideError) throw state.vaultSetAsideError;
+      state.vaultSetAside++;
+    },
+    recovery_key_to_save: () => {
+      if (state.recoveryKeyError) throw state.recoveryKeyError;
+      return state.recoveryKeySaved ? null : FAKE_RECOVERY_KEY;
+    },
+    confirm_recovery_key_saved: () => {
+      if (state.confirmRecoveryKeyError) throw state.confirmRecoveryKeyError;
+      state.recoveryKeySaved = true;
+    },
+    locked_meetings: () => state.locked,
+    restore_locked_meetings: ({ name, recoveryKey }) => {
+      if (state.lockedError) throw state.lockedError;
+      if (recoveryKey !== null && recoveryKey !== FAKE_RECOVERY_KEY) {
+        throw { kind: "invalid", message: "the recovery key has a typing mistake" };
+      }
+      state.restored.push({ name: name as string, recoveryKey: recoveryKey as string | null });
+      state.locked = state.locked.filter((locked) => locked.name !== name);
+      for (const meeting of state.meetingsToRestore) meetings.set(meeting.id, { ...meeting });
+      return { meetings: 5, audioMoved: state.lockedAudioMoves };
+    },
+    delete_locked_meetings: ({ name }) => {
+      if (state.lockedError) throw state.lockedError;
+      state.locked = state.locked.filter((locked) => locked.name !== name);
+    },
+    show_recovery_key: () => {
+      if (state.recoveryKeyError) throw state.recoveryKeyError;
+      return state.ownerConfirms ? FAKE_RECOVERY_KEY : null;
+    },
     list_meetings: ({ query, after, limit }) => {
       if (state.listError) throw state.listError;
       state.queries.push((query as string | null) ?? null);

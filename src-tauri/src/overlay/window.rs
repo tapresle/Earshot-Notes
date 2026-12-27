@@ -5,7 +5,7 @@ use std::thread;
 use std::time::Duration;
 
 use tauri::{
-    App, AppHandle, LogicalPosition, LogicalSize, Manager, Monitor, Size, WebviewUrl, WebviewWindow,
+    AppHandle, LogicalPosition, LogicalSize, Manager, Monitor, Size, WebviewUrl, WebviewWindow,
 };
 use tauri_nspanel::{
     CollectionBehavior, ManagerExt, PanelBuilder, PanelLevel, StyleMask, tauri_panel,
@@ -40,14 +40,14 @@ pub struct Overlay {
     pub(super) show_decisions: ShowDecisions,
 }
 
-pub fn create(app: &App) {
+pub fn create(app: &AppHandle) {
     if let Err(error) = build(app) {
         log::error!("couldn't create the recording overlay: {error}");
     }
 }
 
-fn build(app: &App) -> tauri::Result<()> {
-    PanelBuilder::<_, OverlayPanel>::new(app.handle(), LABEL)
+fn build(app: &AppHandle) -> tauri::Result<()> {
+    PanelBuilder::<_, OverlayPanel>::new(app, LABEL)
         .url(WebviewUrl::App("overlay.html".into()))
         .title("Earshot Notes recording")
         .size(Size::Logical(LogicalSize::new(
@@ -81,7 +81,7 @@ fn build(app: &App) -> tauri::Result<()> {
         })
         .build()?;
     let store = app.state::<Arc<Store>>().inner().clone();
-    let handle = app.handle().clone();
+    let handle = app.clone();
     let (moves, positions) = channel();
     thread::Builder::new()
         .name("overlay-position".into())
@@ -100,7 +100,7 @@ fn build(app: &App) -> tauri::Result<()> {
         visible: AtomicBool::new(false),
         show_decisions: ShowDecisions::default(),
     });
-    track_hover(app.handle())
+    track_hover(app)
 }
 
 fn track_hover(app: &AppHandle) -> tauri::Result<()> {

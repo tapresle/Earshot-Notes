@@ -51,6 +51,7 @@ const sharedRustInputs = [
 
 const storeAndWhatItUses = [
   rustModule("store"),
+  rustModule("vault/key"),
   folder("src-tauri/migrations/"),
   rustModule("marks"),
   rustModule("vocabulary"),

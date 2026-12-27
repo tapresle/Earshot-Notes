@@ -2,8 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import App from "../App";
-import { AppErrorBoundary, CrashScreen } from "../AppErrorBoundary";
+import { CrashScreen } from "../AppErrorBoundary";
+import { Root } from "../Root";
 import { Overlay } from "../features/overlay/Overlay";
 import { scenes } from "./scenes";
 
@@ -60,9 +60,7 @@ if (name === "crash") {
   mockIPC((command, args) => backend.handle(command, args), { shouldMockEvents: true });
   ReactDOM.createRoot(root).render(
     <React.StrictMode>
-      <AppErrorBoundary>
-        <App />
-      </AppErrorBoundary>
+      <Root />
     </React.StrictMode>,
   );
 } else {

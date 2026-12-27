@@ -281,7 +281,7 @@ function storageBody(): string {
     ["Chat", "questions, answers, citations"],
   ];
   const parts = [
-    zone(10, 10, 480, 340, "Database: earshot.db", "db"),
+    zone(10, 10, 480, 340, "Database: earshot.db (encrypted)", "db"),
     box(25, 40, 130, 232, "Meetings", "one row for each|meeting:||title, start time,|end time", "db"),
   ];
   children.forEach(([title, sub], i) => {
@@ -307,7 +307,7 @@ const storage: Diagram = {
   width: 760,
   height: 360,
   description:
-    "Everything is in one folder on your Mac. One database holds meetings and everything that belongs to them, plus settings, the model list, and a search index. Model files and kept audio sit beside it. The Whistle speech model ships inside the app.",
+    "Everything is in one folder on your Mac. One encrypted database holds meetings and everything that belongs to them, plus settings, the model list, and a search index. Model files and kept audio sit beside it. The Whistle speech model ships inside the app.",
   body: storageBody(),
 };
 
@@ -454,7 +454,7 @@ export const SECTIONS: Section[] = [
     diagram: voices,
     notes: [
       "The voiceprint comes from the sound that the Transcriber already has. The app saves no audio for it.",
-      "The app deletes each voiceprint one day after its meeting starts. It deletes all of them when you turn the setting off. It never exports or logs them.",
+      "The app deletes each voiceprint one day after its meeting starts. It deletes all of them when you turn the setting off. It never exports or logs them. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or delete it.",
       "A name from Zoom or Slack never changes, and a name that you typed never changes. The app labels only lines with no name, or lines that it labeled before.",
       "A meeting that you stop and start again is grouped as one meeting.",
     ],
@@ -474,15 +474,17 @@ export const SECTIONS: Section[] = [
   },
   {
     heading: "Where your data lives",
-    lead: "Everything that Earshot Notes keeps is in one folder on your Mac. Most of it is in one database file.",
+    lead: "Everything that Earshot Notes keeps is in one folder on your Mac. Most of it is in one encrypted database file.",
     diagram: storage,
     notes: [
       "A meeting owns its notes, transcript, summaries, and chat. When you delete a meeting, all of these go with it.",
       "Search looks at titles, notes, the newest summary, and the transcript at the same time. It shows where each meeting matched. It ignores capital letters and accents.",
       "The app keeps one log file of at most 1 MB. The log never holds the words of your meetings.",
-      "Voiceprints for Group speakers by voice stay in the database for one day.",
+      "Voiceprints for Group speakers by voice stay in the database for one day. A locked copy keeps them, encrypted, until you restore or delete it.",
+      "macOS keeps the key of the database, and gives it only to Earshot Notes. If the key is gone, your recovery key opens the database.",
+      "The recordings folder is not encrypted, so that you can play the files in other apps.",
     ],
-    code: ["src-tauri/src/store/", "src-tauri/migrations/"],
+    code: ["src-tauri/src/store/", "src-tauri/src/vault/", "src-tauri/migrations/"],
   },
   {
     heading: "How the app records calls by itself",
@@ -500,6 +502,7 @@ export const SECTIONS: Section[] = [
     lead: "The app runs in the menu bar. When you close the window, the app keeps running, so a recording continues.",
     diagram: lifecycle,
     notes: [
+      "The app opens the database first. The window shows your meetings only after that.",
       "If the speech model does not load, the rest of the app still works. Only recording is not available.",
       "At quit, the app frees each model before it closes. If a model is still in the GPU when the app closes, the app crashes.",
     ],
@@ -535,6 +538,8 @@ const GLOSSARY = [
   ["Voiceprint", "A list of numbers that describes the voice in one line. The app compares them to find the lines of one person."],
   ["GGUF", "The file type of a language model. You can download one or add your own."],
   ["SQLite", "A database that is one file on your Mac. Earshot Notes keeps it in earshot.db."],
+  ["SQLCipher", "A version of SQLite that encrypts the whole database file."],
+  ["Recovery key", "The key of your database in a form that you can save and type. It opens your meetings on a new Mac."],
   ["Hugging Face", "A website that hosts AI model files. The app downloads from it only when you ask."],
   ["Thread", "A worker inside the program that runs at the same time as the others."],
 ];

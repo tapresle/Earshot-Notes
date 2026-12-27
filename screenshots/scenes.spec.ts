@@ -534,3 +534,56 @@ test("the meeting list scrolls while New meeting, search, and Settings stay put"
   await expect(page.getByRole("searchbox")).toBeInViewport();
   await expect(settings).toBeInViewport();
 });
+
+test("recovery key", async ({ page }) => {
+  await open(page, "recovery-key");
+  await expect(page.getByRole("heading", { name: "Save your recovery key" })).toBeVisible();
+  await expect(page.getByRole("button")).toHaveText(["Copy", "OK"]);
+  await expect(page).toHaveScreenshot("recovery-key.png");
+});
+
+test("recovery screen", async ({ page }) => {
+  await open(page, "recovery-screen");
+  await expect(page.getByRole("heading", { name: "Enter your recovery key" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Recovery key" })).toBeFocused();
+  await expect(page).toHaveScreenshot("recovery-screen.png");
+});
+
+test("recovery screen after a wrong key", async ({ page }) => {
+  await open(page, "recovery-screen");
+  await page.getByRole("textbox", { name: "Recovery key" }).fill("7M4Q-0D9X-K2VT");
+  await page.getByRole("button", { name: "Open my meetings" }).click();
+  await expect(page.getByRole("alert")).toHaveText("This recovery key is for a different database.");
+  await expect(page).toHaveScreenshot("recovery-screen-wrong-key.png");
+});
+
+test("continue without the meetings", async ({ page }) => {
+  await open(page, "recovery-screen");
+  await page.getByRole("button", { name: "Continue without my meetings" }).click();
+  await expect(page.getByRole("dialog", { name: "Continue without your meetings?" })).toBeVisible();
+  await expect(page).toHaveScreenshot("recovery-screen-continue.png");
+});
+
+test("meetings that couldn't be opened", async ({ page }) => {
+  await open(page, "meetings-not-opened");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page).toHaveScreenshot("meetings-not-opened.png");
+});
+
+test("encrypting the meetings", async ({ page }) => {
+  await open(page, "encrypting-meetings");
+  await expect(page.getByRole("heading", { name: "Encrypting your meetings" })).toBeVisible();
+  await expect(page).toHaveScreenshot("encrypting-meetings.png");
+});
+
+test("encryption settings", async ({ page }) => {
+  await open(page, "locked-meetings");
+  await sidebar(page).getByRole("button", { name: "Settings" }).click();
+  const encryption = page.getByRole("region", { name: "Encryption" });
+  await encryption.getByRole("button", { name: "Show recovery key" }).click();
+  await expect(encryption.getByRole("button", { name: "Hide" })).toBeVisible();
+  await page.getByRole("region", { name: "Locked meetings" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("group", { name: "Delete locked meetings" })).toBeVisible();
+  await encryption.getByRole("heading", { name: "Encryption" }).evaluate((heading) => heading.scrollIntoView());
+  await expect(page).toHaveScreenshot("encryption-settings.png");
+});

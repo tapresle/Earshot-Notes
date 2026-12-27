@@ -72,7 +72,7 @@ fn remove_dir_if_present(dir: &Path) -> io::Result<()> {
     }
 }
 
-fn dir_size(dir: &Path) -> io::Result<u64> {
+pub(crate) fn dir_size(dir: &Path) -> io::Result<u64> {
     let entries = match fs::read_dir(dir) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
         entries => entries?,
