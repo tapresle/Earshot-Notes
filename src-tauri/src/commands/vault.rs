@@ -4,10 +4,12 @@ use macos_audio::{OwnerCheck, confirm_owner};
 use tauri::{AppHandle, State};
 
 use super::{CommandError, CommandResult, ErrorKind, blocking};
+use crate::recording::Recorder;
 use crate::startup::open_meetings;
 use crate::store::Store;
 use crate::store::settings::RECOVERY_KEY_SAVED;
 use crate::vault::keeper::{KeeperError, KeySlot};
+use crate::vault::locked::{self, LockedError, LockedMeetings};
 use crate::vault::open::{ContinueError, UnlockError, continue_without_meetings, unlock};
 use crate::vault::state::{Status, Vault};
 
@@ -43,6 +45,21 @@ impl From<KeeperError> for CommandError {
             kind: ErrorKind::Unavailable,
             message: error.to_string(),
         }
+    }
+}
+
+impl From<LockedError> for CommandError {
+    fn from(error: LockedError) -> Self {
+        let message = error.to_string();
+        let kind = match error {
+            LockedError::NeedsRecoveryKey
+            | LockedError::RecoveryKey(_)
+            | LockedError::OtherDatabase => ErrorKind::Invalid,
+            LockedError::NotFound | LockedError::AudioExists(_) => ErrorKind::Conflict,
+            LockedError::Key(_) | LockedError::Io(_) => ErrorKind::Unavailable,
+            LockedError::Store(store) => return store.into(),
+        };
+        Self { kind, message }
     }
 }
 
@@ -146,6 +163,59 @@ pub async fn confirm_recovery_key_saved(store: State<'_, Arc<Store>>) -> Command
 pub async fn show_recovery_key(vault: State<'_, Arc<Vault>>) -> CommandResult<Option<String>> {
     let vault = Arc::clone(&vault);
     blocking(move || recovery_key_after(confirm_owner(SHOW_KEY_REASON), &vault)).await
+}
+
+fn require_no_recording(recorder: &Recorder) -> CommandResult<()> {
+    if recorder.active_meeting().is_some() {
+        return Err(CommandError {
+            kind: ErrorKind::Conflict,
+            message: "stop recording to restore meetings".into(),
+        });
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn locked_meetings(
+    store: State<'_, Arc<Store>>,
+    vault: State<'_, Arc<Vault>>,
+) -> CommandResult<Vec<LockedMeetings>> {
+    let (store, vault) = (Arc::clone(&store), Arc::clone(&vault));
+    blocking(move || Ok(locked::list(&vault.place, &store)?)).await
+}
+
+#[tauri::command]
+pub async fn restore_locked_meetings(
+    store: State<'_, Arc<Store>>,
+    vault: State<'_, Arc<Vault>>,
+    recorder: State<'_, Arc<Recorder>>,
+    name: String,
+    recovery_key: Option<String>,
+) -> CommandResult<usize> {
+    let (store, vault) = (Arc::clone(&store), Arc::clone(&vault));
+    let recorder = Arc::clone(&recorder);
+    blocking(move || {
+        require_no_recording(&recorder)?;
+        let restored = locked::restore(&vault.place, &store, &name, recovery_key.as_deref())?;
+        log::info!("restored {restored} locked meetings");
+        Ok(restored)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn delete_locked_meetings(
+    store: State<'_, Arc<Store>>,
+    vault: State<'_, Arc<Vault>>,
+    name: String,
+) -> CommandResult<()> {
+    let (store, vault) = (Arc::clone(&store), Arc::clone(&vault));
+    blocking(move || {
+        locked::delete(&vault.place, &store, &name)?;
+        log::info!("deleted locked meetings");
+        Ok(())
+    })
+    .await
 }
 
 #[cfg(test)]

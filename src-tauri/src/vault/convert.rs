@@ -7,6 +7,7 @@ use rusqlite::{Connection, ErrorCode, params};
 
 use super::compare::{CompareError, require_same};
 use super::key::DatabaseKey;
+use crate::store::encrypted::with_suffix;
 use crate::store::{StoreError, encrypted};
 
 const LOCK_TIMEOUT: Duration = Duration::from_secs(1);
@@ -96,12 +97,6 @@ fn export(original: &Connection, copy: &Path, key: &DatabaseKey) -> rusqlite::Re
 
 fn unfinished_copy(path: &Path) -> PathBuf {
     with_suffix(path, ".encrypting")
-}
-
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
-    let mut name = path.as_os_str().to_owned();
-    name.push(suffix);
-    name.into()
 }
 
 fn remove_unfinished_copy(path: &Path) -> io::Result<()> {

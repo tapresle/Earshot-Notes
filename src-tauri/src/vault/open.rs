@@ -6,6 +6,7 @@ use super::database_file::DatabaseFile;
 use super::found_models;
 use super::keeper::{KeeperError, KeySlot, save_and_check};
 use super::key::{DatabaseKey, RecoveryKeyError};
+use super::locked::finish_restores;
 use super::place::Place;
 use super::set_aside::{SetAsideError, finish_moves, set_aside};
 use crate::store::{Store, StoreError, encrypted};
@@ -74,6 +75,9 @@ pub fn open(place: &Place, on_converting: &dyn Fn()) -> Result<Store, OpenError>
         }
     };
     found_models::find_moved(&store, &place.models_dir())?;
+    if let Err(error) = finish_restores(place, &store) {
+        log::error!("couldn't move the audio of restored meetings: {error}");
+    }
     Ok(store)
 }
 

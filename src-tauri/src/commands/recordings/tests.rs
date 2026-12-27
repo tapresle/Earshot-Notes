@@ -1,7 +1,7 @@
 use super::*;
-use crate::recording::{CaptureStarter, IssueSink, start_recording, stop_recording};
+use crate::commands::testing::recorder_in_use;
+use crate::recording::stop_recording;
 use crate::store::Source;
-use crate::transcribe::worker::{Engine, TranscriptionWorker};
 
 fn keep_one(recordings: &Recordings) {
     let mut kept = recordings.keep(1, 0, Source::Me).unwrap();
@@ -25,30 +25,8 @@ fn refuses_to_delete_recordings_while_recording() {
     let dir = tempfile::tempdir().unwrap();
     let recordings = Recordings::new(dir.path().join("recordings"));
     keep_one(&recordings);
-    let store = Store::open_in_memory().unwrap();
-    let meeting = store.create_meeting("Live").unwrap();
-    let recorder = Recorder::default();
-    let (worker, _jobs) = TranscriptionWorker::from_queue();
-    let starter: CaptureStarter = Box::new(|tx, _| {
-        Ok((
-            Box::new(HeldCapture { _frames: tx }),
-            crate::audio::CaptureFormat {
-                sample_rate: 48_000,
-                channels: 1,
-            },
-        ))
-    });
-    let issues: IssueSink = Arc::new(|_, _| {});
-    start_recording(
-        &store,
-        &recorder,
-        Ok((&worker, Engine::Whistle)),
-        meeting.id,
-        vec![(Source::Me, starter)],
-        issues,
-        &recordings,
-    )
-    .unwrap();
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let recorder = recorder_in_use(&store, &recordings);
 
     let error = delete_all_in(&recorder, &recordings).unwrap_err();
 
@@ -56,8 +34,3 @@ fn refuses_to_delete_recordings_while_recording() {
     assert!(recordings.file_path(1, 0, Source::Me).exists());
     stop_recording(&store, &recorder).unwrap();
 }
-
-struct HeldCapture {
-    _frames: std::sync::mpsc::SyncSender<crate::audio::Buffer>,
-}
-impl crate::audio::Capture for HeldCapture {}

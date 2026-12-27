@@ -5,7 +5,7 @@ use super::keeper::{KeeperError, KeyKeeper, KeySlot, save_and_check};
 
 pub const LOCKED_PREFIX: &str = "earshot-locked-";
 pub const RECORDINGS_DIR: &str = "recordings";
-const MOVING: &str = ".moving";
+pub(super) const MOVING: &str = ".moving";
 
 const MOVED: [&str; 4] = [
     "earshot.db",

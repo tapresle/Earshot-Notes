@@ -23,6 +23,7 @@ pub const TRANSCRIPTION_MODEL: &str = "transcription_model";
 pub const KEEP_MODEL_LOADED: &str = "keep_model_loaded";
 pub const SHOW_RECORDING_OVERLAY: &str = "show_recording_overlay";
 pub const RECORDING_OVERLAY_POSITION: &str = "recording_overlay_position";
+pub const UNFINISHED_RESTORES: &str = "unfinished_restores";
 pub const RECOVERY_KEY_SAVED: &str = "recovery_key_saved";
 
 pub fn sensitivity_key(source: Source) -> &'static str {

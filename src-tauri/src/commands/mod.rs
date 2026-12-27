@@ -15,6 +15,8 @@ pub mod setup;
 pub mod speakers;
 pub mod summaries;
 pub mod summary_settings;
+#[cfg(test)]
+mod testing;
 pub mod transcription;
 pub mod updates;
 pub mod vault;
@@ -85,6 +87,8 @@ impl From<StoreError> for CommandError {
             | StoreError::UnreadableSetting { .. }
             | StoreError::KeyDoesNotOpen
             | StoreError::NoEncryption
+            | StoreError::WorkingCopy(_)
+            | StoreError::UnreadableCitations
             | StoreError::Sqlite(_) => ErrorKind::Internal,
         };
         Self {

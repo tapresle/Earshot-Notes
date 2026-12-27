@@ -4,6 +4,7 @@ pub(crate) mod encrypted;
 mod export;
 mod marks;
 mod meetings;
+pub(crate) mod merge;
 pub(crate) mod migrations;
 mod models;
 mod search;
@@ -51,6 +52,10 @@ pub enum StoreError {
     SchemaTooNew { found: i64, supported: usize },
     #[error("the key doesn't open the database")]
     KeyDoesNotOpen,
+    #[error("the old meetings couldn't be copied: {0}")]
+    WorkingCopy(std::io::Error),
+    #[error("the sources of an old chat answer can't be read")]
+    UnreadableCitations,
     #[error("this build can't encrypt the database")]
     NoEncryption,
     #[error("the saved {key} setting can't be read: {reason}")]

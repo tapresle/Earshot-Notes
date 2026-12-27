@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
 use super::*;
+use crate::commands::testing::recorder_in_use;
+use crate::recording::stop_recording;
+use crate::recordings::Recordings;
 use crate::vault::keeper::testing::FakeKeeper;
 use crate::vault::open::LockedReason;
 use crate::vault::place::Place;
@@ -83,4 +86,18 @@ fn a_wrong_recovery_key_is_the_users_to_correct() {
         error.message,
         "this recovery key is for a different database"
     );
+}
+
+#[test]
+fn meetings_are_restored_only_when_nothing_records() {
+    let dir = tempfile::tempdir().unwrap();
+    let recordings = Recordings::new(dir.path().join("recordings"));
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    assert!(require_no_recording(&Recorder::default()).is_ok());
+
+    let recorder = recorder_in_use(&store, &recordings);
+
+    let error = require_no_recording(&recorder).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Conflict);
+    stop_recording(&store, &recorder).unwrap();
 }

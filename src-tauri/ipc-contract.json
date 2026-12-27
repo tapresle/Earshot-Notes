@@ -29,6 +29,9 @@
       "title"
     ],
     "delete_all_recordings": [],
+    "delete_locked_meetings": [
+      "name"
+    ],
     "delete_meeting": [
       "id"
     ],
@@ -79,6 +82,7 @@
     "list_transcript": [
       "meetingId"
     ],
+    "locked_meetings": [],
     "mark_moment": [],
     "meeting_matches": [
       "id",
@@ -125,6 +129,10 @@
     ],
     "request_mic_permission": [],
     "request_system_audio_permission": [],
+    "restore_locked_meetings": [
+      "name",
+      "recoveryKey"
+    ],
     "restore_previous_summary": [
       "meetingId",
       "summaryId"

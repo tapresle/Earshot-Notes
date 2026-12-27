@@ -21,6 +21,7 @@ const IGNORED_PATHS = /^(docs\/|site\/images\/|src-tauri\/resources\/|src-tauri\
 const NATIVE_CONTRACT_HEADERS = new Set([
   "src-tauri/crates/macos-audio/native/accessibility.h",
   "src-tauri/crates/macos-audio/native/audio_tap.h",
+  "src-tauri/crates/macos-audio/native/keychain.h",
   "src-tauri/crates/whisper-sys/native/earshot_whisper.h",
 ]);
 const TOOL_DIRECTIVE = /^(\/\/ @vitest-environment \w+|\/\/\/ <reference types="[^"]+" \/>)$/;

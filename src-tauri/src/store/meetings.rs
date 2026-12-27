@@ -207,6 +207,14 @@ impl Store {
         .ok_or(StoreError::MeetingNotFound(id))
     }
 
+    pub fn meeting_exists(&self, id: i64) -> Result<bool, StoreError> {
+        Ok(self.conn().query_row(
+            "SELECT EXISTS (SELECT 1 FROM meetings WHERE id = ?1)",
+            [id],
+            |row| row.get(0),
+        )?)
+    }
+
     pub fn rename_meeting(&self, id: i64, title: &str) -> Result<String, StoreError> {
         let title = normalize_title(title);
         let changed = self.conn().execute(

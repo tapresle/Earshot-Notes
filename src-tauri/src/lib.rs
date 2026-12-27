@@ -272,6 +272,9 @@ registered_commands![
     vault::recovery_key_to_save,
     vault::confirm_recovery_key_saved,
     vault::show_recovery_key,
+    vault::locked_meetings,
+    vault::restore_locked_meetings,
+    vault::delete_locked_meetings,
 ];
 
 #[cfg(test)]

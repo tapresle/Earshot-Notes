@@ -3,6 +3,7 @@ import type {
   ChatMessage,
   Mark,
   MeetingDetail,
+  LockedMeetings,
   ModelRecord,
   Summary,
   SummaryInstructions,
@@ -156,6 +157,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     vaultSetAsideError: null as unknown,
     unlockError: null as unknown,
     recoveryKeySaved: true,
+    locked: [] as LockedMeetings[],
+    lockedError: null as unknown,
+    meetingsToRestore: [] as MeetingDetail[],
+    restored: [] as { name: string; recoveryKey: string | null }[],
     recoveryKeyError: null as unknown,
     confirmRecoveryKeyError: null as unknown,
     ownerConfirms: true,
@@ -224,6 +229,21 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     confirm_recovery_key_saved: () => {
       if (state.confirmRecoveryKeyError) throw state.confirmRecoveryKeyError;
       state.recoveryKeySaved = true;
+    },
+    locked_meetings: () => state.locked,
+    restore_locked_meetings: ({ name, recoveryKey }) => {
+      if (state.lockedError) throw state.lockedError;
+      if (recoveryKey !== null && recoveryKey !== FAKE_RECOVERY_KEY) {
+        throw { kind: "invalid", message: "the recovery key has a typing mistake" };
+      }
+      state.restored.push({ name: name as string, recoveryKey: recoveryKey as string | null });
+      state.locked = state.locked.filter((locked) => locked.name !== name);
+      for (const meeting of state.meetingsToRestore) meetings.set(meeting.id, { ...meeting });
+      return 5;
+    },
+    delete_locked_meetings: ({ name }) => {
+      if (state.lockedError) throw state.lockedError;
+      state.locked = state.locked.filter((locked) => locked.name !== name);
     },
     show_recovery_key: () => {
       if (state.recoveryKeyError) throw state.recoveryKeyError;
