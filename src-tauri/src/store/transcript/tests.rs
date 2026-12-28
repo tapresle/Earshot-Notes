@@ -50,13 +50,7 @@ fn resuming_continues_the_timeline_and_reopens_the_meeting() {
     let meeting = store.create_meeting("Sync").unwrap();
     store.begin_recording(meeting.id).unwrap();
     store.end_recording(meeting.id).unwrap();
-    store
-        .conn()
-        .execute(
-            "UPDATE meetings SET started_at = started_at - 60000 WHERE id = ?1",
-            [meeting.id],
-        )
-        .unwrap();
+    store.move_recording_start_back(meeting.id, 60_000);
 
     let offset = store.recording_offset(meeting.id).unwrap();
     store.begin_recording(meeting.id).unwrap();

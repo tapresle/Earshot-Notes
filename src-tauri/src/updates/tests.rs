@@ -140,7 +140,7 @@ fn turns_links_into_their_text() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "needs the network"]
 fn reads_a_real_github_release() {
     let response = HttpFetch::default()
         .get("https://api.github.com/repos/tauri-apps/tauri/releases/latest")

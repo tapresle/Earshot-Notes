@@ -1,7 +1,6 @@
 use super::watch::Watching;
 use super::*;
 use std::sync::{Arc, Condvar, Mutex};
-use std::thread;
 use std::time::Instant;
 
 const OWN_PID: i32 = 1;
@@ -388,6 +387,7 @@ const WAIT_LIMIT: Duration = Duration::from_secs(30);
 struct Log {
     events: Vec<String>,
     recording_reads: usize,
+    mic_user_reads: usize,
 }
 
 #[derive(Clone, Default)]
@@ -459,6 +459,19 @@ impl FakeCalls {
         assert!(
             log.recording_reads > 0,
             "the runner never read your recording"
+        );
+    }
+
+    fn mic_user_reads(&self) -> usize {
+        self.log.0.lock().unwrap().mic_user_reads
+    }
+
+    fn wait_for_mic_user_reads(&self, reads: usize) {
+        let log = self.wait_until(|log| log.mic_user_reads >= reads);
+        assert!(
+            log.mic_user_reads >= reads,
+            "the runner read the microphone users {} times, not {reads}",
+            log.mic_user_reads
         );
     }
 }
@@ -1012,12 +1025,25 @@ fn spawn_runner(
     ask_for: f64,
     read_every: f64,
 ) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
+    spawn_runner_that_holds(0.03, calls, ask_for, read_every)
+}
+
+fn spawn_runner_that_holds(
+    hold: f64,
+    calls: &FakeCalls,
+    ask_for: f64,
+    read_every: f64,
+) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
     let users = Arc::new(Mutex::new(Vec::new()));
     let listed = Arc::clone(&users);
-    let detector = Detector::default().with_timing(secs(0.03), secs(0.06));
+    let reads = calls.clone();
+    let detector = Detector::default().with_timing(secs(hold), secs(0.06));
     let runner = Runner::spawn(
         Follow::new(detector, "earshot-call").with_ask_for(secs(ask_for)),
-        Box::new(move || Ok(listed.lock().unwrap().clone())),
+        Box::new(move || {
+            reads.write(|log| log.mic_user_reads += 1);
+            Ok(listed.lock().unwrap().clone())
+        }),
         calls.clone(),
         secs(read_every),
     )
@@ -1081,7 +1107,7 @@ fn the_runner_records_notifies_and_stops_a_call() {
 fn the_runner_finds_a_call_and_its_end_with_no_change_signal() {
     let calls = FakeCalls::starting_as(CallStart::Record);
     let (users, _runner) = spawn_runner(&calls, 0.1, 0.02);
-    thread::sleep(Duration::from_millis(50));
+    calls.wait_for_mic_user_reads(2);
 
     *users.lock().unwrap() = vec![zoom()];
     calls.wait_for(&["start", "notify Zoom"]);
@@ -1115,18 +1141,21 @@ fn the_runner_neither_notifies_nor_stops_a_call_it_could_not_record() {
     runner.recheck();
     calls.wait_for(&["start"]);
     users.lock().unwrap().clear();
+    let after_the_recheck_and_the_release = calls.mic_user_reads() + 2;
     runner.recheck();
-    thread::sleep(Duration::from_millis(150));
+    calls.wait_for_mic_user_reads(after_the_recheck_and_the_release);
+    drop(runner);
     assert_eq!(calls.events(), ["start"]);
 }
 
 #[test]
 fn dropping_the_runner_stops_it_while_it_waits_on_a_deadline() {
     let calls = FakeCalls::starting_as(CallStart::Record);
-    let (users, runner) = spawn_runner(&calls, 0.1, 60.0);
+    let (users, runner) = spawn_runner_that_holds(2.0, &calls, 0.1, 60.0);
+    calls.wait_for_mic_user_reads(1);
     *users.lock().unwrap() = vec![zoom()];
     runner.recheck();
+    calls.wait_for_mic_user_reads(2);
     drop(runner);
-    thread::sleep(Duration::from_millis(100));
     assert!(calls.events().is_empty());
 }

@@ -3,9 +3,10 @@ use std::process::Command;
 
 const WORKFLOW: &str = include_str!("../../.github/workflows/rust.yml");
 const TESTS_WITHOUT_CONDITION: [&str; 2] = ["gguf_context", "mcp"];
-const ALWAYS_RUN: [&str; 2] = [
+const ALWAYS_RUN: [&str; 3] = [
     "- run: cargo test --workspace --lib --bins --test gguf_context --test mcp",
     "- run: cargo test --workspace --doc",
+    "- run: cargo test --workspace --example summary_eval --example chat_eval",
 ];
 
 fn cargo_test_targets() -> BTreeSet<String> {

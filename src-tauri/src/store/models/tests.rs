@@ -15,6 +15,16 @@ fn record(id: &str, sha256: &str) -> ModelRecord {
     }
 }
 
+fn move_added_at_back(store: &Store, id: &str) {
+    store
+        .conn()
+        .execute(
+            "UPDATE models SET added_at = added_at - 1000 WHERE id = ?1",
+            [id],
+        )
+        .unwrap();
+}
+
 #[test]
 fn stores_and_finds_models_by_checksum() {
     let store = Store::open_in_memory().unwrap();
@@ -56,7 +66,7 @@ fn uses_the_newest_model_until_one_is_selected() {
     let store = Store::open_in_memory().unwrap();
     assert_eq!(store.selected_model().unwrap(), None);
     store.save_model(&record("first", "1")).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(2));
+    move_added_at_back(&store, "first");
     store.save_model(&record("second", "2")).unwrap();
 
     assert_eq!(store.selected_model().unwrap().unwrap().id, "second");
@@ -69,7 +79,7 @@ fn uses_the_newest_model_until_one_is_selected() {
 fn deleting_the_selected_model_falls_back_to_the_newest_remaining() {
     let store = Store::open_in_memory().unwrap();
     store.save_model(&record("first", "1")).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(2));
+    move_added_at_back(&store, "first");
     store.save_model(&record("second", "2")).unwrap();
     store.select_model("first").unwrap();
 
@@ -109,12 +119,12 @@ fn adding_a_model_selects_it_only_when_it_is_the_first() {
     let first = store
         .save_model_keeping_selection(&record("first", "1"))
         .unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(2));
+    move_added_at_back(&store, "first");
     store
         .save_model_keeping_selection(&record("second", "2"))
         .unwrap();
 
-    assert_eq!(store.selected_model().unwrap(), Some(first));
+    assert_eq!(store.selected_model().unwrap().unwrap().id, first.id);
 }
 
 #[test]
