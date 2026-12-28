@@ -28,7 +28,7 @@ struct FakeModel {
     systems: Vec<String>,
     notes: &'static str,
     tasks: &'static str,
-    extra_words_from_transcript: usize,
+    extra_words_by_call: Vec<usize>,
 }
 
 impl FakeModel {
@@ -40,7 +40,7 @@ impl FakeModel {
             systems: Vec::new(),
             notes: NOTES,
             tasks: "",
-            extra_words_from_transcript: 0,
+            extra_words_by_call: Vec::new(),
         }
     }
 }
@@ -78,12 +78,12 @@ impl Generator for FakeModel {
         }
         let user = &messages[1].content;
         let reply = if user.contains(" of the transcript:\n<transcript>") {
-            let extra_words = if user.contains("word word") {
-                " detail".repeat(self.extra_words_from_transcript)
-            } else {
-                String::new()
-            };
-            format!("- condensed part {}{extra_words}", self.calls.len() + 1)
+            let extra_words = self.extra_words_by_call.get(self.calls.len());
+            format!(
+                "- condensed part {}{}",
+                self.calls.len() + 1,
+                " detail".repeat(extra_words.copied().unwrap_or(0))
+            )
         } else if messages[0].content.starts_with("You list the tasks") {
             self.tasks.to_string()
         } else {
@@ -197,7 +197,7 @@ fn condenses_a_long_meeting_in_parts_first() {
 #[test]
 fn condenses_the_parts_again_until_they_fit_together() {
     let mut model = FakeModel::new(4096);
-    model.extra_words_from_transcript = 1200;
+    model.extra_words_by_call = vec![1200, 1200];
 
     let (result, progress, _) = run(&mut model, &segments(150, 30), "- agenda");
 
@@ -406,6 +406,76 @@ fn says_the_notes_are_too_long_before_it_condenses_a_transcript() {
         "{result:?}"
     );
     assert_eq!(model.calls.len(), 0);
+}
+
+#[test]
+fn says_the_notes_are_too_long_when_one_piece_stops_getting_shorter() {
+    let mut model = FakeModel::new(4096);
+    model.extra_words_by_call = vec![450; MOST_PROMPTS_A_SUMMARY_MEASURES];
+
+    let (result, progress, streamed) = run(&mut model, &segments(1, 500), &words(2000));
+
+    assert!(
+        matches!(result, Err(SummaryError::NotesTooLong)),
+        "{result:?}"
+    );
+    assert_eq!(progress, vec![Progress::Reading { part: 1, parts: 1 }; 2]);
+    assert_eq!(streamed, "");
+}
+
+#[test]
+fn condenses_one_piece_again_while_it_gets_shorter() {
+    let mut model = FakeModel::new(4096);
+    model.extra_words_by_call = vec![450, 400, 100];
+
+    let (result, progress, _) = run(&mut model, &segments(1, 500), &words(2000));
+
+    assert_eq!(result.unwrap(), NOTES);
+    assert_eq!(
+        progress,
+        vec![
+            Progress::Reading { part: 1, parts: 1 },
+            Progress::Reading { part: 1, parts: 1 },
+            Progress::Reading { part: 1, parts: 1 },
+            Progress::Writing,
+        ]
+    );
+}
+
+#[test]
+fn says_the_notes_are_too_long_when_they_leave_no_room_to_join_parts() {
+    let mut model = FakeModel::new(4096);
+    model.extra_words_by_call = vec![500, 500];
+
+    let (result, _, _) = run_with(
+        &mut model,
+        &segments(20, 50),
+        &words(2650),
+        "List decisions only.",
+    );
+
+    assert!(
+        matches!(result, Err(SummaryError::NotesTooLong)),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 2);
+}
+
+#[test]
+fn does_not_blame_the_notes_when_one_piece_is_too_long_without_them() {
+    let mut model = FakeModel::new(4096);
+    model.extra_words_by_call = vec![450; MOST_PROMPTS_A_SUMMARY_MEASURES];
+
+    let (result, _, _) = run_with(&mut model, &segments(1, 500), "- agenda", &words(2500));
+
+    assert!(
+        matches!(
+            result,
+            Err(SummaryError::Generate(GenerateError::ContextTooSmall))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 2);
 }
 
 #[test]

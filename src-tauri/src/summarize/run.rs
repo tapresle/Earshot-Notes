@@ -174,6 +174,9 @@ fn write_notes(
             };
             return Ok((notes, input));
         }
+        if pieces.len() == 1 && !is_shorter(generator, &parts, &pieces)? {
+            return Err(too_long(generator, request, &parts)?);
+        }
         pieces = parts;
     }
 }
@@ -238,15 +241,12 @@ fn condense(
     budget: usize,
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(Progress),
-) -> Result<Vec<String>, GenerateError> {
+) -> Result<Vec<String>, SummaryError> {
     let room = part_tokens(generator.context_size());
-    let costs = pieces
-        .iter()
-        .map(|piece| generator.count_tokens(piece))
-        .collect::<Result<Vec<_>, _>>()?;
+    let costs = token_counts(generator, pieces)?;
     let windows = prompt::windows(pieces, &costs, budget);
     if windows.len() >= pieces.len() && pieces.len() > 1 {
-        return Err(GenerateError::ContextTooSmall);
+        return Err(too_long(generator, request, pieces)?);
     }
     let mut parts = Vec::with_capacity(windows.len());
     for (i, window) in windows.iter().enumerate() {
@@ -264,6 +264,26 @@ fn condense(
         parts.push(generator.generate(&messages, room, cancel, &mut |_| {})?);
     }
     Ok(parts)
+}
+
+fn is_shorter(
+    generator: &mut dyn Generator,
+    parts: &[String],
+    pieces: &[String],
+) -> Result<bool, GenerateError> {
+    let after: usize = token_counts(generator, parts)?.iter().sum();
+    let before: usize = token_counts(generator, pieces)?.iter().sum();
+    Ok(after < before)
+}
+
+fn token_counts(
+    generator: &mut dyn Generator,
+    pieces: &[String],
+) -> Result<Vec<usize>, GenerateError> {
+    pieces
+        .iter()
+        .map(|piece| generator.count_tokens(piece))
+        .collect()
 }
 
 fn fits_summary(
