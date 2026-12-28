@@ -20,6 +20,9 @@
   Code: `let add_bos = vocab.should_add_bos() && !prompt.starts_with(&self.tokens.bos);`
 - Without these settings, llama.cpp still moves the cache and large operations to the GPU, also when the model must run on the CPU.
   Code: `.with_offload_kqv(on_gpu)`
+
+### `src-tauri/src/llm/llama/utf8_stream.rs`
+
 - The model writes text in pieces called tokens. One character can be split across two tokens. This joins the pieces back into correct UTF-8 text.
   Code: `struct Utf8Stream`
 - Bytes that are not valid UTF-8 cannot become valid later. So Earshot Notes replaces them.
@@ -56,9 +59,9 @@
 ### `src-tauri/src/llm/worker/run.rs`
 
 - This runs jobs when they come in. When the model does nothing for `idle_limit`, this frees it. It holds the messages to the worker thread, and whether the app is about to close.
-  Code: `struct Inbox<'a>`
+  Code: `struct WorkerThread<'a>`
 - Earshot Notes clears the slot before it announces the event. So the window can start the next summary at once.
-  Code: `on_summary(event);`
+  Code: `(self.on_summary)(event);`
 
 ### `src-tauri/src/models/download.rs`
 

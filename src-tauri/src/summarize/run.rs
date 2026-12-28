@@ -138,10 +138,7 @@ fn write_notes(
     if request.segments.is_empty() && request.notes_markdown.trim().is_empty() {
         return Err(SummaryError::NothingToSummarize);
     }
-    let context = generator.context_size();
-    let (summary_room, part_room) = (summary_tokens(context), part_tokens(context));
     let lines: Vec<String> = request.segments.iter().map(transcript_line).collect();
-
     let transcript = lines.join("\n");
     let single = summary_messages(
         request.instructions,
@@ -150,9 +147,7 @@ fn write_notes(
         request.terms,
         &transcript,
     );
-    if fits(generator, &single, summary_room, context)? {
-        on_progress(Progress::Writing);
-        let notes = generator.generate(&single, summary_room, cancel, on_text)?;
+    if let Some(notes) = write_if_it_fits(generator, &single, cancel, on_progress, on_text)? {
         let input = Input {
             text: transcript,
             condensed: false,
@@ -160,43 +155,10 @@ fn write_notes(
         return Ok((notes, input));
     }
 
-    let overhead = generator.prompt_tokens(&part_messages(
-        1,
-        1,
-        request.notes_markdown,
-        request.terms,
-        "",
-    ))?;
-    let budget = context
-        .checked_sub(overhead + part_room + MARGIN_TOKENS)
-        .filter(|b| *b > 0)
-        .ok_or(GenerateError::ContextTooSmall)?;
+    let budget = part_budget(generator, request)?;
     let mut pieces = lines;
     loop {
-        let costs = pieces
-            .iter()
-            .map(|p| generator.count_tokens(p))
-            .collect::<Result<Vec<_>, _>>()?;
-        let windows = prompt::windows(&pieces, &costs, budget);
-        if windows.len() >= pieces.len() && pieces.len() > 1 {
-            return Err(GenerateError::ContextTooSmall.into());
-        }
-        let mut parts = Vec::with_capacity(windows.len());
-        for (i, window) in windows.iter().enumerate() {
-            on_progress(Progress::Reading {
-                part: i + 1,
-                parts: windows.len(),
-            });
-            let messages = part_messages(
-                i + 1,
-                windows.len(),
-                request.notes_markdown,
-                request.terms,
-                window,
-            );
-            parts.push(generator.generate(&messages, part_room, cancel, &mut |_| {})?);
-        }
-
+        let parts = condense(generator, request, &pieces, budget, cancel, on_progress)?;
         let combined = combine_messages(
             request.instructions,
             request.title,
@@ -204,9 +166,7 @@ fn write_notes(
             request.terms,
             &parts,
         );
-        if fits(generator, &combined, summary_room, context)? {
-            on_progress(Progress::Writing);
-            let notes = generator.generate(&combined, summary_room, cancel, on_text)?;
+        if let Some(notes) = write_if_it_fits(generator, &combined, cancel, on_progress, on_text)? {
             let input = Input {
                 text: prompt::condensed(&parts),
                 condensed: true,
@@ -215,6 +175,69 @@ fn write_notes(
         }
         pieces = parts;
     }
+}
+
+fn write_if_it_fits(
+    generator: &mut dyn Generator,
+    messages: &[Message],
+    cancel: &AtomicBool,
+    on_progress: &mut dyn FnMut(Progress),
+    on_text: &mut dyn FnMut(&str),
+) -> Result<Option<String>, GenerateError> {
+    let context = generator.context_size();
+    let room = summary_tokens(context);
+    if !fits(generator, messages, room, context)? {
+        return Ok(None);
+    }
+    on_progress(Progress::Writing);
+    generator
+        .generate(messages, room, cancel, on_text)
+        .map(Some)
+}
+
+fn part_budget(generator: &mut dyn Generator, request: &Request) -> Result<usize, GenerateError> {
+    let context = generator.context_size();
+    let without_transcript = part_messages(1, 1, request.notes_markdown, request.terms, "");
+    let overhead = generator.prompt_tokens(&without_transcript)?;
+    context
+        .checked_sub(overhead + part_tokens(context) + MARGIN_TOKENS)
+        .filter(|budget| *budget > 0)
+        .ok_or(GenerateError::ContextTooSmall)
+}
+
+fn condense(
+    generator: &mut dyn Generator,
+    request: &Request,
+    pieces: &[String],
+    budget: usize,
+    cancel: &AtomicBool,
+    on_progress: &mut dyn FnMut(Progress),
+) -> Result<Vec<String>, GenerateError> {
+    let room = part_tokens(generator.context_size());
+    let costs = pieces
+        .iter()
+        .map(|piece| generator.count_tokens(piece))
+        .collect::<Result<Vec<_>, _>>()?;
+    let windows = prompt::windows(pieces, &costs, budget);
+    if windows.len() >= pieces.len() && pieces.len() > 1 {
+        return Err(GenerateError::ContextTooSmall);
+    }
+    let mut parts = Vec::with_capacity(windows.len());
+    for (i, window) in windows.iter().enumerate() {
+        on_progress(Progress::Reading {
+            part: i + 1,
+            parts: windows.len(),
+        });
+        let messages = part_messages(
+            i + 1,
+            windows.len(),
+            request.notes_markdown,
+            request.terms,
+            window,
+        );
+        parts.push(generator.generate(&messages, room, cancel, &mut |_| {})?);
+    }
+    Ok(parts)
 }
 
 fn fits(

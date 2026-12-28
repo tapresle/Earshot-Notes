@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use super::summary_jobs::stopped_summary_job;
 use super::{Active, Message, Running, Work, WorkerError, lock};
-use crate::chat::job::{self as chat_job, ChatEvent};
+use crate::chat::job::{self as chat_job, ChatEvent, ChatJob};
 use crate::llm::resident::Resident;
 use crate::store::Store;
 use crate::summarize::job::{self as summary_job, SummaryEvent, SummaryJob};
@@ -47,75 +47,103 @@ pub(super) fn start_stopped(
 
 pub(super) fn run_worker(
     store: &Store,
-    mut resident: Resident,
-    mut idle_limit: Option<Duration>,
+    resident: Resident,
+    idle_limit: Option<Duration>,
     inbox: Inbox,
     finished: &Active,
     on_summary: &dyn Fn(SummaryEvent),
     on_chat: &dyn Fn(ChatEvent),
 ) {
-    let mut waiting = VecDeque::new();
-    loop {
-        let next_waiting = if lock(finished).is_none() {
-            waiting.pop_front()
-        } else {
-            None
-        };
-        let message = if let Some(meeting_id) = next_waiting {
-            Message::SummarizeStopped(meeting_id)
-        } else {
-            match idle_limit.filter(|_| resident.is_loaded()) {
-                Some(limit) => match inbox.messages.recv_timeout(limit) {
-                    Ok(message) => message,
-                    Err(RecvTimeoutError::Timeout) => {
-                        resident.unload();
-                        continue;
-                    }
-                    Err(RecvTimeoutError::Disconnected) => return,
-                },
-                None => match inbox.messages.recv() {
-                    Ok(message) => message,
-                    Err(_) => return,
-                },
-            }
-        };
-        match message {
-            Message::Summary(job) => {
-                let event = summary_job::run(store, &mut resident, *job, on_summary);
-                *lock(finished) = None;
-                on_summary(event);
-            }
-            Message::SummarizeStopped(meeting_id) => {
-                if inbox.closing.load(Ordering::Acquire) {
-                    continue;
+    WorkerThread {
+        store,
+        resident,
+        idle_limit,
+        inbox,
+        finished,
+        waiting: VecDeque::new(),
+        on_summary,
+        on_chat,
+    }
+    .run();
+}
+
+struct WorkerThread<'a> {
+    store: &'a Store,
+    resident: Resident,
+    idle_limit: Option<Duration>,
+    inbox: Inbox<'a>,
+    finished: &'a Active,
+    waiting: VecDeque<i64>,
+    on_summary: &'a dyn Fn(SummaryEvent),
+    on_chat: &'a dyn Fn(ChatEvent),
+}
+
+impl WorkerThread<'_> {
+    fn run(mut self) {
+        while let Some(message) = self.next_message() {
+            match message {
+                Message::Summary(job) => self.summarize(*job),
+                Message::SummarizeStopped(meeting_id) => self.summarize_stopped(meeting_id),
+                Message::Chat(job) => self.answer(*job),
+                Message::IdleLimit(limit) => self.idle_limit = limit,
+                Message::Unload => self.resident.unload(),
+                Message::Shutdown(done) => {
+                    self.resident.unload();
+                    let _ = done.send(());
+                    return;
                 }
-                match start_stopped(store, finished, meeting_id) {
-                    Ok(Stopped::Start(job)) => {
-                        let event = summary_job::run(store, &mut resident, *job, on_summary);
-                        *lock(finished) = None;
-                        on_summary(event);
-                    }
-                    Ok(Stopped::Wait) => waiting.push_back(meeting_id),
-                    Ok(Stopped::Skip) => {}
-                    Err(error) => on_summary(SummaryEvent::Failed {
-                        meeting_id,
-                        message: error.to_string(),
-                        cancelled: false,
-                    }),
-                }
-            }
-            Message::Chat(job) => {
-                let event = chat_job::run(store, &mut resident, *job, on_chat);
-                *lock(finished) = None;
-                on_chat(event);
-            }
-            Message::IdleLimit(limit) => idle_limit = limit,
-            Message::Unload => resident.unload(),
-            Message::Shutdown(done) => {
-                resident.unload();
-                let _ = done.send(());
-                return;
             }
         }
+    }
+
+    fn next_message(&mut self) -> Option<Message> {
+        loop {
+            if let Some(meeting_id) = self.next_waiting_meeting() {
+                return Some(Message::SummarizeStopped(meeting_id));
+            }
+            let Some(limit) = self.idle_limit.filter(|_| self.resident.is_loaded()) else {
+                return self.inbox.messages.recv().ok();
+            };
+            match self.inbox.messages.recv_timeout(limit) {
+                Ok(message) => return Some(message),
+                Err(RecvTimeoutError::Timeout) => self.resident.unload(),
+                Err(RecvTimeoutError::Disconnected) => return None,
+            }
+        }
+    }
+
+    fn next_waiting_meeting(&mut self) -> Option<i64> {
+        if lock(self.finished).is_some() {
+            return None;
+        }
+        self.waiting.pop_front()
+    }
+
+    fn summarize(&mut self, job: SummaryJob) {
+        let event = summary_job::run(self.store, &mut self.resident, job, self.on_summary);
+        *lock(self.finished) = None;
+        (self.on_summary)(event);
+    }
+
+    fn summarize_stopped(&mut self, meeting_id: i64) {
+        if self.inbox.closing.load(Ordering::Acquire) {
+            return;
+        }
+        match start_stopped(self.store, self.finished, meeting_id) {
+            Ok(Stopped::Start(job)) => self.summarize(*job),
+            Ok(Stopped::Wait) => self.waiting.push_back(meeting_id),
+            Ok(Stopped::Skip) => {}
+            Err(error) => (self.on_summary)(SummaryEvent::Failed {
+                meeting_id,
+                message: error.to_string(),
+                cancelled: false,
+            }),
+        }
+    }
+
+    fn answer(&mut self, job: ChatJob) {
+        let event = chat_job::run(self.store, &mut self.resident, job, self.on_chat);
+        *lock(self.finished) = None;
+        (self.on_chat)(event);
     }
 }
