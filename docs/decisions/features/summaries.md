@@ -38,6 +38,11 @@
 - This sends every call on to the model, and keeps each reply. So the tool can check the condensed parts as well as the final notes.
   Code: `pub struct Recorder<'a>`
 
+### `src-tauri/examples/summary_eval/writing.rs`
+
+- This picks the condensed parts that the final pass read, so `found_in_parts` counts only those (#459). The app reports `Progress::Reading` before each part, and the model gives one reply for each part. So the last round is the last `parts` replies of the first `parts_read` replies. Replies from earlier rounds come before it. The notes, and the reply about missing next steps, come after it. `SHOW_PARTS=1` prints this same text.
+  Code: `let last_round = parts_read - parts..parts_read;`
+
 ### `src-tauri/examples/eval/fixture.rs`
 
 - `summary_eval` and `chat_eval` both use this file, so the two tools read the same transcripts. It loads the model and prepares the transcript. The padding and the noise are in `eval/noise.rs`.

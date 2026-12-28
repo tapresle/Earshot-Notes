@@ -1,18 +1,11 @@
 use std::sync::atomic::AtomicBool;
 
 use earshot_lib::llm::generator::{GenerateError, Generator};
-use earshot_lib::llm::llama::LlamaGenerator;
 use earshot_lib::llm::template::Message;
 
 pub struct Recorder<'a> {
-    pub inner: &'a mut LlamaGenerator,
+    pub inner: &'a mut dyn Generator,
     pub outputs: Vec<String>,
-}
-
-impl Recorder<'_> {
-    pub fn outputs_before_the_last(&self) -> String {
-        self.outputs[..self.outputs.len() - 1].join("\n")
-    }
 }
 
 impl Generator for Recorder<'_> {
