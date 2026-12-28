@@ -194,7 +194,7 @@ impl From<ImportError> for CommandError {
         let message = error.to_string();
         let kind = match error {
             ImportError::Store(store) => return store.into(),
-            ImportError::NotAModel => ErrorKind::Invalid,
+            ImportError::NotAModel | ImportError::Unusable(_) => ErrorKind::Invalid,
             ImportError::Io(_) => ErrorKind::Unavailable,
         };
         Self { kind, message }
