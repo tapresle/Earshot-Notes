@@ -2,29 +2,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BUDGET_BYTES } from "../benchmark/run";
-import { type FetchJson, MODEL_OUTCOMES, NOTHING_REVIEWED, type Reviewed } from "./check";
+import { checkGeneralPurpose, checkLicense, checkOriginalWeights, checkSize, firstFilters, pickFile, type TreeEntry } from "./filters";
 import { kvCacheBytes, readAttentionShape, TruncatedHeader } from "./gguf";
-import {
-  checkGeneralPurpose,
-  checkLicense,
-  checkModels,
-  checkOriginalWeights,
-  checkSize,
-  firstFilters,
-  type Inputs,
-  LIST_LIMIT,
-  type Listing,
-  listSource,
-  listUrl,
-  type ModelCheck,
-  pickFile,
-  readMaxContext,
-  readRuntime,
-  REJECTED_SHOWN,
-  renderModelReport,
-  type Runtime,
-  type TreeEntry,
-} from "./models";
+import { LIST_LIMIT, type Listing, listSource, listUrl } from "./listings";
+import type { ModelCheck } from "./modelCheck";
+import { REJECTED_SHOWN, renderModelReport } from "./modelReport";
+import { checkModels, type Inputs } from "./models";
+import type { FetchJson } from "./network";
+import { MODEL_OUTCOMES, NOTHING_REVIEWED, type Reviewed } from "./reviewed";
+import { readMaxContext, readRuntime, type Runtime } from "./runtime";
 
 const repoFile = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
