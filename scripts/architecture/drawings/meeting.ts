@@ -87,7 +87,7 @@ export const pipeline: Diagram = {
     arrow([680, 199, 680, 250]),
     box(415, 250, 150, 70, "Clean up", "removes 'um', drops|invented 'Thank you.'"),
     arrow([610, 285, 565, 285], { label: "text", at: [587, 277] }),
-    box(220, 250, 150, 70, "Name the speaker", "Them only: Zoom or|Slack window (Beta)", "them"),
+    box(220, 250, 150, 70, "Name the speaker", "Them only: Zoom or|Slack window", "them"),
     arrow([415, 285, 370, 285]),
     box(25, 250, 150, 70, "Fix known words", "your vocabulary list"),
     arrow([220, 285, 175, 285]),

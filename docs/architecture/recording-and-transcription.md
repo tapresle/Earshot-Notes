@@ -189,7 +189,7 @@ Without headphones, the microphone hears the words of the other people again, an
 
 ## Grouping by voice
 
-**Group speakers by voice (Beta)** gives the **Them** lines of a meeting a speaker name from the sound of each voice (#27). It can be on only while **Name speakers in Zoom calls** or **Name speakers in Slack huddles** is on.
+**Group speakers by voice** gives the **Them** lines of a meeting a speaker name from the sound of each voice (#27). It can be on only while **Name speakers in Zoom calls** or **Name speakers in Slack huddles** is on.
 
 ```mermaid
 flowchart TB

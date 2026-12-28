@@ -85,7 +85,7 @@ export function SpeakerNamesSection() {
           <div key={app}>
             <label className="settings-row">
               <input type="checkbox" checked={state[app].enabled} onChange={(e) => void choose(app, e.target.checked)} />
-              {CALLS[app].setting} <span className="badge">Beta</span>
+              {CALLS[app].setting}
             </label>
             <p className="settings-help">{CALLS[app].help}</p>
             {state[app].enabled && <WindowDetails app={app} />}

@@ -2,7 +2,7 @@
 
 ## Notes
 
-**Name speakers in Zoom calls (Beta)** (#255) and **Name speakers in Slack huddles (Beta)** (#256) put the name of a participant on lines that would say **Meeting Participants**. Earshot Notes reads who speaks from the window of the call app, through the macOS Accessibility API. Neither app has a local API for this. The developer cannot test real calls, so both settings are betas. The structure of the Zoom window comes from one open-source report for Zoom 7.1.9. The structure of the Slack window comes from one check of a huddle in Slack 4.53.292.
+**Name speakers in Zoom calls** (#255) and **Name speakers in Slack huddles** (#256) put the name of a participant on lines that would say **Meeting Participants**. Earshot Notes reads who speaks from the window of the call app, through the macOS Accessibility API. Neither app has a local API for this. The developer cannot test real calls. Both settings are off by default, and the release notes list their limits. The structure of the Zoom window comes from one open-source report for Zoom 7.1.9. The structure of the Slack window comes from one check of a huddle in Slack 4.53.292.
 
 ### `src-tauri/src/speakers/zoom.rs`
 

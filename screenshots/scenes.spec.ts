@@ -405,8 +405,8 @@ test("speaker names setting", async ({ page }) => {
   await open(page, "speaker-names");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();
   const section = page.getByRole("region", { name: "Speaker names" });
-  await expect(section.getByRole("checkbox", { name: "Name speakers in Zoom calls Beta" })).toBeChecked();
-  await expect(section.getByRole("checkbox", { name: "Name speakers in Slack huddles Beta" })).toBeChecked();
+  await expect(section.getByRole("checkbox", { name: "Name speakers in Zoom calls" })).toBeChecked();
+  await expect(section.getByRole("checkbox", { name: "Name speakers in Slack huddles" })).toBeChecked();
   await expect(section.getByRole("button", { name: "Allow" })).toBeVisible();
   await section.getByRole("heading", { name: "Speaker names" }).evaluate((heading) => heading.scrollIntoView());
   await expect(page).toHaveScreenshot("speaker-names-setting.png");
@@ -416,10 +416,10 @@ test("voice groups setting", async ({ page }) => {
   await open(page, "voice-groups");
   await sidebar(page).getByRole("button", { name: "Settings" }).click();
   const section = page.getByRole("region", { name: "Speaker names" });
-  await expect(section.getByRole("checkbox", { name: "Group speakers by voice Beta" })).toBeChecked();
+  await expect(section.getByRole("checkbox", { name: "Group speakers by voice" })).toBeChecked();
   await expect(section.getByRole("progressbar", { name: "Downloading the voice model" })).toBeVisible();
   await section
-    .getByRole("checkbox", { name: "Group speakers by voice Beta" })
+    .getByRole("checkbox", { name: "Group speakers by voice" })
     .evaluate((box) => box.scrollIntoView({ block: "center" }));
   await expect(page).toHaveScreenshot("voice-groups-setting.png");
 });

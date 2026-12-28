@@ -10,8 +10,8 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 beforeEach(resetTauriMocks);
 
-const SETTING = "Name speakers in Zoom calls Beta";
-const SLACK_SETTING = "Name speakers in Slack huddles Beta";
+const SETTING = "Name speakers in Zoom calls";
+const SLACK_SETTING = "Name speakers in Slack huddles";
 const SLACK_DETAILS = 'Slack 4.53.292\nAXWindow\n  AXCell id="huddle-grid-gridcell-ID1" class="p-huddle_peer_tile"\n';
 const DETAILS = "Zoom 7.1.9\nAXWindow #zm.meeting.window.main\n  AXTabGroup description=\"Text 1, Video on, active speaker\"\n";
 
@@ -22,14 +22,13 @@ async function openSettings(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("Speaker names setting", () => {
-  it("is off by default, marked Beta, and never asks for access while off", async () => {
+  it("is off by default, and never asks for access while off", async () => {
     const backend = fakeBackend();
     const user = userEvent.setup();
 
     const setting = await openSettings(user);
 
     expect(setting).not.toBeChecked();
-    expect(within(setting.closest("label")!).getByText("Beta")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: SLACK_SETTING })).not.toBeChecked();
     expect(screen.queryByRole("button", { name: /window details/ })).not.toBeInTheDocument();
     expect(backend.state.accessibilityAsked).toBe(0);

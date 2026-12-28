@@ -10,9 +10,9 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 beforeEach(resetTauriMocks);
 
-const SETTING = "Group speakers by voice Beta";
-const ZOOM = "Name speakers in Zoom calls Beta";
-const SLACK = "Name speakers in Slack huddles Beta";
+const SETTING = "Group speakers by voice";
+const ZOOM = "Name speakers in Zoom calls";
+const SLACK = "Name speakers in Slack huddles";
 
 async function showSettings() {
   const user = userEvent.setup();
@@ -51,6 +51,18 @@ describe("Group speakers by voice setting", () => {
 
     expect(setting).toBeEnabled();
     expect(setting).not.toBeChecked();
+  });
+
+  it("shows no Beta label on any speaker setting", async () => {
+    const backend = fakeBackend();
+    backend.state.speakerNaming.zoom = true;
+    await openSettings();
+
+    const section = screen.getByRole("region", { name: "Speaker names" });
+    expect(within(section).getByRole("checkbox", { name: ZOOM })).toBeInTheDocument();
+    expect(within(section).getByRole("checkbox", { name: SLACK })).toBeInTheDocument();
+    expect(within(section).getByRole("checkbox", { name: SETTING })).toBeInTheDocument();
+    expect(within(section).queryByText(/beta/i)).not.toBeInTheDocument();
   });
 
   it("appears and disappears as you turn Slack names on and off", async () => {
