@@ -10,7 +10,7 @@ pub struct Recorder<'a> {
 }
 
 impl Recorder<'_> {
-    pub fn condensed_parts(&self) -> String {
+    pub fn outputs_before_the_last(&self) -> String {
         self.outputs[..self.outputs.len() - 1].join("\n")
     }
 }

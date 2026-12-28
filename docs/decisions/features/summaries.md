@@ -23,6 +23,9 @@
   - The examples in the prompt are forbidden in every meeting that does not contain them. If one is in the notes, the model copied it.
 
   Code: the whole file
+- The parts of this tool are in `examples/summary_eval/`, and each one names its file with `#[path]`. `chat_eval.rs` does the same. A plain `mod options;` here would look for `examples/options.rs`, and cargo builds each file in `examples/` as its own program.
+  Code: `#[path = "summary_eval/options.rs"]`
+
 ### `src-tauri/examples/summary_eval/checks.rs`
 
 - These are the examples that the summary prompts give, and the examples they gave before #162. If the notes for a meeting have one that the meeting does not, the model copied it from the prompt.

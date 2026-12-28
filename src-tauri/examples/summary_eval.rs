@@ -138,7 +138,7 @@ fn write_notes(generator: &mut LlamaGenerator, request: &Request) -> Written {
     )
     .expect("summary failed");
     let total = started.elapsed();
-    let condensed = recorder.condensed_parts();
+    let condensed = recorder.outputs_before_the_last();
     if std::env::var_os("SHOW_PARTS").is_some() {
         eprintln!("{condensed}");
     }
@@ -206,7 +206,7 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
 
     let expected = meeting.expect.len();
     let missing = checks::missing(&notes, &meeting.expect);
-    let fixture_text = fixture_text(title, &meeting.notes, &lines);
+    let meeting_text = fixture_text(title, &meeting.notes, &lines);
     Outcome {
         model: String::new(),
         fixture: fixture::file_name(path),
@@ -228,9 +228,9 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
         found: expected - missing.len(),
         expected,
         missing,
-        forbidden: checks::forbidden(&notes, &meeting.forbid, &fixture_text),
+        forbidden: checks::forbidden(&notes, &meeting.forbid, &meeting_text),
         landed: checks::landed(&notes, &meeting.expect),
-        invented_tickets: checks::invented_tickets(&notes, &fixture_text),
+        invented_tickets: checks::invented_tickets(&notes, &meeting_text),
         groups_apart: checks::groups_apart(&notes, &meeting.together),
         title_missing: generated_title.as_ref().map_or_else(Vec::new, |generated| {
             checks::missing(generated, &meeting.title_words)
