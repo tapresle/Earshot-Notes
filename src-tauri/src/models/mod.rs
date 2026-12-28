@@ -1,5 +1,5 @@
 pub mod download;
-mod file_place;
+pub(crate) mod file_place;
 pub mod gguf;
 pub mod manager;
 pub mod transcription;

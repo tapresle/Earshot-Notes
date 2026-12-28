@@ -21,7 +21,7 @@ pub enum DownloadEvent<T> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum StartError {
-    #[error("{0} is already downloading")]
+    #[error("{0} is still downloading or being checked")]
     Busy(String),
     #[error("couldn't start the download: {0}")]
     Thread(#[from] std::io::Error),
@@ -38,7 +38,7 @@ struct Active {
     phase: Phase,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Downloads {
     active: Arc<Mutex<Option<Active>>>,
 }

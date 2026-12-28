@@ -60,7 +60,7 @@ fn installed_file(
         .filter(|path| is_inside(path, models_dir)))
 }
 
-fn same_file_name(a: &Path, b: &Path) -> bool {
+pub fn same_file_name(a: &Path, b: &Path) -> bool {
     let lowercase = |path: &Path| path.file_name().map(|n| n.to_string_lossy().to_lowercase());
     lowercase(a) == lowercase(b)
 }
