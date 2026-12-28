@@ -183,7 +183,7 @@
 
 #### Context
 
-Whistle runs on the Cactus engine, which was called needle before engine 4. The first plan was to build the engine from its source code, and to make the Rust bindings with `bindgen`. But the GitHub repository of needle held only the Python package. The company publishes the engine as ready-made files (prebuilt binaries) on Hugging Face, in `Cactus-Compute/cactus` (Apache-2.0). Each version has its own folder. The company deletes the folders of old versions.
+Whistle runs on the Cactus engine, which was called needle before engine 4. The first plan was to build the engine from its source code, and to make the Rust bindings with `bindgen`. But the GitHub repository of needle held only the Python package. The company publishes the engine as ready-made files (prebuilt binaries) on Hugging Face, in `Cactus-Compute/cactus` (Apache-2.0). Each version has its own folder. For each platform, including `windows-x86_64` and `linux-x86_64`, that folder has a static library and the header. The company deletes the folders of old versions.
 
 #### Decision
 
@@ -194,17 +194,17 @@ Whistle runs on the Cactus engine, which was called needle before engine 4. The 
 #### Evidence
 
 - The first spike used engine 3.1.0 and Whistle 2.0.0 on an M-series Mac:
-  - The library ran only on arm64. It needed only libc and libc++. It had no network symbols and no URLs.
   - The model loaded in 4 ms.
   - A clip of 4.3 s took about 21 ms.
   - A clip of 30 s took about 99 ms.
   - A clip longer than 30 s gave an error. Silence gave an empty text and an empty language.
+- The macOS library of engine 4.2.2 runs only on arm64. It has no network symbols and no URLs.
 - Engine 4.2.2 gave the same text and the same invented phrases as engine 3.1 on the test clips, at the same speed (#191).
 
 #### Consequences
 
 - You cannot change or audit the source code of the engine. But the static link and the pinned checksums make sure that each build has the same binary.
-- Engine 4.2.2 is compiled for macOS 27.2. But it calls only functions of the C and C++ standard libraries that macOS 26 has. So the app needs macOS 26 or later. Check this again when the pin moves.
+- Engine 4.2.2 is compiled for macOS 27.2. But it calls only functions of the C and C++ standard libraries that macOS 26 has. So the app needs macOS 26 or later. An older minimum needs a build of the engine for an older macOS. Check this again when the pin moves.
 - When the output buffer is too small, the engine fails, and gives the size that it needs. So the Whistle wrapper tries again at that size.
 - To move to a new version, change the pins in `scripts/fetch-native.sh`.
 
@@ -238,7 +238,7 @@ From [`docs/benchmarks/20261009-transcription-models.md`](../../benchmarks/20261
 
 #### Alternatives considered
 
-- **The older engine of Cactus for Whisper, Moonshine, and Parakeet:** Only these groups could use it under its license: people, small organizations, schools, and non-profits. So it could not ship in Earshot, which is GPL-3.0-only. It is not the engine that Earshot uses for Whistle, which has the Apache 2.0 license. On 2026-12-06, Cactus named only Whistle as the speech model of that engine. See [How to link the transcription engine](transcription.md#how-to-link-the-transcription-engine).
+- **The main engine of Cactus that #25 found (Whisper, Moonshine, and Parakeet, as Cactus published them):** Its license let only these groups use it: people, small organizations, schools, and non-profits. So it could not ship in Earshot, which is GPL-3.0-only. The engine that Earshot uses for Whistle is a different one, with the Apache 2.0 license. On 2026-12-06, Cactus named only Whistle as a speech model for the engine that Earshot uses. So that engine gives Earshot no other transcription models. See [How to link the transcription engine](transcription.md#how-to-link-the-transcription-engine).
 - **FluidAudio (Parakeet on the Neural Engine of Apple):** It is fast and under Apache 2.0. But it runs only on Apple platforms. So Windows and Linux would need a second engine.
 - **sherpa-onnx (Parakeet, Whisper, and more):** It runs on all three systems and is under Apache 2.0. But it ships ONNX Runtime, which is a large dependency. It was the backup if Whisper did not do well.
 - **Whisper small:** It is 190 MB, and about 3.5 times faster on the CPU. But it makes clearly more errors (17.6% and 19.4%). The Mac does not offer it. Look at it again as the fallback for Windows and Linux computers whose CPUs are too slow for turbo.

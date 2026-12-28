@@ -45,10 +45,10 @@ flowchart LR
 
     subgraph sv["SettingsView sections, in order"]
         s1["Startup (open at login)"]
-        s1b["Recording (calls, new meetings,<br/>summary on stop, overlay)"]
+        s1b["Recording (new meetings, calls,<br/>summary on stop, overlay)"]
         s2["Microphone, speech detection"]
         s3["Transcription (Whistle or Whisper)"]
-        s3b["Speaker names (Zoom, Slack,<br/>colors, voice groups)"]
+        s3b["Speaker names (Zoom, Slack,<br/>voice groups, colors)"]
         s4["Vocabulary, software terms"]
         s5["Audio recordings (keep, size, delete)"]
         s6["Local AI model, Keep loaded,<br/>ModelSetup"]
@@ -64,7 +64,7 @@ flowchart LR
     chat -- "NotepadHandle.select:<br/>select a cited passage" --> notepad
 ```
 
-- **`VaultGate` comes before `App`.** It shows a screen while the database opens, during the first encryption, after an error, and when the meetings are locked. The locked screen asks for the recovery key. After the first start, `VaultGate` also shows the recovery key to save. The screens are in `src/features/vault/`.
+- **`VaultGate` comes before `App`.** It shows a screen while the database opens and during the first encryption. It also shows one after an error, and when the meetings are locked. The locked screen asks for the recovery key. When the database is open, `VaultGate` shows the recovery key until you confirm that you saved it. The screens are in `src/features/vault/`.
 - **State lives in hooks.** `useMeetingList` loads the list in pages, and searches it. `useSummary` and `useChat` follow their jobs through events. `useAutosave` saves notes in order, and does not lose the last edit. `SummaryDraftsProvider` holds a summary edit that you did not save, above the meeting view.
 - **The transcript and the Marks tab share one copy.** `OpenTranscriptProvider` holds the lines and marks of the open meeting. `TranscriptPanel` and `MarksPanel` both read them there.
 - **A search match opens the meeting at its place.** `SearchMatches` shows the matches of a meeting. `App` keeps the match that you selected until `MeetingView` or `TranscriptPanel` has loaded and shown it.

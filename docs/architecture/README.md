@@ -83,7 +83,7 @@ flowchart TB
         needle["needle engine<br/>Whistle model (static, bundled)"]
         whisper["libearshot_whisper.dylib<br/>whisper.cpp (dlopen)"]
         llama["llama.cpp via llama-cpp-2<br/>Metal"]
-        macaudio["macos-audio crate<br/>Core Audio tap, permissions,<br/>login item, Dock icon"]
+        macaudio["macos-audio crate<br/>Core Audio tap, permissions,<br/>microphone users, notifications,<br/>keychain, login item, Dock icon"]
         sherpa["sherpa-onnx (static)<br/>CAM++ voice model"]
     end
 
@@ -123,6 +123,7 @@ flowchart TB
     vault -- "opens with the key" --> store
     vault --> macaudio
     mcp -- "reads" --> store
+    mcp -- "key and permission" --> vault
     store --> db
 ```
 

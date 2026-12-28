@@ -42,7 +42,7 @@ Earshot Notes never sends your meetings anywhere. If you turn on access for AI a
 - **Ask about a meeting:** in the **Chat** tab, ask a question such as "What did we decide about the launch date?" The local model answers from the meeting's transcript and your notes, and each answer links to the lines it came from.
 - **Your vocabulary:** list the names your meetings use, and what transcription mishears them as, so transcripts and summaries spell them right. You can also correct a transcript line, and add the fix to your vocabulary for every meeting.
 - **Find, copy, and export:** search titles, notes, summaries, and transcripts, see where each meeting matched, and open it at that place. Copy a summary with one click, correct it before you share it, and export any meeting to Markdown. Untitled meetings are named from their summaries.
-- **Follows your calls:** when a call in Zoom, Slack, Discord, Microsoft Teams, or FaceTime ends, the recording stops by itself. To know this, Earshot Notes checks which apps use your microphone while it records. You can turn off **Stop recording when a call ends** in **Settings**. **Record calls automatically** is off by default. When you turn it on, Earshot Notes also checks between recordings. When one of those apps starts a call, it asks if you want to record, or records right away if you choose that. It doesn't notice calls in a browser or in other apps.
+- **Follows your calls:** when a call in Zoom, Slack, Discord, Microsoft Teams, or FaceTime ends, the recording stops by itself. To know this, Earshot Notes checks which apps use your microphone while it records. For recordings that you start, you can turn off **Stop recording when a call ends** in **Settings**. **Record calls automatically** is off by default. When you turn it on, Earshot Notes also checks between recordings. When one of those apps starts a call, Earshot Notes asks if you want to record, or records right away if you choose that. Those recordings always stop when the call ends. Earshot Notes doesn't notice calls in a browser or in other apps.
 - **Out of the way:** Earshot Notes lives in the menu bar, keeps recording with its window closed, and can open at login. While it records, a small waveform at the edge of the screen moves when you or the people on the call talk, even over a full-screen call. Move the pointer over the waveform to mark an important moment, mute your microphone in Earshot Notes, or stop recording. The lines that you mark are bold in the transcript and in exports. The **Marks** tab of a meeting lists every mark, and a click on one shows it in the transcript. The overlay can show in a screen share or a screen recording, and you can turn it off in **Settings**.
 
 ## Choose your transcription model
@@ -147,6 +147,11 @@ The app includes these parts:
 - **Voice groups:** sherpa-onnx (Apache 2.0) and ONNX Runtime (MIT).
 - **Storage:** SQLCipher (BSD-3-Clause).
 
-Two more models download when you ask: [Whisper large-v3-turbo](https://huggingface.co/ggerganov/whisper.cpp) (MIT), and the [CAM++ voice model](https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k) (Apache 2.0) for **Group speakers by voice**. Each local AI model that you download has its own license, on its Hugging Face page.
+Two more models download when you ask:
+
+- [Whisper large-v3-turbo](https://huggingface.co/ggerganov/whisper.cpp) (MIT), for transcription.
+- The [CAM++ voice model](https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k) (Apache 2.0), for **Group speakers by voice**.
+
+Each local AI model that you download has its own license, on its Hugging Face page.
 
 The licenses of the included parts, and the notices for every Rust crate and JavaScript package compiled into the app, are in the app bundle under `Contents/Resources/licenses`.

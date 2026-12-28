@@ -91,7 +91,7 @@ flowchart TB
     already{"Already installed?"}
     knownq{"Matches a registry entry?"}
     asKnown["Use the entry's id, name, version,<br/>file name, and context limit"]
-    asLocal["id local-&lt;hash prefix&gt;,<br/>name from the file name,<br/>context measured from<br/>the file, 32K at most"]
+    asLocal["id local-&lt;hash prefix&gt;,<br/>name from the file name,<br/>context measured from<br/>the file at load, 32K at most"]
     copy["Copy into models/<br/>(unique name, or in place of<br/>the old file of the same model)"]
     row["Add or update the models row;<br/>selected only if it's the first model"]
     cmd --> pick --> header
