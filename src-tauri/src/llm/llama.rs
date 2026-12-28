@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use llama_cpp_2::LogOptions;
+use llama_cpp_2::context::LlamaContext;
 use llama_cpp_2::context::params::LlamaContextParams;
 use llama_cpp_2::llama_backend::LlamaBackend;
 use llama_cpp_2::llama_batch::LlamaBatch;
@@ -171,6 +172,60 @@ impl LlamaGenerator {
         let add_bos = vocab.should_add_bos() && !prompt.starts_with(&self.tokens.bos);
         vocab.tokenize(prompt.as_bytes(), add_bos, true)
     }
+
+    fn new_context(&self, tokens: usize) -> Result<LlamaContext<'_>, GenerateError> {
+        let n_ctx = NonZeroU32::new(tokens as u32).expect("non-zero");
+        let on_gpu = self.placement == Placement::Gpu;
+        let params = LlamaContextParams::default()
+            .with_n_ctx(Some(n_ctx))
+            .with_n_batch(BATCH as u32)
+            .with_offload_kqv(on_gpu)
+            .with_op_offload(on_gpu)
+            .with_n_threads(threads())
+            .with_n_threads_batch(threads());
+        self.model
+            .new_context(backend()?, params)
+            .map_err(|e| GenerateError::Model(format!("couldn't create a context: {e}")))
+    }
+
+    fn write_reply(
+        &self,
+        ctx: &mut LlamaContext,
+        batch: &mut LlamaBatch,
+        positions: impl Iterator<Item = usize>,
+        cancel: &AtomicBool,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<String, GenerateError> {
+        let vocab = self.model.vocab();
+        let mut sampler = self.sampling.sampler(self.model.n_vocab());
+        let mut stream = Utf8Stream::default();
+        let mut output = String::new();
+        for pos in positions {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(GenerateError::Cancelled);
+            }
+            let token = sampler.sample(ctx, batch.n_tokens() - 1);
+            if vocab.is_eog(token) {
+                break;
+            }
+            let text = stream.push(&vocab.token_to_piece(token, false, None));
+            if !text.is_empty() {
+                on_text(&text);
+                output.push_str(&text);
+            }
+            batch.clear();
+            batch
+                .add(token, pos as i32, &[0], true)
+                .map_err(model_error)?;
+            ctx.decode(batch).map_err(model_error)?;
+        }
+        let rest = stream.finish();
+        if !rest.is_empty() {
+            on_text(&rest);
+            output.push_str(&rest);
+        }
+        Ok(output.trim().to_owned())
+    }
 }
 
 impl Generator for LlamaGenerator {
@@ -201,68 +256,39 @@ impl Generator for LlamaGenerator {
         if prompt.len() + max_tokens > self.context_size {
             return Err(GenerateError::ContextTooSmall);
         }
-        let backend = backend()?;
-        let n_ctx = NonZeroU32::new((prompt.len() + max_tokens) as u32).expect("non-zero");
-        let on_gpu = self.placement == Placement::Gpu;
-        let params = LlamaContextParams::default()
-            .with_n_ctx(Some(n_ctx))
-            .with_n_batch(BATCH as u32)
-            .with_offload_kqv(on_gpu)
-            .with_op_offload(on_gpu)
-            .with_n_threads(threads())
-            .with_n_threads_batch(threads());
-        let mut ctx = self
-            .model
-            .new_context(backend, params)
-            .map_err(|e| GenerateError::Model(format!("couldn't create a context: {e}")))?;
-
-        let model_error = |e: &dyn std::fmt::Display| GenerateError::Model(e.to_string());
+        let mut ctx = self.new_context(prompt.len() + max_tokens)?;
         let mut batch = LlamaBatch::new(BATCH, 1);
-        let last = prompt.len() - 1;
-        for (chunk_index, chunk) in prompt.chunks(BATCH).enumerate() {
-            if cancel.load(Ordering::Relaxed) {
-                return Err(GenerateError::Cancelled);
-            }
-            batch.clear();
-            for (offset, &token) in chunk.iter().enumerate() {
-                let pos = chunk_index * BATCH + offset;
-                batch
-                    .add(token, pos as i32, &[0], pos == last)
-                    .map_err(|e| model_error(&e))?;
-            }
-            ctx.decode(&mut batch).map_err(|e| model_error(&e))?;
-        }
-
-        let vocab = self.model.vocab();
-        let mut sampler = self.sampling.sampler(self.model.n_vocab());
-        let mut stream = Utf8Stream::default();
-        let mut output = String::new();
-        for pos in (prompt.len()..).take(max_tokens) {
-            if cancel.load(Ordering::Relaxed) {
-                return Err(GenerateError::Cancelled);
-            }
-            let token = sampler.sample(&ctx, batch.n_tokens() - 1);
-            if vocab.is_eog(token) {
-                break;
-            }
-            let text = stream.push(&vocab.token_to_piece(token, false, None));
-            if !text.is_empty() {
-                on_text(&text);
-                output.push_str(&text);
-            }
-            batch.clear();
-            batch
-                .add(token, pos as i32, &[0], true)
-                .map_err(|e| model_error(&e))?;
-            ctx.decode(&mut batch).map_err(|e| model_error(&e))?;
-        }
-        let rest = stream.finish();
-        if !rest.is_empty() {
-            on_text(&rest);
-            output.push_str(&rest);
-        }
-        Ok(output.trim().to_owned())
+        read_prompt(&mut ctx, &mut batch, &prompt, cancel)?;
+        let positions = (prompt.len()..).take(max_tokens);
+        self.write_reply(&mut ctx, &mut batch, positions, cancel, on_text)
     }
+}
+
+fn model_error(error: impl std::fmt::Display) -> GenerateError {
+    GenerateError::Model(error.to_string())
+}
+
+fn read_prompt(
+    ctx: &mut LlamaContext,
+    batch: &mut LlamaBatch,
+    prompt: &[LlamaToken],
+    cancel: &AtomicBool,
+) -> Result<(), GenerateError> {
+    let last = prompt.len() - 1;
+    for (chunk_index, chunk) in prompt.chunks(BATCH).enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(GenerateError::Cancelled);
+        }
+        batch.clear();
+        for (offset, &token) in chunk.iter().enumerate() {
+            let pos = chunk_index * BATCH + offset;
+            batch
+                .add(token, pos as i32, &[0], pos == last)
+                .map_err(model_error)?;
+        }
+        ctx.decode(batch).map_err(model_error)?;
+    }
+    Ok(())
 }
 
 #[derive(Default)]

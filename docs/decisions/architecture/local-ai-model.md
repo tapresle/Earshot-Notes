@@ -58,7 +58,7 @@
 - This runs jobs when they come in. When the model does nothing for `idle_limit`, this frees it. It holds the messages to the worker thread, and whether the app is about to close.
   Code: `struct Inbox<'a>`
 - Earshot Notes clears the slot before it announces the event. So the window can start the next summary at once.
-  Code: `on_summary(event);`
+  Code: `(self.on_summary)(event);`
 
 ### `src-tauri/src/models/download.rs`
 

@@ -94,7 +94,7 @@
 - Qwen3.5 4B often stops after the last topic. So when the instructions ask for a Next steps section, and the notes do not have it, this writes it. It uses the notes and what the notes came from. It gives nothing when nothing needs to be added.
   Code: `fn missing_next_steps(`
 - The meeting is too long for one pass. So Earshot Notes condenses it in parts, until the parts fit together.
-  Code: `let overhead = generator.prompt_tokens(&part_messages(`
+  Code: `fn condense(`
 
 ### `src-tauri/src/summarize/title.rs`
 
