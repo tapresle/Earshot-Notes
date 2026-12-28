@@ -25,6 +25,7 @@ struct FakeModel {
     systems: Vec<String>,
     notes: &'static str,
     tasks: &'static str,
+    extra_words_from_transcript: usize,
 }
 
 impl FakeModel {
@@ -35,6 +36,7 @@ impl FakeModel {
             systems: Vec::new(),
             notes: NOTES,
             tasks: "",
+            extra_words_from_transcript: 0,
         }
     }
 }
@@ -67,7 +69,12 @@ impl Generator for FakeModel {
         }
         let user = &messages[1].content;
         let reply = if user.contains(" of the transcript:\n<transcript>") {
-            format!("- condensed part {}", self.calls.len() + 1)
+            let extra_words = if user.contains("word word") {
+                " detail".repeat(self.extra_words_from_transcript)
+            } else {
+                String::new()
+            };
+            format!("- condensed part {}{extra_words}", self.calls.len() + 1)
         } else if messages[0].content.starts_with("You list the tasks") {
             self.tasks.to_string()
         } else {
@@ -172,6 +179,31 @@ fn condenses_a_long_meeting_in_parts_first() {
     assert!(last.contains("<notes>\n- agenda\n</notes>"), "{last}");
     let first = &model.calls[0];
     assert!(first.contains("<notes>\n- agenda\n</notes>"), "{first}");
+}
+
+#[test]
+fn condenses_the_parts_again_until_they_fit_together() {
+    let mut model = FakeModel::new(4096);
+    model.extra_words_from_transcript = 1200;
+
+    let (result, progress, _) = run(&mut model, &segments(150, 30), "- agenda");
+
+    assert_eq!(result.unwrap(), NOTES);
+    assert_eq!(
+        progress,
+        vec![
+            Progress::Reading { part: 1, parts: 2 },
+            Progress::Reading { part: 2, parts: 2 },
+            Progress::Reading { part: 1, parts: 1 },
+            Progress::Writing,
+        ]
+    );
+    let second_round = &model.calls[2];
+    assert!(second_round.contains("- condensed part 1 detail"));
+    assert!(second_round.contains("- condensed part 2 detail"));
+    let last = model.calls.last().unwrap();
+    assert!(last.contains("Part 1:\n- condensed part 3"), "{last}");
+    assert!(!last.contains("detail"), "{last}");
 }
 
 #[test]

@@ -862,6 +862,40 @@ fn a_stopped_meeting_waits_for_a_request_made_while_it_was_queued() {
 }
 
 #[test]
+fn a_stopped_meeting_that_waited_is_summarized_after_the_answer() {
+    let h = harness(None, true);
+    let cancel = Arc::new(AtomicBool::new(false));
+    let job = ChatJob {
+        meeting_id: h.meeting_id,
+        model: h.store.selected_model().unwrap().unwrap(),
+        title: "Sync".into(),
+        notes_markdown: String::new(),
+        segments: h.store.list_segments(h.meeting_id).unwrap(),
+        terms: Vec::new(),
+        history: Vec::new(),
+        question: "Ship?".into(),
+        cancel: cancel.clone(),
+    };
+
+    let mut active = lock(&h.worker.active);
+    h.worker.summarize_stopped(h.meeting_id);
+    h.worker
+        .inbox
+        .send(super::Message::Chat(Box::new(job)))
+        .unwrap();
+    *active = Some(Running {
+        meeting_id: h.meeting_id,
+        work: Work::Chat,
+        cancel,
+    });
+    drop(active);
+
+    answered(&h);
+    let (summary, _) = done(&h.events);
+    assert_eq!(summary.meeting_id, h.meeting_id);
+}
+
+#[test]
 fn reports_a_stopped_meeting_with_nothing_to_summarize() {
     let h = harness(None, true);
     let empty = h.store.create_meeting("Empty").unwrap().id;
