@@ -4,7 +4,7 @@
 
 While a meeting records, Earshot Notes shows a small floating overlay at the edge of the screen (#331). It draws one live waveform. Each bar shows the louder of **Me** and **Meeting Participants**. While the mouse is over the overlay, two buttons show above the waveform: **Mark important moment**, and **Mute your microphone** under it. A **Stop recording** button shows below the waveform (#332, #333, #395). While mute is on, the mute button stays, with a red microphone. The overlay is a second window, `overlay.html`. **Show recording overlay** in **Settings** turns it off.
 
-### `src-tauri/src/overlay/window.rs`
+### `src-tauri/src/overlay/panel.rs`
 
 - The overlay is an `NSPanel` from `tauri-nspanel`. A normal window cannot show over a full-screen app. A panel can, with these collection behaviors.
   Code: `.full_screen_auxiliary()`
@@ -14,14 +14,22 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `.accept_first_mouse(true)`
 - The builder of `tauri-nspanel` has `no_activate`, which changes the activation policy of the app while it builds the panel. Earshot Notes does not use it. A change of the activation policy makes the Dock icon and the whole menu bar jump. The overlay starts hidden and not focused, so it takes no focus anyway.
   Code: `.focused(false)`
+- `contentProtected` hides the overlay from older capture tools only. On macOS 15.4 and later, ScreenCaptureKit can still capture it. So the app and the docs never say that a screen share hides the overlay.
+  Code: `.content_protected(true)`
+
+### `src-tauri/src/overlay/screens.rs`
+
+- A move event carries the scale of the screen at the time of the move, and the scale can change before the event arrives. So the handler reads the position and the scale of the window again, at the same time.
+  Code: `.outer_position()`
+
+### `src-tauri/src/overlay/window.rs`
+
 - Earshot Notes hides the overlay when a recording stops, and never closes it. A panel shows again fast. Also, `tauri-nspanel` has a known problem when the last panel closes.
   Code: `panel.hide();`
 - macOS gives each screen in pixels at its own scale, so a Retina screen and a 1x screen do not share one pixel space. The overlay works in points, which all screens share. It saves, sets, and checks its position in points.
   Code: `set_origin(window, shape::window_origin(point))`
 - The overlay finds its place again each time it shows, because screens can change between meetings. When it places itself, macOS sends a move event. That move is not a drag, so Earshot Notes does not save it. Otherwise the default position would become a saved position.
   Code: `if *overlay.placed() == Some(anchor) {`
-- A move event carries the scale of the screen at the time of the move, and the scale can change before the event arrives. So the handler reads the position and the scale of the window again, at the same time.
-  Code: `.outer_position()`
 - The move to a side is not a drag, so Earshot Notes records the new place before the move. Then the move event that macOS sends for it is not sent to the saver again. If the move fails, the old place comes back.
   Code: `let before = overlay.placed().replace(snapped);`
 - WebKit follows the mouse only while its window is the key window, and the overlay never is. So CSS `:hover` never works in the overlay. A native tracking area that is always active tells Rust when the mouse enters and leaves. Rust sends `overlay:hover` only when the pointer enters a visible control or leaves the panel. `tauri-nspanel` has its own mouse tracking, but its callbacks come through a new window delegate. That delegate replaces the delegate of Tauri, and Tauri then sends no `Moved` events, so drags would stop being saved.
@@ -34,8 +42,6 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
   Code: `let previous = std::mem::take(&mut *self.controls());`
 - If the overlay can't be built, Earshot Notes logs the error and runs without it. The overlay is not needed to record.
   Code: `pub fn create(app: &AppHandle) {`
-- `contentProtected` hides the overlay from older capture tools only. On macOS 15.4 and later, ScreenCaptureKit can still capture it. So the app and the docs never say that a screen share hides the overlay.
-  Code: `.content_protected(true)`
 
 ### `src-tauri/src/overlay.rs`
 
@@ -96,16 +102,19 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 ### `src-tauri/src/recording/pipeline.rs`
 
 - A mute replaces each block of microphone audio with silence of the same length. The silence goes to the kept audio, the level, and the chunker, so transcript times after an unmute stay exact. Earshot Notes never changes the volume of the system input, so the call app still hears you.
-  Code: `let samples = &*mute::heard(samples, mute.is_on());`
+  Code: `let samples = &*mute::heard(samples, self.pipeline.mute.is_on());`
 
 ### `src-tauri/src/recording.rs`
 
-- Only the **Me** pipeline reads the mute. **Meeting Participants** keeps recording.
-  Code: `Source::Me => mute.clone(),`
-- Each recording gets a new mute switch, so a new recording always starts unmuted.
-  Code: `let mute = Mute::default();`
 - A mute is announced while the recorder lock is held. A stop needs that lock first, so the `muted: false` of a stop always comes after the last mute. Otherwise a late mute could show a pressed mute button in the next recording.
   Code: `announce(active.meeting_id);`
+
+### `src-tauri/src/recording/start.rs`
+
+- Only the **Me** pipeline reads the mute. **Meeting Participants** keeps recording.
+  Code: `Source::Me => self.mute.clone(),`
+- Each recording gets a new mute switch, so a new recording always starts unmuted.
+  Code: `mute: Mute::default(),`
 
 ### `src-tauri/src/commands/overlay.rs`
 
