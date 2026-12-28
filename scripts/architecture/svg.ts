@@ -8,6 +8,14 @@ export interface ArrowOptions {
   anchor?: "start" | "middle" | "end";
 }
 
+export interface Diagram {
+  file: string;
+  width: number;
+  height: number;
+  description: string;
+  body: string;
+}
+
 const TITLE_LINE = 18;
 const SUB_LINE = 16;
 const MARKER_COLORS = ["n", "x", "me", "them"] as const;

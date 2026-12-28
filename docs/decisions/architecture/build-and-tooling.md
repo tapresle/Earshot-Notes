@@ -257,14 +257,20 @@
   The script reads each pin from the file that sets it. So you never need to change the script when a pin moves. A Hugging Face pin is out of date only when its pinned file changed on `main`. A commit that changes only a README does not count. The Cactus engine is different: upstream puts each version in its own folder, so the check compares the pin with the file of the newest version. `scripts/upstream/reviewed.json` lists upstream versions that someone already looked at and declined. The script does not report them again.
 
   Code: the whole file
-- Some native pins publish each newer version as a release folder. On 2026-11-05 Cactus Compute removed the engine from needle3. Now it publishes the engine as the Cactus engine, in one folder for each version, and sometimes removes the folder of a replaced version. The check looks there, whichever repository the pin names.
-  Code: `const NATIVE_RELEASES: Record<string, ReleaseFolders> =`
 - The link goes to the folder at its commit, because upstream can remove a folder from `main`.
   Code: `const commit = info.lastCommit;`
 - This reports a repository when its latest release is newer than the pinned tag. GitHub never picks a prerelease as the latest release.
   Code: `export async function checkRelease(`
 - This checks every pin, one request at a time. There are only a few pins.
   Code: `export async function checkAll(`
+
+### `scripts/upstream/pins.ts`
+
+- Some native pins publish each newer version as a release folder. On 2026-11-05 Cactus Compute removed the engine from needle3. Now it publishes the engine as the Cactus engine, in one folder for each version, and sometimes removes the folder of a replaced version. The check looks there, whichever repository the pin names.
+  Code: `const NATIVE_RELEASES: Record<string, ReleaseFolders> =`
+
+### `scripts/upstream/network.ts`
+
 - crates.io and GitHub refuse a request that has no user agent.
   Code: `export const USER_AGENT =`
 
@@ -289,24 +295,39 @@
   ```
 
   Code: the whole file
-- The check looks only at GGUF repositories. The app can run only a GGUF file, and a model with no GGUF yet can't be benchmarked.
-  Code: `&filter=gguf`
 - The check looks at repositories created since `MODELS_SINCE`, not only in the last week. So a candidate stays in the issue until someone adds it to the `models` list in `reviewed.json`. If a source gets more new repositories than one page holds, the check fails. Then raise `LIST_LIMIT`, or move `MODELS_SINCE` after you review the older candidates.
   Code: `export const MODELS_SINCE =`
+- A model in `KNOWN_MODELS` doesn't come back from another publisher. For example, `ggml-org/Qwen3.5-4B-GGUF` has the same weights and quantization as the listed Qwen3.5 4B. A QAT file has its own base model, so it still comes back.
+  Code: `const listedBases = new Set<string>();`
+
+### `scripts/upstream/listings.ts`
+
+- The check looks only at GGUF repositories. The app can run only a GGUF file, and a model with no GGUF yet can't be benchmarked.
+  Code: `&filter=gguf`
+
+### `scripts/upstream/filters.ts`
+
 - The size limits are a little wider than 2B to 10B, because the record says "about". Gemma 4 E4B counts 7.5B parameters, with its per-layer embeddings.
   Code: `export const MIN_PARAMETERS =`
 - A repository passes the original weights filter only when it is a quantization of a model from a listed vendor. A fine-tune, a merge, or an adapter is not the model that the vendor measured. A vendor's own GGUF repository often has no `base_model` tag. Then the base model is its name without `-GGUF`.
   Code: `export function checkOriginalWeights(`
-- A model in `KNOWN_MODELS` doesn't come back from another publisher. For example, `ggml-org/Qwen3.5-4B-GGUF` has the same weights and quantization as the listed Qwen3.5 4B. A QAT file has its own base model, so it still comes back.
-  Code: `const listedBases = new Set<string>();`
 - An estimate up to 20% over the budget passes, with a note. The estimate is an upper limit, so only the benchmark can say that such a model doesn't fit.
   Code: `export const NEAR_BUDGET_BYTES =`
 - The chat template filter only checks that the model has a template. Rendering it needs minijinja, which is Rust, so the benchmark renders it.
   Code: `export function checkChatTemplate(`
+
+### `scripts/upstream/runtime.ts`
+
 - The supported architectures come from `llama-arch.cpp` at the llama.cpp commit that the locked `llama-cpp-2` bundles. So the list moves with the pin, and nobody has to update it.
   Code: `export async function readRuntime(`
+
+### `scripts/upstream/modelReport.ts`
+
 - GitHub refuses an issue body longer than 65,536 characters. The rejected list grows each week, so the report shows only the newest ones.
   Code: `export const REJECTED_SHOWN =`
+
+### `scripts/upstream/network.ts`
+
 - The range request must get a partial answer. A full answer would download a file of several GB.
   Code: `if (response.status !== 206) {`
 
