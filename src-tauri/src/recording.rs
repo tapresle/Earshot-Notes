@@ -15,7 +15,7 @@ use crate::audio::resample::{ResampleError, To16k};
 use crate::audio::{Buffer, Capture, CaptureError, CaptureFormat, ErrorSink};
 use crate::chunker::Sensitivity;
 use crate::recordings::Recordings;
-use crate::store::settings::{KEEP_AUDIO, ON, sensitivity_key};
+use crate::store::settings::{KEEP_AUDIO, sensitivity_key};
 use crate::store::{Source, Store, StoreError};
 use crate::transcribe::worker::{Engine, Request, TranscriptionWorker};
 use clock::AudioClock;
@@ -156,7 +156,7 @@ pub fn start_recording(
         return Err(RecordingError::AlreadyRecording(current.meeting_id));
     }
     let offset_ms = store.recording_offset(meeting_id)?;
-    let keep_audio = store.setting(KEEP_AUDIO)?.as_deref() == Some(ON);
+    let keep_audio = store.switch(KEEP_AUDIO)?;
     let keywords = store
         .vocabulary()?
         .keywords()

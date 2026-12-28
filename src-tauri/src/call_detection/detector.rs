@@ -127,11 +127,7 @@ impl Detector {
     pub(super) fn counts(&self, user: &MicUser) -> bool {
         call_app_name(&user.bundle_id).is_some()
     }
-
-    #[cfg(test)]
-    pub(super) fn with_timing(mut self, hold: Duration, release: Duration) -> Self {
-        self.hold = hold;
-        self.release = release;
-        self
-    }
 }
+
+#[cfg(test)]
+mod testing;

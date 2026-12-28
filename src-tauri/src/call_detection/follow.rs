@@ -193,10 +193,7 @@ impl Follow {
             calls.withdraw(&asking.id);
         }
     }
-
-    #[cfg(test)]
-    pub(super) fn with_ask_for(mut self, ask_for: Duration) -> Self {
-        self.ask_for = ask_for;
-        self
-    }
 }
+
+#[cfg(test)]
+mod testing;

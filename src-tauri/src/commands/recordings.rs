@@ -6,7 +6,7 @@ use super::{CommandError, CommandResult, ErrorKind, blocking, open_with_system};
 use crate::recording::Recorder;
 use crate::recordings::Recordings;
 use crate::store::Store;
-use crate::store::settings::{KEEP_AUDIO, ON};
+use crate::store::settings::KEEP_AUDIO;
 
 fn io_error(what: &str, error: std::io::Error) -> CommandError {
     CommandError {
@@ -18,13 +18,13 @@ fn io_error(what: &str, error: std::io::Error) -> CommandError {
 #[tauri::command]
 pub async fn keep_audio(store: State<'_, Arc<Store>>) -> CommandResult<bool> {
     let store = Arc::clone(&store);
-    blocking(move || Ok(store.setting(KEEP_AUDIO)?.as_deref() == Some(ON))).await
+    blocking(move || Ok(store.switch(KEEP_AUDIO)?)).await
 }
 
 #[tauri::command]
 pub async fn set_keep_audio(store: State<'_, Arc<Store>>, enabled: bool) -> CommandResult<()> {
     let store = Arc::clone(&store);
-    blocking(move || Ok(store.set_setting(KEEP_AUDIO, enabled.then_some(ON))?)).await
+    blocking(move || Ok(store.set_switch(KEEP_AUDIO, enabled)?)).await
 }
 
 #[tauri::command]
