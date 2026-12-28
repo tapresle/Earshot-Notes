@@ -664,7 +664,9 @@ fn a_cancel_while_it_checks_a_file_in_the_models_folder_changes_nothing() {
     let models = dir.path().join("models");
     let checks = Mutex::new(0);
     let cancelled = AtomicBool::new(false);
+    let started_a_copy = AtomicBool::new(false);
     let cancel_the_second_check = |step| {
+        started_a_copy.fetch_or(is_copying(step), Ordering::Relaxed);
         if matches!(step, Step::Checking { done: 0, .. }) {
             *checks.lock().unwrap() += 1;
             cancelled.store(*checks.lock().unwrap() == 2, Ordering::Relaxed);
@@ -681,6 +683,7 @@ fn a_cancel_while_it_checks_a_file_in_the_models_folder_changes_nothing() {
     );
 
     assert!(matches!(result, Err(ImportError::Cancelled)), "{result:?}");
+    assert!(!started_a_copy.load(Ordering::Relaxed));
     assert_eq!(file_names(&models), [known.file_name]);
     assert_eq!(store.list_models().unwrap(), []);
 }
