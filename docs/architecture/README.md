@@ -69,6 +69,11 @@ flowchart TB
         models["models<br/>registry, downloads, import"]
         export["export"]
         shell["tray, window, overlay, updates"]
+        calls["call_detection<br/>starts and stops recordings<br/>with your calls"]
+        marks["marks<br/>marked moments"]
+        corrections["corrections<br/>edits to transcript lines"]
+        vault["vault<br/>database key, encryption,<br/>recovery, locked meetings"]
+        mcp["mcp<br/>read-only server for AI apps,<br/>in its own process"]
         speakers["speakers<br/>names from Zoom and Slack"]
         voices["voices<br/>voiceprints and groups"]
         store["store::Store<br/>one SQLite connection behind a mutex"]
@@ -108,6 +113,16 @@ flowchart TB
     summarize --> store
     chat --> store
     export --> store
+    calls --> commands
+    calls --> macaudio
+    commands --> marks
+    commands --> corrections
+    export --> marks
+    corrections --> store
+    commands --> vault
+    vault -- "opens with the key" --> store
+    vault --> macaudio
+    mcp -- "reads" --> store
     store --> db
 ```
 
@@ -118,6 +133,7 @@ Each long job has one thread that owns it. So the window never waits for audio, 
 | Thread (name in code) | Started by | Owns | Talks to |
 |---|---|---|---|
 | Main (Tauri event loop) | the app | the window, the tray, synchronous commands | everything, through managed `Arc` state |
+| `open-meetings` | `startup::meetings::open_meetings`, at app start, and again from the screens that show when the database does not open | opening the database, and its first encryption; it ends when the database is open or cannot open | `Vault`, `vault:changed` events; then the main thread starts the workers |
 | Blocking pool | `commands::blocking` (`spawn_blocking`) | `async` commands that touch the database, disk, or another thread | `Store`, workers |
 | `mic-capture` | `audio::mic::start` | the cpal input stream | its pipeline, through a bounded channel |
 | Core Audio's tap callback, and `system-audio-follower` | `audio::system::start` | the system audio tap; the follower rebuilds it when the output device changes | its pipeline, through a bounded channel |

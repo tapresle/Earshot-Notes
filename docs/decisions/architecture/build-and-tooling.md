@@ -366,14 +366,14 @@
 
 #### Context
 
-The window talks to the Rust core through Tauri commands and events. `src/lib/api.ts` writes each command name, each argument name, and each event name by hand. The Rust code has the same names in its own place. Nothing compared the two lists.
+The window talks to the Rust core through Tauri commands and events. `src/lib/api/` writes each command name, each argument name, and each event name by hand. The Rust code has the same names in its own place. Nothing compared the two lists.
 
-The frontend tests use the fake backend in `src/testing/fakeBackend.ts`. The fake uses the names from `api.ts`. So when a name changed on the Rust side only, every Rust test and every frontend test still passed. The app then failed when it ran, with an "unknown command" error or a missing argument.
+The frontend tests use the fake backend in `src/testing/fakeBackend.ts`. The fake uses the names from `src/lib/api/`. So when a name changed on the Rust side only, every Rust test and every frontend test still passed. The app then failed when it ran, with an "unknown command" error or a missing argument.
 
 [#301](https://github.com/tapresle/Earshot-Notes/issues/301) gave two options:
 
 1. **Make the TypeScript from the Rust code.** A tool such as `tauri-specta` or `ts-rs` writes the types and the command calls. This also checks the payload shapes. But it adds a new dependency, and it changes how every command and type is written.
-2. **Add a contract test.** A Rust test writes the names to a JSON file. A frontend test compares the file with `api.ts`. This adds no dependency.
+2. **Add a contract test.** A Rust test writes the names to a JSON file. A frontend test compares the file with `src/lib/api/`. This adds no dependency.
 
 #### Decision
 

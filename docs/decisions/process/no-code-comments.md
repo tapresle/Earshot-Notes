@@ -29,7 +29,7 @@ The code has no comments. Names, types, and tests tell what a comment would have
 These comments stay, because the code needs them where they are:
 
 - `// SAFETY:` comments on Rust `unsafe` code. The rule that makes the code safe must be next to the code that depends on it.
-- The C headers `src-tauri/crates/macos-audio/native/audio_tap.h` and `src-tauri/crates/whisper-sys/native/earshot_whisper.h`. They are the contract between the native code and its Rust bindings.
+- The C headers `accessibility.h`, `audio_tap.h`, and `keychain.h` in `src-tauri/crates/macos-audio/native/`, and `src-tauri/crates/whisper-sys/native/earshot_whisper.h`. They are the contract between the native code and its Rust bindings.
 - Tool directives: `// @vitest-environment` and `/// <reference types="..." />`.
 - The version after a pinned commit SHA in the `uses:` line of a workflow, such as `# v7.0.1`. Dependabot updates it, and **Continuous integration** in `AGENTS.md` requires it.
 

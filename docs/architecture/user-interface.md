@@ -2,7 +2,7 @@
 
 [Architecture overview](README.md)
 
-The window is a React 19 app, written in TypeScript. Vite builds it, and it runs in the system webview. It has no router and no state library. `App.tsx` holds the state that many parts share. Each feature under `src/features/` keeps its components, hooks, and tests together. Every call to the Rust core goes through `api` in `src/lib/api/`.
+The window is a React 19 app, written in TypeScript. Vite builds it, and it runs in the system webview. It has no router and no state library. `Root.tsx` shows `App` only after the database of meetings is open. `App.tsx` holds the state that many parts share. Each feature under `src/features/` keeps its components, hooks, and tests together. Every call to the Rust core goes through `api` in `src/lib/api/`.
 
 ## Layout and components
 
@@ -44,14 +44,18 @@ flowchart LR
     meeting --> mv
 
     subgraph sv["SettingsView sections, in order"]
-        s1["Startup (open at login, setup)"]
+        s1["Startup (open at login)"]
+        s1b["Recording (calls, new meetings,<br/>summary on stop, overlay)"]
         s2["Microphone, speech detection"]
         s3["Transcription (Whistle or Whisper)"]
+        s3b["Speaker names (Zoom, Slack,<br/>colors, voice groups)"]
         s4["Vocabulary, software terms"]
         s5["Audio recordings (keep, size, delete)"]
         s6["Local AI model, Keep loaded,<br/>ModelSetup"]
         s6b["Summaries (custom instructions)"]
-        s7["Updates, export all"]
+        s6c["AI apps (read access, setup)"]
+        s6d["Encryption (recovery key),<br/>Locked meetings when there are any"]
+        s7["Updates, export all, setup checklist"]
     end
     settings --> sv
 
@@ -60,6 +64,7 @@ flowchart LR
     chat -- "NotepadHandle.select:<br/>select a cited passage" --> notepad
 ```
 
+- **`VaultGate` comes before `App`.** It shows a screen while the database opens, during the first encryption, after an error, and when the meetings are locked. The locked screen asks for the recovery key. After the first start, `VaultGate` also shows the recovery key to save. The screens are in `src/features/vault/`.
 - **State lives in hooks.** `useMeetingList` loads the list in pages, and searches it. `useSummary` and `useChat` follow their jobs through events. `useAutosave` saves notes in order, and does not lose the last edit. `SummaryDraftsProvider` holds a summary edit that you did not save, above the meeting view.
 - **The transcript and the Marks tab share one copy.** `OpenTranscriptProvider` holds the lines and marks of the open meeting. `TranscriptPanel` and `MarksPanel` both read them there.
 - **A search match opens the meeting at its place.** `SearchMatches` shows the matches of a meeting. `App` keeps the match that you selected until `MeetingView` or `TranscriptPanel` has loaded and shown it.
@@ -91,13 +96,14 @@ sequenceDiagram
     A--)C: handler(payload)
 ```
 
-`src/lib/api/` declares 97 commands and these events:
+`src/lib/api/` declares every command, and these events. `src-tauri/ipc-contract.json` lists the names of all of them.
 
 | Events | Sent by | Used by |
 |---|---|---|
 | `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `src-tauri/src/startup/transcription.rs` | `useTranscript`, `TranscriptPanel` (previews), `useSummary` |
 | `recording:changed` | `commands::recording` | `App` |
 | `recording:issue` | `commands::recording`, from the capture threads | `RecordingControls` |
+| `recording:muted` | `commands::recording`, when the mute changes, and when a recording stops | `useRecordingMuted`, in the main window and the overlay window |
 | `marks:changed` | `commands::marks`, after a mark is saved or removed | `useMarks`, which reads the marks of the meeting again |
 | `meeting:open` | the menu bar (`tray.rs`), when you stop a recording there | `App`, which shows that meeting |
 | `summary:progress`, `summary:text`, `summary:done`, `summary:failed` | the model worker | `useSummary`; on `summary:done`, `App` and `MeetingView` also pick up a new title |
@@ -106,6 +112,8 @@ sequenceDiagram
 | `transcription:download-progress`, `transcription:download-done`, `transcription:download-failed` | `models::manager` | `TranscriptionSection` |
 | `voice:download-progress`, `voice:download-done`, `voice:download-failed` | `models::manager`, started by `commands::voices` | `VoiceGroupsRow` |
 | `voice:groups` | `commands::recording`, after it groups a stopped meeting by voice | `VoiceGroupsNote` |
+| `vault:changed` | `startup::meetings`, each time the status of the database changes | `useVaultStatus`, for `VaultGate` |
+| `overlay:hover` | `overlay::send_hover`, when the mouse enters or leaves the overlay; sent to the overlay window only | `Overlay`, which shows or hides its buttons |
 | `recording:level` | `overlay::level_sink`, 5 times a second for each source, only while the overlay shows; sent to the overlay window only | `Overlay`, in the overlay window |
 
 The window never sends a file path to the core. `import_model`, `export_meeting`, and `export_meetings` open their own dialogs from Rust through the `Picker` trait in `commands/pick.rs`. Each command returns null when you cancel. The window has no dialog permissions.
@@ -135,7 +143,8 @@ The real `App` shows in all three. The app bundle holds only `index.html` and `o
 
 | Concern | Code |
 |---|---|
-| Shell, shared state, view switching | `src/App.tsx` |
+| Shell, shared state, view switching | `src/Root.tsx`, `src/App.tsx` |
+| Opening, encryption, and recovery screens | `src/features/vault/` |
 | Commands, events, types | `src/lib/api/` |
 | Meeting list, search, selection, meeting view | `src/features/meetings/` |
 | Notes, transcript, summary, chat | `src/features/notepad/`, `transcript/`, `summary/`, `chat/` |

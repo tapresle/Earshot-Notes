@@ -186,6 +186,7 @@ Settings are rows of a key and a value in `settings`. The app reads and writes t
 | `summary_instructions` | your own summary instructions; absent means the default | each summary, when requested |
 | `keep_audio_recordings` | `on` to keep WAV files | recording start |
 | `recovery_key_saved` | `on` after you press **OK** in the recovery key message | when the window opens the meetings |
+| `let_ai_apps_read` | `on` to let AI apps read your meetings; the keychain must allow it too | each request of an AI app, and when the window shows the setting |
 | `unfinished_restores` | restored folders whose audio still has to move, as JSON; absent when there are none | app start, and each restore |
 | `setup_complete` | whether the setup checklist finished | when the window loads |
 | `record_new_meetings` | `on` to start a recording when you create a meeting | each new meeting |

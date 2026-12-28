@@ -57,7 +57,7 @@
 ### `src-tauri/src/marks.rs`
 
 - You click after you hear something important. So a mark covers the 30 seconds before the click, and the line that someone says at the click. The database keeps only the time of the click. The covered lines are worked out each time. So a line that arrives late, an edit, and the removal of echo need no extra code.
-  Code: `pub const BEFORE_CLICK_MS: i64 = 30_000;`
+  Code: `const BEFORE_CLICK_MS: i64 = 30_000;`
 
 ### `src-tauri/src/recording/pipeline.rs`
 

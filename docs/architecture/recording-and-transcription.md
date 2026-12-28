@@ -136,7 +136,7 @@ flowchart TB
     loaded -- "load fails" --> w1
     w1 --> result["Transcription<br/>text, language, engine used"]
     w2 --> result
-    result --> callback["on_segment callback (startup/transcription.rs)<br/>saves and emits"]
+    result --> callback["on_result callback (startup/transcription.rs)<br/>saves and emits"]
 ```
 
 - **Previews wait for final segments.** A preview runs only when no segment waits in the queue. So a final segment waits for at most one preview. Each source keeps only its latest preview. If its segment closes first, the worker drops the preview, also while the preview runs. Each pipeline sends one preview at a time, one second after the last one. It sends none when the open segment did not grow.

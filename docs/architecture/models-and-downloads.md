@@ -73,7 +73,7 @@ sequenceDiagram
     end
 ```
 
-- Summary models send events named `model:download-*`. Whisper sends events named `transcription:download-*`. `Downloads` runs only one download at a time, for both kinds.
+- Summary models send events named `model:download-*`. Whisper sends events named `transcription:download-*`. The voice model sends events named `voice:download-*`. `Downloads` runs only one download at a time, for all three kinds.
 - If you cancel, or the connection fails, the app keeps the `.part` file. The next try continues from it.
 - If a summary model with the same SHA-256 is already installed, the app does not download it again.
 - The app gives a file its final name only after the check passes. That is why a Whisper file in `models/` counts as installed, with no row in the database.
@@ -91,7 +91,7 @@ flowchart TB
     already{"Already installed?"}
     knownq{"Matches a registry entry?"}
     asKnown["Use the entry's id, name, version,<br/>file name, and context limit"]
-    asLocal["id local-&lt;hash prefix&gt;,<br/>name from the file name,<br/>32K context"]
+    asLocal["id local-&lt;hash prefix&gt;,<br/>name from the file name,<br/>context measured from<br/>the file, 32K at most"]
     copy["Copy into models/<br/>(unique name, or in place of<br/>the old file of the same model)"]
     row["Add or update the models row;<br/>selected only if it's the first model"]
     cmd --> pick --> header

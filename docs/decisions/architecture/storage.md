@@ -36,7 +36,7 @@
 ### `src-tauri/src/store/meetings.rs`
 
 - This makes a page from up to `limit + 1` rows. The extra row only shows that there is another page after this one.
-  Code: `pub(super) fn from_rows(mut meetings: Vec<Meeting>, limit: u32) -> Self`
+  Code: `pub(super) fn from_rows(mut meetings: Vec<Meeting>, newest_by: NewestBy, limit: u32) -> Self`
 - This gives one page of meetings, newest first. It starts after `after`, or at the newest meeting. Each page starts from the last meeting of the page before, found by `(created_at, id)`, not by a count of rows to skip. So the database finds each page fast with its index. Also, when you add or delete a meeting between pages, the next page does not move.
   Code: `pub fn list_meetings(`
 - This gives each new meeting an ID that no meeting had since the migration that added `meeting_ids`. SQLite uses the highest ID again after you delete the newest meeting. Then a summary, a chat answer, or kept audio of the deleted meeting could go into a new meeting. So the table `meeting_ids` holds the last ID, and each new meeting takes the next one. The ID and the meeting are saved together. If one fails, neither is saved.
