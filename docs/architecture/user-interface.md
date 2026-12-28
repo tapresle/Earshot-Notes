@@ -159,4 +159,4 @@ The real `App` shows in all three. The app bundle holds only `index.html` and `o
 | Recording controls and consent | `src/features/recording/` |
 | Settings, setup, model download panel, export | `src/features/settings/`, `setup/`, `models/`, `export/` |
 | Recording overlay, its own window and entry point | `src/features/overlay/`, `overlay.html` |
-| Styling | `src/styles.css` (custom properties, light and dark) |
+| Styling | `src/styles.css` (imports the files in `src/styles/`), `src/styles/theme.css` (custom properties, light and dark) |

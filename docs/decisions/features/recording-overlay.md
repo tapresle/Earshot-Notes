@@ -50,7 +50,7 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 
 - AppKit measures the pointer from the bottom of the panel. The waveform starts 40 points up, and the microphone starts 80 points up. Only visible controls can start hover.
   Code: `pub fn accepts_pointer(self, y_from_bottom: f64) -> bool {`
-- The room for each button is the 6 px gap and the 34 px button in `src/styles.css`. Change them together. Two buttons fit above the waveform, and one fits below it.
+- The room for each button is the 6 px gap and the 34 px button in `src/styles/overlay.css`. Change them together. Two buttons fit above the waveform, and one fits below it.
   Code: `const ROOM_ABOVE: u32 = 2 * BUTTON_ROOM;`
 - The entire panel stays inside the work area after a drag. The waveform stays at least 88 points from the top edge: the 8-point margin plus 80 points for two buttons and their gaps. It stays at least 48 points from the bottom edge. The middle of the panel is not the middle of the waveform. So the screen comes from the waveform, and the limits come from the panel.
   Code: `pub fn snap_to_side(point: Point, margin: u32, screens: &[Screen]) -> Point {`
@@ -161,10 +161,12 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 - The overlay and the main window read the mute once when they open, and then follow `recording:muted`. The read can answer after an event, so a late read never replaces the mute from an event.
   Code: `if (!heardMute && !cancelled) setMuted(current);`
 
-### `src/styles.css`
+### `src/styles/overlay.css`
 
 - The overlay has one fixed row per control. Hiding a button leaves its row empty, so the waveform never moves.
   Code: `grid-template-rows: repeat(4, 34px);`
+
+### `src/styles/theme.css`
 
 - The bars have their own color, `--overlay-bar`. It is the violet of the website and the app icon. The app accent is blue, and a change to it changes every control in the app.
   Code: `--overlay-bar: #6d28d9;`

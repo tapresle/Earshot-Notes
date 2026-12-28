@@ -1,0 +1,75 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+}
+
+.export-bar {
+  margin-top: auto;
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.meeting-item.is-selected {
+  background: var(--selected);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.export-status {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.export-status p,
+.export-status ul {
+  margin: 0;
+}
+
+.export-status ul {
+  padding-left: 16px;
+}
+
+.export-all {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.export-meeting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: 260px;
+  font-size: 12px;
+}
+
+.settings-button {
+  margin-top: auto;
+  text-align: left;
+}
+
+.export-bar + .settings-button {
+  margin-top: 8px;
+}
+
+.sidebar-bottom .export-bar {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.settings-button[aria-current="page"] {
+  background: var(--selected);
+  color: var(--text-primary);
+}

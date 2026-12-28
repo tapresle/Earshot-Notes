@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import css from "../../styles.css?raw";
+import css from "../../styles/theme.css?raw";
 import { PALETTE_SIZE } from "./speakerColors";
 
 const MIN_CONTRAST = 4.5;
