@@ -223,7 +223,7 @@ From [`docs/benchmarks/20261011-summary-models.md`](../../benchmarks/20261011-su
 
 - Qwen3.5 is a thinking model: it can write its reasoning before its answer. The app makes its chat template with thinking turned off, as it did before for Qwen3. So the notes have no text of its reasoning.
 - Every model on the list now runs at the context limit of 32K, except Ministral 3 8B. It stays at 16K.
-- If you downloaded a model that the list removed, you keep it as an installed model. But it has no entry in the registry now. So it runs at the context limit of 32K for the whole app, not at its old limit. For Ministral 3 14B, that is more than the memory budget. To prevent this, remove it in **Settings**, and download a model from the list.
+- If you downloaded a model that the list removed, you keep it as an installed model. But it has no entry in the registry now. So the app does not use its old limit. When the model loads, the app reads its file and calculates how much context fits in a memory budget of 10 GiB, 32K at most. For Ministral 3 14B, that is 11,776 tokens.
 - The README and the website list the new models.
 
 ## Changes

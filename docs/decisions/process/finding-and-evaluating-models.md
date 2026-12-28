@@ -167,7 +167,7 @@ This follows the update policy in `AGENTS.md`. A llama.cpp upgrade with no model
 
 ##### 8. Keep retired models working
 
-A model that leaves the list stays installed. It keeps working until you remove it in **Settings**. It has no registry entry, so it runs at the app's default context limit of 32K, not at its old limit. The project doesn't keep a list of retired models and their limits. This choice was made on 2026-10-11 ([Recommended local AI model](../architecture/local-ai-model.md#recommended-local-ai-model)).
+A model that leaves the list stays installed. It keeps working until you remove it in **Settings**. It has no registry entry, so the app does not use its old limit. When the model loads, the app reads its file and calculates how much context fits in a memory budget of 10 GiB, 32K at most. If fewer than 4,096 tokens fit, the model does not load. The project doesn't keep a list of retired models and their limits ([Recommended local AI model](../architecture/local-ai-model.md#recommended-local-ai-model)).
 
 #### Alternatives considered
 
@@ -193,3 +193,4 @@ A model that leaves the list stays installed. It keeps working until you remove 
 
 - 2026-12-12: Added "How to find, evaluate, and add local AI models".
 - 2026-12-16: Merged from `20261212-finding-and-evaluating-models.md`.
+- 2026-12-19: Changed "How to find, evaluate, and add local AI models": a retired model gets a context limit measured from its file, not a fixed 32K, because 32K was more than the memory budget for some models (#377).
