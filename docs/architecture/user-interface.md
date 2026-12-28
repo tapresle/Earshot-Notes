@@ -21,7 +21,7 @@ flowchart LR
         deleteDialog["DeleteMeetingDialog<br/>modal, from the menu<br/>or the meeting's Delete"]
         subgraph main["Workspace: one view at a time"]
             meeting["MeetingView"]
-            settings["SettingsView"]
+            settings["SettingsView<br/>(sections below)"]
             setup["SetupChecklist"]
         end
         transcript["TranscriptPanel<br/>live while recording,<br/>shown only beside a meeting"]
@@ -43,26 +43,32 @@ flowchart LR
     end
     meeting --> mv
 
-    subgraph sv["SettingsView sections, in order"]
-        s1["Startup (open at login)"]
-        s1b["Recording (new meetings, calls,<br/>summary on stop, overlay)"]
-        s2["Microphone, speech detection"]
-        s3["Transcription (Whistle or Whisper)"]
-        s3b["Speaker names (Zoom, Slack,<br/>voice groups, colors)"]
-        s4["Vocabulary, software terms"]
-        s5["Audio recordings (keep, size, delete)"]
-        s6["Local AI model, Keep loaded,<br/>ModelSetup"]
-        s6b["Summaries (custom instructions)"]
-        s6c["AI apps (read access, setup)"]
-        s6d["Encryption (recovery key),<br/>Locked meetings when there are any"]
-        s7["Updates, export all, setup checklist"]
-    end
-    settings --> sv
-
     chat -- "showSegment: scroll and<br/>highlight a cited line" --> transcript
     marks -- "showSegment" --> transcript
     chat -- "NotepadHandle.select:<br/>select a cited passage" --> notepad
 ```
+
+`SettingsView` shows these sections, in order:
+
+1. **Startup:** open at login.
+2. **Recording:** new meetings, calls, the summary on stop, and the overlay.
+3. **Microphone**
+4. **Speech detection**
+5. **Transcription:** Whistle or Whisper.
+6. **Speaker names:** Zoom, Slack, voice groups, and colors.
+7. **Vocabulary:** your terms, and the software terms.
+8. **Audio recordings:** keep, size, and delete.
+9. **Local AI model:** how long it stays loaded, and `ModelSetup`.
+10. **Summaries:** your own instructions.
+11. **AI apps:** read access and setup.
+12. **Encryption:** the recovery key.
+13. **Locked meetings**, only when there are any.
+14. **Updates**
+15. **Export:** every meeting.
+
+A button below the sections shows the setup checklist again.
+
+These rules apply to the window:
 
 - **`VaultGate` comes before `App`.** It shows a screen while the database opens and during the first encryption. It also shows one after an error, and when the meetings are locked. The locked screen asks for the recovery key. When the database is open, `VaultGate` shows the recovery key until you confirm that you saved it. The screens are in `src/features/vault/`.
 - **State lives in hooks.** `useMeetingList` loads the list in pages, and searches it. `useSummary` and `useChat` follow their jobs through events. `useAutosave` saves notes in order, and does not lose the last edit. `SummaryDraftsProvider` holds a summary edit that you did not save, above the meeting view.
@@ -113,7 +119,7 @@ sequenceDiagram
 | `voice:download-progress`, `voice:download-done`, `voice:download-failed` | `models::manager`, started by `commands::voices` | `VoiceGroupsRow` |
 | `voice:groups` | `commands::recording`, after it groups a stopped meeting by voice | `VoiceGroupsNote` |
 | `vault:changed` | `startup::meetings`, each time the status of the database changes | `useVaultStatus`, for `VaultGate` |
-| `overlay:hover` | `overlay::send_hover`, when the mouse enters or leaves the overlay; sent to the overlay window only | `Overlay`, which shows or hides its buttons |
+| `overlay:hover` | `overlay::send_hover`, when the mouse moves on or off the visible part of the overlay, and when the overlay hides under the mouse; sent to the overlay window only | `Overlay`, which shows or hides its buttons |
 | `recording:level` | `overlay::level_sink`, 5 times a second for each source, only while the overlay shows; sent to the overlay window only | `Overlay`, in the overlay window |
 
 The window never sends a file path to the core. `import_model`, `export_meeting`, and `export_meetings` open their own dialogs from Rust through the `Picker` trait in `commands/pick.rs`. Each command returns null when you cancel. The window has no dialog permissions.

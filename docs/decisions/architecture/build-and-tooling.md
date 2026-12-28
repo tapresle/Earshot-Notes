@@ -248,9 +248,9 @@
   The script reads each pin from the file that sets it. So you never need to change the script when a pin moves. A Hugging Face pin is out of date only when its pinned file changed on `main`. A commit that changes only a README does not count. The needle engine is different: upstream puts each version in its own folder, so the check compares the pin with the file of the newest version. `scripts/upstream/reviewed.json` lists upstream versions that someone already looked at and declined. The script does not report them again.
 
   Code: the whole file
-- Some native pins publish each newer version as a release folder. On 2026-11-05 Cactus Compute removed the engine from needle3. Now it publishes the engine as the Cactus engine, in one folder for each version, and deletes older folders. The check looks there, whichever repository the pin names.
+- Some native pins publish each newer version as a release folder. On 2026-11-05 Cactus Compute removed the engine from needle3. Now it publishes the engine as the Cactus engine, in one folder for each version, and sometimes removes the folder of a replaced version. The check looks there, whichever repository the pin names.
   Code: `const NATIVE_RELEASES: Record<string, ReleaseFolders> =`
-- The link goes to the folder at its commit, because upstream deletes older folders from `main`.
+- The link goes to the folder at its commit, because upstream can remove a folder from `main`.
   Code: `const commit = info.lastCommit;`
 - This reports a repository when its latest release is newer than the pinned tag. GitHub never picks a prerelease as the latest release.
   Code: `export async function checkRelease(`
