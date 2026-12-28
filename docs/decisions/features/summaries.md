@@ -95,6 +95,12 @@
   Code: `fn missing_next_steps(`
 - The meeting is too long for one pass. So Earshot Notes condenses it in parts, until the parts fit together.
   Code: `let parts = condense(`
+- Condensing never makes your notes shorter. So Earshot Notes first checks that the final prompt fits with no transcript at all. If it does not fit, the summary stops before the model runs.
+  Code: `if !fits_summary(generator, &combined_prompt(request, &[]))?`
+- Many pieces always join into fewer pieces, so the rounds always come down to one piece. The model can condense that piece again, but only while its token count goes down. Without this check, the rounds could go on forever.
+  Code: `if pieces.len() == 1 && !is_shorter(generator, &parts, &pieces)?`
+- The error names your notes only when the same text fits without them. Otherwise, your instructions or the size of the model is the cause, and shorter notes would not help.
+  Code: `fn too_long_error(`
 
 ### `src-tauri/src/summarize/title.rs`
 
@@ -209,6 +215,16 @@ Marks do not change a summary. They show in the transcript and in exports only. 
 
 A summary that loses details that nobody marked is worse than a summary that ignores marks. In condensed meetings, marks of 15 and 30 seconds showed no clear gain, so they do not justify the extra code.
 
+### What happens when the notes are too long to summarize
+
+The final prompt holds all of **My notes**. When they leave no room for the summary, Earshot Notes stops with an error. The error asks you to shorten the notes, or to choose a model with a larger context. Earshot Notes never shortens the notes itself (#456).
+
+Options considered:
+
+- **Condense the notes too.** This needs a new prompt and evals. It can also lose points that you chose to write.
+- **Cut the notes at the limit.** The summary would leave out your last notes, and nothing would tell you.
+- **A limit in the notes editor.** The limit depends on the model, and you can change the model later.
+
 ## Changes
 
 - 2026-10-16: Added "Number of passes for a summary".
@@ -217,3 +233,4 @@ A summary that loses details that nobody marked is worse than a summary that ign
 - 2026-12-24: Added "What happens to an edited summary".
 - 2026-12-24: Added "When a summary is partial".
 - 2026-12-24: Added "Whether marked moments change a summary".
+- 2026-12-28: Added "What happens when the notes are too long to summarize".
