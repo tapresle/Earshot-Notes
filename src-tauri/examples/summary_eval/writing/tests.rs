@@ -78,9 +78,10 @@ fn write(lines: i64, replies: &[&str]) -> Written {
         instructions: DEFAULT_INSTRUCTIONS,
     };
     let written = write_notes(&mut model, &request);
-    assert_eq!(
-        model.replies, [""; 0],
-        "replies the summary never asked for"
+    assert!(
+        model.replies.is_empty(),
+        "replies the summary never asked for: {:?}",
+        model.replies
     );
     written
 }
