@@ -16,6 +16,7 @@ interface Span {
 
 const SLASH_LANGUAGES = new Set(["rs", "ts", "tsx", "js", "mjs", "cjs", "swift", "c", "h", "m", "css"]);
 const HASH_LANGUAGES = new Set(["sh", "toml", "yml", "yaml"]);
+const OTHER_LANGUAGES = new Set(["html", "plist", "sql", "gitignore"]);
 const SCRIPT_LANGUAGES = new Set(["ts", "tsx", "js", "mjs", "cjs"]);
 const IGNORED_PATHS = /^(docs\/|site\/images\/|src-tauri\/resources\/|src-tauri\/vendor\/|node_modules\/|dist\/)/;
 const NATIVE_CONTRACT_HEADERS = new Set([
@@ -24,11 +25,21 @@ const NATIVE_CONTRACT_HEADERS = new Set([
   "src-tauri/crates/macos-audio/native/keychain.h",
   "src-tauri/crates/whisper-sys/native/earshot_whisper.h",
 ]);
+const SHIPPED_MIGRATIONS_WITH_COMMENTS = new Set([
+  "src-tauri/migrations/0001_meetings_and_notes.sql",
+  "src-tauri/migrations/0002_transcript_segments.sql",
+  "src-tauri/migrations/0003_summaries_and_models.sql",
+  "src-tauri/migrations/0004_meetings_page_index.sql",
+  "src-tauri/migrations/0005_meeting_search.sql",
+  "src-tauri/migrations/0006_transcript_heard_text.sql",
+  "src-tauri/migrations/0007_chat.sql",
+]);
 const TOOL_DIRECTIVE = /^(\/\/ @vitest-environment \w+|\/\/\/ <reference types="[^"]+" \/>)$/;
 const PINNED_ACTION_VERSION = /uses: [\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$/;
 const RUST_RAW_STRING = /^r(#*)"/;
 const RUST_CHAR = /^'(\\u\{[0-9a-fA-F]+\}|\\.|[^\\'\n])'/;
 const REGEX_LITERAL = /^\/(\\.|\[(\\.|[^\]])*\]|[^/\\\n])+\/[a-z]*/;
+const SQL_STRING_NAME_OR_COMMENT = /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
 const BEFORE_REGEX = /(^|[(,=:[!&|?{};]|\breturn)\s*$/;
 
 export const BASELINE_PATH = "scripts/comments/baseline.json";
@@ -41,7 +52,7 @@ export function isChecked(path: string): boolean {
   const ext = extension(path);
   return (
     !IGNORED_PATHS.test(path) &&
-    (SLASH_LANGUAGES.has(ext) || HASH_LANGUAGES.has(ext) || ext === "html")
+    (SLASH_LANGUAGES.has(ext) || HASH_LANGUAGES.has(ext) || OTHER_LANGUAGES.has(ext))
   );
 }
 
@@ -117,11 +128,26 @@ function hashComments(source: string): Span[] {
   return spans;
 }
 
+function spanOf(match: RegExpExecArray): Span {
+  return { start: match.index, end: match.index + match[0].length };
+}
+
+function sqlComments(source: string): Span[] {
+  return [...source.matchAll(SQL_STRING_NAME_OR_COMMENT)]
+    .filter(([text]) => text.startsWith("--") || text.startsWith("/*"))
+    .map(spanOf);
+}
+
+function ignoreFileComments(source: string): Span[] {
+  return [...source.matchAll(/^#.*/gm)].map(spanOf);
+}
+
+function xmlComments(source: string): Span[] {
+  return [...source.matchAll(/<!--[\s\S]*?-->/g)].map(spanOf);
+}
+
 function htmlComments(source: string): Span[] {
-  const spans: Span[] = [];
-  for (const match of source.matchAll(/<!--[\s\S]*?-->/g)) {
-    spans.push({ start: match.index, end: match.index + match[0].length });
-  }
+  const spans = xmlComments(source);
   for (const match of source.matchAll(/<(script|style)[^>]*>([\s\S]*?)<\/\1>/g)) {
     const body = match[2];
     const offset = match.index + match[0].indexOf(body);
@@ -132,11 +158,17 @@ function htmlComments(source: string): Span[] {
   return spans.sort((a, b) => a.start - b.start);
 }
 
+function commentSpans(source: string, ext: string): Span[] {
+  if (ext === "html") return htmlComments(source);
+  if (ext === "plist") return xmlComments(source);
+  if (ext === "sql") return sqlComments(source);
+  if (ext === "gitignore") return ignoreFileComments(source);
+  if (HASH_LANGUAGES.has(ext)) return hashComments(source);
+  return slashComments(source, ext);
+}
+
 export function findComments(file: string, source: string): Comment[] {
-  const ext = extension(file);
-  const spans =
-    ext === "html" ? htmlComments(source) : HASH_LANGUAGES.has(ext) ? hashComments(source) : slashComments(source, ext);
-  return spans.map(({ start, end }) => ({
+  return commentSpans(source, extension(file)).map(({ start, end }) => ({
     file,
     line: source.slice(0, start).split("\n").length,
     text: source.slice(start, end),
@@ -153,6 +185,7 @@ function isSafetyComment(lines: string[], line: number): boolean {
 
 export function isExempt(comment: Comment, source: string): boolean {
   if (NATIVE_CONTRACT_HEADERS.has(comment.file)) return true;
+  if (SHIPPED_MIGRATIONS_WITH_COMMENTS.has(comment.file)) return true;
   if (TOOL_DIRECTIVE.test(comment.text)) return true;
   const lines = source.split("\n");
   if (extension(comment.file) === "rs" && isSafetyComment(lines, comment.line)) return true;

@@ -32,10 +32,13 @@ These comments stay, because the code needs them where they are:
 - The C headers `accessibility.h`, `audio_tap.h`, and `keychain.h` in `src-tauri/crates/macos-audio/native/`, and `src-tauri/crates/whisper-sys/native/earshot_whisper.h`. They are the contract between the native code and its Rust bindings.
 - Tool directives: `// @vitest-environment` and `/// <reference types="..." />`.
 - The version after a pinned commit SHA in the `uses:` line of a workflow, such as `# v7.0.1`. Dependabot updates it, and **Continuous integration** in `AGENTS.md` requires it.
+- The comments in migrations `0001` to `0007`. A shipped migration must never change, so nobody can remove them. The check lists the seven files by name. A comment in any other migration fails.
+
+The check also reads SQL, `.plist`, and `.gitignore` files. In a `.gitignore` file, only a line that starts with `#` is a comment.
 
 #### The ratchet
 
-`scripts/comments/baseline.json` records how many comments each file can still have, in addition to the exemptions. The check fails when a file has more comments than its baseline. It also fails when a file has fewer. So the baseline can only go down. After you remove comments, run this command to lower the baseline:
+`scripts/comments/baseline.json` records how many comments each file can still have, in addition to the exemptions. The baseline is empty now, so a new comment always fails. The check fails when a file has more comments than its baseline. It also fails when a file has fewer. So the baseline can only go down. After you remove comments, run this command to lower the baseline:
 
 ```bash
 node scripts/comments/check.ts --update
@@ -56,3 +59,4 @@ The `/delete-comments` Claude Code skill (`.claude/skills/delete-comments/`) doe
 - 2026-12-02: Added "Comments in code".
 - 2026-12-16: Merged from `20261202-no-code-comments.md`.
 - 2026-12-16: Notes moved from dated notes files to area files (#346).
+- 2026-12-27: Changed "Comments in code": the check also reads SQL, `.plist`, and `.gitignore` files. The seven shipped migrations that have comments are exempt, because a shipped migration must not change (#425).

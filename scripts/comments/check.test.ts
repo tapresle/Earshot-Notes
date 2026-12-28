@@ -60,6 +60,30 @@ describe("findComments", () => {
     const source = "<!-- Note. -->\n<style>/* Style. */</style>\n<script>let a = 1; // Script.\n</script>";
     expect(texts("video/stage.html", source)).toEqual(["<!-- Note. -->", "/* Style. */", "// Script."]);
   });
+
+  it("finds line and block comments in SQL, with their lines", () => {
+    const source = "-- Marks.\nCREATE TABLE marks (id INTEGER); -- Trailing.\n/* Two\n   lines. */\n";
+    expect(findComments("src-tauri/migrations/0099_new.sql", source)).toEqual([
+      { file: "src-tauri/migrations/0099_new.sql", line: 1, text: "-- Marks." },
+      { file: "src-tauri/migrations/0099_new.sql", line: 2, text: "-- Trailing." },
+      { file: "src-tauri/migrations/0099_new.sql", line: 3, text: "/* Two\n   lines. */" },
+    ]);
+  });
+
+  it("skips comment markers inside SQL strings and quoted names", () => {
+    const source = `INSERT INTO a VALUES ('it''s -- text', '/* text */', 'C:\\'); SELECT "a--b", 3 - -2;`;
+    expect(texts("src-tauri/migrations/0099_new.sql", source)).toEqual([]);
+  });
+
+  it("finds comments in property lists", () => {
+    const source = "<dict>\n  <!-- Required. -->\n  <key>a//b # c</key>\n</dict>";
+    expect(texts("src-tauri/Entitlements.plist", source)).toEqual(["<!-- Required. -->"]);
+  });
+
+  it("finds only whole-line comments in ignore files", () => {
+    const source = "# Logs\n*.log\n\\#kept\nnotes #1.txt\n/vendor/*/lib.a\n";
+    expect(texts(".gitignore", source)).toEqual(["# Logs"]);
+  });
 });
 
 describe("countedComments", () => {
@@ -89,10 +113,30 @@ describe("countedComments", () => {
   });
 });
 
+describe("countedComments in migrations", () => {
+  const commented = "CREATE TABLE a (id INTEGER); -- Unix milliseconds\n";
+
+  it("leaves out the shipped migrations that have comments", () => {
+    expect(countedComments("src-tauri/migrations/0001_meetings_and_notes.sql", commented)).toEqual([]);
+  });
+
+  it("counts comments in every other migration", () => {
+    for (const file of ["0014_marks.sql", "0099_new.sql"]) {
+      expect(countedComments(`src-tauri/migrations/${file}`, commented).map((comment) => comment.text)).toEqual([
+        "-- Unix milliseconds",
+      ]);
+    }
+  });
+});
+
 describe("isChecked", () => {
   it("checks source and config files, and skips docs, vendored, and generated files", () => {
     expect(isChecked("src-tauri/src/lib.rs")).toBe(true);
     expect(isChecked(".github/workflows/ci.yml")).toBe(true);
+    expect(isChecked("src-tauri/migrations/0014_marks.sql")).toBe(true);
+    expect(isChecked("src-tauri/Entitlements.plist")).toBe(true);
+    expect(isChecked(".gitignore")).toBe(true);
+    expect(isChecked("src-tauri/.gitignore")).toBe(true);
     expect(isChecked("docs/decisions/log.md")).toBe(false);
     expect(isChecked("src-tauri/vendor/cactus/macos-arm64/cactus.h")).toBe(false);
     expect(isChecked("package.json")).toBe(false);
