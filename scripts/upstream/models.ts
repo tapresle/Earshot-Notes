@@ -10,6 +10,7 @@ import {
   VENDORS,
 } from "./filters.ts";
 import { author, baseModel, type Listing, listSource } from "./listings.ts";
+import type { Assessment, ModelCheck } from "./modelCheck.ts";
 import { renderModelReport } from "./modelReport.ts";
 import { type FetchBytes, fetchBytes, type FetchJson, fetchJson } from "./network.ts";
 import { readCratePin, readModelPins } from "./pins.ts";
@@ -18,21 +19,6 @@ import { readMaxContext, readRuntime, type Runtime } from "./runtime.ts";
 
 export const GGUF_PUBLISHERS = ["ggml-org", "unsloth", "AtomicChat"];
 export const MODELS_SINCE = "2026-11-01";
-
-export interface Assessment {
-  repo: string;
-  createdAt: string;
-  base: string;
-  results: FilterResult[];
-  file?: string;
-  sameModel: string[];
-}
-
-export interface ModelCheck {
-  candidates: Assessment[];
-  waiting: Assessment[];
-  rejected: Assessment[];
-}
 
 export interface Network {
   fetchJson: FetchJson;
@@ -58,7 +44,7 @@ interface Filtered {
   results: FilterResult[];
 }
 
-interface WithFile extends Filtered {
+interface ListingWithFile extends Filtered {
   file: TreeEntry;
 }
 
@@ -123,7 +109,7 @@ async function assessGroup(
   if (!architecture.passed) {
     return { outcome: "waiting", assessment: assess(preferred.listing, [...preferred.results, architecture]) };
   }
-  const chosen = await firstWithFile(ranked, network.fetchJson);
+  const chosen = await firstListingWithFile(ranked, network.fetchJson);
   if (!chosen) {
     const noFile: FilterResult = { filter: "memory", passed: false, detail: "no UD-Q4_K_XL, Q4_K_M, or QAT Q4_0 file" };
     return { outcome: "rejected", assessment: assess(preferred.listing, [...preferred.results, architecture, noFile]) };
@@ -137,7 +123,7 @@ async function assessGroup(
   };
 }
 
-async function firstWithFile(group: Filtered[], fetchJson: FetchJson): Promise<WithFile | undefined> {
+async function firstListingWithFile(group: Filtered[], fetchJson: FetchJson): Promise<ListingWithFile | undefined> {
   for (const { listing, results } of group) {
     const tree = (await fetchJson(`https://huggingface.co/api/models/${listing.id}/tree/main`)) as TreeEntry[];
     const file = pickFile(listing.id, tree);

@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { BIG_PICTURE, GLOSSARY, PRINCIPLES, SECTIONS } from "./content.ts";
+import { GLOSSARY, PRINCIPLES, SECTIONS } from "./content.ts";
+import { bigPicture } from "./drawings/app.ts";
 import { type Diagram, svgDocument } from "./svg.ts";
 
 export const OUTPUT_DIR = "docs/architecture/overview";
@@ -10,7 +11,7 @@ function image(diagram: Diagram): string {
 }
 
 export function diagrams(): Diagram[] {
-  return [BIG_PICTURE, ...SECTIONS.map((section) => section.diagram)];
+  return [bigPicture, ...SECTIONS.map((section) => section.diagram)];
 }
 
 export function renderPage(): string {
@@ -25,7 +26,7 @@ export function renderPage(): string {
     "",
     "Sound comes in from two places: your microphone and the sound that your Mac plays. Text, notes, and summaries go into one folder on your Mac. The app uses the internet only when you start a model download or press **Check for updates**.",
     "",
-    image(BIG_PICTURE),
+    image(bigPicture),
     "",
     "Solid lines happen in every meeting. Dashed lines happen only sometimes. Red dashed lines leave your Mac, and only when you ask.",
     "",

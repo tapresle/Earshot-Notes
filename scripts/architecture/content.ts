@@ -1,5 +1,5 @@
 import { ai } from "./drawings/ai.ts";
-import { bigPicture, build, inside, lifecycle, storage } from "./drawings/app.ts";
+import { build, inside, lifecycle, storage } from "./drawings/app.ts";
 import { calls, echo, journey, pipeline, voices } from "./drawings/meeting.ts";
 import type { Diagram } from "./svg.ts";
 
@@ -10,8 +10,6 @@ export interface Section {
   notes: string[];
   code: string[];
 }
-
-export const BIG_PICTURE = bigPicture;
 
 export const SECTIONS: Section[] = [
   {
