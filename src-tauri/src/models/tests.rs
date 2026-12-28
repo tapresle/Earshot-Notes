@@ -1,12 +1,18 @@
 use super::*;
+use crate::models::gguf::testing::{HeadCountKvSpec, ShapeSpec, header_bytes};
+use crate::models::usable::UnusableModel;
 use crate::store::encrypted;
 use crate::vault::testing::key;
 use std::time::{Duration, Instant};
 
 fn fake_gguf(dir: &Path, name: &str, body: &[u8]) -> PathBuf {
     let path = dir.join(name);
-    std::fs::write(&path, [b"GGUF".as_slice(), body].concat()).unwrap();
+    std::fs::write(&path, gguf_contents(body)).unwrap();
     path
+}
+
+fn gguf_contents(body: &[u8]) -> Vec<u8> {
+    [header_bytes(&ShapeSpec::base()), body.to_vec()].concat()
 }
 
 fn known_file(source: &Path) -> KnownModel {
@@ -135,7 +141,7 @@ fn importing_a_new_file_of_a_known_model_replaces_the_old_one() {
         std::fs::read(&new.file_path).unwrap(),
         std::fs::read(&new_file).unwrap()
     );
-    assert_eq!(new.size_bytes, 15);
+    assert_eq!(new.size_bytes as u64, size_of(&new_file));
     assert_eq!(store.selected_model().unwrap(), Some(new));
     assert_eq!(std::fs::read_dir(&models).unwrap().count(), 2);
 }
@@ -210,7 +216,7 @@ fn a_job_that_reads_the_old_file_keeps_its_contents() {
 
     let mut contents = Vec::new();
     in_use.read_to_end(&mut contents).unwrap();
-    assert_eq!(contents, b"GGUFold");
+    assert_eq!(contents, gguf_contents(b"old"));
 }
 
 #[test]
@@ -226,7 +232,10 @@ fn a_replacement_that_cannot_be_copied_leaves_the_old_model() {
     let result = import(&new_file, &models, &store, &[known_file(&new_file)]);
 
     assert!(matches!(result, Err(ImportError::Io(_))), "{result:?}");
-    assert_eq!(std::fs::read(&old.file_path).unwrap(), b"GGUFold");
+    assert_eq!(
+        std::fs::read(&old.file_path).unwrap(),
+        gguf_contents(b"old")
+    );
     assert_eq!(store.selected_model().unwrap(), Some(old));
 }
 
@@ -243,7 +252,7 @@ fn a_new_file_never_replaces_one_outside_the_models_folder() {
 
     let new = import(&new_file, &models, &store, &[known_file(&new_file)]).unwrap();
 
-    assert_eq!(std::fs::read(&outside).unwrap(), b"GGUFold");
+    assert_eq!(std::fs::read(&outside).unwrap(), gguf_contents(b"old"));
     assert!(Path::new(&new.file_path).starts_with(&models));
 }
 
@@ -378,7 +387,7 @@ fn models_folder_with_an_unlisted_file(
 
 #[test]
 fn an_import_uses_the_same_file_that_is_in_the_models_folder() {
-    let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFweights");
+    let (dir, source, known) = models_folder_with_an_unlisted_file(&gguf_contents(b"weights"));
     let store = Store::open_in_memory().unwrap();
     let models = dir.path().join("models");
 
@@ -391,7 +400,7 @@ fn an_import_uses_the_same_file_that_is_in_the_models_folder() {
 
 #[test]
 fn an_import_uses_a_model_that_the_check_listed_first() {
-    let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFweights");
+    let (dir, source, known) = models_folder_with_an_unlisted_file(&gguf_contents(b"weights"));
     let store = Store::open_in_memory().unwrap();
     let models = dir.path().join("models");
 
@@ -413,16 +422,19 @@ fn an_import_uses_a_model_that_the_check_listed_first() {
 
 #[test]
 fn an_import_copies_when_the_file_in_the_models_folder_has_other_contents() {
-    let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFgarbage");
+    let (dir, source, known) = models_folder_with_an_unlisted_file(&gguf_contents(b"garbage"));
     let store = Store::open_in_memory().unwrap();
     let models = dir.path().join("models");
 
     let model = import(&source, &models, &store, std::slice::from_ref(&known)).unwrap();
 
-    assert_eq!(std::fs::read(&model.file_path).unwrap(), b"GGUFweights");
+    assert_eq!(
+        std::fs::read(&model.file_path).unwrap(),
+        gguf_contents(b"weights")
+    );
     assert_eq!(
         std::fs::read(models.join(known.file_name)).unwrap(),
-        b"GGUFgarbage"
+        gguf_contents(b"garbage")
     );
 }
 
@@ -532,6 +544,114 @@ fn rejects_a_file_that_is_not_gguf() {
         Err(ImportError::NotAModel)
     ));
     assert!(store.list_models().unwrap().is_empty());
+}
+
+fn model_with_a_short_context(dir: &Path) -> PathBuf {
+    let path = dir.join("short.gguf");
+    let spec = ShapeSpec::base().with_context(Some(2_048));
+    std::fs::write(&path, header_bytes(&spec)).unwrap();
+    path
+}
+
+fn size_of(path: &Path) -> u64 {
+    std::fs::metadata(path).unwrap().len()
+}
+
+#[test]
+fn a_model_that_is_too_large_is_refused_without_reading_it_all() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let source = fake_gguf(dir.path(), "huge.gguf", b"");
+    File::options()
+        .write(true)
+        .open(&source)
+        .unwrap()
+        .set_len(59_402_710_592)
+        .unwrap();
+    let started = Instant::now();
+
+    let error = import(&source, &models, &store, KNOWN_MODELS).unwrap_err();
+
+    assert!(matches!(
+        error,
+        ImportError::Unusable(UnusableModel::TooLarge { .. })
+    ));
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(!models.exists());
+    assert_eq!(store.list_models().unwrap(), vec![]);
+}
+
+#[test]
+fn a_model_with_a_short_context_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let source = model_with_a_short_context(dir.path());
+
+    let error = import(&source, &models, &store, KNOWN_MODELS).unwrap_err();
+
+    assert!(matches!(
+        error,
+        ImportError::Unusable(UnusableModel::ShortContext)
+    ));
+    assert!(!models.exists());
+    assert_eq!(store.list_models().unwrap(), vec![]);
+}
+
+#[test]
+fn a_model_with_a_damaged_header_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let source = dir.path().join("damaged.gguf");
+    std::fs::write(&source, b"GGUF and then nothing useful").unwrap();
+
+    let error = import(&source, &models, &store, KNOWN_MODELS).unwrap_err();
+
+    assert!(matches!(
+        error,
+        ImportError::Unusable(UnusableModel::Unreadable)
+    ));
+    assert!(!models.exists());
+    assert_eq!(store.list_models().unwrap(), vec![]);
+}
+
+#[test]
+fn a_known_model_is_never_refused_for_its_header() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let source = model_with_a_short_context(dir.path());
+    let known = KnownModel {
+        size_bytes: size_of(&source),
+        ..known_file(&source)
+    };
+
+    let model = import(&source, &dir.path().join("models"), &store, &[known]).unwrap();
+
+    assert_eq!(model.id, QWEN_3_5_4B.id);
+    assert_eq!(store.list_models().unwrap(), vec![model]);
+}
+
+#[test]
+fn a_file_with_only_the_size_of_a_known_model_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let source = model_with_a_short_context(dir.path());
+    let known = KnownModel {
+        size_bytes: size_of(&source),
+        ..QWEN_3_5_4B
+    };
+
+    let error = import(&source, &models, &store, &[known]).unwrap_err();
+
+    assert!(matches!(
+        error,
+        ImportError::Unusable(UnusableModel::ShortContext)
+    ));
+    assert!(!models.exists());
+    assert_eq!(store.list_models().unwrap(), vec![]);
 }
 
 #[test]
@@ -651,8 +771,6 @@ fn resolve_context_limit_uses_the_registry_without_reading_the_file() {
 
 #[test]
 fn resolve_context_limit_measures_an_unlisted_file() {
-    use crate::models::gguf::testing::{HeadCountKvSpec, ShapeSpec, header_bytes};
-
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("imported.gguf");
     let mut spec = ShapeSpec::base();
@@ -674,7 +792,14 @@ fn resolve_context_limit_refuses_a_file_without_a_gguf_header() {
     let path = dir.path().join("not-a-model.gguf");
     std::fs::write(&path, b"hello").unwrap();
 
-    assert!(resolve_context_limit(&path, &"0".repeat(64)).is_err());
+    let message = resolve_context_limit(&path, &"0".repeat(64))
+        .unwrap_err()
+        .to_string();
+
+    assert_eq!(
+        message,
+        "Earshot Notes can't read this model file. It may be damaged or a kind that isn't supported"
+    );
 }
 
 #[test]

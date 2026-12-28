@@ -1,13 +1,14 @@
 use super::*;
 use crate::commands::pick::fake::FakePicker;
 use crate::models::WHISPER_TURBO;
+use crate::models::gguf::testing::{ShapeSpec, header_bytes};
 
 #[test]
 fn imports_the_model_file_the_dialog_points_to() {
     let source_dir = tempfile::tempdir().unwrap();
     let models_dir = tempfile::tempdir().unwrap();
     let source = source_dir.path().join("tiny.gguf");
-    std::fs::write(&source, b"GGUFtiny model").unwrap();
+    std::fs::write(&source, header_bytes(&ShapeSpec::base())).unwrap();
     let store = Store::open_in_memory().unwrap();
     let picker = FakePicker::choosing(&source);
 
@@ -43,6 +44,34 @@ fn refuses_a_chosen_file_that_is_not_a_model() {
         import_picked(&FakePicker::choosing(&source), models_dir.path(), &store).unwrap_err();
 
     assert_eq!(error.kind, ErrorKind::Invalid);
+}
+
+#[test]
+fn a_model_that_cannot_be_opened_is_unavailable_and_not_invalid() {
+    let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
+
+    let error = CommandError::from(ImportError::Unusable(UnusableModel::Io(missing)));
+
+    assert_eq!(error.kind, ErrorKind::Unavailable);
+}
+
+#[test]
+fn refuses_a_chosen_model_that_the_app_cannot_use() {
+    let source_dir = tempfile::tempdir().unwrap();
+    let models_dir = tempfile::tempdir().unwrap();
+    let source = source_dir.path().join("short.gguf");
+    let spec = ShapeSpec::base().with_context(Some(2_048));
+    std::fs::write(&source, header_bytes(&spec)).unwrap();
+    let store = Store::open_in_memory().unwrap();
+
+    let error =
+        import_picked(&FakePicker::choosing(&source), models_dir.path(), &store).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Invalid);
+    assert_eq!(
+        error.message,
+        "this model can read too little text at once to work with a meeting"
+    );
 }
 
 #[test]

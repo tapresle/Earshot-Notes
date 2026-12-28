@@ -104,6 +104,8 @@
   Code: `pub fn resolve_context_limit(path: &Path, sha256: &str) -> Result<usize, GenerateError>`
 - This copies a GGUF file into `models_dir` and records it. It becomes the summary model only when no other model is installed. If the file is already installed, this returns the record that is there. If it is a new file for a known model that is installed, it replaces the old file (#421).
   Code: `pub fn import(`
+- An import first checks that the app can use the model, because the checksum of a large file takes seconds or minutes (#438). A known model has its own context limit, so this check must never refuse one. But only the checksum shows that a file is a known model. So a file that fails the check, but has the exact size of a known model, gets its checksum first. If it is not a known model, the import refuses it then.
+  Code: `fn checksum_of_usable_model(`
 - This copies the file and saves the record. The import calls it only while it holds the import lock.
   Code: `fn copy_and_save(`
 - This names the unfinished copy. The import copies to this file first, and then renames it. A running job can still have the old file open. A rename lets that job finish with the old contents. A copy over the old file would change the contents while the job reads them.
@@ -112,6 +114,15 @@
   Code: `pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord, Remove...`
 - This tells if `path` is a file under `dir`. It follows symlinks and `..` to find out.
   Code: `fn is_inside(path: &Path, dir: &Path) -> bool`
+
+### `src-tauri/src/models/usable.rs`
+
+- This tells how much context a model that is not in the list can use, or why the app can't use it. The import and the load both call it, so they always agree. The messages are in plain words, and the exact reason goes to the log.
+  Code: `pub fn measured_context_limit(path: &Path) -> Result<usize, UnusableModel>`
+- The message shows the budget as 10.7 GB, because the window shows sizes in units of 1,000,000,000 bytes. It is the same 10 GiB.
+  Code: `fn gigabytes(bytes: u64) -> String`
+- A damaged file can hold any text in its header, and the reason can repeat it. So the log gets one line of at most 200 characters.
+  Code: `fn logged_reason(error: &GgufError) -> String`
 
 ### `src-tauri/src/models/file_place.rs`
 
@@ -141,7 +152,7 @@
   Code: `pub const UNKNOWN_MODEL_MEMORY_BUDGET_BYTES: u64 = 10 * 1024 * 1024 * 1024;`
 - This reserves part of that budget for the runtime's compute buffers, which the file-plus-cache estimate does not count. Measured peaks for full-attention models run a few hundred megabytes over the estimate.
   Code: `pub const UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES: u64 = 512 * 1024 * 1024;`
-- This gives the limit for a model that is not in the list: the smallest of its native window, `MAX_CONTEXT`, and the largest context that fits the file plus the key-value cache in the budget after the reserve, rounded down to a multiple of 256 tokens, the alignment llama.cpp applies. A file at or over the budget, or an allowance below 4096 tokens, fails instead of loading.
+- This gives the limit for a model that is not in the list: the smallest of its native window, `MAX_CONTEXT`, and the largest context that fits the file plus the key-value cache in the budget after the reserve, rounded down to a multiple of 256 tokens, the alignment llama.cpp applies. A file at or over the budget, or an allowance below 4096 tokens, fails instead of loading. A native window below 4096 tokens fails with its own error, because more memory would not help.
   Code: `pub fn unknown_context_limit(`
 
 ### `src-tauri/src/vault/found_models.rs`

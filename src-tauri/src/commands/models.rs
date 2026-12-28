@@ -10,6 +10,7 @@ use super::{CommandError, CommandResult, ErrorKind, blocking, open_with_system};
 use crate::events::DownloadEvents;
 use crate::models::download::{HttpFetch, Phase, download, partial_path};
 use crate::models::manager::{DownloadEvent, Downloads, EventSink, StartError};
+use crate::models::usable::UnusableModel;
 use crate::models::{self, ImportError, KNOWN_MODELS, KnownModel, QWEN_3_5_4B};
 use crate::store::{ModelRecord, Store};
 use crate::vault::state::Vault;
@@ -194,8 +195,10 @@ impl From<ImportError> for CommandError {
         let message = error.to_string();
         let kind = match error {
             ImportError::Store(store) => return store.into(),
-            ImportError::NotAModel => ErrorKind::Invalid,
-            ImportError::Io(_) => ErrorKind::Unavailable,
+            ImportError::Io(_) | ImportError::Unusable(UnusableModel::Io(_)) => {
+                ErrorKind::Unavailable
+            }
+            ImportError::NotAModel | ImportError::Unusable(_) => ErrorKind::Invalid,
         };
         Self { kind, message }
     }

@@ -96,6 +96,8 @@ flowchart TB
     cmd["import_model()"]
     pick["You choose a file<br/>(the dialog plugin, opened by Rust)"]
     header{"Starts with the GGUF magic?"}
+    usable{"Fits the memory budget,<br/>readable header,<br/>long enough context?"}
+    maybeKnown{"Same size as<br/>a known model?"}
     hash["SHA-256 of the file"]
     already{"Already installed?"}
     knownq{"Matches a registry entry?"}
@@ -106,13 +108,21 @@ flowchart TB
     cmd --> pick --> header
     pick -- "cancel" --> none["Returns null"]
     header -- "no" --> notModel["ImportError::NotAModel"]
-    header -- "yes" --> hash --> already
+    header -- "yes" --> usable
+    usable -- "yes" --> hash
+    usable -- "no" --> maybeKnown
+    maybeKnown -- "no" --> unusable["ImportError::Unusable"]
+    maybeKnown -- "yes" --> hash
+    hash -- "unusable, and not<br/>a known model" --> unusable
+    hash --> already
     already -- "yes" --> existing["Return the existing row"]
     already -- "no" --> knownq
     knownq -- "yes" --> asKnown --> copy
     knownq -- "no" --> asLocal --> copy
     copy --> row
 ```
+
+The import refuses a model that the app can't use, before it reads the whole file. The one exception is a file with the exact size of a known model: only its checksum can show if it is that model. The check needs only the size of the file and its header. A summary or a chat runs the same check when it loads a model that is not in the list, so the two can't disagree.
 
 Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row. If the models folder already has the file of a known model under its normal name, with no row, the import adds the row and copies nothing.
 
@@ -139,6 +149,7 @@ A removal takes turns with a download or an import that saves its file. So a rem
 | Concern | Code |
 |---|---|
 | Registry, display order, import, removal | `src-tauri/src/models/mod.rs` |
+| Whether the app can use an unlisted model | `src-tauri/src/models/usable.rs`, `src-tauri/src/models/gguf.rs` |
 | Where the file of a model goes | `src-tauri/src/models/file_place.rs` |
 | Download, resume, verify | `src-tauri/src/models/download.rs` |
 | One download at a time, events | `src-tauri/src/models/manager.rs`, `src-tauri/src/commands/models.rs` |

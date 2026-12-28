@@ -4,6 +4,7 @@ pub(crate) mod found_file;
 pub mod gguf;
 pub mod manager;
 pub mod transcription;
+pub mod usable;
 pub mod voices;
 
 use std::fs::File;
@@ -12,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
+use self::usable::UnusableModel;
 use crate::llm::generator::GenerateError;
 use crate::llm::llama::MAX_CONTEXT;
 use crate::store::{ModelRecord, ModelSource, Store, StoreError};
@@ -181,36 +183,15 @@ pub fn resolve_context_limit(path: &Path, sha256: &str) -> Result<usize, Generat
     if let Some(limit) = known_context_limit(sha256) {
         return Ok(limit);
     }
-    let file_size = std::fs::metadata(path).map_err(|e| {
-        GenerateError::Model(format!(
-            "couldn't read the model file {}: {e}",
-            path.display()
-        ))
-    })?;
-    let shape = gguf::read_header(path).map_err(|e| {
-        GenerateError::Model(format!(
-            "couldn't use the unlisted model {}: {e}",
-            path.display()
-        ))
-    })?;
-    gguf::unknown_context_limit(
-        &shape,
-        file_size.len(),
-        gguf::UNKNOWN_MODEL_MEMORY_BUDGET_BYTES,
-        MAX_CONTEXT,
-    )
-    .map_err(|e| {
-        GenerateError::Model(format!(
-            "couldn't use the unlisted model {}: {e}",
-            path.display()
-        ))
-    })
+    usable::measured_context_limit(path).map_err(|e| GenerateError::Unusable(e.to_string()))
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImportError {
     #[error("that file isn't a GGUF model")]
     NotAModel,
+    #[error(transparent)]
+    Unusable(#[from] UnusableModel),
     #[error("couldn't read or copy the model: {0}")]
     Io(#[from] io::Error),
     #[error(transparent)]
@@ -226,7 +207,7 @@ pub fn import(
     if !has_gguf_header(source)? {
         return Err(ImportError::NotAModel);
     }
-    let sha256 = sha256_file(source)?;
+    let sha256 = checksum_of_usable_model(source, known)?;
     let _importing = file_place::import_alone();
     if let Some(known) = known.iter().find(|k| k.sha256 == sha256)
         && found_file::needs_check(known, store, models_dir)?
@@ -238,6 +219,26 @@ pub fn import(
         return Ok(existing);
     }
     copy_and_save(source, sha256, models_dir, store, known)
+}
+
+fn checksum_of_usable_model(source: &Path, known: &[KnownModel]) -> Result<String, ImportError> {
+    let Err(unusable) = usable::measured_context_limit(source) else {
+        return Ok(sha256_file(source)?);
+    };
+    if !has_the_size_of_a_known_model(source, known)? {
+        return Err(unusable.into());
+    }
+    let sha256 = sha256_file(source)?;
+    if known.iter().any(|k| k.sha256 == sha256) {
+        Ok(sha256)
+    } else {
+        Err(unusable.into())
+    }
+}
+
+fn has_the_size_of_a_known_model(source: &Path, known: &[KnownModel]) -> io::Result<bool> {
+    let size = std::fs::metadata(source)?.len();
+    Ok(known.iter().any(|k| k.size_bytes == size))
 }
 
 fn copy_and_save(

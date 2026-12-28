@@ -36,7 +36,9 @@ pub enum GgufError {
     )]
     OverBudget { file_size: u64, budget: u64 },
     #[error("the memory budget allows only {limit} tokens, below the minimum of {minimum}")]
-    TooSmall { limit: usize, minimum: usize },
+    TooLittleMemory { limit: usize, minimum: usize },
+    #[error("the model reads only {limit} tokens, below the minimum of {minimum}")]
+    ShortContext { limit: usize, minimum: usize },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -402,6 +404,13 @@ pub fn unknown_context_limit(
             budget: budget_bytes,
         });
     }
+    let native = usize::try_from(shape.context_length).unwrap_or(usize::MAX);
+    if native < MIN_UNKNOWN_CONTEXT {
+        return Err(GgufError::ShortContext {
+            limit: native,
+            minimum: MIN_UNKNOWN_CONTEXT,
+        });
+    }
     let per_token = kv_bytes_per_token(shape)?;
     if per_token == 0 {
         return Err(GgufError::Malformed(
@@ -413,19 +422,16 @@ pub fn unknown_context_limit(
         .saturating_sub(file_size_bytes)
         .saturating_sub(UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES);
     if available == 0 {
-        return Err(GgufError::TooSmall {
+        return Err(GgufError::TooLittleMemory {
             limit: 0,
             minimum: MIN_UNKNOWN_CONTEXT,
         });
     }
     let by_budget = usize::try_from(u128::from(available) / per_token).unwrap_or(usize::MAX);
-    let limit = usize::try_from(shape.context_length)
-        .unwrap_or(usize::MAX)
-        .min(max_context)
-        .min(by_budget);
+    let limit = native.min(max_context).min(by_budget);
     let limit = limit - limit % CONTEXT_ALIGNMENT;
     if limit < MIN_UNKNOWN_CONTEXT {
-        return Err(GgufError::TooSmall {
+        return Err(GgufError::TooLittleMemory {
             limit,
             minimum: MIN_UNKNOWN_CONTEXT,
         });
