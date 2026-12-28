@@ -38,7 +38,7 @@ The check also reads SQL, `.plist`, and `.gitignore` files. In a `.gitignore` fi
 
 #### The ratchet
 
-`scripts/comments/baseline.json` records how many comments each file can still have, in addition to the exemptions. The baseline is empty now, so a new comment always fails. The check fails when a file has more comments than its baseline. It also fails when a file has fewer. So the baseline can only go down. After you remove comments, run this command to lower the baseline:
+`scripts/comments/baseline.json` records how many comments each file can still have, in addition to the exemptions. The baseline is empty now, so a new comment in a file that the check reads always fails. The check fails when a file has more comments than its baseline. It also fails when a file has fewer. So the baseline can only go down. After you remove comments, run this command to lower the baseline:
 
 ```bash
 node scripts/comments/check.ts --update

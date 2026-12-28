@@ -92,8 +92,8 @@
   Code: `.claude/settings.local.json`
 - This is a tool that measures private recordings on one Mac. Never commit it.
   Code: `src-tauri/examples/local_audio_probe.rs`
-- `video/make.mjs` puts the finished video and the audio that it downloads here. `video/README.md` tells more.
-  Code: `/video/out/`
+- `video/make.mjs` puts the finished video in the first folder, and the audio that it downloads in the second. `video/README.md` tells more.
+  Code: `/video/out/` and `/video/.cache/`
 
 ### `.oxlintrc.json`
 
