@@ -289,3 +289,29 @@ fn a_check_for_locked_meetings_makes_no_database() {
 
     assert!(!mac.database().exists());
 }
+
+fn unfinished_copy_in(mac: &Mac) -> std::path::PathBuf {
+    std::fs::create_dir_all(mac.place.models_dir()).unwrap();
+    let unfinished = mac.place.models_dir().join("local-0123456789ab.copying");
+    std::fs::write(&unfinished, "half a model").unwrap();
+    unfinished
+}
+
+#[test]
+fn opening_deletes_the_unfinished_copy_of_an_interrupted_import() {
+    let mac = mac(FakeKeeper::default());
+    let unfinished = unfinished_copy_in(&mac);
+
+    mac.open().unwrap();
+
+    assert!(!unfinished.exists());
+}
+
+#[test]
+fn a_models_folder_that_cannot_be_read_does_not_stop_opening() {
+    let mac = mac(FakeKeeper::default());
+    std::fs::create_dir_all(&mac.place.dir).unwrap();
+    std::fs::write(mac.place.models_dir(), "not a folder").unwrap();
+
+    assert_eq!(meetings(&mac.open().unwrap()), 0);
+}

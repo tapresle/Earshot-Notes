@@ -9,6 +9,7 @@ use super::key::{DatabaseKey, RecoveryKeyError};
 use super::locked::finish_restores;
 use super::place::Place;
 use super::set_aside::{SetAsideError, finish_moves, set_aside};
+use crate::models::unfinished_copies;
 use crate::store::{Store, StoreError, encrypted};
 
 pub const DATABASE_FILE: &str = "earshot.db";
@@ -77,6 +78,9 @@ pub fn open(place: &Place, on_converting: &dyn Fn()) -> Result<Store, OpenError>
         }
     };
     found_models::find_moved(&store, &place.models_dir())?;
+    if let Err(error) = unfinished_copies::delete_all(&place.models_dir(), &store) {
+        log::warn!("couldn't delete unfinished copies of models: {error}");
+    }
     if let Err(error) = finish_restores(place, &store) {
         log::error!("couldn't move the audio of restored meetings: {error}");
     }

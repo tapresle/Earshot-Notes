@@ -5,7 +5,7 @@ use std::sync::{Arc, mpsc};
 use crate::models::download::Phase;
 use crate::models::found_file::{check, is_downloaded, needs_check};
 use crate::models::manager::{DownloadEvent, Downloads, EventSink, StartError};
-use crate::models::{KNOWN_MODELS, KnownModel, VOICE_CAMPPLUS, WHISPER_TURBO};
+use crate::models::{KNOWN_MODELS, KnownModel, VOICE_CAMPPLUS, WHISPER_TURBO, unfinished_copies};
 use crate::store::{ModelRecord, Store, StoreError};
 
 pub fn list_found(
@@ -99,7 +99,7 @@ pub fn copy_downloads(installed: &Path, own: &Path) -> io::Result<()> {
             continue;
         }
         std::fs::create_dir_all(own)?;
-        let unfinished = own.join(format!("{}.copying", model.file_name));
+        let unfinished = own.join(unfinished_copies::name(model.file_name));
         std::fs::copy(&from, &unfinished)?;
         std::fs::rename(&unfinished, &to)?;
     }

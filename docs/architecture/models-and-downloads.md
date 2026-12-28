@@ -126,6 +126,8 @@ The import refuses a model that the app can't use, before it reads the whole fil
 
 Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row. If the models folder already has the file of a known model under its normal name, with no row, the import adds the row and copies nothing.
 
+The import copies to a file that ends in `.copying`, and then renames it. If you quit during the copy, that file stays. The next start of the app deletes it, right after the database opens. No import can run yet at that time.
+
 ## Choosing and removing models
 
 ```mermaid
@@ -151,6 +153,7 @@ A removal takes turns with a download or an import that saves its file. So a rem
 | Registry, display order, import, removal | `src-tauri/src/models/mod.rs` |
 | Whether the app can use an unlisted model | `src-tauri/src/models/usable.rs`, `src-tauri/src/models/gguf.rs` |
 | Where the file of a model goes | `src-tauri/src/models/file_place.rs` |
+| Deleting unfinished copies | `src-tauri/src/models/unfinished_copies.rs` |
 | Download, resume, verify | `src-tauri/src/models/download.rs` |
 | One download at a time, events | `src-tauri/src/models/manager.rs`, `src-tauri/src/commands/models.rs` |
 | Finding model files again | `src-tauri/src/vault/found_models.rs`, `src-tauri/src/models/found_file.rs`, `src-tauri/src/startup/found_models.rs` |
