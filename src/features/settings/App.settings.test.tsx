@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -849,6 +849,75 @@ describe("App", () => {
       await waitFor(() =>
         expect(within(screen.getByRole("group", { name: "Qwen3.5 4B" })).getByText("Installed")).toBeInTheDocument(),
       );
+    });
+
+    async function leaveSettingsDuringAnImport() {
+      const backend = fakeBackend([seedMeeting(1, "Sync")]);
+      backend.state.pick = "/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf";
+      let finishImport = () => {};
+      backend.state.importDone = new Promise((resolve) => (finishImport = resolve));
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
+      await user.click(await screen.findByRole("button", { name: "Import model file" }));
+      await user.click(within(sidebar()).getByRole("button", { name: /Sync/ }));
+      await screen.findByRole("tab", { name: "My notes" });
+      return { backend, user, finishImport: () => act(async () => finishImport()) };
+    }
+
+    it("still shows a running import after you leave Settings and return", async () => {
+      const { backend, user, finishImport } = await leaveSettingsDuringAnImport();
+
+      await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
+
+      const importing = await screen.findByRole("button", { name: "Importing… this can take a minute" });
+      expect(importing).toBeDisabled();
+      await user.click(importing);
+      expect(backend.state.dialogs).toEqual(["model file"]);
+
+      backend.state.installed = [testModel()];
+      await finishImport();
+      expect(await screen.findByRole("button", { name: "Import model file" })).toBeEnabled();
+      expect(await screen.findByRole("radio", { name: /Qwen3.5 4B/ })).toBeInTheDocument();
+    });
+
+    it("shows an import that failed while you were away", async () => {
+      const { backend, user, finishImport } = await leaveSettingsDuringAnImport();
+      backend.state.importError = { kind: "invalid", message: "that file isn't a GGUF model" };
+      await finishImport();
+
+      await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("That file isn't a GGUF model.");
+      expect(screen.getByRole("button", { name: "Import model file" })).toBeEnabled();
+    });
+
+    it("shows a download that failed while you were in a meeting", async () => {
+      fakeBackend([seedMeeting(1, "Sync")]);
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: /Sync/ }));
+      await screen.findByRole("tab", { name: "My notes" });
+      emit("model:download-failed", { modelId: "qwen3.5-4b-q4_k_m", message: "the network is gone", cancelled: false });
+
+      await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("The network is gone.");
+    });
+
+    it("forgets a failed import after you saw it and left", async () => {
+      const { backend, user, finishImport } = await leaveSettingsDuringAnImport();
+      backend.state.importError = { kind: "invalid", message: "that file isn't a GGUF model" };
+      await finishImport();
+      await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
+      await screen.findByRole("alert");
+
+      await user.click(within(sidebar()).getByRole("button", { name: /Sync/ }));
+      await screen.findByRole("tab", { name: "My notes" });
+      await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
+
+      await screen.findByRole("button", { name: "Import model file" });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("treats a model that's already gone as removed", async () => {

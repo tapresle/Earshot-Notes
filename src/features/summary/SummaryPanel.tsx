@@ -17,7 +17,13 @@ const stageText = (stage: SummaryStage): string => {
   }
 };
 
-export function SummaryPanel({ state, recording }: { state: SummaryState; recording: boolean }) {
+interface SummaryPanelProps {
+  state: SummaryState;
+  recording: boolean;
+  shown: boolean;
+}
+
+export function SummaryPanel({ state, recording, shown }: SummaryPanelProps) {
   const { loading, loadError, summary, model, run, edit } = state;
   const { draft } = edit;
   const editButton = useRef<HTMLButtonElement>(null);
@@ -71,7 +77,7 @@ export function SummaryPanel({ state, recording }: { state: SummaryState; record
         </p>
       )}
       {!model ? (
-        <ModelSetup onReady={state.setModel} />
+        <ModelSetup shown={shown} onReady={state.setModel} />
       ) : summary ? (
         <SavedSummary
           summary={summary}

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useState } from "react";
-import { api, errorMessage, type AvailableModel, type ModelRecord } from "../../lib/api";
+import { type AvailableModel, type ModelRecord } from "../../lib/api";
 import { ModelOrigin } from "./ModelOrigin";
 import { useModelDownloads } from "./modelDownloads";
 
@@ -7,40 +7,32 @@ function gigabytes(bytes: number): string {
   return `${(bytes / 1e9).toFixed(1)} GB`;
 }
 
-export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void }) {
+export function ModelSetup({ shown = true, onReady }: { shown?: boolean; onReady: (model: ModelRecord) => void }) {
   const {
     models,
     loadError,
     error: downloadError,
+    importing,
+    importError,
     refresh,
     download,
     cancel,
+    importFile,
     onReady: onDownloadReady,
     showView,
+    markErrorsSeen,
   } = useModelDownloads();
   const [error, setError] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
 
   useLayoutEffect(showView, [showView]);
+
+  useEffect(() => {
+    if (shown && (downloadError ?? importError)) markErrorsSeen();
+  }, [shown, downloadError, importError, markErrorsSeen]);
 
   useEffect(refresh, [refresh]);
 
   useEffect(() => onDownloadReady(onReady), [onDownloadReady, onReady]);
-
-  async function importFile() {
-    setError(null);
-    try {
-      setImporting(true);
-      const model = await api.importModel();
-      if (!model) return;
-      onReady(model);
-      refresh();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setImporting(false);
-    }
-  }
 
   return (
     <div className="model-setup">
@@ -71,6 +63,11 @@ export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void 
           {error}
         </p>
       )}
+      {importError && (
+        <p className="field-error" role="alert">
+          {importError}
+        </p>
+      )}
       {downloadError && (
         <p className="field-error" role="alert">
           {downloadError}
@@ -78,7 +75,15 @@ export function ModelSetup({ onReady }: { onReady: (model: ModelRecord) => void 
       )}
       <p className="model-import">
         Already have a GGUF file?{" "}
-        <button type="button" className="link-button" onClick={() => void importFile()} disabled={importing}>
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setError(null);
+            void importFile();
+          }}
+          disabled={importing}
+        >
           {importing ? "Importing… this can take a minute" : "Import model file"}
         </button>
       </p>

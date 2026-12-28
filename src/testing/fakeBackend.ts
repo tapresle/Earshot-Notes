@@ -80,6 +80,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     askError: null as unknown,
     chatCancelled: false,
     importError: null as unknown,
+    importDone: null as Promise<void> | null,
     cancelled: false,
     partialBytes: 0,
     downloading: false,
@@ -706,9 +707,10 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.downloadCancelled = true;
       return true;
     },
-    import_model: () => {
+    import_model: async () => {
       const path = pick("model file");
       if (path === null) return null;
+      await state.importDone;
       if (state.importError) throw state.importError;
       state.model = testModel(path);
       return state.model;

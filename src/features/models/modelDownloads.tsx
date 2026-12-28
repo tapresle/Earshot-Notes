@@ -8,11 +8,15 @@ export interface ModelDownloads {
   models: AvailableModel[] | null;
   loadError: string | null;
   error: string | null;
+  importing: boolean;
+  importError: string | null;
   refresh: () => void;
   download: (model: AvailableModel) => Promise<void>;
   cancel: () => void;
+  importFile: () => Promise<void>;
   onReady: (listener: ReadyListener) => () => void;
   showView: () => () => void;
+  markErrorsSeen: () => void;
 }
 
 const ModelDownloadsContext = createContext<ModelDownloads | null>(null);
@@ -21,9 +25,16 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
   const [models, setModels] = useState<AvailableModel[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const readyListeners = useRef(new Set<ReadyListener>());
   const shownViews = useRef(0);
+  const errorsSeen = useRef(false);
   const latestRefresh = useRef(0);
+
+  const announceReady = useCallback((model: ModelRecord) => {
+    for (const listener of readyListeners.current) listener(model);
+  }, []);
 
   const refresh = useCallback(() => {
     const current = ++latestRefresh.current;
@@ -47,10 +58,13 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
       api.onDownloadProgress(({ modelId, ...download }) => update(modelId, (m) => ({ ...m, download }))),
       api.onDownloadDone(({ model }) => {
         refresh();
-        for (const listener of readyListeners.current) listener(model);
+        announceReady(model);
       }),
       api.onDownloadFailed(({ modelId, message, cancelled }) => {
-        if (!cancelled) setError(sentence(message));
+        if (!cancelled) {
+          errorsSeen.current = false;
+          setError(sentence(message));
+        }
         refresh();
         update(modelId, (m) => ({ ...m, download: null }));
       }),
@@ -58,11 +72,12 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
     return () => {
       for (const subscription of subscriptions) subscription.then((stop) => stop()).catch(() => {});
     };
-  }, [refresh]);
+  }, [refresh, announceReady]);
 
   const download = useCallback(
     async (model: AvailableModel) => {
       setError(null);
+      setImportError(null);
       try {
         await api.downloadModel(model.id);
         refresh();
@@ -85,6 +100,22 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
     api.cancelDownload().catch((e) => setError(errorMessage(e)));
   }, []);
 
+  const importFile = useCallback(async () => {
+    setImportError(null);
+    setImporting(true);
+    try {
+      const model = await api.importModel();
+      if (!model) return;
+      announceReady(model);
+      refresh();
+    } catch (e) {
+      errorsSeen.current = false;
+      setImportError(errorMessage(e));
+    } finally {
+      setImporting(false);
+    }
+  }, [announceReady, refresh]);
+
   const onReady = useCallback((listener: ReadyListener) => {
     const listeners = readyListeners.current;
     listeners.add(listener);
@@ -97,13 +128,33 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
     shownViews.current += 1;
     return () => {
       shownViews.current -= 1;
-      if (shownViews.current === 0) setError(null);
+      if (shownViews.current > 0 || !errorsSeen.current) return;
+      errorsSeen.current = false;
+      setError(null);
+      setImportError(null);
     };
   }, []);
 
+  const markErrorsSeen = useCallback(() => {
+    errorsSeen.current = true;
+  }, []);
+
   const value = useMemo(
-    () => ({ models, loadError, error, refresh, download, cancel, onReady, showView }),
-    [models, loadError, error, refresh, download, cancel, onReady, showView],
+    () => ({
+      models,
+      loadError,
+      error,
+      importing,
+      importError,
+      refresh,
+      download,
+      cancel,
+      importFile,
+      onReady,
+      showView,
+      markErrorsSeen,
+    }),
+    [models, loadError, error, importing, importError, refresh, download, cancel, importFile, onReady, showView, markErrorsSeen],
   );
 
   return <ModelDownloadsContext.Provider value={value}>{children}</ModelDownloadsContext.Provider>;
