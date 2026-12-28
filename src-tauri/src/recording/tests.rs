@@ -1,7 +1,6 @@
 use super::*;
 use crate::recording::levels::LevelSink;
 use crate::recordings::KeptAudio;
-use crate::store::settings::ON;
 use crate::transcribe::worker::Job;
 use crate::transcribe::worker::testing::Queue;
 use std::sync::atomic::Ordering;
@@ -798,7 +797,7 @@ fn keeps_each_source_s_audio_including_silence_when_the_setting_is_on() {
     let recordings = Recordings::new(dir.path().join("recordings"));
     let store = Store::open_in_memory().unwrap();
     let meeting = store.create_meeting("Kept").unwrap();
-    store.set_setting(KEEP_AUDIO, Some(ON)).unwrap();
+    store.set_switch(KEEP_AUDIO, true).unwrap();
     let quiet = silence(2000);
 
     record_both(&store, &recordings, meeting.id, &quiet, &tone(1000));
@@ -838,7 +837,7 @@ fn a_second_recording_keeps_a_new_pair_named_by_its_offset() {
     let recordings = Recordings::new(dir.path().join("recordings"));
     let store = Store::open_in_memory().unwrap();
     let meeting = store.create_meeting("Twice").unwrap();
-    store.set_setting(KEEP_AUDIO, Some(ON)).unwrap();
+    store.set_switch(KEEP_AUDIO, true).unwrap();
 
     record_both(&store, &recordings, meeting.id, &tone(500), &tone(500));
     thread::sleep(Duration::from_millis(20));
@@ -1262,7 +1261,7 @@ fn keeps_silence_of_the_same_length_for_a_muted_microphone() {
     let recordings = Recordings::new(dir.path().join("recordings"));
     let store = Store::open_in_memory().unwrap();
     let meeting = store.create_meeting("Kept").unwrap();
-    store.set_setting(KEEP_AUDIO, Some(ON)).unwrap();
+    store.set_switch(KEEP_AUDIO, true).unwrap();
     let recorder = Recorder::default();
     let (worker, _jobs) = worker();
     let (release_me, gate_me) = mpsc::channel::<()>();
