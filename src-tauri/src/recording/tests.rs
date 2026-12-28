@@ -839,7 +839,7 @@ fn a_second_recording_keeps_a_new_pair_named_by_its_offset() {
     store.set_setting(KEEP_AUDIO, Some(ON)).unwrap();
 
     record_both(&store, &recordings, meeting.id, &tone(500), &tone(500));
-    thread::sleep(Duration::from_millis(20));
+    store.move_recording_start_back(meeting.id, 5_000);
     record_both(&store, &recordings, meeting.id, &tone(300), &tone(300));
 
     let mut files: Vec<String> = std::fs::read_dir(recordings.root().join(meeting.id.to_string()))
@@ -1317,14 +1317,14 @@ fn a_moment_in_a_second_recording_continues_the_time_of_the_meeting() {
     let store = Store::open_in_memory().unwrap();
     let meeting = store.create_meeting("Sync").unwrap();
     store.begin_recording(meeting.id).unwrap();
-    thread::sleep(Duration::from_millis(50));
+    store.move_recording_start_back(meeting.id, 5_000);
     let recorder = Recorder::default();
     start_both(&store, &recorder, meeting.id, &[], &[]);
 
     let moment = recorder.moment().unwrap();
 
     assert_eq!(moment.meeting_id, meeting.id);
-    assert!(moment.at_ms >= 50, "{} ms", moment.at_ms);
+    assert!(moment.at_ms >= 5_000, "{} ms", moment.at_ms);
     stop_recording(&store, &recorder).unwrap();
 }
 

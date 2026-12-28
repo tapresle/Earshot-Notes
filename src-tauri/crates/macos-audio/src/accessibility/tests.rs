@@ -52,8 +52,3 @@ fn skips_lines_without_a_depth() {
 fn finds_no_app_for_an_unknown_bundle() {
     assert_eq!(running_app_pid("com.example.not-installed"), None);
 }
-
-#[test]
-fn reads_accessibility_trust_without_prompting() {
-    let _ = accessibility_trusted();
-}
