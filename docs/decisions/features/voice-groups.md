@@ -2,7 +2,7 @@
 
 ## Notes
 
-**Group speakers by voice (Beta)** (#27) puts the lines of each participant in a group, by the sound of the voice. It uses only the **Meeting Participants** audio. It fills the gaps in the names from Zoom and Slack: lines with two voices, short lines, and lines where you talk over someone. The engine is sherpa-onnx with the CAM++ voice model. The tests on #27 chose this engine and its settings.
+**Group speakers by voice** (#27) puts the lines of each participant in a group, by the sound of the voice. It uses only the **Meeting Participants** audio. It fills the gaps in the names from Zoom and Slack: lines with two voices, short lines, and lines where you talk over someone. The engine is sherpa-onnx with the CAM++ voice model. The tests on #27 chose this engine and its settings.
 
 ### `src-tauri/src/voices/mod.rs`
 

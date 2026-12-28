@@ -62,7 +62,7 @@ export function VoiceGroupsRow() {
     <div>
       <label className="settings-row">
         <input type="checkbox" checked={grouping.enabled} onChange={(e) => void choose(e.target.checked)} />
-        Group speakers by voice <span className="badge">Beta</span>
+        Group speakers by voice
       </label>
       <p className="settings-help">
         Puts the lines that Zoom or Slack couldn&apos;t name into groups by the sound of each voice. A group gets a
