@@ -135,6 +135,12 @@ test("setup", async ({ page }) => {
   await expect(page).toHaveScreenshot("setup.png");
 });
 
+test("setup while a found model is checked", async ({ page }) => {
+  await open(page, "setup-verifying");
+  await expect(page.getByText("Verifying the download…")).toBeVisible();
+  await expect(page).toHaveScreenshot("setup-verifying.png");
+});
+
 test("meeting", async ({ page }) => {
   await open(page, "meeting");
   await openMeeting(page, "Design sync");

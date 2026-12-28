@@ -1,5 +1,6 @@
 pub mod download;
-mod file_place;
+pub(crate) mod file_place;
+pub(crate) mod found_file;
 pub mod gguf;
 pub mod manager;
 pub mod transcription;
@@ -226,10 +227,26 @@ pub fn import(
         return Err(ImportError::NotAModel);
     }
     let sha256 = sha256_file(source)?;
+    let _importing = file_place::import_alone();
+    if let Some(known) = known.iter().find(|k| k.sha256 == sha256)
+        && found_file::needs_check(known, store, models_dir)?
+        && let Some(found) = found_file::check(known, store, models_dir)?
+    {
+        return Ok(found);
+    }
     if let Some(existing) = store.model_by_sha256(&sha256)? {
         return Ok(existing);
     }
+    copy_and_save(source, sha256, models_dir, store, known)
+}
 
+fn copy_and_save(
+    source: &Path,
+    sha256: String,
+    models_dir: &Path,
+    store: &Store,
+    known: &[KnownModel],
+) -> Result<ModelRecord, ImportError> {
     let known = known.iter().find(|k| k.sha256 == sha256);
     let id = known.map_or_else(|| local_id(&sha256), |k| k.id.to_owned());
     let file_name = match known {
@@ -307,6 +324,7 @@ pub enum RemoveError {
 }
 
 pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord, RemoveError> {
+    let _saving = file_place::save_alone();
     let model = store
         .model_by_id(id)?
         .ok_or_else(|| StoreError::ModelNotFound(id.to_owned()))?;

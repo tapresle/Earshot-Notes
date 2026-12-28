@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { CONSENT_NOTICE } from "../recording/consent";
 import { seedMeeting, testModel } from "../../testing/fakeBackend";
-import { fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
+import { emit, fakeBackend, resetTauriMocks, sidebar } from "../../testing/appSetup";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -30,6 +30,31 @@ describe("App", () => {
 
       expect(await screen.findByRole("heading", { name: "Start your first meeting" })).toBeInTheDocument();
       expect(backend.state.setupComplete).toBe(true);
+    });
+
+    it("names the model in use when the app finds model files after it starts", async () => {
+      const { backend } = firstRun();
+      await screen.findByRole("button", { name: "Add a local AI model" });
+
+      emit("model:download-progress", { modelId: "qwen3.5-4b-q4_k_m", phase: "verifying" });
+      expect(await screen.findByText("Verifying the download…")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Add a local AI model" })).not.toBeInTheDocument();
+
+      backend.state.model = testModel();
+      emit("model:download-done", { model: { ...testModel(), id: "another", displayName: "Another model" } });
+      expect(await screen.findByText("Ready, using Qwen3.5 4B")).toBeInTheDocument();
+    });
+
+    it("offers to add a model again when a found file has other contents", async () => {
+      firstRun();
+      await screen.findByRole("button", { name: "Add a local AI model" });
+      emit("model:download-progress", { modelId: "qwen3.5-4b-q4_k_m", phase: "verifying" });
+      await screen.findByText("Verifying the download…");
+
+      emit("model:download-failed", { modelId: "qwen3.5-4b-q4_k_m", message: "the file isn't this model", cancelled: true });
+
+      expect(await screen.findByRole("button", { name: "Add a local AI model" })).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("includes a reminder about recording consent", async () => {

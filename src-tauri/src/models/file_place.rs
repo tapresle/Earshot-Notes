@@ -4,7 +4,13 @@ use std::sync::{Mutex, MutexGuard};
 use super::{KnownModel, is_inside};
 use crate::store::{Store, StoreError};
 
+static IMPORTING: Mutex<()> = Mutex::new(());
+
 static SAVING: Mutex<()> = Mutex::new(());
+
+pub fn import_alone() -> MutexGuard<'static, ()> {
+    IMPORTING.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 pub fn save_alone() -> MutexGuard<'static, ()> {
     SAVING.lock().unwrap_or_else(|e| e.into_inner())
@@ -54,7 +60,7 @@ fn installed_file(
         .filter(|path| is_inside(path, models_dir)))
 }
 
-fn same_file_name(a: &Path, b: &Path) -> bool {
+pub fn same_file_name(a: &Path, b: &Path) -> bool {
     let lowercase = |path: &Path| path.file_name().map(|n| n.to_string_lossy().to_lowercase());
     lowercase(a) == lowercase(b)
 }

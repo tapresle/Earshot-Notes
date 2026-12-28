@@ -16,11 +16,12 @@ const stageText: Record<ChatStage["stage"], string> = {
 interface ChatPanelProps {
   state: ChatState;
   model: ModelRecord | null;
+  shown: boolean;
   onModelReady: (model: ModelRecord) => void;
   onShowNotes: (passage: string) => void;
 }
 
-export function ChatPanel({ state, model, onModelReady, onShowNotes }: ChatPanelProps) {
+export function ChatPanel({ state, model, shown, onModelReady, onShowNotes }: ChatPanelProps) {
   const { loading, loadError, messages, run } = state;
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -39,7 +40,7 @@ export function ChatPanel({ state, model, onModelReady, onShowNotes }: ChatPanel
       </div>
     );
   }
-  if (!model) return <ModelSetup onReady={onModelReady} />;
+  if (!model) return <ModelSetup shown={shown} onReady={onModelReady} />;
 
   const hideCitations: RenderCitation = () => null;
 

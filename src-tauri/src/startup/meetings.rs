@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::{spawn_model_worker, spawn_transcription, watch_speakers};
+use super::{list_found_models, spawn_model_worker, spawn_transcription, watch_speakers};
 use crate::call_detection::{self, CallWatch};
 use crate::commands::recording::Transcription;
 use crate::models;
@@ -104,11 +104,13 @@ fn start(app: &AppHandle, store: Arc<Store>) {
     );
 
     app.manage(Arc::new(spawn_model_worker(app, store.clone())));
-    app.manage(store);
+    app.manage(store.clone());
     app.manage(Arc::new(Recorder::with_levels(overlay::level_sink(app))));
     app.manage(Arc::new(Recordings::new(place.dir.join(RECORDINGS_DIR))));
     app.manage(Arc::new(Transcription(worker)));
-    app.manage(models::manager::Downloads::default());
+    let downloads = models::manager::Downloads::default();
+    list_found_models(app, store, downloads.clone());
+    app.manage(downloads);
     app.manage(CallWatch::default());
     watch_speakers(app, names);
     overlay::create(app);

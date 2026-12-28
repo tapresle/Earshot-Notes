@@ -254,12 +254,13 @@ fn an_import_keeps_a_model_that_was_saved_while_it_copied() {
     let models = dir.path().join("models");
     std::fs::create_dir(&models).unwrap();
     let source = fake_gguf(dir.path(), "m.gguf", b"imported");
-    let copying = copying_path(&local_id(&sha256_file(&source).unwrap()), &models);
+    let sha256 = sha256_file(&source).unwrap();
+    let copying = copying_path(&local_id(&sha256), &models);
     let downloaded = models.join("m.gguf");
 
     let imported = std::thread::scope(|scope| {
         let saving = file_place::save_alone();
-        let import = scope.spawn(|| import(&source, &models, &store, &[]).unwrap());
+        let import = scope.spawn(|| copy_and_save(&source, sha256, &models, &store, &[]).unwrap());
         let started = Instant::now();
         while !copying.exists() {
             assert!(
@@ -282,6 +283,149 @@ fn an_import_keeps_a_model_that_was_saved_while_it_copied() {
     assert!(imported.file_path.ends_with("m-2.gguf"));
 }
 
+fn import_both_at_once(
+    first: &Path,
+    second: &Path,
+    models: &Path,
+    store: &Store,
+) -> [Result<ModelRecord, ImportError>; 2] {
+    std::thread::scope(|scope| {
+        let saving = file_place::save_alone();
+        let imports =
+            [first, second].map(|source| scope.spawn(|| import(source, models, store, &[])));
+        std::thread::sleep(Duration::from_millis(100));
+        drop(saving);
+        imports.map(|import| import.join().unwrap())
+    })
+}
+
+fn file_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn two_imports_of_one_file_at_once_give_the_same_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let source = fake_gguf(dir.path(), "m.gguf", b"weights");
+
+    let [first, second] = import_both_at_once(&source, &source, &models, &store);
+
+    let model = first.unwrap();
+    assert_eq!(second.unwrap(), model);
+    assert_eq!(store.list_models().unwrap(), vec![model]);
+    assert_eq!(file_names(&models), ["m.gguf"]);
+    assert_eq!(
+        std::fs::read(models.join("m.gguf")).unwrap(),
+        std::fs::read(&source).unwrap()
+    );
+}
+
+#[test]
+fn imports_of_two_files_at_once_both_finish() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let one = fake_gguf(dir.path(), "one.gguf", b"one");
+    let two = fake_gguf(dir.path(), "two.gguf", b"two");
+
+    let imports = import_both_at_once(&one, &two, &models, &store);
+
+    for import in imports {
+        import.unwrap();
+    }
+    assert_eq!(store.list_models().unwrap().len(), 2);
+    assert_eq!(file_names(&models), ["one.gguf", "two.gguf"]);
+}
+
+#[test]
+fn an_import_works_after_another_import_failed() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let source = fake_gguf(dir.path(), "m.gguf", b"weights");
+    std::fs::write(&models, "a file blocks the models folder").unwrap();
+    assert!(matches!(
+        import(&source, &models, &store, &[]),
+        Err(ImportError::Io(_))
+    ));
+    std::fs::remove_file(&models).unwrap();
+
+    let model = import(&source, &models, &store, &[]).unwrap();
+
+    assert_eq!(store.list_models().unwrap(), vec![model]);
+}
+
+fn models_folder_with_an_unlisted_file(
+    contents: &[u8],
+) -> (tempfile::TempDir, PathBuf, KnownModel) {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fake_gguf(dir.path(), "copy.gguf", b"weights");
+    let known = KnownModel {
+        size_bytes: std::fs::metadata(&source).unwrap().len(),
+        ..known_file(&source)
+    };
+    std::fs::create_dir(dir.path().join("models")).unwrap();
+    std::fs::write(dir.path().join("models").join(known.file_name), contents).unwrap();
+    (dir, source, known)
+}
+
+#[test]
+fn an_import_uses_the_same_file_that_is_in_the_models_folder() {
+    let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFweights");
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+
+    let model = import(&source, &models, &store, std::slice::from_ref(&known)).unwrap();
+
+    assert_eq!(Path::new(&model.file_path), models.join(known.file_name));
+    assert_eq!(file_names(&models), [known.file_name]);
+    assert_eq!(store.list_models().unwrap(), vec![model]);
+}
+
+#[test]
+fn an_import_uses_a_model_that_the_check_listed_first() {
+    let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFweights");
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+
+    let (listed, imported) = std::thread::scope(|scope| {
+        let saving = file_place::save_alone();
+        let import =
+            scope.spawn(|| import(&source, &models, &store, std::slice::from_ref(&known)).unwrap());
+        std::thread::sleep(Duration::from_millis(500));
+        let listed = store
+            .save_model(&known.record(&models.join(known.file_name)))
+            .unwrap();
+        drop(saving);
+        (listed, import.join().unwrap())
+    });
+
+    assert_eq!(imported, listed);
+    assert_eq!(store.list_models().unwrap(), vec![listed]);
+}
+
+#[test]
+fn an_import_copies_when_the_file_in_the_models_folder_has_other_contents() {
+    let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFgarbage");
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+
+    let model = import(&source, &models, &store, std::slice::from_ref(&known)).unwrap();
+
+    assert_eq!(std::fs::read(&model.file_path).unwrap(), b"GGUFweights");
+    assert_eq!(
+        std::fs::read(models.join(known.file_name)).unwrap(),
+        b"GGUFgarbage"
+    );
+}
+
 #[test]
 fn removes_the_file_and_the_record() {
     let dir = tempfile::tempdir().unwrap();
@@ -297,6 +441,30 @@ fn removes_the_file_and_the_record() {
     assert!(source.exists(), "the original file is left alone");
     assert!(store.list_models().unwrap().is_empty());
     assert_eq!(store.selected_model().unwrap(), None);
+}
+
+#[test]
+fn a_removal_waits_for_a_file_that_is_being_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let source = fake_gguf(dir.path(), "m.gguf", b"old");
+    let models = dir.path().join("models");
+    let model = import(&source, &models, &store, &[]).unwrap();
+    let file = Path::new(&model.file_path);
+
+    std::thread::scope(|scope| {
+        let saving = file_place::save_alone();
+        let removal = scope.spawn(|| remove(&model.id, &models, &store).unwrap());
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(file.exists(), "the removal did not wait for its turn");
+        std::fs::write(file, b"new").unwrap();
+        store.save_model(&model).unwrap();
+        drop(saving);
+        removal.join().unwrap();
+    });
+
+    assert!(!file.exists());
+    assert_eq!(store.list_models().unwrap(), vec![]);
 }
 
 #[test]

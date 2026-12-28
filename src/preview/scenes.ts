@@ -214,6 +214,12 @@ export const scenes: Record<string, () => FakeBackend> = {
     return backend;
   },
 
+  "setup-verifying": () => {
+    const backend = createFakeBackend();
+    Object.assign(backend.state, { setupComplete: false, verifying: true });
+    return backend;
+  },
+
   meeting: () => withHistory(),
 
   summary: () => withHistory(),

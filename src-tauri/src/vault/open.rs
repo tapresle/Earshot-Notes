@@ -95,7 +95,6 @@ fn create(
     {
         log::warn!("couldn't copy the models of the installed app: {error}");
     }
-    found_models::register(&store, &place.models_dir())?;
     Ok(store)
 }
 

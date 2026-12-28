@@ -21,8 +21,8 @@ pub enum DownloadEvent<T> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum StartError {
-    #[error("{0} is already downloading")]
-    Busy(String),
+    #[error("{0} is still downloading or being checked")]
+    Busy(&'static str),
     #[error("couldn't start the download: {0}")]
     Thread(#[from] std::io::Error),
 }
@@ -34,11 +34,12 @@ pub type Job<T> =
 
 struct Active {
     model_id: String,
+    display_name: &'static str,
     cancel: Arc<AtomicBool>,
     phase: Phase,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Downloads {
     active: Arc<Mutex<Option<Active>>>,
 }
@@ -52,7 +53,7 @@ impl Downloads {
     ) -> Result<(), StartError> {
         let mut active = lock(&self.active);
         if let Some(current) = active.as_ref() {
-            return Err(StartError::Busy(current.model_id.clone()));
+            return Err(StartError::Busy(current.display_name));
         }
         let cancel = Arc::new(AtomicBool::new(false));
         let slot = self.active.clone();
@@ -82,6 +83,7 @@ impl Downloads {
             })?;
         *active = Some(Active {
             model_id: model.id.to_owned(),
+            display_name: model.display_name,
             cancel,
             phase: Phase::Downloading {
                 received: 0,

@@ -75,7 +75,7 @@ These rules apply to the window:
 - **The transcript and the Marks tab share one copy.** `OpenTranscriptProvider` holds the lines and marks of the open meeting. `TranscriptPanel` and `MarksPanel` both read them there.
 - **A search match opens the meeting at its place.** `SearchMatches` shows the matches of a meeting. `App` keeps the match that you selected until `MeetingView` or `TranscriptPanel` has loaded and shown it.
 - **Model output is Markdown, never HTML.** `features/summary/Markdown.tsx` shows summaries and answers. Its `citation` prop turns groups such as `[S3]` and `[N1]` into buttons.
-- **`ModelSetup`** (the download panel) shows only in the visible tab. So the **Summary** tab and the **Chat** tab never both listen to download events.
+- **`ModelSetup`** (the download panel) can be in the **Summary** tab and the **Chat** tab at the same time, because the page keeps hidden tabs. `ModelDownloadsProvider` in `App` holds the one state of downloads and imports for every panel. So a running import and its error stay when you leave a panel.
 
 ## Talking to the core
 
@@ -114,7 +114,7 @@ sequenceDiagram
 | `meeting:open` | the menu bar (`tray.rs`), when you stop a recording there | `App`, which shows that meeting |
 | `summary:progress`, `summary:text`, `summary:done`, `summary:failed` | the model worker | `useSummary`; on `summary:done`, `App` and `MeetingView` also pick up a new title |
 | `chat:progress`, `chat:text`, `chat:done`, `chat:failed` | the model worker | `useChat` |
-| `model:download-progress`, `model:download-done`, `model:download-failed` | `models::manager` | `ModelSetup` (Summary tab, Chat tab, Settings) |
+| `model:download-progress`, `model:download-done`, `model:download-failed` | `models::manager` | `ModelDownloadsProvider` (for `ModelSetup` in the Summary tab, the Chat tab, and Settings) |
 | `transcription:download-progress`, `transcription:download-done`, `transcription:download-failed` | `models::manager` | `TranscriptionSection` |
 | `voice:download-progress`, `voice:download-done`, `voice:download-failed` | `models::manager`, started by `commands::voices` | `VoiceGroupsRow` |
 | `voice:groups` | `commands::recording`, after it groups a stopped meeting by voice | `VoiceGroupsNote` |

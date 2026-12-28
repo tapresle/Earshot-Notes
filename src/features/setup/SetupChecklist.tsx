@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage, type ModelRecord, type Permission, type PrivacyPane } from "../../lib/api";
+import { useModelDownloads } from "../models/modelDownloads";
 import { CONSENT_NOTICE } from "../recording/consent";
 
 export function SetupChecklist({ onOpenSettings, onFinish }: { onOpenSettings: () => void; onFinish: () => void }) {
@@ -8,6 +9,23 @@ export function SetupChecklist({ onOpenSettings, onFinish }: { onOpenSettings: (
   const [askedSystemAudio, setAskedSystemAudio] = useState(false);
   const [model, setModel] = useState<ModelRecord | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const { models, refresh, onReady } = useModelDownloads();
+  const verifying = models?.some((m) => m.download?.phase === "verifying") ?? false;
+
+  const loadModel = useCallback(() => {
+    api
+      .selectedModel()
+      .then((m) => setModel(m ?? null))
+      .catch((e) => setError(errorMessage(e)));
+  }, []);
+
+  useEffect(refresh, [refresh]);
+
+  useEffect(() => {
+    const stopListening = onReady(loadModel);
+    loadModel();
+    return stopListening;
+  }, [onReady, loadModel]);
 
   useEffect(() => {
     api
@@ -17,10 +35,6 @@ export function SetupChecklist({ onOpenSettings, onFinish }: { onOpenSettings: (
     api
       .systemAudioPermission()
       .then(setSystemAudio)
-      .catch((e) => setError(errorMessage(e)));
-    api
-      .selectedModel()
-      .then((m) => setModel(m ?? null))
       .catch((e) => setError(errorMessage(e)));
   }, []);
 
@@ -113,6 +127,8 @@ export function SetupChecklist({ onOpenSettings, onFinish }: { onOpenSettings: (
           <h2>Summaries and chat</h2>
           {model === undefined ? null : model ? (
             <p className="check-done">Ready, using {model.displayName}</p>
+          ) : verifying ? (
+            <p role="status">Verifying the download…</p>
           ) : (
             <>
               <p>Summaries and chat need a local AI model, a one-time download of about 3 GB. Transcription works without it.</p>

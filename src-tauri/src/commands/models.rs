@@ -138,13 +138,17 @@ pub fn download_model(
     downloads.start(
         model,
         Box::new(move |cancel, progress| download(model, &dir, &store, &fetch, cancel, progress)),
-        event_sink(
-            &app,
-            crate::events::MODEL_DOWNLOAD,
-            |model| json!({ "model": model }),
-        ),
+        model_event_sink(&app),
     )?;
     Ok(())
+}
+
+pub(crate) fn model_event_sink(app: &AppHandle) -> EventSink<ModelRecord> {
+    event_sink(
+        app,
+        crate::events::MODEL_DOWNLOAD,
+        |model| json!({ "model": model }),
+    )
 }
 
 pub(super) fn event_sink<T: 'static>(
