@@ -42,6 +42,7 @@ pub fn import(
     }
     let sha256 = checksum_of_usable_model(source, known, watch)?;
     let _importing = wait_for_a_turn(watch)?;
+    watch.stop_if_cancelled()?;
     if let Some(known) = known.iter().find(|k| k.sha256 == sha256)
         && found_file::needs_check(known, store, models_dir)?
         && has_the_contents_of(known, models_dir, watch)?
@@ -164,23 +165,26 @@ fn copy_and_save(
 
 fn copy(source: &Path, copying: &Path, watch: &Watch) -> Result<(), ImportError> {
     let total = std::fs::metadata(source)?.len();
-    let after_each_part = watch.after_each_part(total, |done, total| Step::Copying { done, total });
-    if on_one_disk(source, copying.parent().unwrap_or(copying))? {
-        std::fs::copy(source, copying)?;
-        return watch.stop_if_cancelled();
+    if !on_one_disk(source, copying.parent().unwrap_or(copying))? {
+        return copy_between_disks(source, copying, total, watch);
     }
-    copy_in_parts(source, copying, after_each_part)
+    watch.report(Step::Copying { done: 0, total });
+    std::fs::copy(source, copying)?;
+    watch.stop_if_cancelled()
 }
 
 fn on_one_disk(a: &Path, b: &Path) -> io::Result<bool> {
     Ok(std::fs::metadata(a)?.dev() == std::fs::metadata(b)?.dev())
 }
 
-fn copy_in_parts(
+fn copy_between_disks(
     source: &Path,
     copying: &Path,
-    mut after_each_part: impl FnMut(usize) -> Result<(), ImportError>,
+    total: u64,
+    watch: &Watch,
 ) -> Result<(), ImportError> {
+    let mut after_each_part =
+        watch.after_each_part(total, |done, total| Step::Copying { done, total });
     let mut copy = File::create(copying)?;
     read_in_parts(source, |part| {
         copy.write_all(part)?;

@@ -255,6 +255,7 @@ fn read_in_parts<E: From<io::Error>>(
         use_part(&buffer[..read])?;
     }
 }
+
 #[cfg(test)]
 mod testing;
 #[cfg(test)]

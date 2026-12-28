@@ -119,8 +119,8 @@
   Code: `fn copying_path(id: &str, models_dir: &Path) -> PathBuf`
 - The first import may work for minutes. A plain lock would make a second import sleep with no way to stop it. So a waiting import asks for its turn every 200 ms, and looks for a cancel each time (#439).
   Code: `fn wait_for_a_turn(`
-- On one disk, macOS copies a file almost at once, because both files share the same blocks until one changes. That copy can't report progress, and it needs none. So the import copies in parts only between two disks.
-  Code: `if on_one_disk(source, copying.parent().unwrap_or(copying))? {`
+- On one disk, macOS can usually clone a file almost at once, because both files share the same blocks until one changes. That copy can't report progress. So the import copies in parts only between two disks.
+  Code: `if !on_one_disk(source, copying.parent().unwrap_or(copying))? {`
 
 ### `src-tauri/src/models/import/watch.rs`
 
@@ -167,7 +167,7 @@
   Code: `pub fn needs_check(`
 - This lists a file only when its checksum is right.
   Code: `pub fn check(`
-- This lists a file after the caller checked its contents. An import of a known model calls it too. If the models folder already has the same file with no record, the import lists that file and makes no second copy. The import computes the checksum itself, so that it can show progress and stop.
+- This lists a file after the caller checked its contents. An import of a known model calls it too. If the models folder already has the same file with no record, the import lists that file and makes no second copy. The import computes the checksum itself, so that it can show progress and stop. The window then shows **Checking the file** two times: for your file, and for the file in the folder.
   Code: `pub fn list(`
 
 ### `src-tauri/src/models/gguf.rs`

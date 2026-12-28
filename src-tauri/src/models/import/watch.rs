@@ -12,11 +12,11 @@ pub enum Step {
 
 pub struct Watch<'a> {
     cancelled: &'a AtomicBool,
-    on_step: &'a (dyn Fn(Step) + Sync),
+    on_step: &'a dyn Fn(Step),
 }
 
 impl<'a> Watch<'a> {
-    pub fn new(cancelled: &'a AtomicBool, on_step: &'a (dyn Fn(Step) + Sync)) -> Self {
+    pub fn new(cancelled: &'a AtomicBool, on_step: &'a dyn Fn(Step)) -> Self {
         Self { cancelled, on_step }
     }
 

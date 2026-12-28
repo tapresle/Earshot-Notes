@@ -128,7 +128,7 @@ The import refuses a model that the app can't use, before it reads the whole fil
 
 Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row. If the models folder already has the file of a known model under its normal name, with no row, the import adds the row and copies nothing.
 
-The import sends `model:import-progress` events with its ID, its step (`waiting`, `checking`, or `copying`), and the bytes done. `cancel_import` stops the import with that ID, in any step. It leaves no unfinished copy and no row, and `import_model` returns null. A copy on the same disk is one fast copy, so it shows no progress. A copy from another disk goes in parts.
+The import sends `model:import-progress` events with its ID, its step (`waiting`, `checking`, or `copying`), and the bytes done. `cancel_import` stops the import with that ID, in any step. It leaves no unfinished copy and no row, and `import_model` returns null. A copy on the same disk is one copy, which macOS can usually make almost at once, so it shows no progress. A copy from another disk goes in parts.
 
 The import copies to a file that ends in `.copying`, and then renames it. If you quit during the copy, that file stays. The next start of the app deletes it, right after the database opens. No import can run yet at that time.
 

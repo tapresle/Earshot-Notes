@@ -1,5 +1,6 @@
+use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, mpsc};
+use std::sync::{MutexGuard, mpsc};
 use std::time::{Duration, Instant};
 
 use super::*;
@@ -583,9 +584,9 @@ fn import_cancelled_at(
 }
 
 fn steps_of_import(source: &Path, models: &Path, store: &Store, known: &[KnownModel]) -> Vec<Step> {
-    let steps = Mutex::new(Vec::new());
+    let steps = RefCell::new(Vec::new());
     let cancelled = AtomicBool::new(false);
-    let record = |step| steps.lock().unwrap().push(step);
+    let record = |step| steps.borrow_mut().push(step);
     super::import(
         source,
         models,
@@ -594,7 +595,7 @@ fn steps_of_import(source: &Path, models: &Path, store: &Store, known: &[KnownMo
         &Watch::new(&cancelled, &record),
     )
     .unwrap();
-    let mut steps = steps.into_inner().unwrap();
+    let mut steps = steps.into_inner();
     steps.retain(|step| *step != Step::Waiting);
     steps
 }
@@ -624,9 +625,9 @@ fn an_import_reports_each_step_and_how_much_of_it_is_done() {
 
 #[test]
 fn an_import_reports_at_most_one_step_for_each_percent() {
-    let steps = Mutex::new(Vec::new());
+    let steps = RefCell::new(Vec::new());
     let cancelled = AtomicBool::new(false);
-    let record = |step| steps.lock().unwrap().push(step);
+    let record = |step| steps.borrow_mut().push(step);
     let watch = Watch::new(&cancelled, &record);
 
     let mut after_each_part =
@@ -635,7 +636,7 @@ fn an_import_reports_at_most_one_step_for_each_percent() {
         after_each_part(1).unwrap();
     }
 
-    assert_eq!(steps.lock().unwrap().len(), 101);
+    assert_eq!(steps.borrow().len(), 101);
 }
 
 #[test]
@@ -662,14 +663,14 @@ fn a_cancel_while_it_checks_a_file_in_the_models_folder_changes_nothing() {
     let (dir, source, known) = models_folder_with_an_unlisted_file(&gguf_contents(b"weights"));
     let store = Store::open_in_memory().unwrap();
     let models = dir.path().join("models");
-    let checks = Mutex::new(0);
+    let checks = RefCell::new(0);
     let cancelled = AtomicBool::new(false);
     let started_a_copy = AtomicBool::new(false);
     let cancel_the_second_check = |step| {
         started_a_copy.fetch_or(is_copying(step), Ordering::Relaxed);
         if matches!(step, Step::Checking { done: 0, .. }) {
-            *checks.lock().unwrap() += 1;
-            cancelled.store(*checks.lock().unwrap() == 2, Ordering::Relaxed);
+            *checks.borrow_mut() += 1;
+            cancelled.store(*checks.borrow() == 2, Ordering::Relaxed);
         }
     };
     let watch = Watch::new(&cancelled, &cancel_the_second_check);
@@ -722,35 +723,64 @@ fn a_waiting_import_can_be_cancelled_before_its_turn() {
 }
 
 #[test]
-fn a_copy_in_parts_reports_its_progress_and_copies_the_contents() {
+fn a_cancel_at_the_end_of_the_checksum_stops_an_import_of_an_installed_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let source = fake_gguf(dir.path(), "m.gguf", b"weights");
+    let installed = import(&source, &models, &store, &[]).unwrap();
+    let is_checked = |step| matches!(step, Step::Checking { done, total } if done == total);
+
+    let result = import_cancelled_at(is_checked, &source, &models, &store, &[]);
+
+    assert!(matches!(result, Err(ImportError::Cancelled)), "{result:?}");
+    assert_eq!(store.list_models().unwrap(), [installed]);
+}
+
+#[test]
+fn a_copy_between_disks_reports_its_progress_and_copies_the_contents() {
     let dir = tempfile::tempdir().unwrap();
     let source = fake_gguf(dir.path(), "m.gguf", &vec![7; PART_BYTES]);
     let copying = dir.path().join("m.copying");
-    let mut done = Vec::new();
+    let total = size_of(&source);
+    let steps = RefCell::new(Vec::new());
+    let cancelled = AtomicBool::new(false);
+    let record = |step| steps.borrow_mut().push(step);
 
-    copy_in_parts(&source, &copying, |bytes| {
-        done.push(bytes);
-        Ok(())
-    })
-    .unwrap();
+    copy_between_disks(&source, &copying, total, &Watch::new(&cancelled, &record)).unwrap();
 
     assert_eq!(
         std::fs::read(&copying).unwrap(),
         std::fs::read(&source).unwrap()
     );
-    assert_eq!(done, [PART_BYTES, size_of(&source) as usize - PART_BYTES]);
+    let done = [0, PART_BYTES as u64, total];
+    assert_eq!(
+        steps.into_inner(),
+        done.map(|done| Step::Copying { done, total })
+    );
 }
 
 #[test]
-fn a_copy_in_parts_stops_after_the_part_that_was_cancelled() {
+fn a_cancel_stops_a_copy_between_disks_after_the_next_part() {
     let dir = tempfile::tempdir().unwrap();
-    let source = fake_gguf(dir.path(), "m.gguf", &vec![7; PART_BYTES]);
+    let source = fake_gguf(dir.path(), "m.gguf", &vec![7; 3 * PART_BYTES]);
     let copying = dir.path().join("m.copying");
+    let cancelled = AtomicBool::new(false);
+    let cancel_after_the_first_part = |step| {
+        cancelled.store(
+            step != Step::Copying {
+                done: 0,
+                total: size_of(&source),
+            },
+            Ordering::Relaxed,
+        )
+    };
+    let watch = Watch::new(&cancelled, &cancel_after_the_first_part);
 
-    let result = copy_in_parts(&source, &copying, |_| Err(ImportError::Cancelled));
+    let result = copy_between_disks(&source, &copying, size_of(&source), &watch);
 
     assert!(matches!(result, Err(ImportError::Cancelled)), "{result:?}");
-    assert_eq!(size_of(&copying), PART_BYTES as u64);
+    assert_eq!(size_of(&copying), 2 * PART_BYTES as u64);
 }
 
 #[test]
