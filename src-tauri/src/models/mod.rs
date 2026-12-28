@@ -4,6 +4,7 @@ pub(crate) mod found_file;
 pub mod gguf;
 pub mod manager;
 pub mod transcription;
+pub(crate) mod unfinished_copies;
 pub mod usable;
 pub mod voices;
 
@@ -313,7 +314,7 @@ fn local_id(sha256: &str) -> String {
 }
 
 fn copying_path(id: &str, models_dir: &Path) -> PathBuf {
-    models_dir.join(format!("{id}.copying"))
+    models_dir.join(unfinished_copies::name(id))
 }
 
 #[derive(Debug, thiserror::Error)]
