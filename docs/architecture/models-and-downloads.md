@@ -157,7 +157,7 @@ A removal takes turns with a download or an import that saves its file. So a rem
 | Registry, display order, removal | `src-tauri/src/models/mod.rs` |
 | Import | `src-tauri/src/models/import.rs` |
 | Progress and cancel of an import | `src-tauri/src/models/import/watch.rs`, `src-tauri/src/models/imports.rs` |
-| Whether the app can use an unlisted model | `src-tauri/src/models/usable.rs`, `src-tauri/src/models/gguf.rs` |
+| Whether the app can use an unlisted model | `src-tauri/src/models/usable.rs`, `src-tauri/src/models/gguf.rs`, `src-tauri/src/models/gguf/` |
 | Where the file of a model goes | `src-tauri/src/models/file_place.rs` |
 | Deleting unfinished copies | `src-tauri/src/models/unfinished_copies.rs` |
 | Download, resume, verify | `src-tauri/src/models/download.rs` |
