@@ -2,22 +2,20 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }
-    for file in [
-        "native/audio_tap.m",
-        "native/audio_tap.h",
-        "native/accessibility.m",
-        "native/accessibility.h",
-        "native/hover.m",
-        "native/keychain.m",
-        "native/keychain.h",
-    ] {
-        println!("cargo:rerun-if-changed={file}");
-    }
+    println!("cargo:rerun-if-changed=native");
     cc::Build::new()
-        .file("native/audio_tap.m")
-        .file("native/accessibility.m")
-        .file("native/hover.m")
-        .file("native/keychain.m")
+        .files([
+            "native/accessibility.m",
+            "native/app.m",
+            "native/audio_tap.m",
+            "native/core_audio.m",
+            "native/hover.m",
+            "native/keychain.m",
+            "native/mic_users.m",
+            "native/notifications.m",
+            "native/output_device.m",
+            "native/permissions.m",
+        ])
         .flag("-fobjc-arc")
         .flag("-Wall")
         .flag("-Wextra")

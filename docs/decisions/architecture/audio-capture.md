@@ -12,16 +12,31 @@
   Code: `AudioObjectID output = kAudioObjectUnknown;`
 - Earshot Notes uses the rate of the tap only when the device does not tell its own rate.
   Code: `Float64 device_rate = 0;`
+
+### `src-tauri/crates/macos-audio/native/output_device.m`
+
 - The code waits for a notification that is already in the queue. So the callback never runs after this returns.
   Code: `dispatch_sync(w->queue, ^{});`
+
+### `src-tauri/crates/macos-audio/native/mic_users.m`
+
 - This finds the app that a process belongs to. Browsers and Electron apps capture audio in a helper. The helper is inside the app bundle and starts directly, so Launch Services does not know it as an app. So the name comes from the path of the program. Earshot Notes uses the outermost `.app` in the path. If there is none, it uses the app that Launch Services knows. If there is none, it uses the name of the program.
   Code: `static NSString *app_name(pid_t pid)`
 - A process can stop between the time it is listed and the time it is read. The code then skips it.
   Code: `if (AudioObjectGetPropertyData(id, &kRunningInputAddress, 0, NULL, &size, &running) !=`
+
+### `src-tauri/crates/macos-audio/native/notifications.m`
+
 - Notifications: `UNUserNotificationCenter` crashes the whole process when the process is not an app bundle. Tests and development builds are not app bundles. So every call checks first.
   Code: `static NSString *const kAskCategory = @"earshot.ask";`
+
+### `src-tauri/crates/macos-audio/native/permissions.m`
+
 - Only the private TCC framework can check and ask for permission to record system audio. Earshot Notes finds it when the app runs, not when the app is built. So if a future macOS changes it, the permission shows as "unknown", and the app still opens.
   Code: `static CFStringRef const kAudioCaptureService = CFSTR("kTCCServiceAudioCapture");`
+
+### `src-tauri/crates/macos-audio/native/app.m`
+
 - AppKit must be used on the main thread.
   Code: `dispatch_block_t apply = ^{ NSApplication.sharedApplication.applicationIconImage = icon...`
 - To show the Dock icon takes a short time to finish. If the app hides the icon again before then, macOS draws the whole menu bar again. So a hide that comes less than 1 second after a show waits until that second has passed.
