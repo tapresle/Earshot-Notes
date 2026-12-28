@@ -19,8 +19,11 @@ fn scales_output_room_with_the_context() {
 
 const NOTES: &str = "## Notes\n- done\n\n## Next steps\n- Ship it (Priya)";
 
+const MOST_PROMPTS_A_SUMMARY_MEASURES: usize = 100;
+
 struct FakeModel {
     context: usize,
+    prompts_measured: usize,
     calls: Vec<String>,
     systems: Vec<String>,
     notes: &'static str,
@@ -32,6 +35,7 @@ impl FakeModel {
     fn new(context: usize) -> Self {
         Self {
             context,
+            prompts_measured: 0,
             calls: Vec::new(),
             systems: Vec::new(),
             notes: NOTES,
@@ -47,6 +51,11 @@ impl Generator for FakeModel {
     }
 
     fn prompt_tokens(&mut self, messages: &[Message]) -> Result<usize, GenerateError> {
+        self.prompts_measured += 1;
+        assert!(
+            self.prompts_measured <= MOST_PROMPTS_A_SUMMARY_MEASURES,
+            "the summary never ends"
+        );
         Ok(messages
             .iter()
             .map(|m| m.content.split_whitespace().count() + 4)
@@ -89,6 +98,10 @@ impl Generator for FakeModel {
     }
 }
 
+fn words(count: usize) -> String {
+    vec!["word"; count].join(" ")
+}
+
 fn segments(count: usize, words_each: usize) -> Vec<TranscriptSegment> {
     (0..count)
         .map(|i| TranscriptSegment {
@@ -97,7 +110,7 @@ fn segments(count: usize, words_each: usize) -> Vec<TranscriptSegment> {
             source: if i % 2 == 0 { Source::Me } else { Source::Them },
             start_ms: i as i64 * 5000,
             end_ms: i as i64 * 5000 + 4000,
-            text: vec!["word"; words_each].join(" "),
+            text: words(words_each),
             language: None,
             speaker: None,
             edited: false,
@@ -365,6 +378,58 @@ fn summarizes_notes_alone_when_there_is_no_transcript() {
     let (result, _, _) = run(&mut model, &[], "- remember the budget");
 
     assert!(result.is_ok());
+}
+
+#[test]
+fn says_the_notes_are_too_long_without_calling_the_model_when_there_is_no_transcript() {
+    let mut model = FakeModel::new(4096);
+
+    let (result, progress, streamed) = run(&mut model, &[], &words(2600));
+
+    assert!(
+        matches!(result, Err(SummaryError::NotesTooLong)),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 0);
+    assert_eq!(progress, vec![]);
+    assert_eq!(streamed, "");
+}
+
+#[test]
+fn says_the_notes_are_too_long_before_it_condenses_a_transcript() {
+    let mut model = FakeModel::new(4096);
+
+    let (result, _, _) = run(&mut model, &segments(150, 30), &words(2600));
+
+    assert!(
+        matches!(result, Err(SummaryError::NotesTooLong)),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 0);
+}
+
+#[test]
+fn does_not_blame_the_notes_when_the_instructions_alone_are_too_long() {
+    let mut model = FakeModel::new(4096);
+
+    let (result, _, _) = run_with(&mut model, &[], "- agenda", &words(3000));
+
+    assert!(
+        matches!(
+            result,
+            Err(SummaryError::Generate(GenerateError::ContextTooSmall))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 0);
+}
+
+#[test]
+fn tells_you_what_to_do_when_your_notes_are_too_long() {
+    assert_eq!(
+        SummaryError::NotesTooLong.to_string(),
+        "your notes are too long for this model. Shorten them, or choose a model with a larger context, then try again"
+    );
 }
 
 #[test]
