@@ -1,10 +1,15 @@
 use super::*;
+use crate::audio::resample::To16k;
+use crate::chunker::Sensitivity;
 use crate::recording::levels::LevelSink;
-use crate::recordings::KeptAudio;
-use crate::transcribe::worker::Job;
+use crate::recordings::{KeptAudio, Recordings};
+use crate::store::settings::{KEEP_AUDIO, sensitivity_key};
 use crate::transcribe::worker::testing::Queue;
+use crate::transcribe::worker::{Engine, Job, Request, TranscriptionWorker};
+use std::ffi::CString;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc;
+use std::sync::mpsc::{self, sync_channel};
+use std::thread;
 use std::time::{Duration, Instant};
 
 struct FakeCapture;
