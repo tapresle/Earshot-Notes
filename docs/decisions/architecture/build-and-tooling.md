@@ -273,6 +273,8 @@
 
 - crates.io and GitHub refuse a request that has no user agent.
   Code: `export const USER_AGENT =`
+- The range request must get a partial answer. A full answer would download a file of several GB.
+  Code: `if (response.status !== 206) {`
 
 ### `scripts/upstream/gguf.ts`
 
@@ -325,11 +327,6 @@
 
 - GitHub refuses an issue body longer than 65,536 characters. The rejected list grows each week, so the report shows only the newest ones.
   Code: `export const REJECTED_SHOWN =`
-
-### `scripts/upstream/network.ts`
-
-- The range request must get a partial answer. A full answer would download a file of several GB.
-  Code: `if (response.status !== 206) {`
 
 ### `scripts/upstream/update-issue.sh`
 
