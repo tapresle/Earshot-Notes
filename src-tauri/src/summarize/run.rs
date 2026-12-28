@@ -26,6 +26,10 @@ const NEXT_STEPS_HEADING: &str = "## Next steps";
 pub enum SummaryError {
     #[error("there's nothing to summarize yet: no transcript and no notes")]
     NothingToSummarize,
+    #[error(
+        "your notes are too long for this model. Shorten them, or choose a model with a larger context, then try again"
+    )]
+    NotesTooLong,
     #[error(transparent)]
     Generate(#[from] GenerateError),
 }
@@ -155,17 +159,14 @@ fn write_notes(
         return Ok((notes, input));
     }
 
+    if !fits_summary(generator, &combined_prompt(request, &[]))? {
+        return Err(too_long_error(generator, request, &[])?);
+    }
     let budget = part_budget(generator, request)?;
     let mut pieces = lines;
     loop {
         let parts = condense(generator, request, &pieces, budget, cancel, on_progress)?;
-        let combined = combine_messages(
-            request.instructions,
-            request.title,
-            request.notes_markdown,
-            request.terms,
-            &parts,
-        );
+        let combined = combined_prompt(request, &parts);
         if let Some(notes) = write_if_it_fits(generator, &combined, cancel, on_progress, on_text)? {
             let input = Input {
                 text: prompt::condensed(&parts),
@@ -173,7 +174,36 @@ fn write_notes(
             };
             return Ok((notes, input));
         }
+        if pieces.len() == 1 && !is_shorter(generator, &parts, &pieces)? {
+            return Err(too_long_error(generator, request, &parts)?);
+        }
         pieces = parts;
+    }
+}
+
+fn combined_prompt(request: &Request, parts: &[String]) -> Vec<Message> {
+    combine_messages(
+        request.instructions,
+        request.title,
+        request.notes_markdown,
+        request.terms,
+        parts,
+    )
+}
+
+fn too_long_error(
+    generator: &mut dyn Generator,
+    request: &Request,
+    pieces: &[String],
+) -> Result<SummaryError, GenerateError> {
+    let without_notes = Request {
+        notes_markdown: "",
+        ..*request
+    };
+    if fits_summary(generator, &combined_prompt(&without_notes, pieces))? {
+        Ok(SummaryError::NotesTooLong)
+    } else {
+        Ok(GenerateError::ContextTooSmall.into())
     }
 }
 
@@ -184,11 +214,10 @@ fn write_if_it_fits(
     on_progress: &mut dyn FnMut(Progress),
     on_text: &mut dyn FnMut(&str),
 ) -> Result<Option<String>, GenerateError> {
-    let context = generator.context_size();
-    let room = summary_tokens(context);
-    if !fits(generator, messages, room, context)? {
+    if !fits_summary(generator, messages)? {
         return Ok(None);
     }
+    let room = summary_tokens(generator.context_size());
     on_progress(Progress::Writing);
     generator
         .generate(messages, room, cancel, on_text)
@@ -212,15 +241,12 @@ fn condense(
     budget: usize,
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(Progress),
-) -> Result<Vec<String>, GenerateError> {
+) -> Result<Vec<String>, SummaryError> {
     let room = part_tokens(generator.context_size());
-    let costs = pieces
-        .iter()
-        .map(|piece| generator.count_tokens(piece))
-        .collect::<Result<Vec<_>, _>>()?;
+    let costs = token_counts(generator, pieces)?;
     let windows = prompt::windows(pieces, &costs, budget);
     if windows.len() >= pieces.len() && pieces.len() > 1 {
-        return Err(GenerateError::ContextTooSmall);
+        return Err(too_long_error(generator, request, pieces)?);
     }
     let mut parts = Vec::with_capacity(windows.len());
     for (i, window) in windows.iter().enumerate() {
@@ -238,6 +264,34 @@ fn condense(
         parts.push(generator.generate(&messages, room, cancel, &mut |_| {})?);
     }
     Ok(parts)
+}
+
+fn is_shorter(
+    generator: &mut dyn Generator,
+    parts: &[String],
+    pieces: &[String],
+) -> Result<bool, GenerateError> {
+    let after: usize = token_counts(generator, parts)?.iter().sum();
+    let before: usize = token_counts(generator, pieces)?.iter().sum();
+    Ok(after < before)
+}
+
+fn token_counts(
+    generator: &mut dyn Generator,
+    pieces: &[String],
+) -> Result<Vec<usize>, GenerateError> {
+    pieces
+        .iter()
+        .map(|piece| generator.count_tokens(piece))
+        .collect()
+}
+
+fn fits_summary(
+    generator: &mut dyn Generator,
+    messages: &[Message],
+) -> Result<bool, GenerateError> {
+    let context = generator.context_size();
+    fits(generator, messages, summary_tokens(context), context)
 }
 
 fn fits(

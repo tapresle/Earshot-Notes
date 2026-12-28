@@ -19,24 +19,30 @@ fn scales_output_room_with_the_context() {
 
 const NOTES: &str = "## Notes\n- done\n\n## Next steps\n- Ship it (Priya)";
 
+const MOST_PROMPTS_A_SUMMARY_MEASURES: usize = 100;
+
 struct FakeModel {
     context: usize,
+    prompts_measured: usize,
     calls: Vec<String>,
     systems: Vec<String>,
     notes: &'static str,
     tasks: &'static str,
-    extra_words_from_transcript: usize,
+    extra_words_by_call: Vec<usize>,
+    cancelled_during_call: Option<usize>,
 }
 
 impl FakeModel {
     fn new(context: usize) -> Self {
         Self {
             context,
+            prompts_measured: 0,
             calls: Vec::new(),
             systems: Vec::new(),
             notes: NOTES,
             tasks: "",
-            extra_words_from_transcript: 0,
+            extra_words_by_call: Vec::new(),
+            cancelled_during_call: None,
         }
     }
 }
@@ -47,6 +53,11 @@ impl Generator for FakeModel {
     }
 
     fn prompt_tokens(&mut self, messages: &[Message]) -> Result<usize, GenerateError> {
+        self.prompts_measured += 1;
+        assert!(
+            self.prompts_measured <= MOST_PROMPTS_A_SUMMARY_MEASURES,
+            "the summary never ends"
+        );
         Ok(messages
             .iter()
             .map(|m| m.content.split_whitespace().count() + 4)
@@ -60,21 +71,24 @@ impl Generator for FakeModel {
     fn generate(
         &mut self,
         messages: &[Message],
-        _max_tokens: usize,
+        max_tokens: usize,
         cancel: &AtomicBool,
         on_text: &mut dyn FnMut(&str),
     ) -> Result<String, GenerateError> {
         if cancel.load(Ordering::Relaxed) {
             return Err(GenerateError::Cancelled);
         }
+        if self.prompt_tokens(messages)? + max_tokens > self.context {
+            return Err(GenerateError::ContextTooSmall);
+        }
         let user = &messages[1].content;
         let reply = if user.contains(" of the transcript:\n<transcript>") {
-            let extra_words = if user.contains("word word") {
-                " detail".repeat(self.extra_words_from_transcript)
-            } else {
-                String::new()
-            };
-            format!("- condensed part {}{extra_words}", self.calls.len() + 1)
+            let extra_words = self.extra_words_by_call.get(self.calls.len());
+            format!(
+                "- condensed part {}{}",
+                self.calls.len() + 1,
+                " detail".repeat(extra_words.copied().unwrap_or(0))
+            )
         } else if messages[0].content.starts_with("You list the tasks") {
             self.tasks.to_string()
         } else {
@@ -82,11 +96,19 @@ impl Generator for FakeModel {
         };
         self.calls.push(user.clone());
         self.systems.push(messages[0].content.clone());
+        if self.cancelled_during_call == Some(self.calls.len()) {
+            cancel.store(true, Ordering::Relaxed);
+            return Err(GenerateError::Cancelled);
+        }
         for piece in reply.split_inclusive(' ') {
             on_text(piece);
         }
         Ok(reply)
     }
+}
+
+fn words(count: usize) -> String {
+    vec!["word"; count].join(" ")
 }
 
 fn segments(count: usize, words_each: usize) -> Vec<TranscriptSegment> {
@@ -97,7 +119,7 @@ fn segments(count: usize, words_each: usize) -> Vec<TranscriptSegment> {
             source: if i % 2 == 0 { Source::Me } else { Source::Them },
             start_ms: i as i64 * 5000,
             end_ms: i as i64 * 5000 + 4000,
-            text: vec!["word"; words_each].join(" "),
+            text: words(words_each),
             language: None,
             speaker: None,
             edited: false,
@@ -184,7 +206,7 @@ fn condenses_a_long_meeting_in_parts_first() {
 #[test]
 fn condenses_the_parts_again_until_they_fit_together() {
     let mut model = FakeModel::new(4096);
-    model.extra_words_from_transcript = 1200;
+    model.extra_words_by_call = vec![1200, 1200];
 
     let (result, progress, _) = run(&mut model, &segments(150, 30), "- agenda");
 
@@ -368,6 +390,128 @@ fn summarizes_notes_alone_when_there_is_no_transcript() {
 }
 
 #[test]
+fn says_the_notes_are_too_long_without_calling_the_model_when_there_is_no_transcript() {
+    let mut model = FakeModel::new(4096);
+
+    let (result, progress, streamed) = run(&mut model, &[], &words(2600));
+
+    assert!(
+        matches!(result, Err(SummaryError::NotesTooLong)),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 0);
+    assert_eq!(progress, vec![]);
+    assert_eq!(streamed, "");
+}
+
+#[test]
+fn says_the_notes_are_too_long_before_it_condenses_a_transcript() {
+    let mut model = FakeModel::new(4096);
+
+    let (result, _, _) = run(&mut model, &segments(150, 30), &words(2600));
+
+    assert!(
+        matches!(result, Err(SummaryError::NotesTooLong)),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 0);
+}
+
+#[test]
+fn says_the_notes_are_too_long_when_one_piece_stops_getting_shorter() {
+    let mut model = FakeModel::new(4096);
+    model.extra_words_by_call = vec![450; MOST_PROMPTS_A_SUMMARY_MEASURES];
+
+    let (result, progress, streamed) = run(&mut model, &segments(1, 500), &words(2000));
+
+    assert!(
+        matches!(result, Err(SummaryError::NotesTooLong)),
+        "{result:?}"
+    );
+    assert_eq!(progress, vec![Progress::Reading { part: 1, parts: 1 }; 2]);
+    assert_eq!(streamed, "");
+}
+
+#[test]
+fn condenses_one_piece_again_while_it_gets_shorter() {
+    let mut model = FakeModel::new(4096);
+    model.extra_words_by_call = vec![450, 400, 100];
+
+    let (result, progress, _) = run(&mut model, &segments(1, 500), &words(2000));
+
+    assert_eq!(result.unwrap(), NOTES);
+    assert_eq!(
+        progress,
+        vec![
+            Progress::Reading { part: 1, parts: 1 },
+            Progress::Reading { part: 1, parts: 1 },
+            Progress::Reading { part: 1, parts: 1 },
+            Progress::Writing,
+        ]
+    );
+}
+
+#[test]
+fn says_the_notes_are_too_long_when_they_leave_no_room_to_join_parts() {
+    let mut model = FakeModel::new(4096);
+    model.extra_words_by_call = vec![500, 500];
+
+    let (result, _, _) = run_with(
+        &mut model,
+        &segments(20, 50),
+        &words(2650),
+        "List decisions only.",
+    );
+
+    assert!(
+        matches!(result, Err(SummaryError::NotesTooLong)),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 2);
+}
+
+#[test]
+fn does_not_blame_the_notes_when_one_piece_is_too_long_without_them() {
+    let mut model = FakeModel::new(4096);
+    model.extra_words_by_call = vec![450; MOST_PROMPTS_A_SUMMARY_MEASURES];
+
+    let (result, _, _) = run_with(&mut model, &segments(1, 500), "- agenda", &words(2500));
+
+    assert!(
+        matches!(
+            result,
+            Err(SummaryError::Generate(GenerateError::ContextTooSmall))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 2);
+}
+
+#[test]
+fn does_not_blame_the_notes_when_the_instructions_alone_are_too_long() {
+    let mut model = FakeModel::new(4096);
+
+    let (result, _, _) = run_with(&mut model, &[], "- agenda", &words(3000));
+
+    assert!(
+        matches!(
+            result,
+            Err(SummaryError::Generate(GenerateError::ContextTooSmall))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(model.calls.len(), 0);
+}
+
+#[test]
+fn tells_you_what_to_do_when_your_notes_are_too_long() {
+    assert_eq!(
+        SummaryError::NotesTooLong.to_string(),
+        "your notes are too long for this model. Shorten them, or choose a model with a larger context, then try again"
+    );
+}
+
+#[test]
 fn refuses_when_there_is_nothing_to_summarize() {
     let mut model = FakeModel::new(8192);
 
@@ -414,4 +558,29 @@ fn stops_when_cancelled() {
         result,
         Err(SummaryError::Generate(GenerateError::Cancelled))
     ));
+}
+
+#[test]
+fn stops_when_cancelled_in_any_round_of_condensing() {
+    for round in 1..=3 {
+        let mut model = FakeModel::new(4096);
+        model.extra_words_by_call = vec![450, 400, 350, 300];
+        model.cancelled_during_call = Some(round);
+
+        let (result, progress, streamed) = run(&mut model, &segments(1, 500), &words(2100));
+
+        assert!(
+            matches!(
+                result,
+                Err(SummaryError::Generate(GenerateError::Cancelled))
+            ),
+            "{result:?}"
+        );
+        assert_eq!(model.calls.len(), round);
+        assert_eq!(
+            progress,
+            vec![Progress::Reading { part: 1, parts: 1 }; round]
+        );
+        assert_eq!(streamed, "");
+    }
 }
