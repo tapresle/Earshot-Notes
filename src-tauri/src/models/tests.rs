@@ -254,12 +254,13 @@ fn an_import_keeps_a_model_that_was_saved_while_it_copied() {
     let models = dir.path().join("models");
     std::fs::create_dir(&models).unwrap();
     let source = fake_gguf(dir.path(), "m.gguf", b"imported");
-    let copying = copying_path(&local_id(&sha256_file(&source).unwrap()), &models);
+    let sha256 = sha256_file(&source).unwrap();
+    let copying = copying_path(&local_id(&sha256), &models);
     let downloaded = models.join("m.gguf");
 
     let imported = std::thread::scope(|scope| {
         let saving = file_place::save_alone();
-        let import = scope.spawn(|| import(&source, &models, &store, &[]).unwrap());
+        let import = scope.spawn(|| copy_and_save(&source, sha256, &models, &store, &[]).unwrap());
         let started = Instant::now();
         while !copying.exists() {
             assert!(
@@ -280,6 +281,85 @@ fn an_import_keeps_a_model_that_was_saved_while_it_copied() {
 
     assert_eq!(std::fs::read(&downloaded).unwrap(), b"downloaded");
     assert!(imported.file_path.ends_with("m-2.gguf"));
+}
+
+fn import_both_at_once(
+    first: &Path,
+    second: &Path,
+    models: &Path,
+    store: &Store,
+) -> [Result<ModelRecord, ImportError>; 2] {
+    std::thread::scope(|scope| {
+        let saving = file_place::save_alone();
+        let imports =
+            [first, second].map(|source| scope.spawn(|| import(source, models, store, &[])));
+        std::thread::sleep(Duration::from_millis(100));
+        drop(saving);
+        imports.map(|import| import.join().unwrap())
+    })
+}
+
+fn file_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn two_imports_of_one_file_at_once_give_the_same_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let source = fake_gguf(dir.path(), "m.gguf", b"weights");
+
+    let [first, second] = import_both_at_once(&source, &source, &models, &store);
+
+    let model = first.unwrap();
+    assert_eq!(second.unwrap(), model);
+    assert_eq!(store.list_models().unwrap(), vec![model]);
+    assert_eq!(file_names(&models), ["m.gguf"]);
+    assert_eq!(
+        std::fs::read(models.join("m.gguf")).unwrap(),
+        std::fs::read(&source).unwrap()
+    );
+}
+
+#[test]
+fn imports_of_two_files_at_once_both_finish() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let one = fake_gguf(dir.path(), "one.gguf", b"one");
+    let two = fake_gguf(dir.path(), "two.gguf", b"two");
+
+    let imports = import_both_at_once(&one, &two, &models, &store);
+
+    for import in imports {
+        import.unwrap();
+    }
+    assert_eq!(store.list_models().unwrap().len(), 2);
+    assert_eq!(file_names(&models), ["one.gguf", "two.gguf"]);
+}
+
+#[test]
+fn an_import_works_after_another_import_failed() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let source = fake_gguf(dir.path(), "m.gguf", b"weights");
+    std::fs::write(&models, "a file blocks the models folder").unwrap();
+    assert!(matches!(
+        import(&source, &models, &store, &[]),
+        Err(ImportError::Io(_))
+    ));
+    std::fs::remove_file(&models).unwrap();
+
+    let model = import(&source, &models, &store, &[]).unwrap();
+
+    assert_eq!(store.list_models().unwrap(), vec![model]);
 }
 
 #[test]

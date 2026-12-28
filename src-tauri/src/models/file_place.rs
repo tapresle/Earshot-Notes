@@ -4,7 +4,13 @@ use std::sync::{Mutex, MutexGuard};
 use super::{KnownModel, is_inside};
 use crate::store::{Store, StoreError};
 
+static IMPORTING: Mutex<()> = Mutex::new(());
+
 static SAVING: Mutex<()> = Mutex::new(());
+
+pub fn import_alone() -> MutexGuard<'static, ()> {
+    IMPORTING.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 pub fn save_alone() -> MutexGuard<'static, ()> {
     SAVING.lock().unwrap_or_else(|e| e.into_inner())
