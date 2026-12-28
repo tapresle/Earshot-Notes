@@ -11,6 +11,8 @@ const STOP_WORDS: &[&str] = &[
     "your",
 ];
 
+pub const NOTE_WORD: &str = "note";
+
 pub fn terms(text: &str) -> HashSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| w.chars().count() > 1)
@@ -27,9 +29,9 @@ pub fn lowercase_words(text: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn stem(word: &str) -> String {
+fn stem(word: &str) -> String {
     if word == "notes" {
-        return "note".to_owned();
+        return NOTE_WORD.to_owned();
     }
     let n = word.chars().count();
     for (suffix, min, replacement) in [

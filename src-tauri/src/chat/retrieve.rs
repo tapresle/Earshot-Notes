@@ -1,10 +1,9 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::notes_request::{
-    FILLER_WORDS, NOTES_REQUEST_WORDS, asks_what_i_wrote, clauses, says_notes_or_my_note,
+    asks_what_i_wrote, clauses, says_notes_or_my_note, topic_of_notes_request,
 };
-use super::timeframe::without_period_phrases;
-use super::words::{stem, terms};
+use super::words::{NOTE_WORD, terms};
 
 pub fn question_for_search<'a>(question: &'a str, previous: Option<&'a str>) -> &'a str {
     let refers_back = |word: &str| {
@@ -56,6 +55,74 @@ pub enum Doc {
     Segment(usize),
 }
 
+struct Search {
+    words: HashSet<String>,
+    every_note_matches: bool,
+    lines_about_notes_match: bool,
+    keeps_lines_without_neighbors: bool,
+}
+
+impl Search {
+    fn for_question(question: &str) -> Self {
+        let clauses = clauses(question);
+        let names_notes = says_notes_or_my_note(question);
+        if !names_notes && clauses.iter().any(|clause| asks_what_i_wrote(clause)) {
+            return Self::for_what_i_wrote(&clauses);
+        }
+        Self {
+            words: terms(question),
+            every_note_matches: names_notes,
+            lines_about_notes_match: true,
+            keeps_lines_without_neighbors: names_notes && clauses.len() > 1,
+        }
+    }
+
+    fn for_what_i_wrote(clauses: &[&str]) -> Self {
+        let mut words = HashSet::new();
+        let mut every_note_matches = false;
+        for clause in clauses {
+            if asks_what_i_wrote(clause) {
+                let topic = topic_of_notes_request(clause);
+                every_note_matches |= topic.is_empty();
+                words.extend(topic);
+            } else {
+                words.extend(terms(clause));
+            }
+        }
+        let lines_about_notes_match = words.contains(NOTE_WORD);
+        if every_note_matches {
+            words.insert(NOTE_WORD.to_owned());
+        }
+        Self {
+            words,
+            every_note_matches,
+            lines_about_notes_match,
+            keeps_lines_without_neighbors: every_note_matches && clauses.len() > 1,
+        }
+    }
+
+    fn matches_in_passage(&self, text: &str) -> HashSet<String> {
+        let mut words = terms(text);
+        if self.every_note_matches {
+            words.insert(NOTE_WORD.to_owned());
+        }
+        self.wanted_among(words)
+    }
+
+    fn matches_in_segment(&self, text: &str) -> HashSet<String> {
+        let mut words = terms(text);
+        if !self.lines_about_notes_match {
+            words.remove(NOTE_WORD);
+        }
+        self.wanted_among(words)
+    }
+
+    fn wanted_among(&self, mut words: HashSet<String>) -> HashSet<String> {
+        words.retain(|word| self.words.contains(word));
+        words
+    }
+}
+
 pub fn select(
     question: &str,
     passages: &[&str],
@@ -63,128 +130,119 @@ pub fn select(
     budget: usize,
     cost: &mut dyn FnMut(Doc) -> usize,
 ) -> Selection {
-    let notes_word = stem("notes");
-    let mut wanted = terms(question);
-    let names_notes = says_notes_or_my_note(question);
-    let implicit_notes = !names_notes
-        && clauses(question)
-            .iter()
-            .any(|clause| asks_what_i_wrote(clause));
-    let mut asks_for_every_note = names_notes;
-    let mut note_lines_match = true;
-    if implicit_notes {
-        let notes_request = terms(&[NOTES_REQUEST_WORDS, FILLER_WORDS].join(" "));
-        wanted = clauses(question)
-            .into_iter()
-            .flat_map(|clause| {
-                if !asks_what_i_wrote(clause) {
-                    return terms(clause);
-                }
-                let mut words = terms(&without_period_phrases(clause));
-                words.retain(|word| !notes_request.contains(word));
-                asks_for_every_note |= words.is_empty();
-                words
-            })
-            .collect();
-        note_lines_match = wanted.contains(&notes_word);
-        if asks_for_every_note {
-            wanted.insert(notes_word.clone());
+    let search = Search::for_question(question);
+    let ranked = best_matches_first(&matched_words(&search, passages, segments));
+    let mut picker = Picker::new(budget, cost);
+    for &doc in &ranked {
+        let added = picker.add_if_it_fits(&with_neighbors(doc, segments.len()));
+        if !added && search.keeps_lines_without_neighbors && is_segment(doc) {
+            picker.add_if_it_fits(&[doc]);
         }
     }
-    let docs: Vec<(Doc, HashSet<String>)> = passages
-        .iter()
-        .enumerate()
-        .map(|(i, text)| {
-            let mut words = terms(text);
-            if asks_for_every_note {
-                words.insert(notes_word.clone());
-            }
-            (Doc::Passage(i), words)
-        })
-        .chain(segments.iter().enumerate().map(|(i, text)| {
-            let mut words = terms(text);
-            if !note_lines_match {
-                words.remove(&notes_word);
-            }
-            (Doc::Segment(i), words)
-        }))
-        .collect();
-    let mut frequency: HashMap<&str, usize> = HashMap::new();
-    for (_, words) in &docs {
-        for word in words.iter().filter(|w| wanted.contains(*w)) {
-            *frequency.entry(word).or_default() += 1;
-        }
+    if picker.segments.is_empty() {
+        picker.add_first_that_fits(ranked.into_iter().filter(|&doc| is_segment(doc)));
     }
-    let weight = |word: &str| (1.0 + docs.len() as f64 / frequency[word] as f64).ln();
-    let mut scored: Vec<(f64, usize)> = docs
-        .iter()
-        .enumerate()
-        .filter_map(|(i, (_, words))| {
-            let score: f64 = words
-                .iter()
-                .filter(|w| wanted.contains(*w))
-                .map(|w| weight(w))
-                .sum();
-            (score > 0.0).then_some((score, i))
-        })
-        .collect();
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    picker.into_selection()
+}
 
-    let mixed_notes_question = asks_for_every_note && clauses(question).len() > 1;
-    let mut chosen_passages = HashSet::new();
-    let mut chosen_segments = HashSet::new();
-    let mut spent = 0;
-    for &(_, i) in &scored {
-        let mut wanted_docs: Vec<Doc> = match docs[i].0 {
-            Doc::Passage(p) if !chosen_passages.contains(&p) => vec![Doc::Passage(p)],
-            Doc::Segment(s) => (s.saturating_sub(1)..=(s + 1).min(segments.len() - 1))
-                .filter(|n| !chosen_segments.contains(n))
-                .map(Doc::Segment)
-                .collect(),
-            Doc::Passage(_) => continue,
+fn matched_words(
+    search: &Search,
+    passages: &[&str],
+    segments: &[&str],
+) -> Vec<(Doc, HashSet<String>)> {
+    let passages = passages
+        .iter()
+        .enumerate()
+        .map(|(i, text)| (Doc::Passage(i), search.matches_in_passage(text)));
+    let segments = segments
+        .iter()
+        .enumerate()
+        .map(|(i, text)| (Doc::Segment(i), search.matches_in_segment(text)));
+    passages.chain(segments).collect()
+}
+
+fn best_matches_first(docs: &[(Doc, HashSet<String>)]) -> Vec<Doc> {
+    let mut frequency: HashMap<&str, usize> = HashMap::new();
+    for word in docs.iter().flat_map(|(_, matched)| matched) {
+        *frequency.entry(word).or_default() += 1;
+    }
+    let rarity = |word: &String| (1.0 + docs.len() as f64 / frequency[word.as_str()] as f64).ln();
+    let mut scored: Vec<(f64, Doc)> = docs
+        .iter()
+        .filter(|(_, matched)| !matched.is_empty())
+        .map(|(doc, matched)| (matched.iter().map(rarity).sum(), *doc))
+        .collect();
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+    scored.into_iter().map(|(_, doc)| doc).collect()
+}
+
+fn is_segment(doc: Doc) -> bool {
+    matches!(doc, Doc::Segment(_))
+}
+
+fn with_neighbors(doc: Doc, segment_count: usize) -> Vec<Doc> {
+    match doc {
+        Doc::Passage(_) => vec![doc],
+        Doc::Segment(i) => (i.saturating_sub(1)..=(i + 1).min(segment_count - 1))
+            .map(Doc::Segment)
+            .collect(),
+    }
+}
+
+struct Picker<'a> {
+    remaining: usize,
+    cost: &'a mut dyn FnMut(Doc) -> usize,
+    passages: BTreeSet<usize>,
+    segments: BTreeSet<usize>,
+}
+
+impl<'a> Picker<'a> {
+    fn new(budget: usize, cost: &'a mut dyn FnMut(Doc) -> usize) -> Self {
+        Self {
+            remaining: budget,
+            cost,
+            passages: BTreeSet::new(),
+            segments: BTreeSet::new(),
+        }
+    }
+
+    fn add_if_it_fits(&mut self, docs: &[Doc]) -> bool {
+        let new_docs: Vec<Doc> = docs.iter().copied().filter(|&doc| !self.has(doc)).collect();
+        let price: usize = new_docs.iter().map(|&doc| (self.cost)(doc)).sum();
+        let Some(left) = self.remaining.checked_sub(price) else {
+            return false;
         };
-        let mut price: usize = wanted_docs.iter().map(|d| cost(*d)).sum();
-        let remaining = budget - spent;
-        if price > remaining {
-            let Doc::Segment(segment) = docs[i].0 else {
-                continue;
-            };
-            if !mixed_notes_question || chosen_segments.contains(&segment) {
-                continue;
-            }
-            price = cost(Doc::Segment(segment));
-            if price > remaining {
-                continue;
-            }
-            wanted_docs.clear();
-            wanted_docs.push(Doc::Segment(segment));
-        }
-        spent += price;
-        for doc in wanted_docs {
+        self.remaining = left;
+        for doc in new_docs {
             match doc {
-                Doc::Passage(p) => chosen_passages.insert(p),
-                Doc::Segment(s) => chosen_segments.insert(s),
+                Doc::Passage(i) => self.passages.insert(i),
+                Doc::Segment(i) => self.segments.insert(i),
             };
         }
+        true
     }
-    if chosen_segments.is_empty() {
-        for (_, i) in scored {
-            let Doc::Segment(segment) = docs[i].0 else {
-                continue;
-            };
-            if cost(Doc::Segment(segment)) <= budget - spent {
-                chosen_segments.insert(segment);
-                break;
+
+    fn add_first_that_fits(&mut self, docs: impl Iterator<Item = Doc>) {
+        for doc in docs {
+            if self.add_if_it_fits(&[doc]) {
+                return;
             }
         }
     }
-    let mut selection = Selection {
-        passages: chosen_passages.into_iter().collect(),
-        segments: chosen_segments.into_iter().collect(),
-    };
-    selection.passages.sort_unstable();
-    selection.segments.sort_unstable();
-    selection
+
+    fn has(&self, doc: Doc) -> bool {
+        match doc {
+            Doc::Passage(i) => self.passages.contains(&i),
+            Doc::Segment(i) => self.segments.contains(&i),
+        }
+    }
+
+    fn into_selection(self) -> Selection {
+        Selection {
+            passages: self.passages.into_iter().collect(),
+            segments: self.segments.into_iter().collect(),
+        }
+    }
 }
 
 #[cfg(test)]
