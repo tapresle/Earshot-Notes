@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 
 use super::{KnownModel, is_inside};
 use crate::store::{Store, StoreError};
@@ -8,8 +8,12 @@ static IMPORTING: Mutex<()> = Mutex::new(());
 
 static SAVING: Mutex<()> = Mutex::new(());
 
-pub fn import_alone() -> MutexGuard<'static, ()> {
-    IMPORTING.lock().unwrap_or_else(|e| e.into_inner())
+pub fn try_import_alone() -> Option<MutexGuard<'static, ()>> {
+    match IMPORTING.try_lock() {
+        Ok(turn) => Some(turn),
+        Err(TryLockError::Poisoned(turn)) => Some(turn.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
+    }
 }
 
 pub fn save_alone() -> MutexGuard<'static, ()> {

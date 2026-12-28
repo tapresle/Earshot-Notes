@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { api, errorMessage, type AvailableModel, type ModelRecord } from "../../lib/api";
+import { api, errorMessage, type AvailableModel, type ImportStep, type ModelRecord } from "../../lib/api";
 import { sentence } from "../../lib/sentence";
 
 type ReadyListener = (model: ModelRecord) => void;
@@ -9,11 +9,13 @@ export interface ModelDownloads {
   loadError: string | null;
   error: string | null;
   importing: boolean;
+  importStep: ImportStep | null;
   importError: string | null;
   refresh: () => void;
   download: (model: AvailableModel) => Promise<void>;
   cancel: () => void;
   importFile: () => Promise<void>;
+  cancelImport: () => void;
   onReady: (listener: ReadyListener) => () => void;
   showView: (viewId: string) => () => void;
   markErrorsSeen: () => void;
@@ -26,11 +28,13 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importStep, setImportStep] = useState<ImportStep | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const readyListeners = useRef(new Set<ReadyListener>());
   const shownViews = useRef(new Set<string>());
   const errorsSeen = useRef(false);
   const latestRefresh = useRef(0);
+  const runningImport = useRef<number | null>(null);
 
   const announceReady = useCallback((model: ModelRecord) => {
     for (const listener of readyListeners.current) listener(model);
@@ -68,6 +72,9 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
         refresh();
         update(modelId, (m) => ({ ...m, download: null }));
       }),
+      api.onImportProgress(({ importId, ...step }) => {
+        if (importId === runningImport.current) setImportStep(step);
+      }),
     ];
     return () => {
       for (const subscription of subscriptions) subscription.then((stop) => stop()).catch(() => {});
@@ -103,8 +110,10 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
   const importFile = useCallback(async () => {
     setImportError(null);
     setImporting(true);
+    const importId = Date.now();
+    runningImport.current = importId;
     try {
-      const model = await api.importModel();
+      const model = await api.importModel(importId);
       if (!model) return;
       announceReady(model);
       refresh();
@@ -112,9 +121,16 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
       errorsSeen.current = false;
       setImportError(errorMessage(e));
     } finally {
+      runningImport.current = null;
+      setImportStep(null);
       setImporting(false);
     }
   }, [announceReady, refresh]);
+
+  const cancelImport = useCallback(() => {
+    if (runningImport.current === null) return;
+    api.cancelImport(runningImport.current).catch((e) => setImportError(errorMessage(e)));
+  }, []);
 
   const onReady = useCallback((listener: ReadyListener) => {
     const listeners = readyListeners.current;
@@ -150,16 +166,33 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
       loadError,
       error,
       importing,
+      importStep,
       importError,
       refresh,
       download,
       cancel,
       importFile,
+      cancelImport,
       onReady,
       showView,
       markErrorsSeen,
     }),
-    [models, loadError, error, importing, importError, refresh, download, cancel, importFile, onReady, showView, markErrorsSeen],
+    [
+      models,
+      loadError,
+      error,
+      importing,
+      importStep,
+      importError,
+      refresh,
+      download,
+      cancel,
+      importFile,
+      cancelImport,
+      onReady,
+      showView,
+      markErrorsSeen,
+    ],
   );
 
   return <ModelDownloadsContext.Provider value={value}>{children}</ModelDownloadsContext.Provider>;

@@ -117,6 +117,20 @@
   Code: `fn copy_and_save(`
 - This names the unfinished copy. The import copies to this file first, and then renames it. A running job can still have the old file open. A rename lets that job finish with the old contents. A copy over the old file would change the contents while the job reads them.
   Code: `fn copying_path(id: &str, models_dir: &Path) -> PathBuf`
+- The first import may work for minutes. A plain lock would make a second import sleep with no way to stop it. So a waiting import asks for its turn every 200 ms, and looks for a cancel each time (#439).
+  Code: `fn wait_for_a_turn(`
+- On one disk, macOS copies a file almost at once, because both files share the same blocks until one changes. That copy can't report progress, and it needs none. So the import copies in parts only between two disks.
+  Code: `if on_one_disk(source, copying.parent().unwrap_or(copying))? {`
+
+### `src-tauri/src/models/import/watch.rs`
+
+- This tells the window about the current step, and tells the import about a cancel. It looks for a cancel after each part of 1 MiB. It reports only when the whole percent changes, so a step sends at most 101 events.
+  Code: `pub fn after_each_part(`
+
+### `src-tauri/src/models/imports.rs`
+
+- This keeps a cancel switch for each running import, by the ID that the window chose. The entry goes away when the import ends. So a late cancel does nothing, and it never stops another import.
+  Code: `pub struct Imports {`
 
 ### `src-tauri/src/models/usable.rs`
 
@@ -132,7 +146,7 @@
 - This picks the path for the file of a model. When a release pins a new file for a known model, the ID stays the same. Then the new file takes the path of the old one, and the app keeps one file for that model (#421).
   Code: `fn installed_file(`
 - Only one import copies a file at a time. A second import of the same file waits, then finds the installed model and uses it (#433). Without this lock, both would write to one unfinished copy. It is not the lock below, because a copy of several gigabytes would then block a removal. Code that needs both locks takes this one first.
-  Code: `pub fn import_alone() -> MutexGuard<'static, ()>`
+  Code: `pub fn try_import_alone() -> Option<MutexGuard<'static, ()>>`
 - An import can run while a download finishes. This lock lets only one of them choose a name, rename its file, and save the record. Without it, both could choose the same free name. A removal and the check of found files take it too. A copy, a download, or a checksum is slow, so it finishes before the lock.
   Code: `pub fn save_alone() -> MutexGuard<'static, ()>`
 - A download uses the normal file name, so the app can find the file again after it makes a new database. It overwrites a leftover file that no record uses. It takes a name with a number only when another installed model has the normal name (#420). This is true even when the file of that model is missing, so two records never point to one file. A new database does not find a file that has a name with a number. You then download that model again.
@@ -151,8 +165,10 @@
 
 - A file needs a check only when its name and size are right and no record has its model, its checksum, or its file name. The app asks this again after the checksum, because an import can install the model in that time.
   Code: `pub fn needs_check(`
-- This lists a file only when its checksum is right. An import of a known model uses it too. If the models folder already has the same file with no record, the import lists that file and makes no second copy.
+- This lists a file only when its checksum is right.
   Code: `pub fn check(`
+- This lists a file after the caller checked its contents. An import of a known model calls it too. If the models folder already has the same file with no record, the import lists that file and makes no second copy. The import computes the checksum itself, so that it can show progress and stop.
+  Code: `pub fn list(`
 
 ### `src-tauri/src/models/gguf.rs`
 
@@ -176,6 +192,8 @@
 
 - This keeps the state of an import, like the state of a download. So the button still shows a running import after you leave a panel and return (#433).
   Code: `const importFile = useCallback(async () => {`
+- A progress event can arrive after its import ended. The core can also still run an import from before the window reloaded. So the window uses only the events that have the ID of its own running import (#439). The ID is the time of the click.
+  Code: `if (importId === runningImport.current) setImportStep(step);`
 - An error clears when you leave the last panel, but only if you saw it. A meeting keeps its **Summary** and **Chat** tabs in the page while they are hidden. Without this rule, an error that arrived there would clear before you saw it.
   Code: `const markErrorsSeen = useCallback(() => {`
 - In a development build, React's `StrictMode` removes each new panel and adds it again at once. This is not a move to another panel, so the errors stay.
@@ -301,9 +319,33 @@ Check the files in the background, just after the database opens, at every start
 - A start with nothing to check reads only the names and sizes of files.
 - A file with wrong contents gets a new check at each start, until a download replaces it.
 
+### How an import shows progress and stops
+
+#### Context
+
+An import reads the whole file for its checksum. That takes minutes for a large file on a slow disk. The button showed only one text that never changed, and you could not stop the import (#439).
+
+#### Decision
+
+Each import has its own ID. The core sends the step of the import and the bytes done with that ID. **Cancel import** names the ID, and works in every step. A cancel is not an error: it deletes the unfinished copy, saves no record, and shows no message.
+
+A copy on one disk stays a single fast copy. Only a copy between two disks goes in parts and shows progress.
+
+#### Alternatives considered
+
+- **One cancel switch for all imports.** An import can continue in the core after the window reloads, and a second import then waits for it. One switch would stop both.
+- **Always copy in parts.** Every import could show the progress of its copy. But a copy on one disk would then write several gigabytes that macOS can share.
+- **Use the download manager.** It runs one job at a time and refuses the next one. An import waits for its turn instead, and it can run during a download.
+
+#### Consequences
+
+- The window can ignore the late events of an import that ended.
+- A copy on one disk shows 0% until it ends. A cancel in that time works only after the copy ends.
+
 ## Changes
 
 - 2026-10-03: Added "Runtime for the local AI model".
 - 2026-10-11: Added "Recommended local AI model".
 - 2026-12-16: Merged from `20261202-local-ai-model-notes.md`, `20261003-embedded-llama-cpp.md`, `20261011-recommended-summary-model.md`.
 - 2026-12-27: Added "When to check model files that have no record".
+- 2026-12-27: Added "How an import shows progress and stops".

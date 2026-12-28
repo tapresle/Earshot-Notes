@@ -19,6 +19,9 @@
     ],
     "cancel_chat": [],
     "cancel_download": [],
+    "cancel_import": [
+      "importId"
+    ],
     "cancel_summary": [],
     "chat_messages": [
       "meetingId"
@@ -62,7 +65,9 @@
       "id"
     ],
     "group_speakers": [],
-    "import_model": [],
+    "import_model": [
+      "importId"
+    ],
     "input_device": [],
     "input_devices": [],
     "installed_models": [],
@@ -250,6 +255,7 @@
     "model:download-done",
     "model:download-failed",
     "model:download-progress",
+    "model:import-progress",
     "overlay:hover",
     "recording:changed",
     "recording:issue",

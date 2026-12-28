@@ -1,3 +1,4 @@
+use std::io;
 use std::path::Path;
 
 use super::{KnownModel, file_place, sha256_file};
@@ -9,20 +10,28 @@ pub fn check(
     models_dir: &Path,
 ) -> Result<Option<ModelRecord>, StoreError> {
     let path = models_dir.join(model.file_name);
-    if !has_the_contents_of(model, &path) {
+    if !has_the_contents_of(model, sha256_file(&path)) {
         return Ok(None);
     }
+    list(model, store, models_dir)
+}
+
+pub fn list(
+    model: &KnownModel,
+    store: &Store,
+    models_dir: &Path,
+) -> Result<Option<ModelRecord>, StoreError> {
     let _saving = file_place::save_alone();
     if !needs_check(model, store, models_dir)? {
         return Ok(None);
     }
-    Ok(Some(
-        store.save_model_keeping_selection(&model.record(&path))?,
-    ))
+    Ok(Some(store.save_model_keeping_selection(
+        &model.record(&models_dir.join(model.file_name)),
+    )?))
 }
 
-fn has_the_contents_of(model: &KnownModel, path: &Path) -> bool {
-    match sha256_file(path) {
+pub fn has_the_contents_of(model: &KnownModel, sha256: io::Result<String>) -> bool {
+    match sha256 {
         Ok(sha256) if sha256 == model.sha256 => true,
         Ok(_) => {
             log::warn!("a file has the name of {} but other contents", model.id);

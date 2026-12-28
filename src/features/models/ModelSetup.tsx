@@ -1,11 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useState } from "react";
 import { type AvailableModel, type ModelRecord } from "../../lib/api";
+import { ImportProgress } from "./ImportProgress";
 import { ModelOrigin } from "./ModelOrigin";
+import { gigabytes } from "./gigabytes";
 import { useModelDownloads } from "./modelDownloads";
-
-function gigabytes(bytes: number): string {
-  return `${(bytes / 1e9).toFixed(1)} GB`;
-}
 
 export function ModelSetup({ shown = true, onReady }: { shown?: boolean; onReady: (model: ModelRecord) => void }) {
   const {
@@ -13,11 +11,13 @@ export function ModelSetup({ shown = true, onReady }: { shown?: boolean; onReady
     loadError,
     error: downloadError,
     importing,
+    importStep,
     importError,
     refresh,
     download,
     cancel,
     importFile,
+    cancelImport,
     onReady: onDownloadReady,
     showView,
     markErrorsSeen,
@@ -86,9 +86,10 @@ export function ModelSetup({ shown = true, onReady }: { shown?: boolean; onReady
           }}
           disabled={importing}
         >
-          {importing ? "Importing… this can take a minute" : "Import model file"}
+          {importing ? "Importing…" : "Import model file"}
         </button>
       </p>
+      {importStep && <ImportProgress step={importStep} onCancel={cancelImport} />}
     </div>
   );
 }

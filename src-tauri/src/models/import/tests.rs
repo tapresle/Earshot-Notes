@@ -1,9 +1,12 @@
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use super::*;
 use crate::models::gguf::testing::{ShapeSpec, header_bytes};
-use crate::models::testing::{fake_gguf, gguf_contents, known_file};
+use crate::models::testing::{fake_gguf, gguf_contents, import, known_file};
 use crate::models::{KNOWN_MODELS, QWEN_3_5_4B};
+use crate::models::{PART_BYTES, sha256_file};
 use crate::store::encrypted;
 use crate::vault::testing::key;
 
@@ -254,7 +257,11 @@ fn an_import_keeps_a_model_that_was_saved_while_it_copied() {
 
     let imported = std::thread::scope(|scope| {
         let saving = file_place::save_alone();
-        let import = scope.spawn(|| copy_and_save(&source, sha256, &models, &store, &[]).unwrap());
+        let import = scope.spawn(|| {
+            let cancelled = AtomicBool::new(false);
+            let watch = Watch::new(&cancelled, &|_| {});
+            copy_and_save(&source, sha256, &models, &store, &[], &watch).unwrap()
+        });
         let started = Instant::now();
         while !copying.exists() {
             assert!(
@@ -543,4 +550,224 @@ fn a_file_with_only_the_size_of_a_known_model_is_refused() {
     ));
     assert!(!models.exists());
     assert_eq!(store.list_models().unwrap(), vec![]);
+}
+
+fn is_checking(step: Step) -> bool {
+    matches!(step, Step::Checking { .. })
+}
+
+fn is_copying(step: Step) -> bool {
+    matches!(step, Step::Copying { .. })
+}
+
+fn import_cancelled_at(
+    at: fn(Step) -> bool,
+    source: &Path,
+    models: &Path,
+    store: &Store,
+    known: &[KnownModel],
+) -> Result<ModelRecord, ImportError> {
+    let cancelled = AtomicBool::new(false);
+    let cancel = |step| {
+        if at(step) {
+            cancelled.store(true, Ordering::Relaxed);
+        }
+    };
+    super::import(
+        source,
+        models,
+        store,
+        known,
+        &Watch::new(&cancelled, &cancel),
+    )
+}
+
+fn steps_of_import(source: &Path, models: &Path, store: &Store, known: &[KnownModel]) -> Vec<Step> {
+    let steps = Mutex::new(Vec::new());
+    let cancelled = AtomicBool::new(false);
+    let record = |step| steps.lock().unwrap().push(step);
+    super::import(
+        source,
+        models,
+        store,
+        known,
+        &Watch::new(&cancelled, &record),
+    )
+    .unwrap();
+    let mut steps = steps.into_inner().unwrap();
+    steps.retain(|step| *step != Step::Waiting);
+    steps
+}
+
+#[test]
+fn an_import_reports_each_step_and_how_much_of_it_is_done() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let source = fake_gguf(dir.path(), "m.gguf", &vec![7; 2 * PART_BYTES]);
+    let total = size_of(&source);
+    let part = PART_BYTES as u64;
+
+    let steps = steps_of_import(&source, &dir.path().join("models"), &store, &[]);
+
+    let checking = |done| Step::Checking { done, total };
+    assert_eq!(
+        steps,
+        [
+            checking(0),
+            checking(part),
+            checking(2 * part),
+            checking(total),
+            Step::Copying { done: 0, total },
+        ]
+    );
+}
+
+#[test]
+fn an_import_reports_at_most_one_step_for_each_percent() {
+    let steps = Mutex::new(Vec::new());
+    let cancelled = AtomicBool::new(false);
+    let record = |step| steps.lock().unwrap().push(step);
+    let watch = Watch::new(&cancelled, &record);
+
+    let mut after_each_part =
+        watch.after_each_part(1_000, |done, total| Step::Checking { done, total });
+    for _ in 0..1_000 {
+        after_each_part(1).unwrap();
+    }
+
+    assert_eq!(steps.lock().unwrap().len(), 101);
+}
+
+#[test]
+fn a_cancel_during_each_step_leaves_no_copy_and_no_record() {
+    for at in [is_checking, is_copying] {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open_in_memory().unwrap();
+        let models = dir.path().join("models");
+        std::fs::create_dir(&models).unwrap();
+        let source = fake_gguf(dir.path(), "m.gguf", b"weights");
+
+        let result = import_cancelled_at(at, &source, &models, &store, &[]);
+
+        assert!(matches!(result, Err(ImportError::Cancelled)), "{result:?}");
+        assert_eq!(file_names(&models), Vec::<String>::new());
+        assert_eq!(store.list_models().unwrap(), []);
+        assert!(source.exists());
+        import(&source, &models, &store, &[]).unwrap();
+    }
+}
+
+#[test]
+fn a_cancel_while_it_checks_a_file_in_the_models_folder_changes_nothing() {
+    let (dir, source, known) = models_folder_with_an_unlisted_file(&gguf_contents(b"weights"));
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let checks = Mutex::new(0);
+    let cancelled = AtomicBool::new(false);
+    let cancel_the_second_check = |step| {
+        if matches!(step, Step::Checking { done: 0, .. }) {
+            *checks.lock().unwrap() += 1;
+            cancelled.store(*checks.lock().unwrap() == 2, Ordering::Relaxed);
+        }
+    };
+    let watch = Watch::new(&cancelled, &cancel_the_second_check);
+
+    let result = super::import(
+        &source,
+        &models,
+        &store,
+        std::slice::from_ref(&known),
+        &watch,
+    );
+
+    assert!(matches!(result, Err(ImportError::Cancelled)), "{result:?}");
+    assert_eq!(file_names(&models), [known.file_name]);
+    assert_eq!(store.list_models().unwrap(), []);
+}
+
+#[test]
+fn a_waiting_import_can_be_cancelled_while_the_first_one_continues() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+    let first = fake_gguf(dir.path(), "first.gguf", b"first");
+    let second = fake_gguf(dir.path(), "second.gguf", b"second");
+    let sha256 = sha256_file(&first).unwrap();
+    let copying = copying_path(&local_id(&sha256), &models);
+
+    let (imported, cancelled) = std::thread::scope(|scope| {
+        let saving = file_place::save_alone();
+        let running = scope.spawn(|| import(&first, &models, &store, &[]).unwrap());
+        let started = Instant::now();
+        while !copying.exists() {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "no copy started"
+            );
+            std::thread::yield_now();
+        }
+        let is_waiting = |step| step == Step::Waiting;
+        let waiting = scope.spawn(move || {
+            let store = Store::open_in_memory().unwrap();
+            import_cancelled_at(
+                is_waiting,
+                &second,
+                &second.with_file_name("models"),
+                &store,
+                &[],
+            )
+        });
+        let cancelled = waiting.join().unwrap();
+        assert!(copying.exists(), "the first import did not continue");
+        drop(saving);
+        (running.join().unwrap(), cancelled)
+    });
+
+    assert!(
+        matches!(cancelled, Err(ImportError::Cancelled)),
+        "{cancelled:?}"
+    );
+    assert_eq!(store.list_models().unwrap(), [imported]);
+    assert_eq!(file_names(&models), ["first.gguf"]);
+}
+
+#[test]
+fn a_copy_in_parts_reports_its_progress_and_copies_the_contents() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fake_gguf(dir.path(), "m.gguf", &vec![7; PART_BYTES]);
+    let copying = dir.path().join("m.copying");
+    let mut done = Vec::new();
+
+    copy_in_parts(&source, &copying, |bytes| {
+        done.push(bytes);
+        Ok(())
+    })
+    .unwrap();
+
+    assert_eq!(
+        std::fs::read(&copying).unwrap(),
+        std::fs::read(&source).unwrap()
+    );
+    assert_eq!(done, [PART_BYTES, size_of(&source) as usize - PART_BYTES]);
+}
+
+#[test]
+fn a_copy_in_parts_stops_after_the_part_that_was_cancelled() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fake_gguf(dir.path(), "m.gguf", &vec![7; PART_BYTES]);
+    let copying = dir.path().join("m.copying");
+
+    let result = copy_in_parts(&source, &copying, |_| Err(ImportError::Cancelled));
+
+    assert!(matches!(result, Err(ImportError::Cancelled)), "{result:?}");
+    assert_eq!(size_of(&copying), PART_BYTES as u64);
+}
+
+#[test]
+fn knows_when_two_files_are_on_different_disks() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = fake_gguf(dir.path(), "m.gguf", b"weights");
+
+    assert!(on_one_disk(&file, dir.path()).unwrap());
+    assert!(!on_one_disk(Path::new("/dev/null"), dir.path()).unwrap());
 }

@@ -1,7 +1,6 @@
 use std::time::Duration;
 
-use super::import::import;
-use super::testing::fake_gguf;
+use super::testing::{fake_gguf, import};
 use super::*;
 use crate::models::gguf::testing::{HeadCountKvSpec, ShapeSpec, header_bytes};
 

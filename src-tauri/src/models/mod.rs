@@ -3,6 +3,7 @@ pub(crate) mod file_place;
 pub(crate) mod found_file;
 pub mod gguf;
 pub mod import;
+pub mod imports;
 pub mod manager;
 pub mod transcription;
 pub(crate) mod unfinished_copies;
@@ -155,6 +156,8 @@ pub const VOICE_CAMPPLUS: KnownModel = KnownModel {
     context_limit: 0,
 };
 
+const PART_BYTES: usize = 1 << 20;
+
 pub const KNOWN_MODELS: &[KnownModel] =
     &[QWEN_3_5_4B, GEMMA_4_E4B_QAT, MINISTRAL_3_8B, QWEN_3_5_9B];
 
@@ -219,16 +222,18 @@ fn is_inside(path: &Path, dir: &Path) -> bool {
 }
 
 pub fn sha256_file(path: &Path) -> io::Result<String> {
-    let mut file = File::open(path)?;
+    sha256_in_parts(path, |_| Ok(()))
+}
+
+pub fn sha256_in_parts<E: From<io::Error>>(
+    path: &Path,
+    mut after_each_part: impl FnMut(usize) -> Result<(), E>,
+) -> Result<String, E> {
     let mut hasher = Sha256::new();
-    let mut buffer = vec![0u8; 1 << 20];
-    loop {
-        let read = file.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-    }
+    read_in_parts(path, |part| {
+        hasher.update(part);
+        after_each_part(part.len())
+    })?;
     Ok(hasher
         .finalize()
         .iter()
@@ -236,6 +241,20 @@ pub fn sha256_file(path: &Path) -> io::Result<String> {
         .collect())
 }
 
+fn read_in_parts<E: From<io::Error>>(
+    path: &Path,
+    mut use_part: impl FnMut(&[u8]) -> Result<(), E>,
+) -> Result<(), E> {
+    let mut file = File::open(path)?;
+    let mut buffer = vec![0u8; PART_BYTES];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            return Ok(());
+        }
+        use_part(&buffer[..read])?;
+    }
+}
 #[cfg(test)]
 mod testing;
 #[cfg(test)]

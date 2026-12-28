@@ -360,6 +360,26 @@ test("settings", async ({ page }) => {
   await expect(page).toHaveScreenshot("settings.png");
 });
 
+test("settings while a model file is imported", async ({ page }) => {
+  await open(page, "model-import");
+  await sidebar(page).getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Import model file" }).click();
+  await page.evaluate(
+    (importId) =>
+      (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<unknown> } })
+        .__TAURI_INTERNALS__.invoke("plugin:event|emit", {
+          event: "model:import-progress",
+          payload: { importId, step: "checking", done: 2_100_000_000, total: 5_000_000_000 },
+        }),
+    NOW.getTime(),
+  );
+  const cancel = page.getByRole("button", { name: "Cancel import" });
+  await cancel.scrollIntoViewIfNeeded();
+  await expect(cancel).toBeInViewport();
+  await expect(page.getByText("Checking the file: 2.1 GB of 5.0 GB (42%)")).toBeVisible();
+  await expect(page).toHaveScreenshot("model-import.png");
+});
+
 test("named speakers", async ({ page }) => {
   await open(page, "speaker-names");
   await openMeeting(page, "Partner call");
