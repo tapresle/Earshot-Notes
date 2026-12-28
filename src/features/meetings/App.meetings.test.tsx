@@ -134,6 +134,22 @@ describe("App", () => {
       expect(menuItems()).toEqual(["Export", "Delete"]);
     });
 
+    it("takes a deleted meeting out of a multi-selection", async () => {
+      const { backend, user } = await start([seedMeeting(1, "One"), seedMeeting(2, "Two"), seedMeeting(3, "Three")]);
+      await user.click(item("One"));
+      await user.keyboard("{Meta>}");
+      await user.click(item("Two"));
+      await user.click(item("Three"));
+      await user.keyboard("{/Meta}");
+      await user.click(await within(screen.getByRole("main")).findByRole("button", { name: /^Delete/ }));
+
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete meeting" }));
+      await waitFor(() => expect(backend.has(1)).toBe(false));
+      await rightClick(user, item("Three"));
+
+      expect(screen.getByRole("menu", { name: "2 selected meetings" })).toBeInTheDocument();
+    });
+
     it("opens from the keyboard and moves with the arrow keys", async () => {
       const { user } = await start([seedMeeting(1, "Design sync")]);
       item("Design sync").focus();

@@ -2,7 +2,7 @@
 
 [Architecture overview](README.md)
 
-The window is a React 19 app, written in TypeScript. Vite builds it, and it runs in the system webview. It has no router and no state library. `Root.tsx` shows `App` only after the database of meetings is open. `App.tsx` holds the state that many parts share. Each feature under `src/features/` keeps its components, hooks, and tests together. Every call to the Rust core goes through `api` in `src/lib/api/`.
+The window is a React 19 app, written in TypeScript. Vite builds it, and it runs in the system webview. It has no router and no state library. `Root.tsx` shows `App` only after the database of meetings is open. `App.tsx` holds the state that many parts share, through hooks such as `useOpenMeeting` and `useRecordingMeeting`. Each feature under `src/features/` keeps its components, hooks, and tests together. Every call to the Rust core goes through `api` in `src/lib/api/`.
 
 ## Layout and components
 
@@ -107,11 +107,11 @@ sequenceDiagram
 | Events | Sent by | Used by |
 |---|---|---|
 | `transcript:segment`, `transcript:removed`, `transcript:preview` | the transcription callbacks in `src-tauri/src/startup/transcription.rs` | `useTranscript`, `TranscriptPanel` (previews), `useSummary` |
-| `recording:changed` | `commands::recording` | `App` |
+| `recording:changed` | `commands::recording` | `useRecordingMeeting` |
 | `recording:issue` | `commands::recording`, from the capture threads | `RecordingControls` |
 | `recording:muted` | `commands::recording`, when the mute changes, and when a recording stops | `useRecordingMuted`, in the main window and the overlay window |
 | `marks:changed` | `commands::marks`, after a mark is saved or removed | `useMarks`, which reads the marks of the meeting again |
-| `meeting:open` | the menu bar (`tray.rs`), when you stop a recording there | `App`, which shows that meeting |
+| `meeting:open` | the menu bar (`tray.rs`), when you stop a recording there | `useRecordingMeeting`, which shows that meeting |
 | `summary:progress`, `summary:text`, `summary:done`, `summary:failed` | the model worker | `useSummary`; on `summary:done`, `App` and `MeetingView` also pick up a new title |
 | `chat:progress`, `chat:text`, `chat:done`, `chat:failed` | the model worker | `useChat` |
 | `model:download-progress`, `model:download-done`, `model:download-failed` | `models::manager` | `ModelDownloadsProvider` (for `ModelSetup` in the Summary tab, the Chat tab, and Settings) |
@@ -150,7 +150,7 @@ The real `App` shows in all three. The app bundle holds only `index.html` and `o
 
 | Concern | Code |
 |---|---|
-| Shell, shared state, view switching | `src/Root.tsx`, `src/App.tsx` |
+| Shell, shared state, view switching | `src/Root.tsx`, `src/App.tsx`, `src/features/meetings/useOpenMeeting.ts`, `src/features/recording/useRecordingMeeting.ts` |
 | Opening, encryption, and recovery screens | `src/features/vault/` |
 | Commands, events, types | `src/lib/api/` |
 | Meeting list, search, selection, meeting view | `src/features/meetings/` |
