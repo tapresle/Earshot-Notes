@@ -130,7 +130,7 @@ The app runs in the menu bar. When you close the window, the app keeps running, 
 
 ![At start the app opens the database, closes cut-off recordings, loads the speech model, starts the AI helper, shows the menu bar icon, and shows the window. At quit it stops the call watch and recording, then frees the speech models and the AI model before it closes.](overview/start-and-quit.svg)
 
-- The app opens the database first. The window shows your meetings only after that. The first start of version 1.0.0 also encrypts a database from an older version.
+- The app opens the database first. The window shows your meetings only after that. The first start after an update from version 0.6.1 or older also encrypts the database.
 - If the speech model does not load, the rest of the app still works. Only recording is not available.
 - At quit, the app frees each model before it closes. If a model is still in the GPU when the app closes, the app crashes.
 
