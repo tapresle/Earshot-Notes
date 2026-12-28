@@ -54,3 +54,6 @@ pub fn needs_check(
 pub fn is_downloaded(model: &KnownModel, path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|file| file.len() == model.size_bytes)
 }
+
+#[cfg(test)]
+mod tests;

@@ -390,6 +390,28 @@ fn an_import_uses_the_same_file_that_is_in_the_models_folder() {
 }
 
 #[test]
+fn an_import_uses_a_model_that_the_check_listed_first() {
+    let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFweights");
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+
+    let (listed, imported) = std::thread::scope(|scope| {
+        let saving = file_place::save_alone();
+        let import =
+            scope.spawn(|| import(&source, &models, &store, std::slice::from_ref(&known)).unwrap());
+        std::thread::sleep(Duration::from_millis(500));
+        let listed = store
+            .save_model(&known.record(&models.join(known.file_name)))
+            .unwrap();
+        drop(saving);
+        (listed, import.join().unwrap())
+    });
+
+    assert_eq!(imported, listed);
+    assert_eq!(store.list_models().unwrap(), vec![listed]);
+}
+
+#[test]
 fn an_import_copies_when_the_file_in_the_models_folder_has_other_contents() {
     let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFgarbage");
     let store = Store::open_in_memory().unwrap();

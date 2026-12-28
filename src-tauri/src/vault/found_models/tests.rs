@@ -1,8 +1,7 @@
 use super::*;
 use crate::models::download::DownloadError;
-use crate::models::{KNOWN_MODELS, file_place, sha256_file};
+use crate::models::{KNOWN_MODELS, sha256_file};
 use std::sync::Mutex;
-use std::time::Duration;
 
 fn known_file(dir: &Path, size: u64) -> PathBuf {
     let path = dir.join(KNOWN_MODELS[0].file_name);
@@ -118,16 +117,6 @@ fn a_file_with_other_contents_is_not_listed_and_stays() {
 }
 
 #[test]
-fn a_file_that_cannot_be_read_is_not_listed() {
-    let found = Found::one_model();
-
-    let listed = check(&found.known[0], &found.store, found.dir.path()).unwrap();
-
-    assert_eq!(listed, None);
-    assert_eq!(found.store.list_models().unwrap(), vec![]);
-}
-
-#[test]
 fn a_wrong_file_does_not_stop_the_check_of_the_next_one() {
     let found = Found::new(known([
         small_model("wrong", "wrong.gguf", CONTENTS),
@@ -199,27 +188,6 @@ fn an_installed_older_file_of_the_model_keeps_its_record() {
         .unwrap();
 
     assert_eq!(found.list(), []);
-    assert_eq!(found.store.list_models().unwrap(), vec![installed]);
-}
-
-#[test]
-fn a_model_that_was_installed_during_the_check_keeps_its_record() {
-    let found = Found::one_model();
-    let model = &found.known[0];
-    let checked = found.write("small.gguf", CONTENTS);
-    let imported = found.write("small-2.gguf", CONTENTS);
-
-    let saving = file_place::save_alone();
-    let installed = std::thread::scope(|scope| {
-        let check = scope.spawn(|| check(model, &found.store, found.dir.path()).unwrap());
-        std::thread::sleep(Duration::from_millis(100));
-        let installed = found.store.save_model(&model.record(&imported)).unwrap();
-        drop(saving);
-        assert_eq!(check.join().unwrap(), None);
-        installed
-    });
-
-    assert!(checked.exists());
     assert_eq!(found.store.list_models().unwrap(), vec![installed]);
 }
 

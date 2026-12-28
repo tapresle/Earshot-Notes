@@ -84,6 +84,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     cancelled: false,
     partialBytes: 0,
     downloading: false,
+    verifying: false,
     downloadedId: null as string | null,
     removeError: null as unknown,
     openedModelPage: null as string | null,
@@ -192,6 +193,11 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     maxChars: MAX_INSTRUCTION_CHARS,
   });
 
+  const recommendedDownload = () => {
+    if (state.verifying) return { phase: "verifying" };
+    if (!state.downloading) return null;
+    return { phase: "downloading", received: state.partialBytes, total: 2_740_937_888 };
+  };
   const pick = (dialog: string): string | null => {
     state.dialogs.push(dialog);
     return state.pick;
@@ -429,7 +435,7 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
         recommended: true,
         installed: state.model !== null,
         partialBytes: state.partialBytes,
-        download: state.downloading ? { phase: "downloading", received: state.partialBytes, total: 2_740_937_888 } : null,
+        download: recommendedDownload(),
       },
       {
         id: "qwen3.5-9b-q4_k_m",

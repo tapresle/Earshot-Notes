@@ -114,7 +114,7 @@ flowchart TB
     copy --> row
 ```
 
-Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row. If the models folder already has the file with no row, the import adds the row and copies nothing.
+Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row. If the models folder already has the file of a known model under its normal name, with no row, the import adds the row and copies nothing.
 
 ## Choosing and removing models
 
