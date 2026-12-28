@@ -1,20 +1,23 @@
-use std::collections::VecDeque;
+mod engines;
+mod inbox;
+mod run;
+
 use std::ffi::CString;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::Duration;
 
 use serde::Serialize;
 
-use super::cleanup::clean;
-use super::phantom::is_phantom;
-use super::whisper::Whisper;
-use super::whistle::{Transcription, Whistle, WhistleError};
+use super::whistle::{Transcription, WhistleError};
 use crate::chunker::Speech;
 use crate::store::Source;
+use engines::{Engines, load_whistle};
+use inbox::Inbox;
+use run::WorkerThread;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Job {
@@ -109,108 +112,36 @@ impl TranscriptionWorker {
     pub fn spawn_with<F, P>(
         model: PathBuf,
         options: WorkerOptions,
-        mut on_result: F,
-        mut on_preview: P,
+        on_result: F,
+        on_preview: P,
     ) -> Result<Self, WhistleError>
     where
         F: FnMut(Job, Transcription) + Send + 'static,
         P: FnMut(Preview) + Send + 'static,
     {
-        let (sender, inbox) = mpsc::channel::<Message>();
+        let (sender, inbox) = mpsc::channel();
         let (ready_tx, ready_rx) = mpsc::channel();
-        let flag = Arc::new(AtomicBool::new(false));
-        let shutting_down = flag.clone();
-
+        let shutting_down = Arc::new(AtomicBool::new(false));
+        let flag = shutting_down.clone();
         thread::Builder::new()
             .name("transcription".into())
             .spawn(move || {
-                let whistle = match Whistle::load(&model) {
-                    Ok(whistle) => {
-                        let _ = ready_tx.send(Ok(()));
-                        whistle
-                    }
+                let whistle = match load_whistle(&model) {
+                    Ok(whistle) => whistle,
                     Err(error) => {
-                        let _ = ready_tx.send(Err(WhistleError::Load(format!(
-                            "couldn't load Whistle from {}: {error}",
-                            model.display()
-                        ))));
+                        let _ = ready_tx.send(Err(error));
                         return;
                     }
                 };
-                let mut engines = Engines::new(whistle, options);
-                let mut queue = Inbox::new(inbox);
-                loop {
-                    let request = match queue.next(&shutting_down) {
-                        Next::Message(Message::Request(request)) => request,
-                        Next::Message(Message::Preload(model)) => {
-                            engines.failed = None;
-                            engines.whisper(&model);
-                            continue;
-                        }
-                        Next::Message(Message::UnloadWhisper) => {
-                            engines.unload_whisper();
-                            continue;
-                        }
-                        Next::Message(Message::AfterQueued(then)) => {
-                            if !shutting_down.load(Ordering::Acquire) {
-                                then();
-                            }
-                            continue;
-                        }
-                        Next::Message(Message::Shutdown(done)) => {
-                            drop(engines);
-                            drop(queue);
-                            let _ = done.send(());
-                            return;
-                        }
-                        Next::Preview(job, pending) => {
-                            let preview = engines.preview(job);
-                            pending.store(false, Ordering::Release);
-                            if let Some(preview) = preview
-                                && !queue.closes(preview.source)
-                            {
-                                on_preview(preview);
-                            }
-                            continue;
-                        }
-                        Next::Stopped => return,
-                    };
-                    if shutting_down.load(Ordering::Acquire) {
-                        continue;
-                    }
-                    let mut job = match request {
-                        Request::Segment(job) => job,
-                        Request::ClearPreview {
-                            meeting_id,
-                            source,
-                            start_ms,
-                        } => {
-                            on_preview(Preview {
-                                meeting_id,
-                                source,
-                                start_ms,
-                                text: String::new(),
-                            });
-                            continue;
-                        }
-                        Request::Preview { .. } => unreachable!("the inbox holds previews back"),
-                    };
-                    match engines.transcribe(&mut job).map(cleaned) {
-                        Ok(t) if t.text.is_empty() => {}
-                        Ok(t) if is_phantom(&t.text, job.speech) => log::debug!(
-                            "dropped a likely phantom phrase for meeting {} at {} ms ({} ms of speech)",
-                            job.meeting_id,
-                            job.start_ms,
-                            job.speech.ms
-                        ),
-                        Ok(t) => on_result(job, t),
-                        Err(error) => log::warn!(
-                            "transcription failed for meeting {} at {} ms: {error}",
-                            job.meeting_id,
-                            job.start_ms
-                        ),
-                    }
+                let _ = ready_tx.send(Ok(()));
+                WorkerThread {
+                    engines: Engines::new(whistle, options),
+                    inbox: Inbox::new(inbox),
+                    shutting_down: flag,
+                    on_result,
+                    on_preview,
                 }
+                .run();
             })
             .map_err(WhistleError::Io)?;
 
@@ -219,7 +150,7 @@ impl TranscriptionWorker {
             .map_err(|_| WhistleError::Load("the transcription thread exited".into()))??;
         Ok(Self {
             inbox: sender,
-            shutting_down: flag,
+            shutting_down,
         })
     }
 
@@ -256,185 +187,6 @@ impl TranscriptionWorker {
         if confirmed.recv_timeout(timeout).is_err() {
             log::warn!("the transcription worker didn't stop within {timeout:?}");
         }
-    }
-}
-
-enum Next {
-    Message(Message),
-    Preview(Job, Arc<AtomicBool>),
-    Stopped,
-}
-
-struct Inbox {
-    receiver: Receiver<Message>,
-    backlog: VecDeque<Message>,
-    previews: VecDeque<(Job, Arc<AtomicBool>)>,
-}
-
-impl Inbox {
-    fn new(receiver: Receiver<Message>) -> Self {
-        Self {
-            receiver,
-            backlog: VecDeque::new(),
-            previews: VecDeque::new(),
-        }
-    }
-
-    fn next(&mut self, shutting_down: &AtomicBool) -> Next {
-        loop {
-            let message = match self.backlog.pop_front() {
-                Some(message) => message,
-                None => match self.receiver.try_recv() {
-                    Ok(message) => message,
-                    Err(mpsc::TryRecvError::Empty) => {
-                        if let Some((job, pending)) = self.previews.pop_front() {
-                            if shutting_down.load(Ordering::Acquire) {
-                                pending.store(false, Ordering::Release);
-                                continue;
-                            }
-                            return Next::Preview(job, pending);
-                        }
-                        match self.receiver.recv() {
-                            Ok(message) => message,
-                            Err(_) => return Next::Stopped,
-                        }
-                    }
-                    Err(mpsc::TryRecvError::Disconnected) => return Next::Stopped,
-                },
-            };
-            match message {
-                Message::Request(Request::Preview { job, pending }) => {
-                    self.drop_preview(job.source);
-                    self.previews.push_back((job, pending));
-                }
-                Message::Request(request) => {
-                    for source in [Source::Me, Source::Them] {
-                        if request.closes(source) {
-                            self.drop_preview(source);
-                        }
-                    }
-                    return Next::Message(Message::Request(request));
-                }
-                other => return Next::Message(other),
-            }
-        }
-    }
-
-    fn closes(&mut self, source: Source) -> bool {
-        self.backlog.extend(self.receiver.try_iter());
-        self.backlog
-            .iter()
-            .any(|message| matches!(message, Message::Request(r) if r.closes(source)))
-    }
-
-    fn drop_preview(&mut self, source: Source) {
-        self.previews.retain(|(job, pending)| {
-            let keep = job.source != source;
-            if !keep {
-                pending.store(false, Ordering::Release);
-            }
-            keep
-        });
-    }
-}
-
-struct Engines {
-    whistle: Whistle,
-    whisper: Option<(Arc<PathBuf>, Whisper)>,
-    failed: Option<Arc<PathBuf>>,
-    options: WorkerOptions,
-}
-
-impl Engines {
-    fn new(whistle: Whistle, options: WorkerOptions) -> Self {
-        Self {
-            whistle,
-            whisper: None,
-            failed: None,
-            options,
-        }
-    }
-
-    fn transcribe(&mut self, job: &mut Job) -> Result<Transcription, String> {
-        let samples = std::mem::take(&mut job.samples);
-        if let Engine::Whisper(model) = &job.engine {
-            if let Some(whisper) = self.whisper(&model.clone()) {
-                return whisper
-                    .transcribe(&samples)
-                    .map(|text| Transcription {
-                        text,
-                        language: Some("en".into()),
-                        ttft_ms: 0.0,
-                        decode_tps: 0.0,
-                    })
-                    .map_err(|error| error.to_string());
-            }
-            job.engine = Engine::Whistle;
-        }
-        self.whistle
-            .transcribe_with_keywords(&samples, job.keywords.as_deref().map(CString::as_c_str))
-            .map_err(|error| error.to_string())
-    }
-
-    fn preview(&mut self, mut job: Job) -> Option<Preview> {
-        let text = match self.transcribe(&mut job).map(cleaned) {
-            Ok(t) if is_phantom(&t.text, job.speech) => String::new(),
-            Ok(t) => t.text,
-            Err(error) => {
-                log::debug!(
-                    "a preview failed for meeting {} at {} ms: {error}",
-                    job.meeting_id,
-                    job.start_ms
-                );
-                return None;
-            }
-        };
-        Some(Preview {
-            meeting_id: job.meeting_id,
-            source: job.source,
-            start_ms: job.start_ms,
-            text,
-        })
-    }
-
-    fn whisper(&mut self, model: &Arc<PathBuf>) -> Option<&mut Whisper> {
-        if self.failed.as_ref() == Some(model) {
-            return None;
-        }
-        if self
-            .whisper
-            .as_ref()
-            .is_some_and(|(loaded, _)| loaded == model)
-        {
-            return self.whisper.as_mut().map(|(_, whisper)| whisper);
-        }
-        self.whisper = None;
-        match Whisper::load(model, self.options.use_gpu) {
-            Ok(whisper) => {
-                log::info!("loaded Whisper from {}", model.display());
-                self.whisper = Some((model.clone(), whisper));
-                self.whisper.as_mut().map(|(_, whisper)| whisper)
-            }
-            Err(error) => {
-                log::error!("transcribing with Whistle instead of Whisper: {error}");
-                self.failed = Some(model.clone());
-                None
-            }
-        }
-    }
-
-    fn unload_whisper(&mut self) {
-        self.failed = None;
-        if self.whisper.take().is_some() {
-            log::info!("unloaded Whisper");
-        }
-    }
-}
-
-fn cleaned(transcription: Transcription) -> Transcription {
-    Transcription {
-        text: clean(&transcription.text),
-        ..transcription
     }
 }
 
