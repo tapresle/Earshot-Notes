@@ -54,10 +54,10 @@ static NSArray<NSNumber *> *own_process(void) {
     return @[ @(process) ];
 }
 
-static BOOL create_tap(gc_tap *t, NSUUID *uuid, char *error, size_t error_len) {
+static BOOL create_tap(gc_tap *t, NSUUID *tap_uuid, char *error, size_t error_len) {
     CATapDescription *description =
         [[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:own_process()];
-    description.UUID = uuid;
+    description.UUID = tap_uuid;
     description.name = @"Earshot Notes system audio";
     description.privateTap = YES;
     description.muteBehavior = CATapUnmuted;
@@ -87,7 +87,7 @@ static BOOL read_tap_format(gc_tap *t, Float64 *tap_rate, char *error, size_t er
     return YES;
 }
 
-static NSString *find_output_device(char *name, size_t name_len, char *error, size_t error_len) {
+static NSString *find_output_device_uid(char *name, size_t name_len, char *error, size_t error_len) {
     AudioObjectID output = kAudioObjectUnknown;
     OSStatus status = gc_get_property(kAudioObjectSystemObject,
                                       kAudioHardwarePropertyDefaultOutputDevice, sizeof(output),
@@ -207,14 +207,14 @@ static BOOL watch_capture_rate(gc_tap *t, char *error, size_t error_len) {
 }
 
 static BOOL start_capture(gc_tap *t, gc_audio_format *format, char *error, size_t error_len) {
-    NSUUID *uuid = [NSUUID UUID];
+    NSUUID *tap_uuid = [NSUUID UUID];
     Float64 tap_rate = 0;
-    if (!create_tap(t, uuid, error, error_len)) return NO;
+    if (!create_tap(t, tap_uuid, error, error_len)) return NO;
     if (!read_tap_format(t, &tap_rate, error, error_len)) return NO;
     NSString *output_uid =
-        find_output_device(format->device_name, sizeof(format->device_name), error, error_len);
+        find_output_device_uid(format->device_name, sizeof(format->device_name), error, error_len);
     if (!output_uid) return NO;
-    if (!create_capture_device(t, uuid, output_uid, error, error_len)) return NO;
+    if (!create_capture_device(t, tap_uuid, output_uid, error, error_len)) return NO;
 
     Float64 device_rate = capture_rate(t, tap_rate);
     t->sample_rate = device_rate;
