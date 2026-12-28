@@ -34,16 +34,16 @@ function AppShell() {
   const query = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const { list, reload, loadMore, update: updateMeetings } = useMeetingList(query);
   const meetings = list.kind === "ready" ? list.meetings : [];
-  const open = useOpenMeeting({ meetings, updateMeetings, setSearch });
-  const { view, setView, selectedId, openedMatch, matchShown } = open;
-  const { recordingMeetingId, setRecordingMeetingId } = useRecordingMeeting(open);
+  const navigation = useOpenMeeting({ meetings, updateMeetings, setSearch });
+  const { view, setView, selectedId, openedMatch, matchShown } = navigation;
+  const { recordingMeetingId, setRecordingMeetingId } = useRecordingMeeting(navigation);
   const { creating, createError, createMeeting, newRecording, newRecordingShown } = useNewMeeting({
     recordingMeetingId,
     onRecordingStarted: setRecordingMeetingId,
     onCreated: (meeting) => {
       updateMeetings((all) => [meeting, ...all]);
       setSearch("");
-      open.showMeeting(meeting.id);
+      navigation.showMeeting(meeting.id);
     },
   });
   const [deleting, setDeleting] = useState<{ id: number; title: string } | null>(null);
@@ -70,7 +70,7 @@ function AppShell() {
 
   function removeDeletedMeeting(id: number) {
     updateMeetings((all) => all.filter((m) => m.id !== id));
-    open.closeDeletedMeeting(id);
+    navigation.closeDeletedMeeting(id);
     setDeleting(null);
   }
 
@@ -79,7 +79,7 @@ function AppShell() {
       <MeetingSidebar
         list={list}
         onLoadMore={loadMore}
-        open={open}
+        navigation={navigation}
         recordingMeetingId={recordingMeetingId}
         search={search}
         onSearch={setSearch}
@@ -109,7 +109,7 @@ function AppShell() {
           {view === "meetings" && list.kind === "loading" && <p className="empty-hint">Loading meetings…</p>}
           {view === "meetings" && list.kind === "error" && <ListError message={list.message} onRetry={reload} />}
           {view === "meetings" && list.kind === "ready" && selectedId === null && (
-            <NoOpenMeeting first={meetings.length === 0 && query === ""} />
+            <NoOpenMeeting noMeetingsYet={meetings.length === 0 && query === ""} />
           )}
           {view === "meetings" && list.kind === "ready" && selectedId !== null && (
             <MeetingView
@@ -162,10 +162,10 @@ function ListError({ message, onRetry }: { message: string; onRetry: () => void 
   );
 }
 
-function NoOpenMeeting({ first }: { first: boolean }) {
+function NoOpenMeeting({ noMeetingsYet }: { noMeetingsYet: boolean }) {
   return (
     <div className="empty-state">
-      <h1>{first ? "Start your first meeting" : "Pick a meeting"}</h1>
+      <h1>{noMeetingsYet ? "Start your first meeting" : "Pick a meeting"}</h1>
       <p>Take notes while the app transcribes on this device. Earshot Notes never sends your meetings anywhere.</p>
     </div>
   );

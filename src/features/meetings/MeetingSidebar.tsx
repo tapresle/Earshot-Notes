@@ -9,7 +9,10 @@ import type { OpenMeeting } from "./useOpenMeeting";
 interface MeetingSidebarProps {
   list: MeetingListState;
   onLoadMore: () => void;
-  open: OpenMeeting;
+  navigation: Pick<
+    OpenMeeting,
+    "view" | "setView" | "selectedId" | "selection" | "setSelection" | "selectOnlyOpenMeeting" | "showMeeting"
+  >;
   recordingMeetingId: number | null;
   search: string;
   onSearch: (search: string) => void;
@@ -22,7 +25,7 @@ interface MeetingSidebarProps {
 export function MeetingSidebar({
   list,
   onLoadMore,
-  open,
+  navigation,
   recordingMeetingId,
   search,
   onSearch,
@@ -33,7 +36,7 @@ export function MeetingSidebar({
 }: MeetingSidebarProps) {
   const folderExport = useFolderExport();
   const meetingExport = useMeetingExport();
-  const { view, setView, selectedId, selection, setSelection, selectOnlyOpenMeeting, showMeeting } = open;
+  const { view, setView, selectedId, selection, setSelection, selectOnlyOpenMeeting, showMeeting } = navigation;
   const meetings = list.kind === "ready" ? list.meetings : [];
 
   function selectMeeting(id: number, mode: SelectMode) {

@@ -4,13 +4,13 @@ import type { Selection } from "./selection";
 
 export type View = "meetings" | "settings" | "setup";
 
-interface MeetingsInSidebar {
+interface OpenMeetingOptions {
   meetings: Meeting[];
   updateMeetings: (change: (meetings: Meeting[]) => Meeting[]) => void;
   setSearch: (search: string) => void;
 }
 
-export function useOpenMeeting({ meetings, updateMeetings, setSearch }: MeetingsInSidebar) {
+export function useOpenMeeting({ meetings, updateMeetings, setSearch }: OpenMeetingOptions) {
   const [view, setView] = useState<View>("meetings");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [selection, setSelection] = useState<Selection>({ ids: [], anchor: null });
