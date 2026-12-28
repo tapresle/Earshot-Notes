@@ -335,18 +335,35 @@
 
 ### `src/styles.css`
 
+- Each part of the window has its own file in `src/styles/`. This file imports them, and the order matters. When two rules are equally specific, the later one wins. So add a new file in the place where its rules must take effect, and do not sort the list.
+  Code: the whole file
+
+### `src/styles/layout.css`
+
 - Each pane scrolls on its own. With a position set, each pane holds the content inside it that has an absolute position, such as `.sr-only` inputs. Without it, that content goes outside the pane and makes the whole window scroll.
   Code: `.sidebar,`
 - The sidebar itself does not scroll. Only its list of meetings scrolls, between **New meeting** and search above and the footer below.
   Code: `.sidebar`
 - While you are scrolled up, the jump control floats at the bottom of the pane. So you can still read the lines of the transcript behind it.
   Code: `.transcript-jump`
+
+### `src/styles/buttons.css`
+
 - This rule must come after `.button.danger`. If not, a disabled button stays red.
   Code: `.button.danger:disabled`
+
+### `src/styles/meeting-list.css`
+
 - The color of a selected row makes muted text less clear than the 4.5:1 contrast limit. So selected rows show their details in the secondary color.
   Code: `.meeting-item[aria-current="page"] .meeting-meta,`
+
+### `src/styles/context-menu.css`
+
 - As in a macOS menu, no item is highlighted until you point at it or use the keyboard. The first item has focus from the start, so the arrow keys work. But that first focus does not show.
   Code: `.context-menu-item:focus`
+
+### `src/styles/model-choices.css`
+
 - The color of the card lowers contrast. In dark mode, muted text drops to 4.0:1. A colored badge on a colored card also drops below 4.5:1 in dark mode.
   Code: `.installed-model.selected .model-details`
 

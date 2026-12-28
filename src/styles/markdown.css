@@ -1,0 +1,29 @@
+.markdown {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.markdown h2 {
+  margin: 16px 0 6px;
+  font-size: 17px;
+}
+
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 14px 0 4px;
+  font-size: 15px;
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 4px 0;
+  padding-left: 22px;
+}
+
+.markdown code,
+.model-setup code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}

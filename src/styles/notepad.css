@@ -1,0 +1,53 @@
+.notepad {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.notepad-body {
+  flex: 1;
+  min-height: 240px;
+  padding: 4px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 4px;
+  resize: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.notepad-body::placeholder {
+  color: var(--text-muted);
+}
+
+.save-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.save-status.is-error,
+.field-error {
+  color: var(--danger);
+}
+
+.field-error {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.inline-error {
+  margin: 0 0 16px;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.inline-error p {
+  margin: 0 0 8px;
+}
