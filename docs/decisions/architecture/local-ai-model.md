@@ -87,6 +87,8 @@
 
 - This runs `job` for `model` in the background, unless a different download runs. Only one download runs at a time, for any kind of model.
   Code: `pub fn start<T: Send + 'static>(`
+- The check of found model files uses the same place as a download. So a download can't replace a file while the app checks it. See [When to check model files that have no record](local-ai-model.md#when-to-check-model-files-that-have-no-record).
+  Code: `pub struct Downloads`
 
 ### `src-tauri/src/models/mod.rs`
 
@@ -102,9 +104,11 @@
   Code: `pub fn resolve_context_limit(path: &Path, sha256: &str) -> Result<usize, GenerateError>`
 - This copies a GGUF file into `models_dir` and records it. It becomes the summary model only when no other model is installed. If the file is already installed, this returns the record that is there. If it is a new file for a known model that is installed, it replaces the old file (#421).
   Code: `pub fn import(`
+- This copies the file and saves the record. The import calls it only while it holds the import lock.
+  Code: `fn copy_and_save(`
 - This names the unfinished copy. The import copies to this file first, and then renames it. A running job can still have the old file open. A rename lets that job finish with the old contents. A copy over the old file would change the contents while the job reads them.
   Code: `fn copying_path(id: &str, models_dir: &Path) -> PathBuf`
-- This deletes the file of an installed model, and forgets the model. Earshot Notes deletes only a file inside `models_dir`. If the record points to a file anywhere else, Earshot Notes only forgets the record.
+- This deletes the file of an installed model, and forgets the model. Earshot Notes deletes only a file inside `models_dir`. If the record points to a file anywhere else, Earshot Notes only forgets the record. A download or an import of the same model can finish at the same moment. So this holds the lock for saved files until both the file and the record are gone (#432).
   Code: `pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord, Remove...`
 - This tells if `path` is a file under `dir`. It follows symlinks and `..` to find out.
   Code: `fn is_inside(path: &Path, dir: &Path) -> bool`
@@ -113,9 +117,11 @@
 
 - This picks the path for the file of a model. When a release pins a new file for a known model, the ID stays the same. Then the new file takes the path of the old one, and the app keeps one file for that model (#421).
   Code: `fn installed_file(`
-- An import can run while a download finishes. This lock lets only one of them choose a name, rename its file, and save the record. Without it, both could choose the same free name. A copy or a download is slow, so it finishes before the lock.
+- Only one import copies a file at a time. A second import of the same file waits, then finds the installed model and uses it (#433). Without this lock, both would write to one unfinished copy. It is not the lock below, because a copy of several gigabytes would then block a removal. Code that needs both locks takes this one first.
+  Code: `pub fn import_alone() -> MutexGuard<'static, ()>`
+- An import can run while a download finishes. This lock lets only one of them choose a name, rename its file, and save the record. Without it, both could choose the same free name. A removal and the check of found files take it too. A copy, a download, or a checksum is slow, so it finishes before the lock.
   Code: `pub fn save_alone() -> MutexGuard<'static, ()>`
-- A download uses the normal file name, so the app can find the file again when it makes a new database. It overwrites a leftover file that no record uses. It takes a name with a number only when another installed model has the normal name (#420). This is true even when the file of that model is missing, so two records never point to one file. A new database does not find a file that has a name with a number. You then download that model again.
+- A download uses the normal file name, so the app can find the file again after it makes a new database. It overwrites a leftover file that no record uses. It takes a name with a number only when another installed model has the normal name (#420). This is true even when the file of that model is missing, so two records never point to one file. A new database does not find a file that has a name with a number. You then download that model again.
   Code: `pub fn for_download(`
 - The usual macOS file system ignores case in file names. So `Model.gguf` and `model.gguf` are one file.
   Code: `fn same_file_name(a: &Path, b: &Path) -> bool`
@@ -130,6 +136,22 @@
   Code: `pub const UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES: u64 = 512 * 1024 * 1024;`
 - This gives the limit for a model that is not in the list: the smallest of its native window, `MAX_CONTEXT`, and the largest context that fits the file plus the key-value cache in the budget after the reserve, rounded down to a multiple of 256 tokens, the alignment llama.cpp applies. A file at or over the budget, or an allowance below 4096 tokens, fails instead of loading.
   Code: `pub fn unknown_context_limit(`
+
+### `src-tauri/src/vault/found_models.rs`
+
+- This looks in the models folder for files of known models that have no record, and checks them one at a time. When a download runs, it stops, and the next start of the app checks the rest.
+  Code: `pub fn list_found(`
+- When the contents are wrong, the window gets the event of a cancelled download. That event shows the **Download** button again, with no error, because you did not start anything that failed. The file stays until a download replaces it.
+  Code: `DownloadEvent::Done(None) => DownloadEvent::Failed {`
+- A file needs a check only when its name and size are right and no record has its model, its checksum, or its file name. The app asks this again after the checksum, because an import can install the model in that time.
+  Code: `fn needs_check(`
+
+### `src/features/models/modelDownloads.tsx`
+
+- This keeps the state of an import, like the state of a download. So the button still shows a running import after you leave a panel and return (#433).
+  Code: `const importFile = useCallback(async () => {`
+- An error clears when you leave the last panel, but only if you saw it. A meeting keeps its **Summary** and **Chat** tabs in the page while they are hidden. Without this rule, an error that arrived there would clear before you saw it.
+  Code: `if (shownViews.current > 0 || !errorsSeen.current) return;`
 
 ### `src-tauri/tests/summarize.rs`
 
@@ -226,8 +248,34 @@ From [`docs/benchmarks/20261011-summary-models.md`](../../benchmarks/20261011-su
 - If you downloaded a model that the list removed, you keep it as an installed model. But it has no entry in the registry now. So the app does not use its old limit. When the model loads, the app reads its file and calculates how much context fits in a memory budget of 10 GiB, 32K at most. For Ministral 3 14B, that is 11,776 tokens.
 - The README and the website list the new models.
 
+### When to check model files that have no record
+
+#### Context
+
+A new database has no records of models. This happens, for example, after **Continue without my meetings**. The files of the models can still be in the models folder. The app lists them again, so you don't download several gigabytes a second time.
+
+At first, the app compared only the name and the size of each file. So it could list a file with other contents as the known model (#434). A checksum finds this. But a checksum reads the whole file, and that takes seconds for each model.
+
+#### Decision
+
+Check the files in the background, just after the database opens, at every start of the app. The model shows **Verifying the download…** during the check. The app lists a file only when its checksum is right.
+
+#### Alternatives considered
+
+- **Check while the database opens.** The window would wait. `shasum` took about 5 seconds for the recommended model on an M5 Max, so all four models could take about 35 seconds.
+- **Check only after the app makes a new database.** If you quit during the check, the app would never list the other files.
+- **Do not list the files.** You would download each model again.
+
+#### Consequences
+
+- Until the check of a file ends, its model is not installed. So you can't summarize or chat in the first seconds after the app makes a new database.
+- No model can download while the check runs.
+- A start with nothing to check reads only the names and sizes of files.
+- A file with wrong contents gets a new check at each start, until a download replaces it.
+
 ## Changes
 
 - 2026-10-03: Added "Runtime for the local AI model".
 - 2026-10-11: Added "Recommended local AI model".
 - 2026-12-16: Merged from `20261202-local-ai-model-notes.md`, `20261003-embedded-llama-cpp.md`, `20261011-recommended-summary-model.md`.
+- 2026-12-27: Added "When to check model files that have no record".

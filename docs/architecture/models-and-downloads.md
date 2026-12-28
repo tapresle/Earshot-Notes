@@ -78,6 +78,15 @@ sequenceDiagram
 - If a summary model with the same SHA-256 is already installed, the app does not download it again.
 - The app gives a file its final name only after the check passes. That is why a Whisper file in `models/` counts as installed, with no row in the database.
 
+## Finding model files again
+
+A new database has no records of models, but the models folder can still have their files. At each start, after the database opens, `vault::found_models::list_found` looks for them on its own thread.
+
+- It checks a file only when the name and the size match a known model, and no installed model has that ID, checksum, or file name.
+- It compares the SHA-256 checksum of the file with the pinned one. If they match, the model is installed again, with no download.
+- If they don't match, the app doesn't list the file, and you can download the model. The file stays until the download replaces it.
+- The check runs in `Downloads`, like a download. The window gets the same events and shows **Verifying the download…**.
+
 ## Importing a GGUF file
 
 You can also add a GGUF file that you already have. The app checks that it is a GGUF file, copies it into the models folder, and records it.
@@ -105,6 +114,8 @@ flowchart TB
     copy --> row
 ```
 
+Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row.
+
 ## Choosing and removing models
 
 ```mermaid
@@ -121,6 +132,8 @@ flowchart LR
 
 The next recording reads `transcription_model` when it starts. A recording that already runs keeps the engine that it started with.
 
+A removal takes turns with a download or an import that saves its file. So a model always has both its file and its row, or neither.
+
 ## Where the code is
 
 | Concern | Code |
@@ -129,6 +142,7 @@ The next recording reads `transcription_model` when it starts. A recording that 
 | Where the file of a model goes | `src-tauri/src/models/file_place.rs` |
 | Download, resume, verify | `src-tauri/src/models/download.rs` |
 | One download at a time, events | `src-tauri/src/models/manager.rs`, `src-tauri/src/commands/models.rs` |
+| Finding model files again | `src-tauri/src/vault/found_models.rs`, `src-tauri/src/startup/found_models.rs` |
 | Whistle and Whisper selection | `src-tauri/src/models/transcription.rs`, `src-tauri/src/commands/transcription.rs` |
 | Voice model path and download | `src-tauri/src/models/voices.rs`, `src-tauri/src/commands/voices.rs` |
 | Download panel and model lists | `src/features/models/`, `src/features/settings/` |
