@@ -107,6 +107,8 @@ flowchart TB
     row["Add or update the models row;<br/>selected only if it's the first model"]
     cmd --> pick --> header
     pick -- "cancel" --> none["Returns null"]
+    hash -- "cancel" --> none
+    copy -- "cancel" --> none
     header -- "no" --> notModel["ImportError::NotAModel"]
     header -- "yes" --> usable
     usable -- "yes" --> hash
@@ -125,6 +127,8 @@ flowchart TB
 The import refuses a model that the app can't use, before it reads the whole file. The one exception is a file with the exact size of a known model: only its checksum can show if it is that model. The check needs only the size of the file and its header. A summary or a chat runs the same check when it loads a model that is not in the list, so the two can't disagree.
 
 Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row. If the models folder already has the file of a known model under its normal name, with no row, the import adds the row and copies nothing.
+
+The import sends `model:import-progress` events with its ID, its step (`waiting`, `checking`, or `copying`), and the bytes done. `cancel_import` stops the import with that ID, in any step. It leaves no unfinished copy and no row, and `import_model` returns null. A copy on the same disk is one copy, which macOS can usually make almost at once, so it shows no progress. A copy from another disk goes in parts.
 
 The import copies to a file that ends in `.copying`, and then renames it. If you quit during the copy, that file stays. The next start of the app deletes it, right after the database opens. No import can run yet at that time.
 
@@ -150,7 +154,9 @@ A removal takes turns with a download or an import that saves its file. So a rem
 
 | Concern | Code |
 |---|---|
-| Registry, display order, import, removal | `src-tauri/src/models/mod.rs` |
+| Registry, display order, removal | `src-tauri/src/models/mod.rs` |
+| Import | `src-tauri/src/models/import.rs` |
+| Progress and cancel of an import | `src-tauri/src/models/import/watch.rs`, `src-tauri/src/models/imports.rs` |
 | Whether the app can use an unlisted model | `src-tauri/src/models/usable.rs`, `src-tauri/src/models/gguf.rs` |
 | Where the file of a model goes | `src-tauri/src/models/file_place.rs` |
 | Deleting unfinished copies | `src-tauri/src/models/unfinished_copies.rs` |

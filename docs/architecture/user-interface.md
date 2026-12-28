@@ -115,6 +115,7 @@ sequenceDiagram
 | `summary:progress`, `summary:text`, `summary:done`, `summary:failed` | the model worker | `useSummary`; on `summary:done`, `App` and `MeetingView` also pick up a new title |
 | `chat:progress`, `chat:text`, `chat:done`, `chat:failed` | the model worker | `useChat` |
 | `model:download-progress`, `model:download-done`, `model:download-failed` | `models::manager` | `ModelDownloadsProvider` (for `ModelSetup` in the Summary tab, the Chat tab, and Settings) |
+| `model:import-progress` | `commands::models`, while an import runs | `ModelDownloadsProvider` |
 | `transcription:download-progress`, `transcription:download-done`, `transcription:download-failed` | `models::manager` | `TranscriptionSection` |
 | `voice:download-progress`, `voice:download-done`, `voice:download-failed` | `models::manager`, started by `commands::voices` | `VoiceGroupsRow` |
 | `voice:groups` | `commands::recording`, after it groups a stopped meeting by voice | `VoiceGroupsNote` |

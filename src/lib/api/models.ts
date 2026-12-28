@@ -40,6 +40,10 @@ export interface AvailableModel {
 
 export type DownloadProgress = DownloadPhase & { modelId: string };
 
+export type ImportStep = { step: "waiting" } | { step: "checking" | "copying"; done: number; total: number };
+
+export type ImportProgress = ImportStep & { importId: number };
+
 export interface DownloadFailed {
   modelId: string;
   message: string;
@@ -66,7 +70,10 @@ export const modelsApi = {
     listen<{ model: ModelRecord }>("model:download-done", (event) => handler(event.payload)),
   onDownloadFailed: (handler: (event: DownloadFailed) => void): Promise<UnlistenFn> =>
     listen<DownloadFailed>("model:download-failed", (event) => handler(event.payload)),
-  importModel: () => invoke<ModelRecord | null>("import_model"),
+  importModel: (importId: number) => invoke<ModelRecord | null>("import_model", { importId }),
+  cancelImport: (importId: number) => invoke<boolean>("cancel_import", { importId }),
+  onImportProgress: (handler: (event: ImportProgress) => void): Promise<UnlistenFn> =>
+    listen<ImportProgress>("model:import-progress", (event) => handler(event.payload)),
   installedModels: () => invoke<InstalledModels>("installed_models"),
   selectModel: (modelId: string) => invoke<void>("select_model", { modelId }),
   keepModelLoaded: () => invoke<KeepLoaded>("keep_model_loaded"),

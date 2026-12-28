@@ -7,11 +7,14 @@ use tauri::{AppHandle, Emitter, Manager, State, Window};
 
 use super::pick::{Dialog, Picker};
 use super::{CommandError, CommandResult, ErrorKind, blocking, open_with_system};
-use crate::events::DownloadEvents;
+use crate::events::{DownloadEvents, MODEL_IMPORT_PROGRESS};
 use crate::models::download::{HttpFetch, Phase, download, partial_path};
+use crate::models::import::watch::{Step, Watch};
+use crate::models::import::{ImportError, import};
+use crate::models::imports::Imports;
 use crate::models::manager::{DownloadEvent, Downloads, EventSink, StartError};
 use crate::models::usable::UnusableModel;
-use crate::models::{self, ImportError, KNOWN_MODELS, KnownModel, QWEN_3_5_4B};
+use crate::models::{self, KNOWN_MODELS, KnownModel, QWEN_3_5_4B};
 use crate::store::{ModelRecord, Store};
 use crate::vault::state::Vault;
 
@@ -198,6 +201,7 @@ impl From<ImportError> for CommandError {
             ImportError::Io(_) | ImportError::Unusable(UnusableModel::Io(_)) => {
                 ErrorKind::Unavailable
             }
+            ImportError::Cancelled => ErrorKind::Conflict,
             ImportError::NotAModel | ImportError::Unusable(_) => ErrorKind::Invalid,
         };
         Self { kind, message }
@@ -210,31 +214,57 @@ pub async fn selected_model(store: State<'_, Arc<Store>>) -> CommandResult<Optio
     blocking(move || Ok(store.selected_model()?)).await
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportProgress {
+    import_id: u64,
+    #[serde(flatten)]
+    step: Step,
+}
+
 #[tauri::command]
 pub async fn import_model(
     app: AppHandle,
     window: Window,
     store: State<'_, Arc<Store>>,
+    imports: State<'_, Arc<Imports>>,
+    import_id: u64,
 ) -> CommandResult<Option<ModelRecord>> {
     let store = Arc::clone(&store);
+    let imports = Arc::clone(&imports);
     let models_dir = models_dir(&app);
-    blocking(move || import_picked(&Dialog(window), &models_dir, &store)).await
+    blocking(move || {
+        let running = imports.start(import_id);
+        let send_progress = |step| {
+            let progress = ImportProgress { import_id, step };
+            if let Err(error) = app.emit(MODEL_IMPORT_PROGRESS, progress) {
+                log::warn!("couldn't tell the UI about the progress of an import: {error}");
+            }
+        };
+        let watch = Watch::new(&running.cancelled, &send_progress);
+        import_picked(&Dialog(window), &models_dir, &store, &watch)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn cancel_import(imports: State<'_, Arc<Imports>>, import_id: u64) -> bool {
+    imports.cancel(import_id)
 }
 
 fn import_picked(
     picker: &impl Picker,
     models_dir: &Path,
     store: &Store,
+    watch: &Watch,
 ) -> CommandResult<Option<ModelRecord>> {
     let Some(source) = picker.model_file()? else {
         return Ok(None);
     };
-    Ok(Some(models::import(
-        &source,
-        models_dir,
-        store,
-        KNOWN_MODELS,
-    )?))
+    match import(&source, models_dir, store, KNOWN_MODELS, watch) {
+        Err(ImportError::Cancelled) => Ok(None),
+        imported => Ok(Some(imported?)),
+    }
 }
 
 #[cfg(test)]

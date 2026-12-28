@@ -380,6 +380,13 @@ export const scenes: Record<string, () => FakeBackend> = {
     return backend;
   },
 
+  "model-import": () => {
+    const backend = withHistory();
+    backend.state.pick = "/Users/you/Downloads/Example-4B-Q4_K_M.gguf";
+    backend.state.importDone = new Promise(() => {});
+    return backend;
+  },
+
   "ai-apps": () => {
     const backend = withHistory();
     backend.state.aiAccess = { state: "on", setup: FAKE_AI_SETUP };

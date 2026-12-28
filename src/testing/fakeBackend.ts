@@ -81,6 +81,8 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
     chatCancelled: false,
     importError: null as unknown,
     importDone: null as Promise<void> | null,
+    importIds: [] as number[],
+    cancelImport: null as (() => void) | null,
     cancelled: false,
     partialBytes: 0,
     downloading: false,
@@ -713,13 +715,20 @@ export function createFakeBackend(seed: MeetingDetail[] = [], segments: Transcri
       state.downloadCancelled = true;
       return true;
     },
-    import_model: async () => {
+    import_model: async ({ importId }) => {
+      state.importIds.push(Number(importId));
       const path = pick("model file");
       if (path === null) return null;
-      await state.importDone;
+      const cancelled = new Promise<"cancelled">((resolve) => (state.cancelImport = () => resolve("cancelled")));
+      if ((await Promise.race([state.importDone, cancelled])) === "cancelled") return null;
       if (state.importError) throw state.importError;
       state.model = testModel(path);
       return state.model;
+    },
+    cancel_import: ({ importId }) => {
+      if (importId !== state.importIds.at(-1) || !state.cancelImport) return false;
+      state.cancelImport();
+      return true;
     },
     latest_summary: ({ meetingId }) => {
       if (state.summaryLoadError) throw state.summaryLoadError;

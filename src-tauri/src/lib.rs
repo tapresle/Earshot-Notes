@@ -204,6 +204,7 @@ registered_commands![
     summaries::restore_previous_summary,
     models::selected_model,
     models::import_model,
+    models::cancel_import,
     chat::ask_meeting,
     chat::cancel_chat,
     chat::active_chat,

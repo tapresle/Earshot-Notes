@@ -111,6 +111,7 @@ fn start(app: &AppHandle, store: Arc<Store>) {
     let downloads = models::manager::Downloads::default();
     list_found_models(app, store, downloads.clone());
     app.manage(downloads);
+    app.manage(Arc::new(models::imports::Imports::default()));
     app.manage(CallWatch::default());
     watch_speakers(app, names);
     overlay::create(app);

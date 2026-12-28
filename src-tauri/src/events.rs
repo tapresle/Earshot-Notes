@@ -29,6 +29,7 @@ events! {
     MODEL_DOWNLOAD_PROGRESS = "model:download-progress",
     MODEL_DOWNLOAD_DONE = "model:download-done",
     MODEL_DOWNLOAD_FAILED = "model:download-failed",
+    MODEL_IMPORT_PROGRESS = "model:import-progress",
     TRANSCRIPTION_DOWNLOAD_PROGRESS = "transcription:download-progress",
     TRANSCRIPTION_DOWNLOAD_DONE = "transcription:download-done",
     TRANSCRIPTION_DOWNLOAD_FAILED = "transcription:download-failed",

@@ -875,7 +875,7 @@ describe("App", () => {
 
       await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
 
-      const importing = await screen.findByRole("button", { name: "Importing… this can take a minute" });
+      const importing = await screen.findByRole("button", { name: "Importing…" });
       expect(importing).toBeDisabled();
       await user.click(importing);
       expect(backend.state.dialogs).toEqual(["model file"]);
@@ -884,6 +884,92 @@ describe("App", () => {
       await finishImport();
       expect(await screen.findByRole("button", { name: "Import model file" })).toBeEnabled();
       expect(await screen.findByRole("radio", { name: /Qwen3.5 4B/ })).toBeInTheDocument();
+    });
+
+    async function startAnImport() {
+      const { backend, user } = await openSettings();
+      backend.state.pick = "/Users/me/Downloads/Qwen3.5-4B-Q4_K_M.gguf";
+      let finishImport = () => {};
+      backend.state.importDone = new Promise((resolve) => (finishImport = resolve));
+      await user.click(await screen.findByRole("button", { name: "Import model file" }));
+      const [importId] = backend.state.importIds;
+      const sendProgress = (step: object) => emit("model:import-progress", { importId, ...step });
+      return { backend, user, sendProgress, finishImport: () => act(async () => finishImport()) };
+    }
+
+    const HALF_CHECKED = { step: "checking", done: 2_500_000_000, total: 5_000_000_000 };
+
+    it("shows the step of an import and how much of it is done", async () => {
+      const { sendProgress } = await startAnImport();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+
+      sendProgress({ step: "waiting" });
+      expect(screen.getByText("Waiting for another import to finish…")).toBeInTheDocument();
+
+      sendProgress(HALF_CHECKED);
+      expect(screen.getByText("Checking the file: 2.5 GB of 5.0 GB (50%)")).toBeInTheDocument();
+      expect(screen.getByRole("progressbar", { name: "Checking the file" })).toHaveValue(50);
+
+      sendProgress({ step: "copying", done: 4_000_000_000, total: 5_000_000_000 });
+      expect(screen.getByText("Copying the model: 4.0 GB of 5.0 GB (80%)")).toBeInTheDocument();
+      expect(screen.getByRole("progressbar", { name: "Copying the model" })).toHaveValue(80);
+    });
+
+    it("stops an import when you cancel it, with no error", async () => {
+      const { backend, user, sendProgress } = await startAnImport();
+      sendProgress(HALF_CHECKED);
+
+      await user.click(screen.getByRole("button", { name: "Cancel import" }));
+
+      expect(await screen.findByRole("button", { name: "Import model file" })).toBeEnabled();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(backend.state.model).toBeNull();
+    });
+
+    it("cancels a waiting import", async () => {
+      const { user, sendProgress } = await startAnImport();
+      sendProgress({ step: "waiting" });
+
+      await user.click(screen.getByRole("button", { name: "Cancel import" }));
+
+      expect(await screen.findByRole("button", { name: "Import model file" })).toBeEnabled();
+    });
+
+    it("keeps the progress of an import and its cancel button after you leave and return", async () => {
+      const { user, sendProgress } = await startAnImport();
+      sendProgress(HALF_CHECKED);
+      await user.click(within(sidebar()).getByRole("button", { name: /Sync/ }));
+      await screen.findByRole("tab", { name: "My notes" });
+      sendProgress({ ...HALF_CHECKED, done: 3_000_000_000 });
+
+      await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
+
+      expect(await screen.findByText("Checking the file: 3.0 GB of 5.0 GB (60%)")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Cancel import" }));
+      expect(await screen.findByRole("button", { name: "Import model file" })).toBeEnabled();
+    });
+
+    it("ignores progress that arrives after its import ended", async () => {
+      const { backend, sendProgress, finishImport } = await startAnImport();
+      sendProgress(HALF_CHECKED);
+      backend.state.importError = { kind: "invalid", message: "that file isn't a GGUF model" };
+      await finishImport();
+      expect(await screen.findByRole("alert")).toHaveTextContent("That file isn't a GGUF model.");
+
+      sendProgress(HALF_CHECKED);
+
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Import model file" })).toBeEnabled();
+    });
+
+    it("ignores the progress of another import", async () => {
+      const { backend, sendProgress } = await startAnImport();
+      sendProgress(HALF_CHECKED);
+
+      emit("model:import-progress", { ...HALF_CHECKED, importId: Number(backend.state.importIds[0]) - 1, done: 0 });
+
+      expect(screen.getByText("Checking the file: 2.5 GB of 5.0 GB (50%)")).toBeInTheDocument();
     });
 
     it("shows an import that failed while you were away", async () => {
