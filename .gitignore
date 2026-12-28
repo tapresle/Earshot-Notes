@@ -1,4 +1,3 @@
-# Logs
 logs
 *.log
 npm-debug.log*
@@ -12,7 +11,6 @@ dist
 dist-ssr
 *.local
 
-# Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -23,15 +21,11 @@ dist-ssr
 *.sln
 *.sw?
 
-# Playwright
 /test-results/
 /playwright-report/
 
-# Personal Claude Code settings. Shared ones in .claude/ are committed.
 .claude/settings.local.json
-# A one-off audio probe for analyzing private recordings; never commit it.
 src-tauri/examples/local_audio_probe.rs
 
-# The highlight video's output and downloaded audio (video/README.md).
 /video/out/
 /video/.cache/

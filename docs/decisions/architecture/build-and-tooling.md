@@ -86,6 +86,15 @@
 - The model check runs in its own job. So a failure in the pin check does not stop it, and the reverse.
   Code: `models:`
 
+### `.gitignore`
+
+- Git ignores your own Claude Code settings. The other files in `.claude/` are shared, so Git keeps them.
+  Code: `.claude/settings.local.json`
+- This is a tool that measures private recordings on one Mac. Never commit it.
+  Code: `src-tauri/examples/local_audio_probe.rs`
+- `video/make.mjs` puts the finished video in the first folder, and the audio that it downloads in the second. `video/README.md` tells more.
+  Code: `/video/out/` and `/video/.cache/`
+
 ### `.oxlintrc.json`
 
 - Oxlint replaced ESLint in #260. `typescript-eslint` did not install with TypeScript 7, and Oxlint does not use the `typescript` package. The config turns on the same rules as the three ESLint presets that the project used before: `@eslint/js` recommended, `typescript-eslint` recommended, and `eslint-plugin-react-hooks` recommended. Each rule keeps its old severity.
@@ -317,6 +326,11 @@
 
 - Debug information for crates from other people fills most of `target/debug`, and you rarely need it. So those crates get none. Crates in this workspace keep full debug information, for backtraces and the debugger.
   Code: `[profile.dev.package."*"]`
+
+### `src-tauri/Entitlements.plist`
+
+- The build uses the hardened runtime. Without this entitlement, macOS gives the app a silent microphone and shows no error.
+  Code: `<key>com.apple.security.device.audio-input</key>`
 
 ### `src-tauri/icons/source/draw-icon.swift`
 

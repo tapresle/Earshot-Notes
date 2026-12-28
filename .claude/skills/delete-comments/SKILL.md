@@ -10,7 +10,7 @@ Earshot Notes bans code comments (`docs/decisions/process/no-code-comments.md`).
 
 ## 1. Choose the scope
 
-List the counted comments, one per line as `file:line: text`. The check leaves out the exempt comments (`SAFETY` comments, the native C headers, tool directives, and pinned action versions), so they never appear.
+List the counted comments, one per line as `file:line: text`. The check leaves out the exempt comments (`SAFETY` comments, the native C headers, tool directives, pinned action versions, and the comments in migrations `0001` to `0007`), so they never appear.
 
 - With `--changed`, only the files the current branch changes:
 
