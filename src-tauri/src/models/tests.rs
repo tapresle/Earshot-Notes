@@ -300,6 +300,30 @@ fn removes_the_file_and_the_record() {
 }
 
 #[test]
+fn a_removal_waits_for_a_file_that_is_being_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let source = fake_gguf(dir.path(), "m.gguf", b"old");
+    let models = dir.path().join("models");
+    let model = import(&source, &models, &store, &[]).unwrap();
+    let file = Path::new(&model.file_path);
+
+    std::thread::scope(|scope| {
+        let saving = file_place::save_alone();
+        let removal = scope.spawn(|| remove(&model.id, &models, &store).unwrap());
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(file.exists(), "the removal did not wait for its turn");
+        std::fs::write(file, b"new").unwrap();
+        store.save_model(&model).unwrap();
+        drop(saving);
+        removal.join().unwrap();
+    });
+
+    assert!(!file.exists());
+    assert_eq!(store.list_models().unwrap(), vec![]);
+}
+
+#[test]
 fn forgets_a_model_whose_file_is_already_gone() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open_in_memory().unwrap();

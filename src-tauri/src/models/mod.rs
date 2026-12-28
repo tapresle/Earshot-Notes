@@ -307,6 +307,7 @@ pub enum RemoveError {
 }
 
 pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord, RemoveError> {
+    let _saving = file_place::save_alone();
     let model = store
         .model_by_id(id)?
         .ok_or_else(|| StoreError::ModelNotFound(id.to_owned()))?;
