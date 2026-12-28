@@ -97,9 +97,9 @@
   Code: `let parts = condense(`
 - Condensing never makes your notes shorter. So Earshot Notes first checks that the final prompt fits with no transcript at all. If it does not fit, the summary stops before the model runs.
   Code: `if !fits_summary(generator, &combined_prompt(request, &[]))?`
-- Many pieces always join into fewer pieces, so the rounds always come down to one piece. The model can condense that piece again, but only while its token count goes down. Without this check, the rounds could go on forever.
+- Each round must join many pieces into fewer pieces, or the summary stops. When one piece is left, the model can condense it again, but only while its token count goes down. Without this check, the rounds could go on forever.
   Code: `if pieces.len() == 1 && !is_shorter(generator, &parts, &pieces)?`
-- The error names your notes only when the same text fits without them. Otherwise, your instructions or the size of the model is the cause, and shorter notes would not help.
+- The error names your notes only when the same text fits without them. Otherwise, the error says that the context of the model is too small. With a small context, shorter notes can sometimes still help, because they leave more room to join parts.
   Code: `fn too_long_error(`
 
 ### `src-tauri/src/summarize/title.rs`
