@@ -10,12 +10,12 @@
 @import "./styles/transcript.css";
 @import "./styles/tabs.css";
 @import "./styles/marks.css";
-@import "./styles/summarize.css";
+@import "./styles/meeting-footer.css";
 @import "./styles/chat.css";
 @import "./styles/summary.css";
 @import "./styles/markdown.css";
 @import "./styles/model-setup.css";
-@import "./styles/export.css";
+@import "./styles/sidebar-footer.css";
 @import "./styles/settings.css";
 @import "./styles/model-choices.css";
 @import "./styles/setup.css";
