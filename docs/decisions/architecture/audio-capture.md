@@ -179,7 +179,7 @@ The app changes each stream to 16 kHz mono. Then it cuts each stream at pauses, 
 
 How each system records the system audio:
 
-- **macOS:** Core Audio process taps. macOS has this API from version 14.2. The app needs macOS 26, because of the needle engine. The app reaches the taps through a small Objective-C static library with a C ABI, in `src-tauri/crates/macos-audio`. The first plan used Swift. Objective-C replaced it for two reasons:
+- **macOS:** Core Audio process taps. macOS has this API from version 14.2. The app needs macOS 26, because of the Cactus engine. The app reaches the taps through a small Objective-C static library with a C ABI, in `src-tauri/crates/macos-audio`. The first plan used Swift. Objective-C replaced it for two reasons:
   - Every API that the library uses is in C or Objective-C.
   - To link a Swift static library into Rust, you must connect the Swift runtime by hand.
 - **Windows (later):** WASAPI loopback, through `cpal`.
@@ -193,7 +193,7 @@ How each system records the system audio:
 #### Consequences
 
 - You get labels for the speakers with no model. But everyone on the other side of the call shares one label, "Them".
-- The app needs macOS 26 in all cases (see the needle ADR). macOS 26 has process taps.
+- The app needs macOS 26 in all cases (see [How to link the transcription engine](../features/transcription.md#how-to-link-the-transcription-engine)). macOS 26 has process taps.
 - The app needs two permissions: the microphone, and audio capture.
   - Before a recording starts, the app checks if you denied the microphone.
   - macOS has no public API for the permission to record system audio. So the app checks it and asks for it through the private TCC framework (`TCCAccessPreflight` and `TCCAccessRequest` for `kTCCServiceAudioCapture`). `crates/macos-audio` loads these functions while the app runs. So before a recording starts, the app also checks if you denied this permission. Then it records with the microphone only, and shows a warning.

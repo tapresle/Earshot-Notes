@@ -200,7 +200,7 @@
 
 ### `src-tauri/src/vocabulary.rs`
 
-- The terms go to needle as a C string, one term on each line. So a term cannot hold a NUL or a line break.
+- The terms go to the Cactus engine as a C string, one term on each line. So a term cannot hold a NUL or a line break.
   Code: `if entry.chars().any(char::is_control)`
 
 ## Decisions

@@ -4,7 +4,7 @@
 
 ### `.github/dependabot.yml`
 
-- Dependabot updates dependencies each week. For each ecosystem, minor and patch updates come together in one pull request. Each major update gets its own pull request. So a release that breaks things cannot hold back the safe updates. The needle engine, Whistle, and the summary models are not packages. The upstream workflow (`.github/workflows/upstream.yml`) tracks those.
+- Dependabot updates dependencies each week. For each ecosystem, minor and patch updates come together in one pull request. Each major update gets its own pull request. So a release that breaks things cannot hold back the safe updates. The Cactus engine, Whistle, and the summary models are not packages. The upstream workflow (`.github/workflows/upstream.yml`) tracks those.
   Code: the whole file
 - Dependabot updates `minijinja` and `minijinja-contrib` together. `minijinja-contrib` is built on `minijinja`. So a major release of one does not compile unless the other changes too. Dependabot uses the first group that matches. So this group must come before the group that catches all other packages.
   Code: `minijinja:`
@@ -234,7 +234,7 @@
 ### `scripts/upstream/check.ts`
 
 - This script reports newer versions of what Earshot pins:
-  - the needle engine and Whistle (`scripts/fetch-native.sh`)
+  - the Cactus engine and Whistle (`scripts/fetch-native.sh`)
   - the summary models (`src-tauri/src/models/mod.rs`)
   - whisper.cpp (`scripts/build-whisper.sh`)
   - llama-cpp-2 (`src-tauri/Cargo.lock`)
@@ -245,7 +245,7 @@
   node scripts/upstream/check.ts
   ```
 
-  The script reads each pin from the file that sets it. So you never need to change the script when a pin moves. A Hugging Face pin is out of date only when its pinned file changed on `main`. A commit that changes only a README does not count. The needle engine is different: upstream puts each version in its own folder, so the check compares the pin with the file of the newest version. `scripts/upstream/reviewed.json` lists upstream versions that someone already looked at and declined. The script does not report them again.
+  The script reads each pin from the file that sets it. So you never need to change the script when a pin moves. A Hugging Face pin is out of date only when its pinned file changed on `main`. A commit that changes only a README does not count. The Cactus engine is different: upstream puts each version in its own folder, so the check compares the pin with the file of the newest version. `scripts/upstream/reviewed.json` lists upstream versions that someone already looked at and declined. The script does not report them again.
 
   Code: the whole file
 - Some native pins publish each newer version as a release folder. On 2026-11-05 Cactus Compute removed the engine from needle3. Now it publishes the engine as the Cactus engine, in one folder for each version, and sometimes removes the folder of a replaced version. The check looks there, whichever repository the pin names.

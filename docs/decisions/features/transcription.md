@@ -98,7 +98,7 @@
 
 ### `src-tauri/src/transcribe/whisper.rs`
 
-- This is a safe wrapper over Whisper, through whisper.cpp (`whisper-sys`). Whisper is the optional transcription model (#25). whisper.cpp does not keep one model for the whole process, as needle does. But one loaded model uses most of a gigabyte. So the transcription worker owns at most one. `Whisper` can move to another thread (`Send`), but two threads cannot share it (not `Sync`). To transcribe takes `&mut self`.
+- This is a safe wrapper over Whisper, through whisper.cpp (`whisper-sys`). Whisper is the optional transcription model (#25). whisper.cpp does not keep one model for the whole process, as the Cactus engine does. But one loaded model uses most of a gigabyte. So the transcription worker owns at most one. `Whisper` can move to another thread (`Send`), but two threads cannot share it (not `Sync`). To transcribe takes `&mut self`.
   Code: the whole file
 - Only one thread uses the model at a time (`&mut self`). whisper.cpp does not tie a context to the thread that made it. So it is safe to move the model to another thread.
   Code: `unsafe impl Send for Whisper {}`
