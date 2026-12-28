@@ -9,9 +9,10 @@ use super::pick::{Dialog, Picker};
 use super::{CommandError, CommandResult, ErrorKind, blocking, open_with_system};
 use crate::events::DownloadEvents;
 use crate::models::download::{HttpFetch, Phase, download, partial_path};
+use crate::models::import::{ImportError, import};
 use crate::models::manager::{DownloadEvent, Downloads, EventSink, StartError};
 use crate::models::usable::UnusableModel;
-use crate::models::{self, ImportError, KNOWN_MODELS, KnownModel, QWEN_3_5_4B};
+use crate::models::{self, KNOWN_MODELS, KnownModel, QWEN_3_5_4B};
 use crate::store::{ModelRecord, Store};
 use crate::vault::state::Vault;
 
@@ -229,12 +230,7 @@ fn import_picked(
     let Some(source) = picker.model_file()? else {
         return Ok(None);
     };
-    Ok(Some(models::import(
-        &source,
-        models_dir,
-        store,
-        KNOWN_MODELS,
-    )?))
+    Ok(Some(import(&source, models_dir, store, KNOWN_MODELS)?))
 }
 
 #[cfg(test)]

@@ -150,7 +150,8 @@ A removal takes turns with a download or an import that saves its file. So a rem
 
 | Concern | Code |
 |---|---|
-| Registry, display order, import, removal | `src-tauri/src/models/mod.rs` |
+| Registry, display order, removal | `src-tauri/src/models/mod.rs` |
+| Import | `src-tauri/src/models/import.rs` |
 | Whether the app can use an unlisted model | `src-tauri/src/models/usable.rs`, `src-tauri/src/models/gguf.rs` |
 | Where the file of a model goes | `src-tauri/src/models/file_place.rs` |
 | Deleting unfinished copies | `src-tauri/src/models/unfinished_copies.rs` |

@@ -102,6 +102,13 @@
   Code: `pub fn display_order(id: &str, size_bytes: u64) -> (bool, u64)`
 - This gives the context limit for an installed model. For a known model, it is the limit in the list and the file is not read. For any other checksum, it reads the GGUF header of the file and measures a safe limit from it.
   Code: `pub fn resolve_context_limit(path: &Path, sha256: &str) -> Result<usize, GenerateError>`
+- This deletes the file of an installed model, and forgets the model. Earshot Notes deletes only a file inside `models_dir`. If the record points to a file anywhere else, Earshot Notes only forgets the record. A download or an import of the same model can finish at the same moment. So this holds the lock for saved files until both the file and the record are gone (#432).
+  Code: `pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord, Remove...`
+- This tells if `path` is a file under `dir`. It follows symlinks and `..` to find out.
+  Code: `fn is_inside(path: &Path, dir: &Path) -> bool`
+
+### `src-tauri/src/models/import.rs`
+
 - This copies a GGUF file into `models_dir` and records it. It becomes the summary model only when no other model is installed. If the file is already installed, this returns the record that is there. If it is a new file for a known model that is installed, it replaces the old file (#421).
   Code: `pub fn import(`
 - An import first checks that the app can use the model, because the checksum of a large file takes seconds or minutes (#438). A known model has its own context limit, so this check must never refuse one. But only the checksum shows that a file is a known model. So a file that fails the check, but has the exact size of a known model, gets its checksum first. If it is not a known model, the import refuses it then.
@@ -110,10 +117,6 @@
   Code: `fn copy_and_save(`
 - This names the unfinished copy. The import copies to this file first, and then renames it. A running job can still have the old file open. A rename lets that job finish with the old contents. A copy over the old file would change the contents while the job reads them.
   Code: `fn copying_path(id: &str, models_dir: &Path) -> PathBuf`
-- This deletes the file of an installed model, and forgets the model. Earshot Notes deletes only a file inside `models_dir`. If the record points to a file anywhere else, Earshot Notes only forgets the record. A download or an import of the same model can finish at the same moment. So this holds the lock for saved files until both the file and the record are gone (#432).
-  Code: `pub fn remove(id: &str, models_dir: &Path, store: &Store) -> Result<ModelRecord, Remove...`
-- This tells if `path` is a file under `dir`. It follows symlinks and `..` to find out.
-  Code: `fn is_inside(path: &Path, dir: &Path) -> bool`
 
 ### `src-tauri/src/models/usable.rs`
 
