@@ -102,16 +102,19 @@ While a meeting records, Earshot Notes shows a small floating overlay at the edg
 ### `src-tauri/src/recording/pipeline.rs`
 
 - A mute replaces each block of microphone audio with silence of the same length. The silence goes to the kept audio, the level, and the chunker, so transcript times after an unmute stay exact. Earshot Notes never changes the volume of the system input, so the call app still hears you.
-  Code: `let samples = &*mute::heard(samples, mute.is_on());`
+  Code: `let samples = &*mute::heard(samples, self.pipeline.mute.is_on());`
 
 ### `src-tauri/src/recording.rs`
 
-- Only the **Me** pipeline reads the mute. **Meeting Participants** keeps recording.
-  Code: `Source::Me => mute.clone(),`
-- Each recording gets a new mute switch, so a new recording always starts unmuted.
-  Code: `let mute = Mute::default();`
 - A mute is announced while the recorder lock is held. A stop needs that lock first, so the `muted: false` of a stop always comes after the last mute. Otherwise a late mute could show a pressed mute button in the next recording.
   Code: `announce(active.meeting_id);`
+
+### `src-tauri/src/recording/start.rs`
+
+- Only the **Me** pipeline reads the mute. **Meeting Participants** keeps recording.
+  Code: `Source::Me => self.mute.clone(),`
+- Each recording gets a new mute switch, so a new recording always starts unmuted.
+  Code: `mute: Mute::default(),`
 
 ### `src-tauri/src/commands/overlay.rs`
 

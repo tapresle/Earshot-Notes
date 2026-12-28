@@ -105,27 +105,27 @@ pub fn run_pipeline(
     kept: Option<KeptAudio>,
     submit: impl FnMut(Request),
 ) {
-    let mut input = Input::new(pipeline.source, format, resampler);
+    let mut resampling = Resampling::new(pipeline.source, format, resampler);
     let mut listener = Listener::new(pipeline, kept, submit);
     for buffer in frames {
-        if let Some(rest) = input.follow_rate(buffer.sample_rate) {
+        if let Some(rest) = resampling.follow_rate(buffer.sample_rate) {
             listener.hear(&rest);
         }
-        if let Some(samples) = input.resampled(&buffer.samples) {
+        if let Some(samples) = resampling.resampled(&buffer.samples) {
             listener.hear(&samples);
         }
     }
     listener.finish();
 }
 
-struct Input {
+struct Resampling {
     source: Source,
     channels: usize,
     rate: u32,
     resampler: Option<To16k>,
 }
 
-impl Input {
+impl Resampling {
     fn new(source: Source, format: CaptureFormat, resampler: To16k) -> Self {
         Self {
             source,

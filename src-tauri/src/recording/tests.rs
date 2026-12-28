@@ -1370,7 +1370,7 @@ fn records_and_reports_a_problem_when_the_audio_file_cannot_be_saved() {
     let issues = Arc::new(Mutex::new(Vec::new()));
     let seen = issues.clone();
 
-    start_recording(
+    let report = start_recording(
         &store,
         &recorder,
         Ok((&worker, Engine::Whistle)),
@@ -1382,6 +1382,7 @@ fn records_and_reports_a_problem_when_the_audio_file_cannot_be_saved() {
     .unwrap();
     stop_recording(&store, &recorder).unwrap();
 
+    assert!(report.unavailable.is_empty(), "{report:?}");
     let issues = issues.lock().unwrap();
     assert_eq!(issues.len(), 1, "{issues:?}");
     assert_eq!((issues[0].0, issues[0].1.source), (meeting.id, Source::Me));

@@ -135,7 +135,7 @@ impl NewRecording<'_> {
         for (source, start) in sources {
             let sensitivity = sensitivity(store, source)?;
             match self.open_source(source, sensitivity, start) {
-                Ok(source) => opened.push(source),
+                Ok(open_source) => opened.push(open_source),
                 Err(error) => {
                     log::warn!("{source:?} audio couldn't start: {error}");
                     report.unavailable.push(SourceProblem {
@@ -181,7 +181,7 @@ impl NewRecording<'_> {
             format,
             resampler,
         } = input;
-        let config = self.pipeline(source, sensitivity);
+        let config = self.configured_pipeline(source, sensitivity);
         let kept = self.keep_audio(source);
         let worker = self.worker.clone();
         let meeting_id = self.meeting_id;
@@ -199,7 +199,7 @@ impl NewRecording<'_> {
             })
     }
 
-    fn pipeline(&self, source: Source, sensitivity: Sensitivity) -> Pipeline {
+    fn configured_pipeline(&self, source: Source, sensitivity: Sensitivity) -> Pipeline {
         let pipeline = Pipeline::new(source, self.meeting_id, self.offset_ms, sensitivity)
             .with_keywords(self.keywords.clone())
             .with_engine(self.engine.clone())
