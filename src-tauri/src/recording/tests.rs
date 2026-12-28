@@ -1,7 +1,9 @@
 use super::*;
 use crate::recording::levels::LevelSink;
 use crate::recordings::KeptAudio;
-use crate::transcribe::worker::{Job, Queue};
+use crate::store::settings::ON;
+use crate::transcribe::worker::Job;
+use crate::transcribe::worker::testing::Queue;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};

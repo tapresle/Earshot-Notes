@@ -19,7 +19,12 @@ fn stores_replaces_and_clears_a_setting() {
 #[test]
 fn switches_stay_off_until_turned_on() {
     let store = Store::open_in_memory().unwrap();
-    for key in [RECORD_NEW_MEETINGS, SUMMARIZE_ON_STOP, COLOR_SPEAKERS] {
+    for key in [
+        KEEP_AUDIO,
+        RECORD_NEW_MEETINGS,
+        SUMMARIZE_ON_STOP,
+        COLOR_SPEAKERS,
+    ] {
         assert!(!store.switch(key).unwrap());
 
         store.set_switch(key, true).unwrap();
