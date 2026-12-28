@@ -121,6 +121,8 @@
   Code: `pub fn measured_context_limit(path: &Path) -> Result<usize, UnusableModel>`
 - The message shows the budget as 10.7 GB, because the window shows sizes in units of 1,000,000,000 bytes. It is the same 10 GiB.
   Code: `fn gigabytes(bytes: u64) -> String`
+- A damaged file can hold any text in its header, and the reason can repeat it. So the log gets one line of at most 200 characters.
+  Code: `fn logged_reason(error: &GgufError) -> String`
 
 ### `src-tauri/src/models/file_place.rs`
 

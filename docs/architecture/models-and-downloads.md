@@ -122,7 +122,7 @@ flowchart TB
     copy --> row
 ```
 
-The import refuses a model that the app can't use, before it reads the whole file. The check needs only the size of the file and its header. A summary or a chat runs the same check when it loads a model that is not in the list, so the two can't disagree.
+The import refuses a model that the app can't use, before it reads the whole file. The one exception is a file with the exact size of a known model: only its checksum can show if it is that model. The check needs only the size of the file and its header. A summary or a chat runs the same check when it loads a model that is not in the list, so the two can't disagree.
 
 Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row. If the models folder already has the file of a known model under its normal name, with no row, the import adds the row and copies nothing.
 

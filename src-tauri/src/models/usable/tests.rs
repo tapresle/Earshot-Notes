@@ -53,7 +53,7 @@ fn a_model_with_a_short_context_reads_too_little_text() {
 
     assert_eq!(
         measured_context_limit(&path).unwrap_err().to_string(),
-        "this model can read too little text at once to summarize a meeting"
+        "this model can read too little text at once to work with a meeting"
     );
 }
 
@@ -66,6 +66,20 @@ fn a_header_without_a_context_length_cannot_be_read() {
     assert_eq!(
         measured_context_limit(&path).unwrap_err().to_string(),
         "Earshot Notes can't read this model file. It may be damaged or a kind that isn't supported"
+    );
+}
+
+#[test]
+fn the_logged_reason_is_one_short_line() {
+    let architecture = format!("first\nsecond{}", "x".repeat(10_000));
+
+    let reason = logged_reason(&GgufError::Missing(architecture));
+
+    assert_eq!(reason.lines().count(), 1);
+    assert_eq!(reason.chars().count(), 200);
+    assert!(
+        reason.starts_with("the GGUF header has no first\\nsecond"),
+        "{reason}"
     );
 }
 

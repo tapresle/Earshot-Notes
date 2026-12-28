@@ -4,6 +4,8 @@ use std::path::Path;
 use super::gguf::{self, GgufError};
 use crate::llm::llama::MAX_CONTEXT;
 
+const LONGEST_LOGGED_REASON: usize = 200;
+
 #[derive(Debug, thiserror::Error)]
 pub enum UnusableModel {
     #[error(
@@ -13,7 +15,7 @@ pub enum UnusableModel {
         gigabytes(gguf::UNKNOWN_MODEL_MEMORY_BUDGET_BYTES)
     )]
     TooLarge { file_size: u64 },
-    #[error("this model can read too little text at once to summarize a meeting")]
+    #[error("this model can read too little text at once to work with a meeting")]
     ShortContext,
     #[error(
         "Earshot Notes can't read this model file. It may be damaged or a kind that isn't supported"
@@ -35,9 +37,17 @@ pub fn measured_context_limit(path: &Path) -> Result<usize, UnusableModel> {
             )
         })
         .map_err(|error| {
-            log::warn!("a model file can't be used: {error}");
+            log::warn!("a model file can't be used: {}", logged_reason(&error));
             unusable(error, file_size)
         })
+}
+
+fn logged_reason(error: &GgufError) -> String {
+    error
+        .to_string()
+        .escape_debug()
+        .take(LONGEST_LOGGED_REASON)
+        .collect()
 }
 
 fn unusable(error: GgufError, file_size: u64) -> UnusableModel {

@@ -47,6 +47,15 @@ fn refuses_a_chosen_file_that_is_not_a_model() {
 }
 
 #[test]
+fn a_model_that_cannot_be_opened_is_unavailable_and_not_invalid() {
+    let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
+
+    let error = CommandError::from(ImportError::Unusable(UnusableModel::Io(missing)));
+
+    assert_eq!(error.kind, ErrorKind::Unavailable);
+}
+
+#[test]
 fn refuses_a_chosen_model_that_the_app_cannot_use() {
     let source_dir = tempfile::tempdir().unwrap();
     let models_dir = tempfile::tempdir().unwrap();
@@ -61,7 +70,7 @@ fn refuses_a_chosen_model_that_the_app_cannot_use() {
     assert_eq!(error.kind, ErrorKind::Invalid);
     assert_eq!(
         error.message,
-        "this model can read too little text at once to summarize a meeting"
+        "this model can read too little text at once to work with a meeting"
     );
 }
 
