@@ -20,6 +20,9 @@
   Code: `let add_bos = vocab.should_add_bos() && !prompt.starts_with(&self.tokens.bos);`
 - Without these settings, llama.cpp still moves the cache and large operations to the GPU, also when the model must run on the CPU.
   Code: `.with_offload_kqv(on_gpu)`
+
+### `src-tauri/src/llm/llama/utf8_stream.rs`
+
 - The model writes text in pieces called tokens. One character can be split across two tokens. This joins the pieces back into correct UTF-8 text.
   Code: `struct Utf8Stream`
 - Bytes that are not valid UTF-8 cannot become valid later. So Earshot Notes replaces them.
@@ -56,9 +59,9 @@
 ### `src-tauri/src/llm/worker/run.rs`
 
 - This runs jobs when they come in. When the model does nothing for `idle_limit`, this frees it. It holds the messages to the worker thread, and whether the app is about to close.
-  Code: `struct Inbox<'a>`
+  Code: `struct WorkerThread<'a>`
 - Earshot Notes clears the slot before it announces the event. So the window can start the next summary at once.
-  Code: `on_summary(event);`
+  Code: `(self.on_summary)(event);`
 
 ### `src-tauri/src/models/download.rs`
 
@@ -174,6 +177,9 @@
 
 - This reads only the metadata header of a GGUF file, up to 64 MiB. It records each non-tokenizer entry's offset and skips its value without building it, then decodes only the fields the estimator needs, so shape entries after the tokenizer still count and unrelated values never use memory. Array nesting is capped, and the per-layer key-value array is capped at the block count. Dimensions above generous maxima are rejected, and a scalar key-value head count is multiplied once instead of looping per layer.
   Code: `pub fn read_header(path: &Path) -> Result<AttentionShape, GgufError>`
+
+### `src-tauri/src/models/gguf/memory.rs`
+
 - This is the memory budget for a model that is not in the list of known models. The estimate is the file size plus the key-value cache at 16-bit precision for every layer, as if every layer used full attention. So it is an upper limit: models with linear attention or sliding windows use less.
   Code: `pub const UNKNOWN_MODEL_MEMORY_BUDGET_BYTES: u64 = 10 * 1024 * 1024 * 1024;`
 - This reserves part of that budget for the runtime's compute buffers, which the file-plus-cache estimate does not count. Measured peaks for full-attention models run a few hundred megabytes over the estimate.

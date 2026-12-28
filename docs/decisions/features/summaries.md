@@ -16,23 +16,31 @@
 
   - `--json` prints one JSON object for each meeting, not Markdown. Each object has the load time, the time to the first text, the speed of writing, and counts of tokens. The model benchmark uses it (`npm run benchmark`, #8).
   - A known model runs with the context limit from the list of models, as in the app. `--context` sets a different limit. A small value makes the tool condense the meeting in parts, as for a long meeting. That is how to measure the "chunked" approach.
-  - `--noisy` makes each transcript look like real output of speech recognition (see `noisier` in `eval/fixture.rs`). It does not change the planted specifics. Set `SHOW_TRANSCRIPT=1` to print the transcript that each summary came from.
-  - `--pad MINUTES` spreads the meeting across that many minutes of status updates about other things (see `padded` in `eval/fixture.rs`). This tests if the specifics survive a long meeting.
+  - `--noisy` makes each transcript look like real output of speech recognition (see `noisier` in `eval/noise.rs`). It does not change the planted specifics. Set `SHOW_TRANSCRIPT=1` to print the transcript that each summary came from.
+  - `--pad MINUTES` spreads the meeting across that many minutes of status updates about other things (see `padded` in `eval/noise.rs`). This tests if the specifics survive a long meeting.
   - For each meeting, the tool also reports the heading that each specific went under. It can require that groups of specifics share a heading (`together`, #162).
   - A fixture with no `title` has no title. The tool summarizes it under the default title of the app, and then names it with the title code of the app. It then checks the title against `title_words`.
   - The examples in the prompt are forbidden in every meeting that does not contain them. If one is in the notes, the model copied it.
 
   Code: the whole file
+- The parts of this tool are in `examples/summary_eval/`, and each one names its file with `#[path]`. `chat_eval.rs` does the same. A plain `mod options;` here would look for `examples/options.rs`, and cargo builds each file in `examples/` as its own program.
+  Code: `#[path = "summary_eval/options.rs"]`
+
+### `src-tauri/examples/summary_eval/checks.rs`
+
 - These are the examples that the summary prompts give, and the examples they gave before #162. If the notes for a meeting have one that the meeting does not, the model copied it from the prompt.
   Code: `const PROMPT_EXAMPLES: &[&str] = &[`
-- This sends every call on to the model, and keeps each reply. So the tool can check the condensed parts as well as the final notes.
-  Code: `struct Recorder<'a>`
 - This counts "Me" written as a word with a capital M. Notes have no reason to use it, because the notes must call the person who took them "you".
-  Code: `fn me_as_name(notes: &str) -> usize`
+  Code: `pub fn me_as_name(notes: &str) -> usize`
+
+### `src-tauri/examples/summary_eval/recorder.rs`
+
+- This sends every call on to the model, and keeps each reply. So the tool can check the condensed parts as well as the final notes.
+  Code: `pub struct Recorder<'a>`
 
 ### `src-tauri/examples/eval/fixture.rs`
 
-- `summary_eval` and `chat_eval` both use this file, so the two tools read the same transcripts. It holds the padding, the noise, and the loading of the model.
+- `summary_eval` and `chat_eval` both use this file, so the two tools read the same transcripts. It loads the model and prepares the transcript. The padding and the noise are in `eval/noise.rs`.
   Code: the whole file
 - A fixture line is `[source, start in ms, text]`, or `[source, start in ms, text, speaker]` for a participant that Zoom or Slack names (#287). The transcript then shows the name in place of "Meeting Participants", as in the app. A line that the noise adds as an echo is a "Me" line, so it has no name.
   Code: `pub enum Segment {`
@@ -40,15 +48,21 @@
   Code: `pub origin: Option<usize>,`
 - As in the app, a known model runs with the limit from the list of models. The tool finds the model by its file name, so it does not need to hash the model on every run.
   Code: `let limit = context.unwrap_or_else(|| {`
+
+### `src-tauri/examples/eval/noise.rs`
+
+- This is a small random number generator that always starts from the same seed. So the noisy transcripts are the same on every run.
+  Code: `struct Lcg(u64);`
+- This makes a clean transcript look like speech recognition output from a real call. It makes the first letter small, drops punctuation, and adds fillers. It splits sentences across segments, and adds small talk and echo. Echo is when the microphone picks up the words of the other people again, which happens without headphones. The planted facts do not change, so the checks still work.
+  Code: `pub fn noisier(clean: &[Line]) -> Vec<Line>`
+
+### `src-tauri/examples/eval/words.rs`
+
 - An entry such as an `expect` entry matches only a whole word, in any case (#286). Before, it matched any part of a word, so "train" matched "Constraints". Three rules keep real matches:
   - A word can end in "s" or "es", so "hotspot" matches "hotspots".
   - A number can end in "st", "nd", "rd", or "th", so "21" matches "21st".
   - Digits joined by a comma or a point stay together, so "500" does not match "4,500".
   Code: `fn contains_word(text: &str, word: &str) -> bool {`
-- This is a small random number generator that always starts from the same seed. So the noisy transcripts are the same on every run.
-  Code: `struct Lcg(u64);`
-- This makes a clean transcript look like speech recognition output from a real call. It makes the first letter small, drops punctuation, and adds fillers. It splits sentences across segments, and adds small talk and echo. Echo is when the microphone picks up the words of the other people again, which happens without headphones. The planted facts do not change, so the checks still work.
-  Code: `fn noisier(clean: &[Line]) -> Vec<Line>`
 
 ### `src-tauri/src/summarize/instructions.rs`
 
@@ -94,7 +108,13 @@
 - Qwen3.5 4B often stops after the last topic. So when the instructions ask for a Next steps section, and the notes do not have it, this writes it. It uses the notes and what the notes came from. It gives nothing when nothing needs to be added.
   Code: `fn missing_next_steps(`
 - The meeting is too long for one pass. So Earshot Notes condenses it in parts, until the parts fit together.
-  Code: `let overhead = generator.prompt_tokens(&part_messages(`
+  Code: `let parts = condense(`
+- Condensing never makes your notes shorter. So Earshot Notes first checks that the final prompt fits with no transcript at all. If it does not fit, the summary stops before the model runs.
+  Code: `if !fits_summary(generator, &combined_prompt(request, &[]))?`
+- Each round must join many pieces into fewer pieces, or the summary stops. When one piece is left, the model can condense it again, but only while its token count goes down. Without this check, the rounds could go on forever.
+  Code: `if pieces.len() == 1 && !is_shorter(generator, &parts, &pieces)?`
+- The error names your notes only when the same text fits without them. Otherwise, the error says that the context of the model is too small. With a small context, shorter notes can sometimes still help, because they leave more room to join parts.
+  Code: `fn too_long_error(`
 
 ### `src-tauri/src/summarize/title.rs`
 
@@ -209,6 +229,16 @@ Marks do not change a summary. They show in the transcript and in exports only. 
 
 A summary that loses details that nobody marked is worse than a summary that ignores marks. In condensed meetings, marks of 15 and 30 seconds showed no clear gain, so they do not justify the extra code.
 
+### What happens when the notes are too long to summarize
+
+The final prompt holds all of **My notes**. When they leave no room for the summary, Earshot Notes stops with an error. The error asks you to shorten the notes, or to choose a model with a larger context. Earshot Notes never shortens the notes itself (#456).
+
+Options considered:
+
+- **Condense the notes too.** This needs a new prompt and evals. It can also lose points that you chose to write.
+- **Cut the notes at the limit.** The summary would leave out your last notes, and nothing would tell you.
+- **A limit in the notes editor.** The limit depends on the model, and you can change the model later.
+
 ## Changes
 
 - 2026-10-16: Added "Number of passes for a summary".
@@ -217,3 +247,4 @@ A summary that loses details that nobody marked is worse than a summary that ign
 - 2026-12-24: Added "What happens to an edited summary".
 - 2026-12-24: Added "When a summary is partial".
 - 2026-12-24: Added "Whether marked moments change a summary".
+- 2026-12-28: Added "What happens when the notes are too long to summarize".

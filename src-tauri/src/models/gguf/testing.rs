@@ -127,6 +127,13 @@ fn push_tokenizer_entry(bytes: &mut Vec<u8>) {
     push_string(bytes, "x");
 }
 
+pub(crate) fn array_header(item_type: u32, count: u64) -> Vec<u8> {
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&item_type.to_le_bytes());
+    payload.extend_from_slice(&count.to_le_bytes());
+    payload
+}
+
 pub(crate) fn string_payload(text: &str) -> Vec<u8> {
     let mut payload = Vec::new();
     push_string(&mut payload, text);

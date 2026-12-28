@@ -4,24 +4,33 @@
 
 ### `src/App.tsx`
 
+- A new meeting matches no search. So Earshot Notes clears the search and shows the full list that the meeting is in.
+  Code: `setSearch("");`
+- Settings and setup have no transcript next to them. So they also use the width of the transcript.
+  Code: `<div className={view === "meetings" ? "app-shell" : "app-shell is-wide"}>`
+
+### `src/features/meetings/useOpenMeeting.ts`
+
 - This is what the window shows, for the event listeners of the menu bar. The listeners register one time and read this value. If they registered again at each change, an event that came between two registrations would be lost.
-  Code: `const meetings = list.kind === "ready" ? list.meetings : [];`
+  Code: `const shown = useRef({ view, selectedId, meetings });`
 - Each time `openMeeting` runs, this number goes up by 1. So only the latest request opens its meeting.
   Code: `const openRequest = useRef(0);`
 - This opens a meeting in the meetings view. It selects the meeting, shows it in the sidebar, and leaves Settings or the setup checklist. If you open something else while the meeting loads, what you picked stays.
   Code: `const openMeeting = useCallback(`
 - If a search hides the meeting, Earshot Notes clears the search. Then the sidebar shows the meeting.
   Code: `if (!now.meetings.some((m) => m.id === meeting.id))`
-- Recordings can also start and stop from the menu bar. A recording that starts there records a new meeting. That meeting opens here, so the window shows it. A recording of the open meeting that you started from this window needs nothing more.
-  Code: `useEffect(() =>`
-- A stop from the menu bar opens the meeting that stopped (#184). So the transcript and summary that you just finished are in front of you. A stop from the window itself stays where it is. If the meeting is already on the screen and in the sidebar, nothing more happens. So a selection of many meetings stays.
-  Code: `useEffect(() =>`
+
+### `src/features/meetings/useNewMeeting.ts`
+
 - If a different recording runs, it continues. This meeting opens, and does not start a second recording.
   Code: `const start = record && recordingMeetingId === null ? recordNewMeeting(meeting.id) : null;`
-- A new meeting matches no search. So Earshot Notes clears the search and shows the full list that the meeting is in.
-  Code: `setSearch("");`
-- Settings and setup have no transcript next to them. So they also use the width of the transcript.
-  Code: `<div className={view === "meetings" ? "app-shell" : "app-shell is-wide"}>`
+
+### `src/features/recording/useRecordingMeeting.ts`
+
+- Recordings can also start and stop from the menu bar. A recording that starts there records a new meeting. That meeting opens here, so the window shows it. A recording of the open meeting that you started from this window needs nothing more.
+  Code: `const unlisten = api.onRecordingChanged(({ meetingId }) => {`
+- A stop from the menu bar opens the meeting that stopped (#184). So the transcript and summary that you just finished are in front of you. A stop from the window itself stays where it is. If the meeting is already on the screen and in the sidebar, nothing more happens. So a selection of many meetings stays.
+  Code: `const unlisten = api.onMeetingOpen(({ meetingId }) => {`
 
 ### `src/features/marks/isMarked.ts`
 
@@ -326,18 +335,35 @@
 
 ### `src/styles.css`
 
+- Each part of the window has its own file in `src/styles/`. This file imports them, and the order matters. When two rules are equally specific, the later one wins. So add a new file in the place where its rules must take effect, and do not sort the list.
+  Code: the whole file
+
+### `src/styles/layout.css`
+
 - Each pane scrolls on its own. With a position set, each pane holds the content inside it that has an absolute position, such as `.sr-only` inputs. Without it, that content goes outside the pane and makes the whole window scroll.
   Code: `.sidebar,`
 - The sidebar itself does not scroll. Only its list of meetings scrolls, between **New meeting** and search above and the footer below.
   Code: `.sidebar`
 - While you are scrolled up, the jump control floats at the bottom of the pane. So you can still read the lines of the transcript behind it.
   Code: `.transcript-jump`
+
+### `src/styles/buttons.css`
+
 - This rule must come after `.button.danger`. If not, a disabled button stays red.
   Code: `.button.danger:disabled`
+
+### `src/styles/meeting-list.css`
+
 - The color of a selected row makes muted text less clear than the 4.5:1 contrast limit. So selected rows show their details in the secondary color.
   Code: `.meeting-item[aria-current="page"] .meeting-meta,`
+
+### `src/styles/context-menu.css`
+
 - As in a macOS menu, no item is highlighted until you point at it or use the keyboard. The first item has focus from the start, so the arrow keys work. But that first focus does not show.
   Code: `.context-menu-item:focus`
+
+### `src/styles/model-choices.css`
+
 - The color of the card lowers contrast. In dark mode, muted text drops to 4.0:1. A colored badge on a colored card also drops below 4.5:1 in dark mode.
   Code: `.installed-model.selected .model-details`
 

@@ -38,8 +38,11 @@
   Code: the whole file
 - The earlier questions and answers come from the fixture, not from the model. So each question gets the same history every time, and one bad answer does not change the next question.
   Code: `fn history(pairs: &[(String, String)]) -> Vec<ChatMessage>`
+
+### `src-tauri/examples/chat_eval/recorder.rs`
+
 - This sends every call on to the model, and keeps the last prompt. So the tool can count the sources that the prompt sent.
-  Code: `struct Recorder<'a>`
+  Code: `pub struct Recorder<'a>`
 
 ### `src-tauri/src/chat/citations.rs`
 

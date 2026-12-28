@@ -1,26 +1,19 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { checkAll, checkCrate, checkFile, checkRelease, checkReleaseFolders, compareVersions, renderReport } from "./check";
+import type { FetchJson } from "./network";
 import {
-  checkAll,
-  checkCrate,
-  checkFile,
-  checkRelease,
-  checkReleaseFolders,
-  NOTHING_REVIEWED,
-  compareVersions,
+  type FilePin,
   readCratePin,
   readCratePins,
   readModelPins,
   readNativePins,
   readReleasePin,
-  renderReport,
-  type FetchJson,
-  type FilePin,
   type ReleaseFolders,
   type ReleasePin,
-  type Reviewed,
-} from "./check";
+} from "./pins";
+import { NOTHING_REVIEWED, type Reviewed } from "./reviewed";
 
 const repoFile = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 

@@ -1,10 +1,15 @@
 use super::*;
+use crate::audio::resample::To16k;
+use crate::chunker::Sensitivity;
 use crate::recording::levels::LevelSink;
-use crate::recordings::KeptAudio;
-use crate::transcribe::worker::Job;
+use crate::recordings::{KeptAudio, Recordings};
+use crate::store::settings::{KEEP_AUDIO, sensitivity_key};
 use crate::transcribe::worker::testing::Queue;
+use crate::transcribe::worker::{Engine, Job, Request, TranscriptionWorker};
+use std::ffi::CString;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc;
+use std::sync::mpsc::{self, sync_channel};
+use std::thread;
 use std::time::{Duration, Instant};
 
 struct FakeCapture;
@@ -1350,4 +1355,65 @@ fn a_moment_follows_the_audio_of_a_real_recording() {
     let at_ms = recorder.moment().unwrap().at_ms;
     assert!((2_900..=3_100).contains(&at_ms), "{at_ms} ms");
     stop_recording(&store, &recorder).unwrap();
+}
+
+#[test]
+fn records_and_reports_a_problem_when_the_audio_file_cannot_be_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let blocked = dir.path().join("recordings");
+    std::fs::write(&blocked, "a file where the folder should be").unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Call").unwrap();
+    store.set_switch(KEEP_AUDIO, true).unwrap();
+    let recorder = Recorder::default();
+    let (worker, jobs) = worker();
+    let issues = Arc::new(Mutex::new(Vec::new()));
+    let seen = issues.clone();
+
+    let report = start_recording(
+        &store,
+        &recorder,
+        Ok((&worker, Engine::Whistle)),
+        meeting.id,
+        mic_only(fake_capture(stereo_buffers(&tone(1000)))),
+        Arc::new(move |meeting_id, problem| seen.lock().unwrap().push((meeting_id, problem))),
+        &Recordings::new(blocked),
+    )
+    .unwrap();
+    stop_recording(&store, &recorder).unwrap();
+
+    assert!(report.unavailable.is_empty(), "{report:?}");
+    let issues = issues.lock().unwrap();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!((issues[0].0, issues[0].1.source), (meeting.id, Source::Me));
+    assert!(
+        issues[0]
+            .1
+            .message
+            .starts_with("this recording's audio couldn't be saved: "),
+        "{issues:?}"
+    );
+    assert!(jobs.recv_timeout(Duration::from_secs(5)).is_ok());
+}
+
+#[test]
+fn skips_audio_at_an_unusable_rate_until_the_rate_changes() {
+    let mut buffers = stereo_buffers(&[tone(1000), silence(3000)].concat());
+    buffers.extend(
+        stereo_buffers(&tone(1000))
+            .into_iter()
+            .map(|buffer| Buffer {
+                sample_rate: 0,
+                ..buffer
+            }),
+    );
+    buffers.extend(stereo_buffers(&[tone(1000), silence(3000)].concat()));
+
+    let jobs = run_buffers(Source::Me, RATE, buffers);
+
+    assert_eq!(jobs.len(), 2);
+    let gap = jobs[1].start_ms - jobs[0].start_ms;
+    assert!((3400..=3600).contains(&gap), "{gap} ms");
+    let length = jobs[1].end_ms - jobs[1].start_ms;
+    assert!((1500..=2000).contains(&length), "{length} ms");
 }

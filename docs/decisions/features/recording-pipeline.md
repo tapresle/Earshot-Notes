@@ -36,12 +36,6 @@
 
 ### `src-tauri/src/recording.rs`
 
-- The pipeline can fall behind by 256 buffers before the capture drops audio. That is about 2.5 seconds, with the usual buffers of 10 ms.
-  Code: `const CAPTURE_BACKLOG: usize = 256;`
-- This starts every source that it can. It records the meeting if at least one source works. `transcription` is the worker and the engine for the segments of this recording, or the reason why transcription cannot run. Earshot Notes marks the meeting as recording only after a capture runs. So if the start fails, the meeting does not change.
-  Code: `pub fn start_recording(`
-- The vocabulary does not allow control characters. So the terms never hold a NUL.
-  Code: `let keywords = store`
 - This stops the recording that runs now. It waits until the last segments are in the queue for transcription. Then it returns the meeting that the recording belonged to.
   Code: `pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>, Record...`
 - This stops the recording that runs now, but only if it belongs to `meeting_id`. So a stop for one recording never ends a different recording that started after it. The check and the stop happen as one step, while the recorder is locked. So a new recording cannot start between the check and the stop. It returns the meeting that it stopped, or nothing.
@@ -68,7 +62,7 @@
   - While a segment is open, the pipeline also asks for a preview of it about once a second, one at a time. When the segment closes, the pipeline clears the preview.
   - `resampler` starts at the first rate of the capture. When a buffer comes at a different rate, the pipeline replaces the resampler. It first empties the old one, so later segments keep their timing.
 
-  Code: `pub fn run_pipeline(`
+  Code: `pub fn run_pipeline(`, `struct Listener`, and `fn follow_rate(`
 
 ### `src-tauri/src/recording/previews.rs`
 
@@ -79,6 +73,15 @@
 
 - In a test: the resampler holds back about 20 ms, which only a change of rate pushes out. So a kept file can be that much shorter than the audio that was sent.
   Code: `const KEPT_TOLERANCE: usize = 40 * 16;`
+
+### `src-tauri/src/recording/start.rs`
+
+- The pipeline can fall behind by 256 buffers before the capture drops audio. That is about 2.5 seconds, with the usual buffers of 10 ms.
+  Code: `const CAPTURE_BACKLOG: usize = 256;`
+- This starts every source that it can. It records the meeting if at least one source works. `transcription` is the worker and the engine for the segments of this recording, or the reason why transcription cannot run. Earshot Notes marks the meeting as recording only after a capture runs. So if the start fails, the meeting does not change.
+  Code: `pub fn start_recording(`
+- The vocabulary does not allow control characters. So the terms never hold a NUL.
+  Code: `fn keywords(`
 
 ### `src-tauri/src/recordings.rs`
 

@@ -157,7 +157,7 @@ A removal takes turns with a download or an import that saves its file. So a rem
 | Registry, display order, removal | `src-tauri/src/models/mod.rs` |
 | Import | `src-tauri/src/models/import.rs` |
 | Progress and cancel of an import | `src-tauri/src/models/import/watch.rs`, `src-tauri/src/models/imports.rs` |
-| Whether the app can use an unlisted model | `src-tauri/src/models/usable.rs`, `src-tauri/src/models/gguf.rs` |
+| Whether the app can use an unlisted model | `src-tauri/src/models/usable.rs`, `src-tauri/src/models/gguf.rs`, `src-tauri/src/models/gguf/` |
 | Where the file of a model goes | `src-tauri/src/models/file_place.rs` |
 | Deleting unfinished copies | `src-tauri/src/models/unfinished_copies.rs` |
 | Download, resume, verify | `src-tauri/src/models/download.rs` |
@@ -166,5 +166,5 @@ A removal takes turns with a download or an import that saves its file. So a rem
 | Whistle and Whisper selection | `src-tauri/src/models/transcription.rs`, `src-tauri/src/commands/transcription.rs` |
 | Voice model path and download | `src-tauri/src/models/voices.rs`, `src-tauri/src/commands/voices.rs` |
 | Download panel and model lists | `src/features/models/`, `src/features/settings/` |
-| Checking for newer pins upstream | `scripts/upstream/check.ts` |
-| Finding new candidate models | `scripts/upstream/models.ts`, `scripts/upstream/gguf.ts` |
+| Checking for newer pins upstream | `scripts/upstream/check.ts`, `scripts/upstream/pins.ts` |
+| Finding new candidate models | `scripts/upstream/models.ts`, `scripts/upstream/filters.ts`, `scripts/upstream/gguf.ts` |

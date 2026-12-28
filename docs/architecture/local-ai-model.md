@@ -128,7 +128,7 @@ The table below gives the resolved limit for each GGUF file in `src-tauri/tests/
 
 ## Summaries
 
-When the whole meeting fits in the context, the model writes the notes in one pass. When it does not fit, the app first condenses the transcript in parts. Then the model writes the notes from the parts.
+When the whole meeting fits in the context, the model writes the notes in one pass. When it does not fit, the app first condenses the transcript in parts. Then the model writes the notes from the parts. When your notes leave no room for that, the app stops with an error that asks you to shorten them.
 
 ```mermaid
 flowchart TB
@@ -142,7 +142,8 @@ flowchart TB
     combined["combine_messages:<br/>instructions + reading rules,<br/>title, notes, the condensed parts"]
     fits2{"Combined prompt fits?"}
     again["Condense the parts again"]
-    tooSmall["GenerateError::ContextTooSmall<br/>when condensing can't shrink further"]
+    room{"Combined prompt fits<br/>with no transcript?"}
+    tooSmall["SummaryError::NotesTooLong,<br/>or GenerateError::ContextTooSmall<br/>when it can't fit without the notes"]
     me["note_taker: rewrite 'Me' as 'you'<br/>in streamed and final text"]
     save["Store::insert_summary<br/>(upto_ms, is_final, model id)"]
     title["name_untitled: if the title is still<br/>'Untitled meeting', suggest one<br/>from the summary and save it<br/>only if still untitled"]
@@ -150,10 +151,13 @@ flowchart TB
 
     start --> load --> single --> fits
     fits -- "yes" --> write
-    fits -- "no" --> windows --> parts --> combined --> fits2
+    fits -- "no" --> room
+    room -- "no" --> tooSmall
+    room -- "yes" --> windows --> parts --> combined --> fits2
     fits2 -- "yes" --> write
     fits2 -- "no" --> again --> windows
-    windows -. "no progress" .-> tooSmall
+    windows -. "parts can't join" .-> tooSmall
+    fits2 -. "one part gets no shorter" .-> tooSmall
     write --> me --> save --> title --> done
 ```
 
@@ -220,4 +224,4 @@ flowchart TB
 | Chat templates | `src-tauri/src/llm/template.rs` |
 | Summary prompts, condensing, titles, "you" for "Me" | `src-tauri/src/summarize/` |
 | Chat retrieval, prompt, citations, saving | `src-tauri/src/chat/`, `src-tauri/src/store/chat.rs` |
-| Measuring summary and chat quality | `src-tauri/examples/summary_eval.rs`, `src-tauri/examples/chat_eval.rs`, `src-tauri/examples/eval/fixture.rs`, `scripts/benchmark/run.ts` |
+| Measuring summary and chat quality | `src-tauri/examples/summary_eval.rs`, `src-tauri/examples/chat_eval.rs`, `src-tauri/examples/eval/`, `scripts/benchmark/run.ts` |

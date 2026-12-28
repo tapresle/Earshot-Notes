@@ -1,0 +1,74 @@
+:root {
+  --surface-0: #f6f5f2;
+  --surface-1: #fbfaf8;
+  --surface-2: #ffffff;
+  --text-primary: #1f1e1c;
+  --text-secondary: #5f5e5a;
+  --text-muted: #6b6a65;
+  --border: rgba(0, 0, 0, 0.1);
+  --border-strong: rgba(0, 0, 0, 0.2);
+  --hover: rgba(0, 0, 0, 0.04);
+  --selected: rgba(24, 95, 165, 0.1);
+  --match: rgba(255, 204, 0, 0.4);
+  --accent: #185fa5;
+  --accent-fill: #185fa5;
+  --on-accent: #ffffff;
+  --overlay-bar: #6d28d9;
+  --danger: #a32d2d;
+  --danger-bg: #fcebeb;
+  --warning: #854f0b;
+  --shadow: rgba(0, 0, 0, 0.18);
+  --backdrop: rgba(0, 0, 0, 0.25);
+  --speaker-1: #0f766e;
+  --speaker-2: #6941c6;
+  --speaker-3: #8a5a00;
+  --speaker-4: #2e7d32;
+  --speaker-5: #c11574;
+  --speaker-6: #0e7490;
+  --speaker-7: #b54708;
+  --speaker-8: #9c27b0;
+  --speaker-9: #5f6b00;
+  --speaker-10: #7a1f2e;
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background-color: var(--surface-0);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-0: #1a1a19;
+    --surface-1: #20201f;
+    --surface-2: #262625;
+    --text-primary: #ececea;
+    --text-secondary: #b4b2a9;
+    --text-muted: #9e9c94;
+    --border: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(255, 255, 255, 0.2);
+    --hover: rgba(255, 255, 255, 0.06);
+    --selected: rgba(133, 183, 235, 0.16);
+    --match: rgba(255, 214, 10, 0.3);
+    --accent: #85b7eb;
+    --accent-fill: #378add;
+    --on-accent: #ffffff;
+    --overlay-bar: #7c3aed;
+    --danger: #f09595;
+    --danger-bg: #3a1c1c;
+    --warning: #fac775;
+    --shadow: rgba(0, 0, 0, 0.5);
+    --backdrop: rgba(0, 0, 0, 0.5);
+    --speaker-1: #2ed3b7;
+    --speaker-2: #b692f6;
+    --speaker-3: #f5b83d;
+    --speaker-4: #73c991;
+    --speaker-5: #f670c7;
+    --speaker-6: #67d4f0;
+    --speaker-7: #fd853a;
+    --speaker-8: #df9cf2;
+    --speaker-9: #bccf4a;
+    --speaker-10: #d98a94;
+  }
+}

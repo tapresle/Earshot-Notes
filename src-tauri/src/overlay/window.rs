@@ -4,16 +4,16 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::Duration;
 
-use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, Monitor, Size, WebviewUrl, WebviewWindow,
-};
-use tauri_nspanel::{
-    CollectionBehavior, ManagerExt, PanelBuilder, PanelLevel, StyleMask, tauri_panel,
-};
+use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri_nspanel::ManagerExt;
 
+use super::panel::build_panel;
 use super::placement::{self, Point, Rect, Screens};
 use super::saver::save_when_still;
-use super::shape::{self, Controls, PANEL};
+use super::screens::{
+    origin, screen, screens_with_work_areas, set_origin, with_work_areas, work_area,
+};
+use super::shape::{self, Controls};
 use super::show_decisions::ShowDecisions;
 use super::{LABEL, send_hover};
 use crate::store::Store;
@@ -21,16 +21,6 @@ use crate::store::settings::RECORDING_OVERLAY_POSITION;
 
 const MARGIN: u32 = 8;
 const QUIET_AFTER_DRAG: Duration = Duration::from_millis(500);
-
-tauri_panel! {
-    panel!(OverlayPanel {
-        config: {
-            can_become_key_window: false,
-            can_become_main_window: false,
-            is_floating_panel: true
-        }
-    })
-}
 
 pub struct Overlay {
     placed: Mutex<Option<Point>>,
@@ -47,39 +37,7 @@ pub fn create(app: &AppHandle) {
 }
 
 fn build(app: &AppHandle) -> tauri::Result<()> {
-    PanelBuilder::<_, OverlayPanel>::new(app, LABEL)
-        .url(WebviewUrl::App("overlay.html".into()))
-        .title("Earshot Notes recording")
-        .size(Size::Logical(LogicalSize::new(
-            PANEL.width.into(),
-            PANEL.height.into(),
-        )))
-        .level(PanelLevel::Status)
-        .floating(true)
-        .hides_on_deactivate(false)
-        .has_shadow(false)
-        .transparent(true)
-        .collection_behavior(
-            CollectionBehavior::new()
-                .can_join_all_spaces()
-                .full_screen_auxiliary()
-                .stationary(),
-        )
-        .add_style_mask(StyleMask::empty().nonactivating_panel())
-        .with_window(|window| {
-            window
-                .visible(false)
-                .focused(false)
-                .decorations(false)
-                .transparent(true)
-                .shadow(false)
-                .resizable(false)
-                .skip_taskbar(true)
-                .always_on_top(true)
-                .accept_first_mouse(true)
-                .content_protected(true)
-        })
-        .build()?;
+    build_panel(app)?;
     let store = app.state::<Arc<Store>>().inner().clone();
     let handle = app.clone();
     let (moves, positions) = channel();
@@ -274,49 +232,4 @@ impl Overlay {
         }
         self.visible.store(show, Ordering::Relaxed);
     }
-}
-
-fn origin(window: &WebviewWindow) -> tauri::Result<Point> {
-    let pixels = window.outer_position()?;
-    Ok(Point::from_pixels(
-        pixels.x,
-        pixels.y,
-        window.scale_factor()?,
-    ))
-}
-
-fn set_origin(window: &WebviewWindow, origin: Point) -> tauri::Result<()> {
-    window.set_position(LogicalPosition::new(origin.x, origin.y))
-}
-
-fn screens_with_work_areas(window: &WebviewWindow) -> tauri::Result<Vec<placement::Screen>> {
-    Ok(with_work_areas(&window.available_monitors()?))
-}
-
-fn with_work_areas(monitors: &[Monitor]) -> Vec<placement::Screen> {
-    monitors
-        .iter()
-        .map(|monitor| placement::Screen {
-            frame: screen(monitor),
-            work_area: work_area(monitor),
-        })
-        .collect()
-}
-
-fn screen(monitor: &Monitor) -> Rect {
-    let (position, size) = (monitor.position(), monitor.size());
-    Rect::from_pixels(
-        (position.x, position.y),
-        (size.width, size.height),
-        monitor.scale_factor(),
-    )
-}
-
-fn work_area(monitor: &Monitor) -> Rect {
-    let area = monitor.work_area();
-    Rect::from_pixels(
-        (area.position.x, area.position.y),
-        (area.size.width, area.size.height),
-        monitor.scale_factor(),
-    )
 }

@@ -70,37 +70,8 @@ fn remove_echoes_of(
     vocabulary: &Vocabulary,
     theirs: &TranscriptSegment,
 ) -> Result<(Vec<i64>, Vec<TranscriptSegment>), StoreError> {
-    let mut stmt = conn.prepare(
-        "SELECT id, start_ms, end_ms, text, heard_text, language FROM transcript_segments
-         WHERE meeting_id = ?1 AND source = 'me' AND edited = 0
-           AND start_ms <= ?3 AND end_ms >= ?2
-         ORDER BY start_ms, id",
-    )?;
-    let mine = stmt
-        .query_map(
-            params![
-                theirs.meeting_id,
-                theirs.start_ms - WINDOW_MS,
-                theirs.end_ms + WINDOW_MS
-            ],
-            |row| {
-                let segment = TranscriptSegment {
-                    id: row.get(0)?,
-                    meeting_id: theirs.meeting_id,
-                    source: Source::Me,
-                    start_ms: row.get(1)?,
-                    end_ms: row.get(2)?,
-                    text: row.get(3)?,
-                    language: row.get(5)?,
-                    speaker: None,
-                    edited: false,
-                };
-                Ok((segment, row.get::<_, Option<String>>(4)?))
-            },
-        )?
-        .collect::<Result<Vec<_>, _>>()?;
     let (mut removed, mut updated) = (Vec::new(), Vec::new());
-    for (mut segment, heard) in mine {
+    for (mut segment, heard) in your_unedited_lines_near(conn, theirs)? {
         let participants =
             participant_lines(conn, theirs.meeting_id, segment.start_ms, segment.end_ms)?;
         let participants = as_refs(&participants);
@@ -135,6 +106,42 @@ fn remove_echoes_of(
         }
     }
     Ok((removed, updated))
+}
+
+fn your_unedited_lines_near(
+    conn: &Connection,
+    theirs: &TranscriptSegment,
+) -> Result<Vec<(TranscriptSegment, Option<String>)>, StoreError> {
+    let mut stmt = conn.prepare(
+        "SELECT id, start_ms, end_ms, text, heard_text, language FROM transcript_segments
+         WHERE meeting_id = ?1 AND source = 'me' AND edited = 0
+           AND start_ms <= ?3 AND end_ms >= ?2
+         ORDER BY start_ms, id",
+    )?;
+    let lines = stmt
+        .query_map(
+            params![
+                theirs.meeting_id,
+                theirs.start_ms - WINDOW_MS,
+                theirs.end_ms + WINDOW_MS
+            ],
+            |row| {
+                let segment = TranscriptSegment {
+                    id: row.get(0)?,
+                    meeting_id: theirs.meeting_id,
+                    source: Source::Me,
+                    start_ms: row.get(1)?,
+                    end_ms: row.get(2)?,
+                    text: row.get(3)?,
+                    language: row.get(5)?,
+                    speaker: None,
+                    edited: false,
+                };
+                Ok((segment, row.get::<_, Option<String>>(4)?))
+            },
+        )?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(lines)
 }
 
 fn participant_lines(

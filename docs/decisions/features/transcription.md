@@ -132,20 +132,29 @@
   Code: `pub use_gpu: bool,`
 - This loads Whistle from `model`, then starts the worker. If Whistle does not load, the worker does not start. The error names the path of `model`. `on_result` runs on the worker thread for every segment with speech in it, after the fillers are removed (see `cleanup`). It does not run for segments with only fillers, or for phrases that were probably invented (see `phantom`). `on_preview` runs for every preview that is shown or cleared, cleaned in the same way.
   Code: `pub fn spawn<F, P>(`
-- After a shutdown is in the queue, the worker skips the jobs before it. That is what would happen if the app closed while they waited.
-  Code: `if shutting_down.load(Ordering::Acquire)`
-- Never write the text itself to the log.
-  Code: `Ok(t) if is_phantom(&t.text, job.speech) => log::debug!(`
 - If `engine` is Whisper, this loads it now, which takes a few seconds. So no recording waits for it. Then it stays loaded, like Whistle. If `engine` is Whistle, this frees the memory that Whisper used.
   Code: `pub fn preload(&self, engine: &Engine)`
 - This frees the models before the app closes, skips the jobs in the queue, and waits up to `timeout` for the worker to confirm. If a model is still loaded when the app closes, the Metal part of ggml stops the process with a crash.
   Code: `pub fn shutdown(&self, timeout: Duration)`
-- This holds the messages to the worker in order. Previews are different: they wait until nothing else is in the queue. Each source keeps only its latest preview. If the segment of that source closes first, the worker drops the preview.
-  Code: `struct Inbox`
+
+### `src-tauri/src/transcribe/worker/engines.rs`
+
 - This remembers a Whisper model that failed to load. So later jobs do not try it again until the next preload.
   Code: `failed: Option<Arc<PathBuf>>,`
 - This transcribes with the engine of the job. If the Whisper model does not load, the job runs on Whistle instead, so the meeting still gets a transcript. `job.engine` then says Whistle.
   Code: `fn transcribe(&mut self, job: &mut Job) -> Result<Transcription, String>`
+
+### `src-tauri/src/transcribe/worker/inbox.rs`
+
+- This holds the messages to the worker in order. Previews are different: they wait until nothing else is in the queue. Each source keeps only its latest preview. If the segment of that source closes first, the worker drops the preview.
+  Code: `struct Inbox`
+
+### `src-tauri/src/transcribe/worker/run.rs`
+
+- After a shutdown is in the queue, the worker skips the jobs before it. That is what would happen if the app closed while they waited.
+  Code: `fn is_shutting_down(&self) -> bool`
+- Never write the text itself to the log.
+  Code: `Ok(t) if is_phantom(&t.text, job.speech) => log::debug!(`
 
 ### `src-tauri/tests/whisper.rs`
 

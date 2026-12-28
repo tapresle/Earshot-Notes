@@ -1,17 +1,25 @@
 #[path = "eval/fixture.rs"]
 mod fixture;
+#[path = "chat_eval/options.rs"]
+mod options;
+#[path = "chat_eval/recorder.rs"]
+mod recorder;
+#[path = "chat_eval/report.rs"]
+mod report;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use earshot_lib::chat::answer::{Answer, Ask, answer};
 use earshot_lib::chat::passages::passages;
-use earshot_lib::llm::generator::{GenerateError, Generator};
+use earshot_lib::llm::generator::Generator;
 use earshot_lib::llm::llama::LlamaGenerator;
-use earshot_lib::llm::template::Message;
 use earshot_lib::store::{ChatMessage, ChatRole, Citation, DEFAULT_TITLE};
 use fixture::{Line, contains_any};
+use options::{Options, options};
+use recorder::Recorder;
+use report::{print_markdown, print_total};
 use serde::{Deserialize, Serialize};
 
 const REFUSAL: &str = "doesn't seem to cover|does not seem to cover";
@@ -44,16 +52,6 @@ struct Question {
 
 fn answerable() -> bool {
     true
-}
-
-struct Options {
-    model: PathBuf,
-    context: Option<usize>,
-    noisy: bool,
-    pad_minutes: u64,
-    terms: Vec<String>,
-    json: bool,
-    meetings: Vec<PathBuf>,
 }
 
 #[derive(Serialize)]
@@ -122,61 +120,6 @@ fn main() {
     if !options.json {
         print_total(&outcomes);
     }
-}
-
-fn print_markdown(outcome: &Outcome) {
-    println!("## {} ({})\n", outcome.question, outcome.fixture);
-    if outcome.answerable {
-        println!(
-            "{} of {} facts found, {} of {} citations right",
-            outcome.found, outcome.expected, outcome.cited_right, outcome.cited
-        );
-    } else {
-        println!(
-            "can't be answered: {}",
-            if outcome.refused {
-                "refused"
-            } else {
-                "answered anyway"
-            }
-        );
-    }
-    if outcome.wrong_refusal() {
-        println!("refused a question the meeting answers");
-    }
-    if !outcome.missing.is_empty() {
-        println!("missing: {}", outcome.missing.join(", "));
-    }
-    if !outcome.forbidden.is_empty() {
-        println!("forbidden text present: {}", outcome.forbidden.join(", "));
-    }
-    if !outcome.cited_wrong.is_empty() {
-        println!("wrong citations: {}", outcome.cited_wrong.join("; "));
-    }
-    println!(
-        "{} of {} sources sent, {:.1} s\n\n```markdown\n{}\n```\n",
-        outcome.sources_sent,
-        outcome.sources_total,
-        outcome.total_seconds,
-        outcome.answer.trim()
-    );
-}
-
-fn print_total(outcomes: &[Outcome]) {
-    let answerable: Vec<&Outcome> = outcomes.iter().filter(|o| o.answerable).collect();
-    let unanswerable = outcomes.len() - answerable.len();
-    println!(
-        "## Total\n\n{} of {} facts found\n{} of {} citations right\n{} of {} answerable questions with a right citation\n{} of {} questions the meeting can't answer refused\n{} answerable questions refused",
-        answerable.iter().map(|o| o.found).sum::<usize>(),
-        answerable.iter().map(|o| o.expected).sum::<usize>(),
-        outcomes.iter().map(|o| o.cited_right).sum::<usize>(),
-        outcomes.iter().map(|o| o.cited).sum::<usize>(),
-        answerable.iter().filter(|o| o.cited_right > 0).count(),
-        answerable.len(),
-        outcomes.iter().filter(|o| o.correct_refusal()).count(),
-        unanswerable,
-        outcomes.iter().filter(|o| o.wrong_refusal()).count(),
-    );
 }
 
 fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> Vec<Outcome> {
@@ -320,84 +263,6 @@ fn describe(source: &Citation, lines: &[Line]) -> String {
             format!("{} ({origin}): {}", source.label(), line.text)
         }
         Citation::Notes { text, .. } => format!("{} (notes): {text}", source.label()),
-    }
-}
-
-struct Recorder<'a> {
-    inner: &'a mut LlamaGenerator,
-    last: Vec<Message>,
-}
-
-impl Recorder<'_> {
-    fn sources_sent(&self) -> usize {
-        self.last.last().map_or(0, |message| {
-            message
-                .content
-                .lines()
-                .filter(|l| l.starts_with("[S") || l.starts_with("[N"))
-                .count()
-        })
-    }
-}
-
-impl Generator for Recorder<'_> {
-    fn context_size(&self) -> usize {
-        self.inner.context_size()
-    }
-
-    fn prompt_tokens(&mut self, messages: &[Message]) -> Result<usize, GenerateError> {
-        self.inner.prompt_tokens(messages)
-    }
-
-    fn count_tokens(&mut self, text: &str) -> Result<usize, GenerateError> {
-        self.inner.count_tokens(text)
-    }
-
-    fn generate(
-        &mut self,
-        messages: &[Message],
-        max_tokens: usize,
-        cancel: &AtomicBool,
-        on_text: &mut dyn FnMut(&str),
-    ) -> Result<String, GenerateError> {
-        self.last = messages.to_vec();
-        self.inner.generate(messages, max_tokens, cancel, on_text)
-    }
-}
-
-fn options() -> Options {
-    let mut args = std::env::args().skip(1);
-    let mut model = None;
-    let mut context = None;
-    let mut noisy = false;
-    let mut json = false;
-    let mut pad_minutes = 0;
-    let mut terms = Vec::new();
-    let mut meetings = Vec::new();
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--model" => model = args.next().map(PathBuf::from),
-            "--context" => context = args.next().and_then(|v| v.parse().ok()),
-            "--noisy" => noisy = true,
-            "--json" => json = true,
-            "--terms" => {
-                terms = args
-                    .next()
-                    .map(|v| v.split(',').map(|t| t.trim().to_owned()).collect())
-                    .unwrap_or_default();
-            }
-            "--pad" => pad_minutes = args.next().and_then(|v| v.parse().ok()).unwrap_or(0),
-            _ => meetings.push(PathBuf::from(arg)),
-        }
-    }
-    Options {
-        model: model.expect("--model is required"),
-        context,
-        noisy,
-        pad_minutes,
-        terms,
-        json,
-        meetings,
     }
 }
 

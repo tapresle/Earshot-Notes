@@ -3,28 +3,22 @@ pub mod levels;
 mod mute;
 mod pipeline;
 mod previews;
+mod start;
 
-use std::ffi::CString;
-use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::thread::{self, JoinHandle};
+use std::thread::JoinHandle;
 
 use serde::Serialize;
 
-use crate::audio::resample::{ResampleError, To16k};
 use crate::audio::{Buffer, Capture, CaptureError, CaptureFormat, ErrorSink};
-use crate::chunker::Sensitivity;
-use crate::recordings::Recordings;
-use crate::store::settings::{KEEP_AUDIO, sensitivity_key};
 use crate::store::{Source, Store, StoreError};
-use crate::transcribe::worker::{Engine, Request, TranscriptionWorker};
 use clock::AudioClock;
 use levels::LevelSink;
 use mute::Mute;
 
 pub use pipeline::{Pipeline, run_pipeline};
-
-const CAPTURE_BACKLOG: usize = 256;
+pub use start::start_recording;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RecordingError {
@@ -137,143 +131,6 @@ impl Recorder {
     fn lock(&self) -> MutexGuard<'_, Option<Active>> {
         self.active.lock().unwrap_or_else(|e| e.into_inner())
     }
-}
-
-pub fn start_recording(
-    store: &Store,
-    recorder: &Recorder,
-    transcription: Result<(&TranscriptionWorker, Engine), &str>,
-    meeting_id: i64,
-    sources: Vec<(Source, CaptureStarter)>,
-    on_issue: IssueSink,
-    recordings: &Recordings,
-) -> Result<StartReport, RecordingError> {
-    let (worker, engine) = transcription
-        .map(|(worker, engine)| (worker.clone(), engine))
-        .map_err(|reason| RecordingError::TranscriptionUnavailable(reason.to_owned()))?;
-    let mut active = recorder.lock();
-    if let Some(current) = active.as_ref() {
-        return Err(RecordingError::AlreadyRecording(current.meeting_id));
-    }
-    let offset_ms = store.recording_offset(meeting_id)?;
-    let keep_audio = store.switch(KEEP_AUDIO)?;
-    let keywords = store
-        .vocabulary()?
-        .keywords()
-        .and_then(|terms| CString::new(terms).ok())
-        .map(Arc::new);
-
-    let mut started = Vec::new();
-    let mut report = StartReport::default();
-    for (source, start) in sources {
-        let sensitivity = sensitivity(store, source)?;
-        let (frames_tx, frames) = sync_channel(CAPTURE_BACKLOG);
-        let issues = on_issue.clone();
-        let sink: ErrorSink =
-            Arc::new(move |message| issues(meeting_id, SourceProblem { source, message }));
-        let attempt = start(frames_tx, sink).and_then(|(capture, format)| {
-            let resampler = To16k::new(format.sample_rate)
-                .map_err(|e: ResampleError| CaptureError::Device(e.to_string()))?;
-            Ok((capture, format, resampler))
-        });
-        match attempt {
-            Ok((capture, format, resampler)) => {
-                started.push((source, capture, format, resampler, frames, sensitivity))
-            }
-            Err(error) => {
-                log::warn!("{source:?} audio couldn't start: {error}");
-                report.unavailable.push(SourceProblem {
-                    source,
-                    message: error.to_string(),
-                });
-            }
-        }
-    }
-    if started.is_empty() {
-        return Err(RecordingError::NoAudio(report.unavailable));
-    }
-    store.begin_recording(meeting_id)?;
-    worker.preload(&engine);
-
-    let mut captures = Vec::new();
-    let mut pipelines = Vec::new();
-    let clock = AudioClock::default();
-    let mute = Mute::default();
-    for (source, capture, format, resampler, frames, sensitivity) in started {
-        let config = Pipeline::new(source, meeting_id, offset_ms, sensitivity)
-            .with_keywords(keywords.clone())
-            .with_engine(engine.clone())
-            .with_levels(recorder.levels.clone())
-            .with_clock(clock.clone())
-            .with_mute(match source {
-                Source::Me => mute.clone(),
-                Source::Them => Mute::default(),
-            });
-        log::info!(
-            "{source:?} speech sensitivity is {sensitivity:?} (floor {} RMS)",
-            config.min_speech_rms
-        );
-        let kept = keep_audio
-            .then(|| {
-                recordings
-                    .keep(meeting_id, offset_ms, source)
-                    .inspect_err(|error| {
-                        log::error!("couldn't keep {source:?} audio: {error}");
-                        on_issue(
-                            meeting_id,
-                            SourceProblem {
-                                source,
-                                message: format!(
-                                    "this recording's audio couldn't be saved: {error}"
-                                ),
-                            },
-                        );
-                    })
-                    .ok()
-            })
-            .flatten();
-        let worker = worker.clone();
-        let pipeline = thread::Builder::new()
-            .name(format!("audio-pipeline-{source:?}"))
-            .spawn(move || {
-                run_pipeline(frames, format, resampler, config, kept, |request| {
-                    let segment = matches!(request, Request::Segment(_));
-                    if worker.send(request).is_err() && segment {
-                        log::warn!(
-                            "dropped a segment for meeting {meeting_id}: the transcription worker stopped"
-                        );
-                    }
-                })
-            });
-        captures.push(capture);
-        match pipeline {
-            Ok(handle) => pipelines.push(handle),
-            Err(error) => {
-                drop(captures);
-                for handle in pipelines {
-                    let _ = handle.join();
-                }
-                let _ = store.end_recording(meeting_id);
-                return Err(error.into());
-            }
-        }
-    }
-
-    *active = Some(Active {
-        meeting_id,
-        offset_ms,
-        clock,
-        captures,
-        pipelines,
-        mute,
-    });
-    Ok(report)
-}
-
-fn sensitivity(store: &Store, source: Source) -> Result<Sensitivity, StoreError> {
-    Ok(Sensitivity::from_setting(
-        store.setting(sensitivity_key(source))?.as_deref(),
-    ))
 }
 
 pub fn stop_recording(store: &Store, recorder: &Recorder) -> Result<Option<i64>, RecordingError> {

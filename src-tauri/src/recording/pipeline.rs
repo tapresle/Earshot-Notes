@@ -8,7 +8,7 @@ use super::mute::{self, Mute};
 use super::previews::Previews;
 use crate::audio::resample::To16k;
 use crate::audio::{Buffer, CaptureFormat, downmix};
-use crate::chunker::{Chunker, Segment, Sensitivity};
+use crate::chunker::{Chunker, Segment, Sensitivity, Speech};
 use crate::recordings::KeptAudio;
 use crate::store::Source;
 use crate::transcribe::worker::{Engine, Job, Request};
@@ -69,6 +69,32 @@ impl Pipeline {
         self.mute = mute;
         self
     }
+
+    fn job(&self, start_ms: u64, end_ms: u64, samples: Vec<f32>, speech: Speech) -> Job {
+        Job {
+            meeting_id: self.meeting_id,
+            source: self.source,
+            start_ms: self.offset_ms + start_ms as i64,
+            end_ms: self.offset_ms + end_ms as i64,
+            samples,
+            speech,
+            keywords: self.keywords.clone(),
+            engine: self.engine.clone(),
+        }
+    }
+
+    fn segment_request(&self, segment: Segment) -> Request {
+        let (start, end) = (segment.start_ms(), segment.end_ms());
+        Request::Segment(self.job(start, end, segment.samples, segment.speech))
+    }
+
+    fn clear_request(&self, start_ms: u64) -> Request {
+        Request::ClearPreview {
+            meeting_id: self.meeting_id,
+            source: self.source,
+            start_ms: self.offset_ms + start_ms as i64,
+        }
+    }
 }
 
 pub fn run_pipeline(
@@ -76,109 +102,131 @@ pub fn run_pipeline(
     format: CaptureFormat,
     resampler: To16k,
     pipeline: Pipeline,
-    mut kept: Option<KeptAudio>,
-    mut submit: impl FnMut(Request),
+    kept: Option<KeptAudio>,
+    submit: impl FnMut(Request),
 ) {
-    let Pipeline {
-        source,
-        meeting_id,
-        offset_ms,
-        min_speech_rms,
-        keywords,
-        engine,
-        levels,
-        mute,
-        clock,
-    } = pipeline;
-    let mut chunker = Chunker::new(min_speech_rms);
-    let job = |start_ms: u64, end_ms: u64, samples: Vec<f32>, speech| Job {
-        meeting_id,
-        source,
-        start_ms: offset_ms + start_ms as i64,
-        end_ms: offset_ms + end_ms as i64,
-        samples,
-        speech,
-        keywords: keywords.clone(),
-        engine: engine.clone(),
-    };
-    let segment_request = |segment: Segment| {
-        let (start, end) = (segment.start_ms(), segment.end_ms());
-        Request::Segment(job(start, end, segment.samples, segment.speech))
-    };
-    let clear_request = |start_ms: u64| Request::ClearPreview {
-        meeting_id,
-        source,
-        start_ms: offset_ms + start_ms as i64,
-    };
-    let mut previews = Previews::default();
-    let mut meter = LevelMeter::default();
-    let mut heard_samples = 0;
-    let mut push = |samples: &[f32]| {
-        heard_samples += samples.len() as u64;
-        clock.reached(heard_samples);
-        let samples = &*mute::heard(samples, mute.is_on());
-        if let Some(kept) = kept.as_mut() {
+    let mut resampling = Resampling::new(pipeline.source, format, resampler);
+    let mut listener = Listener::new(pipeline, kept, submit);
+    for buffer in frames {
+        if let Some(rest) = resampling.follow_rate(buffer.sample_rate) {
+            listener.hear(&rest);
+        }
+        if let Some(samples) = resampling.resampled(&buffer.samples) {
+            listener.hear(&samples);
+        }
+    }
+    listener.finish();
+}
+
+struct Resampling {
+    source: Source,
+    channels: usize,
+    rate: u32,
+    resampler: Option<To16k>,
+}
+
+impl Resampling {
+    fn new(source: Source, format: CaptureFormat, resampler: To16k) -> Self {
+        Self {
+            source,
+            channels: format.channels as usize,
+            rate: resampler.input_rate(),
+            resampler: Some(resampler),
+        }
+    }
+
+    fn follow_rate(&mut self, rate: u32) -> Option<Vec<f32>> {
+        if rate == self.rate {
+            return None;
+        }
+        let source = self.source;
+        log::info!(
+            "{source:?} audio changed from {} Hz to {rate} Hz",
+            self.rate
+        );
+        let rest = self.resampler.take().map(To16k::finish);
+        self.resampler = To16k::new(rate)
+            .inspect_err(|e| log::error!("{source:?} audio is skipped until its rate changes: {e}"))
+            .ok();
+        self.rate = rate;
+        rest
+    }
+
+    fn resampled(&mut self, samples: &[f32]) -> Option<Vec<f32>> {
+        let resampler = self.resampler.as_mut()?;
+        Some(resampler.process(&downmix(samples, self.channels)))
+    }
+}
+
+struct Listener<Submit> {
+    pipeline: Pipeline,
+    kept: Option<KeptAudio>,
+    submit: Submit,
+    chunker: Chunker,
+    previews: Previews,
+    meter: LevelMeter,
+    heard_samples: u64,
+}
+
+impl<Submit: FnMut(Request)> Listener<Submit> {
+    fn new(pipeline: Pipeline, kept: Option<KeptAudio>, submit: Submit) -> Self {
+        Self {
+            chunker: Chunker::new(pipeline.min_speech_rms),
+            pipeline,
+            kept,
+            submit,
+            previews: Previews::default(),
+            meter: LevelMeter::default(),
+            heard_samples: 0,
+        }
+    }
+
+    fn hear(&mut self, samples: &[f32]) {
+        self.heard_samples += samples.len() as u64;
+        self.pipeline.clock.reached(self.heard_samples);
+        let samples = &*mute::heard(samples, self.pipeline.mute.is_on());
+        if let Some(kept) = self.kept.as_mut() {
             kept.push(samples);
         }
-        if let Some(LevelSink(send)) = &levels {
-            for rms in meter.push(samples) {
-                send(source, rms);
+        if let Some(LevelSink(send)) = &self.pipeline.levels {
+            for rms in self.meter.push(samples) {
+                send(self.pipeline.source, rms);
             }
         }
-        for segment in chunker.push(samples) {
-            submit(segment_request(segment));
+        for segment in self.chunker.push(samples) {
+            (self.submit)(self.pipeline.segment_request(segment));
         }
-        let open = chunker.open();
-        previews.heard(samples.len(), open.is_some());
-        if let Some(start_ms) = previews.closed(open.map(|o| o.start_ms())) {
-            submit(clear_request(start_ms));
+        self.update_preview(samples.len());
+    }
+
+    fn update_preview(&mut self, new_samples: usize) {
+        let open = self.chunker.open();
+        self.previews.heard(new_samples, open.is_some());
+        if let Some(start_ms) = self.previews.closed(open.map(|o| o.start_ms())) {
+            (self.submit)(self.pipeline.clear_request(start_ms));
         }
         if let Some(open) = open
-            && let Some(pending) = previews.due(open.start_ms(), open.samples.len())
+            && let Some(pending) = self.previews.due(open.start_ms(), open.samples.len())
         {
-            let preview = job(
+            let job = self.pipeline.job(
                 open.start_ms(),
                 open.end_ms(),
                 open.samples.to_vec(),
                 open.speech,
             );
-            submit(Request::Preview {
-                job: preview,
-                pending,
-            });
+            (self.submit)(Request::Preview { job, pending });
         }
-    };
-    let mut rate = resampler.input_rate();
-    let mut resampler = Some(resampler);
-    for buffer in frames {
-        if buffer.sample_rate != rate {
-            log::info!(
-                "{source:?} audio changed from {rate} Hz to {} Hz",
-                buffer.sample_rate
-            );
-            if let Some(previous) = resampler.take() {
-                push(&previous.finish());
-            }
-            resampler = To16k::new(buffer.sample_rate)
-                .inspect_err(|e| {
-                    log::error!("{source:?} audio is skipped until its rate changes: {e}")
-                })
-                .ok();
-            rate = buffer.sample_rate;
+    }
+
+    fn finish(mut self) {
+        if let Some(segment) = self.chunker.finish() {
+            (self.submit)(self.pipeline.segment_request(segment));
         }
-        let Some(resampler) = resampler.as_mut() else {
-            continue;
-        };
-        let mono = downmix(&buffer.samples, format.channels as usize);
-        push(&resampler.process(&mono));
-    }
-    if let Some(segment) = chunker.finish() {
-        submit(segment_request(segment));
-    }
-    if let Some(start_ms) = previews.closed(None) {
-        submit(clear_request(start_ms));
-    }
-    if let Some(kept) = kept {
-        kept.finish();
+        if let Some(start_ms) = self.previews.closed(None) {
+            (self.submit)(self.pipeline.clear_request(start_ms));
+        }
+        if let Some(kept) = self.kept {
+            kept.finish();
+        }
     }
 }
