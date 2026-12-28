@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import css from "../../styles/theme.css?raw";
+import theme from "../../styles/theme.css?raw";
+import transcript from "../../styles/transcript.css?raw";
 import { PALETTE_SIZE } from "./speakerColors";
 
 const MIN_CONTRAST = 4.5;
-const [light = "", dark = ""] = css.split("@media (prefers-color-scheme: dark)");
+const [light = "", dark = ""] = theme.split("@media (prefers-color-scheme: dark)");
 
 function token(block: string, name: string): string {
   const color = block.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`, "i"))?.[1];
@@ -29,7 +30,7 @@ const colors = Array.from({ length: PALETTE_SIZE }, (_, i) => i + 1);
 describe("speaker palette", () => {
   it("has a rule for each color", () => {
     for (const n of colors) {
-      expect(css).toMatch(new RegExp(`\\.speaker-color-${n} \\{\\s*color: var\\(--speaker-${n}\\);`));
+      expect(transcript).toMatch(new RegExp(`\\.speaker-color-${n} \\{\\s*color: var\\(--speaker-${n}\\);`));
     }
   });
 
