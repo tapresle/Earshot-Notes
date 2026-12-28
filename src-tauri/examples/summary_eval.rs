@@ -8,23 +8,24 @@ mod options;
 mod recorder;
 #[path = "summary_eval/report.rs"]
 mod report;
+#[path = "summary_eval/writing.rs"]
+mod writing;
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
-use std::time::{Duration, Instant};
 
 use checks::{Group, Landing};
 use earshot_lib::llm::generator::Generator;
 use earshot_lib::llm::llama::LlamaGenerator;
 use earshot_lib::store::DEFAULT_TITLE;
 use earshot_lib::summarize::prompt::{self, DEFAULT_INSTRUCTIONS, transcript_line};
-use earshot_lib::summarize::run::{Progress, Request, summarize};
+use earshot_lib::summarize::run::Request;
 use earshot_lib::summarize::title::suggest_title;
 use fixture::Line;
 use options::{Options, options};
-use recorder::Recorder;
 use report::print_markdown;
 use serde::{Deserialize, Serialize};
+use writing::write_notes;
 
 #[derive(Deserialize)]
 struct Meeting {
@@ -104,50 +105,6 @@ fn main() {
     }
     if !options.json {
         println!("## Total\n\n{total_found} of {total_expected} specifics kept");
-    }
-}
-
-struct Written {
-    notes: String,
-    condensed: String,
-    parts: usize,
-    first_text: Option<Duration>,
-    total: Duration,
-}
-
-fn write_notes(generator: &mut LlamaGenerator, request: &Request) -> Written {
-    let mut recorder = Recorder {
-        inner: generator,
-        outputs: Vec::new(),
-    };
-    let mut parts = 0;
-    let mut first_text = None;
-    let started = Instant::now();
-    let notes = summarize(
-        &mut recorder,
-        request,
-        &AtomicBool::new(false),
-        &mut |progress| {
-            if let Progress::Reading { parts: n, .. } = progress {
-                parts = n;
-            }
-        },
-        &mut |_| {
-            first_text.get_or_insert_with(|| started.elapsed());
-        },
-    )
-    .expect("summary failed");
-    let total = started.elapsed();
-    let condensed = recorder.outputs_before_the_last();
-    if std::env::var_os("SHOW_PARTS").is_some() {
-        eprintln!("{condensed}");
-    }
-    Written {
-        notes,
-        condensed,
-        parts,
-        first_text,
-        total,
     }
 }
 
