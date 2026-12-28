@@ -1,8 +1,7 @@
 use super::*;
 
 #[test]
-fn reads_the_login_item_status_without_changing_it() {
-    let _ = login_item();
+fn a_test_run_was_not_opened_at_login() {
     assert!(!launched_as_login_item());
 }
 

@@ -1025,10 +1025,19 @@ fn spawn_runner(
     ask_for: f64,
     read_every: f64,
 ) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
+    spawn_runner_that_holds(0.03, calls, ask_for, read_every)
+}
+
+fn spawn_runner_that_holds(
+    hold: f64,
+    calls: &FakeCalls,
+    ask_for: f64,
+    read_every: f64,
+) -> (Arc<Mutex<Vec<MicUser>>>, Runner) {
     let users = Arc::new(Mutex::new(Vec::new()));
     let listed = Arc::clone(&users);
     let reads = calls.clone();
-    let detector = Detector::default().with_timing(secs(0.03), secs(0.06));
+    let detector = Detector::default().with_timing(secs(hold), secs(0.06));
     let runner = Runner::spawn(
         Follow::new(detector, "earshot-call").with_ask_for(secs(ask_for)),
         Box::new(move || {
@@ -1142,9 +1151,11 @@ fn the_runner_neither_notifies_nor_stops_a_call_it_could_not_record() {
 #[test]
 fn dropping_the_runner_stops_it_while_it_waits_on_a_deadline() {
     let calls = FakeCalls::starting_as(CallStart::Record);
-    let (users, runner) = spawn_runner(&calls, 0.1, 60.0);
+    let (users, runner) = spawn_runner_that_holds(2.0, &calls, 0.1, 60.0);
+    calls.wait_for_mic_user_reads(1);
     *users.lock().unwrap() = vec![zoom()];
     runner.recheck();
+    calls.wait_for_mic_user_reads(2);
     drop(runner);
     assert!(calls.events().is_empty());
 }
