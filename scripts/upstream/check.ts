@@ -53,7 +53,7 @@ export const NOTHING_REVIEWED: Reviewed = { files: [], crates: [], releases: [],
 export type FetchJson = (url: string, body?: unknown) => Promise<unknown>;
 
 const NATIVE_NAMES: Record<string, string> = {
-  NEEDLE: "needle engine",
+  NEEDLE: "Cactus engine",
   WHISTLE: "Whistle",
 };
 

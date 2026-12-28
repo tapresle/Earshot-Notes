@@ -532,7 +532,7 @@ const GLOSSARY = [
   ["Tauri", "The frame of the app. It joins a web page (the window) to a native program (the engine)."],
   ["Rust", "The language of the engine. It is fast and safe with memory."],
   ["React", "The tool that builds the window, the part that you see and click."],
-  ["Whistle", "The speech-to-text model that comes with the app. It runs on the Cactus engine, which the code calls needle."],
+  ["Whistle", "The speech-to-text model that comes with the app. It runs on the Cactus engine."],
   ["Whisper", "A larger speech-to-text model from OpenAI. It is an optional download, and whisper.cpp runs it."],
   ["llama.cpp", "The program that runs the language model for summaries and chat, on the GPU of the Mac (Metal)."],
   ["sherpa-onnx", "The program that runs the voice model, which makes voiceprints to group speakers."],

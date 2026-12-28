@@ -147,7 +147,7 @@ Two more jobs keep the pins current (see **Updating pinned versions**). `.github
 
 Earshot pins exact versions, and nothing moves a pin without a pull request:
 
-- **Cactus engine and Whistle:** revisions and checksums in `scripts/fetch-native.sh`. The engine's variables there keep their old `NEEDLE_` names, and the weekly report calls it "needle engine".
+- **Cactus engine and Whistle:** revisions and checksums in `scripts/fetch-native.sh`. The engine's variables there keep their old `NEEDLE_` names, because the weekly check finds the pin by them.
 - **whisper.cpp:** the tag and commit in `scripts/build-whisper.sh`. Move them together: the script fetches the commit, and the tag must name that commit.
 - **Local AI models and Whisper large-v3-turbo:** repository, revision, and SHA-256 in `src-tauri/src/models/mod.rs`. Each revision is the last commit that changed the pinned file, which its Hugging Face page shows, not the head of the repository. Find it with the `paths-info` API and `expand: true`, and name its short form in the `version` string.
 - **llama.cpp:** `llama-cpp-2` pinned with `=` in `src-tauri/Cargo.toml`, matching `RUNTIME_VERSION`.

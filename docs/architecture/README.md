@@ -80,7 +80,7 @@ flowchart TB
     end
 
     subgraph native["Native libraries"]
-        needle["Cactus engine<br/>Whistle model (static, bundled)"]
+        cactus["Cactus engine<br/>Whistle model (static, bundled)"]
         whisper["libearshot_whisper.dylib<br/>whisper.cpp (dlopen)"]
         llama["llama.cpp via llama-cpp-2<br/>Metal"]
         macaudio["macos-audio crate<br/>Core Audio tap, permissions,<br/>microphone users, notifications,<br/>keychain, login item, Dock icon"]
@@ -99,7 +99,7 @@ flowchart TB
     commands --> store
     recording --> transcribe
     recording --> macaudio
-    transcribe --> needle
+    transcribe --> cactus
     transcribe --> whisper
     transcribe --> store
     transcribe --> speakers
