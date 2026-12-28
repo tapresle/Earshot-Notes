@@ -111,7 +111,7 @@ pub fn run_pipeline(
         if let Some(rest) = input.follow_rate(buffer.sample_rate) {
             listener.hear(&rest);
         }
-        if let Some(samples) = input.to_16k(&buffer.samples) {
+        if let Some(samples) = input.resampled(&buffer.samples) {
             listener.hear(&samples);
         }
     }
@@ -152,7 +152,7 @@ impl Input {
         rest
     }
 
-    fn to_16k(&mut self, samples: &[f32]) -> Option<Vec<f32>> {
+    fn resampled(&mut self, samples: &[f32]) -> Option<Vec<f32>> {
         let resampler = self.resampler.as_mut()?;
         Some(resampler.process(&downmix(samples, self.channels)))
     }

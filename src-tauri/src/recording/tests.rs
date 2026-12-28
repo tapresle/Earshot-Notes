@@ -1413,4 +1413,6 @@ fn skips_audio_at_an_unusable_rate_until_the_rate_changes() {
     assert_eq!(jobs.len(), 2);
     let gap = jobs[1].start_ms - jobs[0].start_ms;
     assert!((3400..=3600).contains(&gap), "{gap} ms");
+    let length = jobs[1].end_ms - jobs[1].start_ms;
+    assert!((1900..=2100).contains(&length), "{length} ms");
 }
