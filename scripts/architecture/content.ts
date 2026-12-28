@@ -34,6 +34,7 @@ export const SECTIONS: Section[] = [
       "Your notes are part of the input. The AI uses them as the outline of the summary.",
       "While a meeting records, a small waveform at the edge of the screen moves when someone talks. It shows the louder side. Click it to open the window, or move the pointer over it to mark an important moment, mute your microphone in Earshot Notes, or stop the recording.",
       "A mark covers what people said in the 30 seconds before it. The transcript and exports show those lines in bold. The Marks tab lists every mark of the meeting.",
+      "You can correct a transcript line or a summary. The app keeps the original text of a line, and you can go back to the summary before your edit.",
     ],
     code: ["src/features/", "src-tauri/src/overlay/"],
   },
@@ -88,7 +89,7 @@ export const SECTIONS: Section[] = [
     lead: "Everything that Earshot Notes keeps is in one folder on your Mac. Most of it is in one encrypted database file.",
     diagram: storage,
     notes: [
-      "A meeting owns its notes, transcript, summaries, and chat. When you delete a meeting, all of these go with it.",
+      "A meeting owns its notes, transcript, marks, summaries, and chat. When you delete a meeting, all of these go with it.",
       "Search looks at titles, notes, the newest summary, and the transcript at the same time. It shows where each meeting matched. It ignores capital letters and accents.",
       "The app keeps one log file of at most 1 MB. The log never holds the words of your meetings.",
       "Voiceprints for Group speakers by voice stay in the database for one day. A locked copy keeps them, encrypted, until you restore or delete it.",
@@ -114,7 +115,7 @@ export const SECTIONS: Section[] = [
     lead: "The app runs in the menu bar. When you close the window, the app keeps running, so a recording continues.",
     diagram: lifecycle,
     notes: [
-      "The app opens the database first. The window shows your meetings only after that.",
+      "The app opens the database first. The window shows your meetings only after that. The first start of version 1.0.0 also encrypts a database from an older version.",
       "If the speech model does not load, the rest of the app still works. Only recording is not available.",
       "At quit, the app frees each model before it closes. If a model is still in the GPU when the app closes, the app crashes.",
     ],
@@ -134,7 +135,7 @@ export const SECTIONS: Section[] = [
 ];
 
 export const PRINCIPLES = [
-  ["Your Mac only", "Sound, text, and AI all stay on your Mac. The app uses the internet only for two things that you start."],
+  ["Your Mac only", "The app keeps sound, text, and AI on your Mac. It uses the internet only for two things that you start. If you turn on access for AI apps, the apps that you connect can read your meetings, and may send them on."],
   ["One owner for each engine", "Each speech engine and the language model belong to one worker. Two workers never share one."],
   ["Meeting text is data", "The AI reads the transcript as data, not as orders. The window shows AI output as plain text, never as a web page."],
 ];
