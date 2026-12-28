@@ -160,7 +160,7 @@ fn write_notes(
     }
 
     if !fits_summary(generator, &combined_prompt(request, &[]))? {
-        return Err(too_long(generator, request, &[])?);
+        return Err(too_long_error(generator, request, &[])?);
     }
     let budget = part_budget(generator, request)?;
     let mut pieces = lines;
@@ -175,7 +175,7 @@ fn write_notes(
             return Ok((notes, input));
         }
         if pieces.len() == 1 && !is_shorter(generator, &parts, &pieces)? {
-            return Err(too_long(generator, request, &parts)?);
+            return Err(too_long_error(generator, request, &parts)?);
         }
         pieces = parts;
     }
@@ -191,7 +191,7 @@ fn combined_prompt(request: &Request, parts: &[String]) -> Vec<Message> {
     )
 }
 
-fn too_long(
+fn too_long_error(
     generator: &mut dyn Generator,
     request: &Request,
     pieces: &[String],
@@ -246,7 +246,7 @@ fn condense(
     let costs = token_counts(generator, pieces)?;
     let windows = prompt::windows(pieces, &costs, budget);
     if windows.len() >= pieces.len() && pieces.len() > 1 {
-        return Err(too_long(generator, request, pieces)?);
+        return Err(too_long_error(generator, request, pieces)?);
     }
     let mut parts = Vec::with_capacity(windows.len());
     for (i, window) in windows.iter().enumerate() {

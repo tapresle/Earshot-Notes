@@ -29,6 +29,7 @@ struct FakeModel {
     notes: &'static str,
     tasks: &'static str,
     extra_words_by_call: Vec<usize>,
+    cancelled_during_call: Option<usize>,
 }
 
 impl FakeModel {
@@ -41,6 +42,7 @@ impl FakeModel {
             notes: NOTES,
             tasks: "",
             extra_words_by_call: Vec::new(),
+            cancelled_during_call: None,
         }
     }
 }
@@ -91,6 +93,10 @@ impl Generator for FakeModel {
         };
         self.calls.push(user.clone());
         self.systems.push(messages[0].content.clone());
+        if self.cancelled_during_call == Some(self.calls.len()) {
+            cancel.store(true, Ordering::Relaxed);
+            return Err(GenerateError::Cancelled);
+        }
         for piece in reply.split_inclusive(' ') {
             on_text(piece);
         }
@@ -549,4 +555,29 @@ fn stops_when_cancelled() {
         result,
         Err(SummaryError::Generate(GenerateError::Cancelled))
     ));
+}
+
+#[test]
+fn stops_when_cancelled_in_any_round_of_condensing() {
+    for round in 1..=3 {
+        let mut model = FakeModel::new(4096);
+        model.extra_words_by_call = vec![450, 400, 350, 300];
+        model.cancelled_during_call = Some(round);
+
+        let (result, progress, streamed) = run(&mut model, &segments(1, 500), &words(2100));
+
+        assert!(
+            matches!(
+                result,
+                Err(SummaryError::Generate(GenerateError::Cancelled))
+            ),
+            "{result:?}"
+        );
+        assert_eq!(model.calls.len(), round);
+        assert_eq!(
+            progress,
+            vec![Progress::Reading { part: 1, parts: 1 }; round]
+        );
+        assert_eq!(streamed, "");
+    }
 }
