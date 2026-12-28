@@ -150,7 +150,7 @@ The real `App` shows in all three. The app bundle holds only `index.html` and `o
 
 | Concern | Code |
 |---|---|
-| Shell, shared state, view switching | `src/Root.tsx`, `src/App.tsx` |
+| Shell, shared state, view switching | `src/Root.tsx`, `src/App.tsx`, `src/features/meetings/useOpenMeeting.ts`, `src/features/recording/useRecordingMeeting.ts` |
 | Opening, encryption, and recovery screens | `src/features/vault/` |
 | Commands, events, types | `src/lib/api/` |
 | Meeting list, search, selection, meeting view | `src/features/meetings/` |

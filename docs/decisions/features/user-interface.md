@@ -4,24 +4,33 @@
 
 ### `src/App.tsx`
 
+- A new meeting matches no search. So Earshot Notes clears the search and shows the full list that the meeting is in.
+  Code: `setSearch("");`
+- Settings and setup have no transcript next to them. So they also use the width of the transcript.
+  Code: `<div className={view === "meetings" ? "app-shell" : "app-shell is-wide"}>`
+
+### `src/features/meetings/useOpenMeeting.ts`
+
 - This is what the window shows, for the event listeners of the menu bar. The listeners register one time and read this value. If they registered again at each change, an event that came between two registrations would be lost.
-  Code: `const meetings = list.kind === "ready" ? list.meetings : [];`
+  Code: `const shown = useRef({ view, selectedId, meetings });`
 - Each time `openMeeting` runs, this number goes up by 1. So only the latest request opens its meeting.
   Code: `const openRequest = useRef(0);`
 - This opens a meeting in the meetings view. It selects the meeting, shows it in the sidebar, and leaves Settings or the setup checklist. If you open something else while the meeting loads, what you picked stays.
   Code: `const openMeeting = useCallback(`
 - If a search hides the meeting, Earshot Notes clears the search. Then the sidebar shows the meeting.
   Code: `if (!now.meetings.some((m) => m.id === meeting.id))`
-- Recordings can also start and stop from the menu bar. A recording that starts there records a new meeting. That meeting opens here, so the window shows it. A recording of the open meeting that you started from this window needs nothing more.
-  Code: `useEffect(() =>`
-- A stop from the menu bar opens the meeting that stopped (#184). So the transcript and summary that you just finished are in front of you. A stop from the window itself stays where it is. If the meeting is already on the screen and in the sidebar, nothing more happens. So a selection of many meetings stays.
-  Code: `useEffect(() =>`
+
+### `src/features/meetings/useNewMeeting.ts`
+
 - If a different recording runs, it continues. This meeting opens, and does not start a second recording.
   Code: `const start = record && recordingMeetingId === null ? recordNewMeeting(meeting.id) : null;`
-- A new meeting matches no search. So Earshot Notes clears the search and shows the full list that the meeting is in.
-  Code: `setSearch("");`
-- Settings and setup have no transcript next to them. So they also use the width of the transcript.
-  Code: `<div className={view === "meetings" ? "app-shell" : "app-shell is-wide"}>`
+
+### `src/features/recording/useRecordingMeeting.ts`
+
+- Recordings can also start and stop from the menu bar. A recording that starts there records a new meeting. That meeting opens here, so the window shows it. A recording of the open meeting that you started from this window needs nothing more.
+  Code: `const unlisten = api.onRecordingChanged(({ meetingId }) => {`
+- A stop from the menu bar opens the meeting that stopped (#184). So the transcript and summary that you just finished are in front of you. A stop from the window itself stays where it is. If the meeting is already on the screen and in the sidebar, nothing more happens. So a selection of many meetings stays.
+  Code: `const unlisten = api.onMeetingOpen(({ meetingId }) => {`
 
 ### `src/features/marks/isMarked.ts`
 
