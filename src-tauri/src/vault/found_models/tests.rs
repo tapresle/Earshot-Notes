@@ -1,5 +1,6 @@
 use super::*;
-use crate::models::KNOWN_MODELS;
+use crate::models::download::DownloadError;
+use crate::models::{KNOWN_MODELS, file_place, sha256_file};
 use std::sync::Mutex;
 use std::time::Duration;
 

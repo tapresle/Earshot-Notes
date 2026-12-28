@@ -15,7 +15,7 @@ export interface ModelDownloads {
   cancel: () => void;
   importFile: () => Promise<void>;
   onReady: (listener: ReadyListener) => () => void;
-  showView: () => () => void;
+  showView: (viewId: string) => () => void;
   markErrorsSeen: () => void;
 }
 
@@ -28,7 +28,7 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const readyListeners = useRef(new Set<ReadyListener>());
-  const shownViews = useRef(0);
+  const shownViews = useRef(new Set<string>());
   const errorsSeen = useRef(false);
   const latestRefresh = useRef(0);
 
@@ -124,14 +124,19 @@ export function ModelDownloadsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const showView = useCallback(() => {
-    shownViews.current += 1;
+  const showView = useCallback((viewId: string) => {
+    const views = shownViews.current;
+    views.add(viewId);
     return () => {
-      shownViews.current -= 1;
-      if (shownViews.current > 0 || !errorsSeen.current) return;
-      errorsSeen.current = false;
-      setError(null);
-      setImportError(null);
+      views.delete(viewId);
+      if (views.size > 0 || !errorsSeen.current) return;
+      queueMicrotask(() => {
+        const remounted = views.has(viewId);
+        if (remounted) return;
+        errorsSeen.current = false;
+        setError(null);
+        setImportError(null);
+      });
     };
   }, []);
 

@@ -126,6 +126,13 @@
 - The usual macOS file system ignores case in file names. So `Model.gguf` and `model.gguf` are one file.
   Code: `fn same_file_name(a: &Path, b: &Path) -> bool`
 
+### `src-tauri/src/models/found_file.rs`
+
+- A file needs a check only when its name and size are right and no record has its model, its checksum, or its file name. The app asks this again after the checksum, because an import can install the model in that time.
+  Code: `pub fn needs_check(`
+- This lists a file only when its checksum is right. An import of a known model uses it too. If the models folder already has the same file with no record, the import lists that file and makes no second copy.
+  Code: `pub fn check(`
+
 ### `src-tauri/src/models/gguf.rs`
 
 - This reads only the metadata header of a GGUF file, up to 64 MiB. It records each non-tokenizer entry's offset and skips its value without building it, then decodes only the fields the estimator needs, so shape entries after the tokenizer still count and unrelated values never use memory. Array nesting is capped, and the per-layer key-value array is capped at the block count. Dimensions above generous maxima are rejected, and a scalar key-value head count is multiplied once instead of looping per layer.
@@ -143,15 +150,15 @@
   Code: `pub fn list_found(`
 - When the contents are wrong, the window gets the event of a cancelled download. That event shows the **Download** button again, with no error, because you did not start anything that failed. The file stays until a download replaces it.
   Code: `DownloadEvent::Done(None) => DownloadEvent::Failed {`
-- A file needs a check only when its name and size are right and no record has its model, its checksum, or its file name. The app asks this again after the checksum, because an import can install the model in that time.
-  Code: `fn needs_check(`
 
 ### `src/features/models/modelDownloads.tsx`
 
 - This keeps the state of an import, like the state of a download. So the button still shows a running import after you leave a panel and return (#433).
   Code: `const importFile = useCallback(async () => {`
 - An error clears when you leave the last panel, but only if you saw it. A meeting keeps its **Summary** and **Chat** tabs in the page while they are hidden. Without this rule, an error that arrived there would clear before you saw it.
-  Code: `if (shownViews.current > 0 || !errorsSeen.current) return;`
+  Code: `const markErrorsSeen = useCallback(() => {`
+- In a development build, React's `StrictMode` removes each new panel and adds it again at once. This is not a move to another panel, so the errors stay.
+  Code: `const remounted = views.has(viewId);`
 
 ### `src-tauri/tests/summarize.rs`
 
@@ -258,7 +265,7 @@ At first, the app compared only the name and the size of each file. So it could 
 
 #### Decision
 
-Check the files in the background, just after the database opens, at every start of the app. The model shows **Verifying the download…** during the check. The app lists a file only when its checksum is right.
+Check the files in the background, just after the database opens, at every start of the app. The model and the setup checklist show **Verifying the download…** during the check. The app lists a file only when its checksum is right.
 
 #### Alternatives considered
 

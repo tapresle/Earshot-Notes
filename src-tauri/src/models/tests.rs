@@ -362,6 +362,48 @@ fn an_import_works_after_another_import_failed() {
     assert_eq!(store.list_models().unwrap(), vec![model]);
 }
 
+fn models_folder_with_an_unlisted_file(
+    contents: &[u8],
+) -> (tempfile::TempDir, PathBuf, KnownModel) {
+    let dir = tempfile::tempdir().unwrap();
+    let source = fake_gguf(dir.path(), "copy.gguf", b"weights");
+    let known = KnownModel {
+        size_bytes: std::fs::metadata(&source).unwrap().len(),
+        ..known_file(&source)
+    };
+    std::fs::create_dir(dir.path().join("models")).unwrap();
+    std::fs::write(dir.path().join("models").join(known.file_name), contents).unwrap();
+    (dir, source, known)
+}
+
+#[test]
+fn an_import_uses_the_same_file_that_is_in_the_models_folder() {
+    let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFweights");
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+
+    let model = import(&source, &models, &store, std::slice::from_ref(&known)).unwrap();
+
+    assert_eq!(Path::new(&model.file_path), models.join(known.file_name));
+    assert_eq!(file_names(&models), [known.file_name]);
+    assert_eq!(store.list_models().unwrap(), vec![model]);
+}
+
+#[test]
+fn an_import_copies_when_the_file_in_the_models_folder_has_other_contents() {
+    let (dir, source, known) = models_folder_with_an_unlisted_file(b"GGUFgarbage");
+    let store = Store::open_in_memory().unwrap();
+    let models = dir.path().join("models");
+
+    let model = import(&source, &models, &store, std::slice::from_ref(&known)).unwrap();
+
+    assert_eq!(std::fs::read(&model.file_path).unwrap(), b"GGUFweights");
+    assert_eq!(
+        std::fs::read(models.join(known.file_name)).unwrap(),
+        b"GGUFgarbage"
+    );
+}
+
 #[test]
 fn removes_the_file_and_the_record() {
     let dir = tempfile::tempdir().unwrap();

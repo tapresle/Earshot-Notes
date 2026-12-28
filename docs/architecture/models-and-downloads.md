@@ -114,7 +114,7 @@ flowchart TB
     copy --> row
 ```
 
-Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row.
+Only one import copies a file at a time. If you import the same file twice, the second import waits and then returns the existing row. If the models folder already has the file with no row, the import adds the row and copies nothing.
 
 ## Choosing and removing models
 
@@ -132,7 +132,7 @@ flowchart LR
 
 The next recording reads `transcription_model` when it starts. A recording that already runs keeps the engine that it started with.
 
-A removal takes turns with a download or an import that saves its file. So a model always has both its file and its row, or neither.
+A removal takes turns with a download or an import that saves its file. So a removal can't leave the file of a download or an import without its row.
 
 ## Where the code is
 
@@ -142,7 +142,7 @@ A removal takes turns with a download or an import that saves its file. So a mod
 | Where the file of a model goes | `src-tauri/src/models/file_place.rs` |
 | Download, resume, verify | `src-tauri/src/models/download.rs` |
 | One download at a time, events | `src-tauri/src/models/manager.rs`, `src-tauri/src/commands/models.rs` |
-| Finding model files again | `src-tauri/src/vault/found_models.rs`, `src-tauri/src/startup/found_models.rs` |
+| Finding model files again | `src-tauri/src/vault/found_models.rs`, `src-tauri/src/models/found_file.rs`, `src-tauri/src/startup/found_models.rs` |
 | Whistle and Whisper selection | `src-tauri/src/models/transcription.rs`, `src-tauri/src/commands/transcription.rs` |
 | Voice model path and download | `src-tauri/src/models/voices.rs`, `src-tauri/src/commands/voices.rs` |
 | Download panel and model lists | `src/features/models/`, `src/features/settings/` |

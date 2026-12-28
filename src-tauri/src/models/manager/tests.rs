@@ -126,7 +126,7 @@ fn downloads_in_the_background_and_reports_progress() {
     );
     assert!(matches!(
         downloads.start(model, job(), sink),
-        Err(StartError::Busy(id)) if id == "test-model"
+        Err(StartError::Busy(name)) if name == "Test"
     ));
 
     release.send(()).unwrap();

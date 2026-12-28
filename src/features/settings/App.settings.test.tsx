@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import type { MeetingDetail } from "../../lib/api";
@@ -857,7 +858,11 @@ describe("App", () => {
       let finishImport = () => {};
       backend.state.importDone = new Promise((resolve) => (finishImport = resolve));
       const user = userEvent.setup();
-      render(<App />);
+      render(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
       await user.click(await within(sidebar()).findByRole("button", { name: "Settings" }));
       await user.click(await screen.findByRole("button", { name: "Import model file" }));
       await user.click(within(sidebar()).getByRole("button", { name: /Sync/ }));
@@ -903,6 +908,22 @@ describe("App", () => {
       await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent("The network is gone.");
+    });
+
+    it("forgets a failed download after you saw it in a tab of the meeting and left", async () => {
+      fakeBackend([seedMeeting(1, "Sync")]);
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await within(sidebar()).findByRole("button", { name: /Sync/ }));
+      await screen.findByRole("tab", { name: "My notes" });
+      emit("model:download-failed", { modelId: "qwen3.5-4b-q4_k_m", message: "the network is gone", cancelled: false });
+      await user.click(screen.getByRole("tab", { name: "Chat" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("The network is gone.");
+
+      await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
+
+      await screen.findByRole("button", { name: "Import model file" });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("forgets a failed import after you saw it and left", async () => {

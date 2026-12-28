@@ -24,7 +24,9 @@ export function ModelSetup({ shown = true, onReady }: { shown?: boolean; onReady
   } = useModelDownloads();
   const [error, setError] = useState<string | null>(null);
 
-  useLayoutEffect(showView, [showView]);
+  const viewId = useId();
+
+  useLayoutEffect(() => showView(viewId), [showView, viewId]);
 
   useEffect(() => {
     if (shown && (downloadError ?? importError)) markErrorsSeen();

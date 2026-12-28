@@ -1,5 +1,6 @@
 pub mod download;
 pub(crate) mod file_place;
+pub(crate) mod found_file;
 pub mod gguf;
 pub mod manager;
 pub mod transcription;
@@ -229,6 +230,12 @@ pub fn import(
     let _importing = file_place::import_alone();
     if let Some(existing) = store.model_by_sha256(&sha256)? {
         return Ok(existing);
+    }
+    if let Some(known) = known.iter().find(|k| k.sha256 == sha256)
+        && found_file::needs_check(known, store, models_dir)?
+        && let Some(found) = found_file::check(known, store, models_dir)?
+    {
+        return Ok(found);
     }
     copy_and_save(source, sha256, models_dir, store, known)
 }
