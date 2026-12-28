@@ -59,7 +59,7 @@
   Code: `key: cargo-macos-26-${{ steps.image.outputs.version }}-${{ github.event.repository.name...`
 - The virtual GPU of the hosted runner needs minutes to run the tiny test model. The CPU needs seconds. So the tests use the CPU.
   Code: `EARSHOT_TEST_CPU: "1"`
-- Four tests run a real model, and they take about 3 minutes of the job (#406). So each of them has its own step and its own condition, and runs only when a file that it depends on changes. One step runs all the other tests, and one step runs the doc tests. Together, the steps run the same tests as `cargo test --workspace`. Every step has `--workspace`, so Cargo builds the dependencies with the same features each time and can use them again. The compiler still checks the types of a skipped test, because clippy runs on all targets. The steps do not build the two eval examples, as `cargo test --workspace` does. Clippy checks their types too.
+- Four tests run a real model, and they take about 3 minutes of the job (#406). So each of them has its own step and its own condition, and runs only when a file that it depends on changes. One step runs all the other tests, and one step runs the doc tests. Another step runs the tests of the two eval examples, which `cargo test --workspace` builds but does not run (#426). Together, the steps run every test. Every step has `--workspace`, so Cargo builds the dependencies with the same features each time and can use them again. The compiler still checks the types of a skipped test, because clippy runs on all targets.
   Code: `- run: cargo test --workspace --lib --bins --test gguf_context --test mcp`
 - The condition compares with `'false'`, not with `'true'`. If someone forgets an output in the `changes` job, its value is empty, and the test runs.
   Code: `if: needs.changes.outputs.summarize != 'false'`
@@ -85,6 +85,15 @@
   Code: `- run: node scripts/upstream/check.ts > "$RUNNER_TEMP/report.md"`
 - The model check runs in its own job. So a failure in the pin check does not stop it, and the reverse.
   Code: `models:`
+
+### `.gitignore`
+
+- Git ignores your own Claude Code settings. The other files in `.claude/` are shared, so Git keeps them.
+  Code: `.claude/settings.local.json`
+- This is a tool that measures private recordings on one Mac. Never commit it.
+  Code: `src-tauri/examples/local_audio_probe.rs`
+- `video/make.mjs` puts the finished video in the first folder, and the audio that it downloads in the second. `video/README.md` tells more.
+  Code: `/video/out/` and `/video/.cache/`
 
 ### `.oxlintrc.json`
 
@@ -317,6 +326,11 @@
 
 - Debug information for crates from other people fills most of `target/debug`, and you rarely need it. So those crates get none. Crates in this workspace keep full debug information, for backtraces and the debugger.
   Code: `[profile.dev.package."*"]`
+
+### `src-tauri/Entitlements.plist`
+
+- The build uses the hardened runtime. Without this entitlement, macOS gives the app a silent microphone and shows no error.
+  Code: `<key>com.apple.security.device.audio-input</key>`
 
 ### `src-tauri/icons/source/draw-icon.swift`
 

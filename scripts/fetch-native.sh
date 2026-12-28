@@ -6,9 +6,9 @@ VENDOR="$ROOT/src-tauri/vendor/cactus/macos-arm64"
 MODELS="$ROOT/src-tauri/resources/models"
 
 NEEDLE_REPO="Cactus-Compute/cactus"
-NEEDLE_REV="7a7cdaecce37d83bea9060a1b8be81daba02c00c" # engine 4.2.2, published 2026-11-29 (scripts/upstream/check.ts reads the NEEDLE_ names)
+NEEDLE_REV="7a7cdaecce37d83bea9060a1b8be81daba02c00c"
 WHISTLE_REPO="Cactus-Compute/whistle"
-WHISTLE_REV="b358ddadd89b7a713b5aa131f23032d3cca1b251" # weights 2.0.0
+WHISTLE_REV="b358ddadd89b7a713b5aa131f23032d3cca1b251"
 TEST_LLM_REPO="bartowski/SmolLM2-135M-Instruct-GGUF"
 TEST_LLM_REV="09816acd5d99df7be770d85ea30822623dab342c"
 TEST_WHISPER_REPO="ggerganov/whisper.cpp"

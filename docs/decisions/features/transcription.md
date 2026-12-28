@@ -188,7 +188,7 @@ Whistle runs on the Cactus engine, which was called needle before engine 4. The 
 #### Decision
 
 - Link `releases/4.2.2/macos-arm64/libcactus.a` into the app (statically), through the `needle-sys` crate. The crate declares the functions by hand with `extern "C"`. The app needs only a few functions, so `bindgen` does not earn its cost to the build.
-- `scripts/fetch-native.sh` downloads the library and `whistle.cact`. It gets each at a pinned Hugging Face revision, and checks its SHA-256 checksum. The repository holds neither file. It holds only the header (`cactus.h`) and the license, under `src-tauri/vendor/cactus/`.
+- `scripts/fetch-native.sh` downloads the library and `whistle.cact`. It gets each at a pinned Hugging Face revision, and checks its SHA-256 checksum. The pinned engine is version 4.2.2, published on 2026-11-29. The pinned `whistle.cact` holds the Whistle 2.0.0 weights. The repository holds neither file. It holds only the header (`cactus.h`) and the license, under `src-tauri/vendor/cactus/`.
 - The crate keeps the name `needle-sys`. `scripts/fetch-native.sh` keeps the `NEEDLE_` names of its variables, because the weekly check of upstream versions finds the pin of the engine by those names.
 
 #### Evidence

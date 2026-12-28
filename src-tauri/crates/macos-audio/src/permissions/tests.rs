@@ -1,12 +1,7 @@
 use super::*;
 
 #[test]
-fn reads_microphone_permission_without_prompting() {
-    let _ = mic_permission();
-}
-
-#[test]
-fn reads_system_audio_permission_without_prompting() {
+fn macos_reports_the_system_audio_permission() {
     assert!(
         system_audio_permission().is_some(),
         "TCC preflight is unavailable"

@@ -263,4 +263,6 @@ pub(super) fn insert_segment(
 }
 
 #[cfg(test)]
+mod testing;
+#[cfg(test)]
 mod tests;
