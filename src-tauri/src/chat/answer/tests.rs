@@ -6,6 +6,7 @@ struct FakeModel {
     context: usize,
     reply: &'static str,
     prompts: Vec<Vec<Message>>,
+    counting_fails: bool,
 }
 
 impl FakeModel {
@@ -14,6 +15,7 @@ impl FakeModel {
             context,
             reply,
             prompts: Vec::new(),
+            counting_fails: false,
         }
     }
 
@@ -34,6 +36,9 @@ impl Generator for FakeModel {
             .sum())
     }
     fn count_tokens(&mut self, text: &str) -> Result<usize, GenerateError> {
+        if self.counting_fails {
+            return Err(GenerateError::Model("cannot count".into()));
+        }
         Ok(text.split_whitespace().count())
     }
     fn generate(
@@ -729,4 +734,16 @@ fn reports_a_context_too_small_for_any_source() {
         matches!(result, Err(GenerateError::ContextTooSmall)),
         "{result:?}"
     );
+}
+
+#[test]
+fn reports_a_failed_token_count_instead_of_saying_the_meeting_does_not_cover_it() {
+    let segments = long_meeting();
+    let mut model = FakeModel::new(600, "unused");
+    model.counting_fails = true;
+
+    let (result, streamed) = run(&mut model, &ask("", &segments, &[], "launch?"));
+
+    assert!(matches!(result, Err(GenerateError::Model(_))), "{result:?}");
+    assert_eq!(streamed, "");
 }

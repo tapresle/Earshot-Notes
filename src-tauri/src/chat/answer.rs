@@ -1,19 +1,17 @@
-use std::ops::Range;
 use std::sync::atomic::AtomicBool;
 
 use super::citations::{cited_labels, rewrite};
 use super::passages::passages;
 use super::prompt::{self, NOT_COVERED, Turn, passage_source, segment_source};
 use super::retrieve::{self, Doc, Selection};
-use super::timeframe::{MeetingTimeframe, meeting_timeframe, mentioned_timeframe, search_text};
+use super::time_window::TimeWindow;
+use super::timeframe::{meeting_timeframe, mentioned_timeframe, search_text};
 use crate::llm::generator::{GenerateError, Generator};
 use crate::llm::template::Message;
 use crate::store::{ChatMessage, ChatRole, Citation, TranscriptSegment};
 use crate::summarize::note_taker::{NoteTaker, you_for_me};
 
 const MARGIN_TOKENS: usize = 64;
-const MIN_TIMEFRAME_MS: i64 = 60_000;
-const MAX_TIMEFRAME_MS: i64 = 10 * 60_000;
 
 pub fn answer_tokens(context: usize) -> usize {
     (context / 4).min(1024)
@@ -43,77 +41,31 @@ struct Sent {
     citation: Citation,
 }
 
-struct TimeWindow {
-    bounds: Range<i64>,
-    anchor: i64,
-}
-
-impl TimeWindow {
-    fn for_transcript(timeframe: MeetingTimeframe, segments: &[TranscriptSegment]) -> Self {
-        let end = segments
-            .iter()
-            .map(|segment| segment.end_ms)
-            .max()
-            .unwrap_or(0)
-            .max(0);
-        let width = (end / 4).clamp(MIN_TIMEFRAME_MS, MAX_TIMEFRAME_MS).min(end);
-        let (start, anchor) = match timeframe {
-            MeetingTimeframe::Opening => (0, 0),
-            MeetingTimeframe::Middle => ((end - width) / 2, end / 2),
-            MeetingTimeframe::Closing => (end - width, end),
-        };
-        Self {
-            bounds: start..start + width,
-            anchor,
-        }
-    }
-
-    fn segments_inside(&self, segments: &[TranscriptSegment]) -> Vec<usize> {
-        (0..segments.len())
-            .filter(|&i| {
-                let segment = &segments[i];
-                segment.start_ms < self.bounds.end
-                    && (segment.start_ms >= self.bounds.start || segment.end_ms > self.bounds.start)
-            })
-            .collect()
-    }
-
-    fn nearest_that_fit(
-        &self,
-        segments: &[TranscriptSegment],
-        budget: usize,
-        cost: &mut dyn FnMut(Doc) -> usize,
-    ) -> Selection {
-        let mut nearest = self.segments_inside(segments);
-        nearest.sort_by_key(|&i| segments[i].start_ms.abs_diff(self.anchor));
-        let mut remaining = budget;
-        let mut chosen = Vec::new();
-        for index in nearest {
-            if remaining == 0 {
-                break;
-            }
-            if let Some(left) = remaining.checked_sub(cost(Doc::Segment(index))) {
-                remaining = left;
-                chosen.push(index);
-            }
-        }
-        chosen.sort_unstable();
-        Selection {
-            passages: Vec::new(),
-            segments: chosen,
-        }
-    }
-}
-
 pub fn answer(
     generator: &mut dyn Generator,
     ask: &Ask,
     cancel: &AtomicBool,
     on_text: &mut dyn FnMut(&str),
 ) -> Result<Answer, GenerateError> {
-    let context = generator.context_size();
-    let answer_room = answer_tokens(context);
-    let turns = recent_turns(generator, ask.history, history_tokens(context))?;
+    let history_room = history_tokens(generator.context_size());
+    let turns = recent_turns(generator, ask.history, history_room)?;
+    let sent = choose_sources(generator, ask, &turns)?;
+    if sent.is_empty() {
+        on_text(NOT_COVERED);
+        return Ok(Answer {
+            markdown: NOT_COVERED.to_owned(),
+            sources: Vec::new(),
+        });
+    }
+    let reply = write_reply(generator, &build(ask, &turns, &sent), cancel, on_text)?;
+    Ok(cite(&reply, &sent))
+}
+
+fn choose_sources(
+    generator: &mut dyn Generator,
+    ask: &Ask,
+    turns: &[Turn],
+) -> Result<Vec<Sent>, GenerateError> {
     let window = meeting_timeframe(ask.question)
         .map(|timeframe| TimeWindow::for_transcript(timeframe, ask.segments));
     let passages = if window.is_some() {
@@ -121,7 +73,6 @@ pub fn answer(
     } else {
         passages(ask.notes_markdown)
     };
-
     let candidates = Selection {
         passages: (0..passages.len()).collect(),
         segments: match &window {
@@ -130,61 +81,80 @@ pub fn answer(
         },
     };
     let everything = label(&passages, ask.segments, &candidates);
-    let messages = build(ask, &turns, &everything);
-    let sent = if generator.prompt_tokens(&messages)? + answer_room + MARGIN_TOKENS <= context {
-        everything
-    } else {
-        let overhead = generator.prompt_tokens(&build(ask, &turns, &[]))?;
-        let budget = context
-            .checked_sub(overhead + answer_room + MARGIN_TOKENS)
-            .filter(|b| *b > 0)
-            .ok_or(GenerateError::ContextTooSmall)?;
-        let mut failed = None;
-        let mut cost = |doc| {
-            let line = match doc {
-                Doc::Passage(i) => passage_source("N000", passages[i]),
-                Doc::Segment(i) => segment_source("S0000", &ask.segments[i]),
-            };
-            generator
-                .count_tokens(&line)
-                .map(|n| n + 1)
-                .unwrap_or_else(|e| {
-                    failed = Some(e);
-                    usize::MAX / 4
-                })
-        };
-        let selection = if let Some(window) = window {
-            window.nearest_that_fit(ask.segments, budget, &mut cost)
-        } else {
-            let texts: Vec<&str> = ask.segments.iter().map(|s| s.text.as_str()).collect();
-            let previous_question = turns.last().map(|turn| turn.question);
-            let query = retrieve::question_for_search(ask.question, previous_question);
-            let found = retrieve::select(&search_text(query), &passages, &texts, budget, &mut cost);
-            match mentioned_timeframe(ask.question) {
-                Some(timeframe) if found.is_empty() => TimeWindow::for_transcript(
-                    timeframe,
-                    ask.segments,
-                )
-                .nearest_that_fit(ask.segments, budget, &mut cost),
-                _ => found,
-            }
-        };
-        if let Some(error) = failed {
-            return Err(error);
-        }
-        label(&passages, ask.segments, &selection)
-    };
-
-    if sent.is_empty() {
-        on_text(NOT_COVERED);
-        return Ok(Answer {
-            markdown: NOT_COVERED.to_owned(),
-            sources: Vec::new(),
-        });
+    let room = room_for_prompt(generator.context_size());
+    if generator.prompt_tokens(&build(ask, turns, &everything))? <= room {
+        return Ok(everything);
     }
-    let messages = build(ask, &turns, &sent);
+
+    let overhead = generator.prompt_tokens(&build(ask, turns, &[]))?;
+    let budget = room
+        .checked_sub(overhead)
+        .filter(|budget| *budget > 0)
+        .ok_or(GenerateError::ContextTooSmall)?;
+    let selection = with_token_costs(generator, &passages, ask.segments, |cost| match window {
+        Some(window) => window.nearest_that_fit(ask.segments, budget, cost),
+        None => search_meeting(ask, turns, &passages, budget, cost),
+    })?;
+    Ok(label(&passages, ask.segments, &selection))
+}
+
+fn room_for_prompt(context: usize) -> usize {
+    context.saturating_sub(answer_tokens(context) + MARGIN_TOKENS)
+}
+
+fn with_token_costs(
+    generator: &mut dyn Generator,
+    passages: &[&str],
+    segments: &[TranscriptSegment],
+    select: impl FnOnce(&mut dyn FnMut(Doc) -> usize) -> Selection,
+) -> Result<Selection, GenerateError> {
+    let mut failed = None;
+    let selection = select(&mut |doc| {
+        let line = match doc {
+            Doc::Passage(i) => passage_source("N000", passages[i]),
+            Doc::Segment(i) => segment_source("S0000", &segments[i]),
+        };
+        generator
+            .count_tokens(&line)
+            .map(|tokens| tokens + 1)
+            .unwrap_or_else(|error| {
+                failed = Some(error);
+                usize::MAX / 4
+            })
+    });
+    match failed {
+        Some(error) => Err(error),
+        None => Ok(selection),
+    }
+}
+
+fn search_meeting(
+    ask: &Ask,
+    turns: &[Turn],
+    passages: &[&str],
+    budget: usize,
+    cost: &mut dyn FnMut(Doc) -> usize,
+) -> Selection {
+    let texts: Vec<&str> = ask.segments.iter().map(|s| s.text.as_str()).collect();
+    let previous_question = turns.last().map(|turn| turn.question);
+    let query = retrieve::question_for_search(ask.question, previous_question);
+    let found = retrieve::select(&search_text(query), passages, &texts, budget, cost);
+    match mentioned_timeframe(ask.question) {
+        Some(timeframe) if found.is_empty() => TimeWindow::for_transcript(timeframe, ask.segments)
+            .nearest_that_fit(ask.segments, budget, cost),
+        _ => found,
+    }
+}
+
+fn write_reply(
+    generator: &mut dyn Generator,
+    messages: &[Message],
+    cancel: &AtomicBool,
+    on_text: &mut dyn FnMut(&str),
+) -> Result<String, GenerateError> {
+    let answer_room = answer_tokens(generator.context_size());
     let mut note_taker = NoteTaker::default();
-    let reply = generator.generate(&messages, answer_room, cancel, &mut |text| {
+    let reply = generator.generate(messages, answer_room, cancel, &mut |text| {
         let shown = note_taker.push(text);
         if !shown.is_empty() {
             on_text(&shown);
@@ -194,7 +164,7 @@ pub fn answer(
     if !rest.is_empty() {
         on_text(&rest);
     }
-    Ok(cite(&you_for_me(&reply), &sent))
+    Ok(you_for_me(&reply))
 }
 
 fn cite(reply: &str, sent: &[Sent]) -> Answer {
