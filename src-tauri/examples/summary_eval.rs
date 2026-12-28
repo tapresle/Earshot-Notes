@@ -1,30 +1,30 @@
+#[path = "summary_eval/checks.rs"]
+mod checks;
 #[path = "eval/fixture.rs"]
 mod fixture;
+#[path = "summary_eval/options.rs"]
+mod options;
+#[path = "summary_eval/recorder.rs"]
+mod recorder;
+#[path = "summary_eval/report.rs"]
+mod report;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use earshot_lib::llm::generator::{GenerateError, Generator};
-use earshot_lib::llm::llama::{LlamaGenerator, Sampling};
-use earshot_lib::llm::template::Message;
+use checks::{Group, Landing};
+use earshot_lib::llm::generator::Generator;
+use earshot_lib::llm::llama::LlamaGenerator;
 use earshot_lib::store::DEFAULT_TITLE;
 use earshot_lib::summarize::prompt::{self, DEFAULT_INSTRUCTIONS, transcript_line};
 use earshot_lib::summarize::run::{Progress, Request, summarize};
 use earshot_lib::summarize::title::suggest_title;
-use fixture::contains_any;
+use fixture::Line;
+use options::{Options, options};
+use recorder::Recorder;
+use report::print_markdown;
 use serde::{Deserialize, Serialize};
-
-const PROMPT_EXAMPLES: &[&str] = &[
-    "Dana",
-    "Lindgren",
-    "Lindgrin",
-    "export job",
-    "empty folders",
-    "lunar rover",
-    "Moon",
-    "dragon",
-];
 
 #[derive(Deserialize)]
 struct Meeting {
@@ -37,30 +37,6 @@ struct Meeting {
     together: Vec<Group>,
     #[serde(default)]
     title_words: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct Group {
-    heading: Option<String>,
-    expect: Vec<String>,
-}
-
-#[derive(Serialize)]
-struct Landing {
-    specific: String,
-    headings: Vec<String>,
-}
-
-struct Options {
-    model: PathBuf,
-    sampling: Sampling,
-    sampling_name: String,
-    context: Option<usize>,
-    noisy: bool,
-    pad_minutes: u64,
-    terms: Vec<String>,
-    json: bool,
-    meetings: Vec<PathBuf>,
 }
 
 #[derive(Serialize)]
@@ -131,115 +107,26 @@ fn main() {
     }
 }
 
-fn print_markdown(outcome: &Outcome) {
-    println!(
-        "## {} ({})\n\n{:.1} s, {}, {} of {} specifics kept",
-        outcome.title,
-        outcome.fixture,
-        outcome.total_seconds,
-        if outcome.parts > 0 {
-            format!("condensed in {} parts", outcome.parts)
-        } else {
-            "one pass".into()
-        },
-        outcome.found,
-        outcome.expected,
-    );
-    if !outcome.missing.is_empty() {
-        println!("missing: {}", outcome.missing.join(", "));
-    }
-    if outcome.me_as_name > 0 || outcome.doubled_you > 0 {
-        println!(
-            "\"Me\" as a name: {}, \"You (you)\": {}",
-            outcome.me_as_name, outcome.doubled_you
-        );
-    }
-    if !outcome.forbidden.is_empty() {
-        println!("forbidden text present: {}", outcome.forbidden.join(", "));
-    }
-    if !outcome.invented_tickets.is_empty() {
-        println!("invented tickets: {}", outcome.invented_tickets.join(", "));
-    }
-    if !outcome.groups_apart.is_empty() {
-        println!("not under one heading: {}", outcome.groups_apart.join("; "));
-    }
-    if let Some(title) = &outcome.generated_title {
-        print!("generated title: {title}");
-        if outcome.title_missing.is_empty() {
-            println!();
-        } else {
-            println!(" (lacks {})", outcome.title_missing.join(", "));
-        }
-    }
-    println!("\nWhere each specific landed:\n");
-    for landing in &outcome.landed {
-        let headings = if landing.headings.is_empty() {
-            "missing".to_owned()
-        } else {
-            landing
-                .headings
-                .iter()
-                .map(|h| {
-                    if h.is_empty() {
-                        "(before any heading)"
-                    } else {
-                        h
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join("; ")
-        };
-        println!("- {}: {headings}", landing.specific);
-    }
-    println!("\n```markdown\n{}\n```\n", outcome.notes.trim());
+struct Written {
+    notes: String,
+    condensed: String,
+    parts: usize,
+    first_text: Option<Duration>,
+    total: Duration,
 }
 
-fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> Outcome {
-    let Options {
-        noisy: noisy_transcript,
-        pad_minutes,
-        ref terms,
-        ..
-    } = *options;
-    let meeting: Meeting =
-        serde_json::from_str(&std::fs::read_to_string(path).expect("unreadable fixture"))
-            .expect("fixture isn't a meeting");
-    let lines = fixture::prepared(&meeting.segments, pad_minutes, noisy_transcript);
-    let segments = fixture::transcript(&lines);
-    let transcript = segments
-        .iter()
-        .map(transcript_line)
-        .collect::<Vec<_>>()
-        .join("\n");
-    let title = meeting.title.as_deref().unwrap_or(DEFAULT_TITLE);
-    let prompt_tokens = generator
-        .prompt_tokens(&prompt::summary_messages(
-            DEFAULT_INSTRUCTIONS,
-            title,
-            &meeting.notes,
-            terms,
-            &transcript,
-        ))
-        .expect("couldn't count the prompt");
-    let cancel = AtomicBool::new(false);
-    let started = Instant::now();
-    let mut parts = 0;
-    let mut first_text = None;
-    let request = Request {
-        title,
-        notes_markdown: &meeting.notes,
-        segments: &segments,
-        terms,
-        instructions: DEFAULT_INSTRUCTIONS,
-    };
+fn write_notes(generator: &mut LlamaGenerator, request: &Request) -> Written {
     let mut recorder = Recorder {
         inner: generator,
         outputs: Vec::new(),
     };
+    let mut parts = 0;
+    let mut first_text = None;
+    let started = Instant::now();
     let notes = summarize(
         &mut recorder,
-        &request,
-        &cancel,
+        request,
+        &AtomicBool::new(false),
         &mut |progress| {
             if let Progress::Reading { parts: n, .. } = progress {
                 parts = n;
@@ -250,275 +137,107 @@ fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> O
         },
     )
     .expect("summary failed");
-    let condensed = recorder.outputs[..recorder.outputs.len() - 1].join("\n");
+    let total = started.elapsed();
+    let condensed = recorder.condensed_parts();
     if std::env::var_os("SHOW_PARTS").is_some() {
         eprintln!("{condensed}");
     }
-    let elapsed = started.elapsed();
+    Written {
+        notes,
+        condensed,
+        parts,
+        first_text,
+        total,
+    }
+}
+
+fn count_prompt(generator: &mut LlamaGenerator, request: &Request) -> usize {
+    let transcript = request
+        .segments
+        .iter()
+        .map(transcript_line)
+        .collect::<Vec<_>>()
+        .join("\n");
+    generator
+        .prompt_tokens(&prompt::summary_messages(
+            request.instructions,
+            request.title,
+            request.notes_markdown,
+            request.terms,
+            &transcript,
+        ))
+        .expect("couldn't count the prompt")
+}
+
+fn fixture_text(title: &str, notes: &str, lines: &[Line]) -> String {
+    let spoken: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+    format!("{title}\n{notes}\n{}", spoken.join("\n"))
+}
+
+fn generate_title(generator: &mut LlamaGenerator, notes: &str) -> String {
+    suggest_title(generator, notes, &AtomicBool::new(false))
+        .expect("titling failed")
+        .unwrap_or_default()
+}
+
+fn evaluate(generator: &mut LlamaGenerator, path: &Path, options: &Options) -> Outcome {
+    let meeting: Meeting =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("unreadable fixture"))
+            .expect("fixture isn't a meeting");
+    let lines = fixture::prepared(&meeting.segments, options.pad_minutes, options.noisy);
+    let title = meeting.title.as_deref().unwrap_or(DEFAULT_TITLE);
+    let request = Request {
+        title,
+        notes_markdown: &meeting.notes,
+        segments: &fixture::transcript(&lines),
+        terms: &options.terms,
+        instructions: DEFAULT_INSTRUCTIONS,
+    };
+    let prompt_tokens = count_prompt(generator, &request);
+    let written = write_notes(generator, &request);
+    let notes = written.notes;
     let output_tokens = generator
         .count_tokens(&notes)
         .expect("couldn't count the notes");
-    let writing_tokens_per_second = first_text
-        .map(|first| output_tokens as f64 / (elapsed - first).as_secs_f64().max(f64::EPSILON));
+    let generated_title = meeting
+        .title
+        .is_none()
+        .then(|| generate_title(generator, &notes));
 
-    let has = |alternatives: &str| contains_any(&notes, alternatives);
-    let missing: Vec<String> = meeting.expect.iter().filter(|e| !has(e)).cloned().collect();
-    let found_in_parts = (parts > 0).then(|| {
-        meeting
-            .expect
-            .iter()
-            .filter(|e| contains_any(&condensed, e))
-            .count()
-    });
-    let mut forbidden: Vec<String> = meeting.forbid.iter().filter(|f| has(f)).cloned().collect();
-    let fixture_text = format!(
-        "{title}\n{}\n{}",
-        meeting.notes,
-        lines
-            .iter()
-            .map(|line| line.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
-    forbidden.extend(
-        PROMPT_EXAMPLES
-            .iter()
-            .filter(|e| !contains_any(&fixture_text, e) && has(e))
-            .map(|e| format!("{e} (a prompt example)")),
-    );
-    let invented_tickets = tickets(&notes)
-        .into_iter()
-        .filter(|t| !tickets(&fixture_text).contains(t))
-        .collect();
-    let landed = meeting
-        .expect
-        .iter()
-        .map(|specific| Landing {
-            specific: specific.clone(),
-            headings: landings(&notes, specific),
-        })
-        .collect();
-    let sections = sections(&notes);
-    let groups_apart = meeting
-        .together
-        .iter()
-        .filter(|group| !sections.iter().any(|section| section.holds(group)))
-        .map(|group| {
-            format!(
-                "{} under {}",
-                group.expect.join(", "),
-                group.heading.as_deref().unwrap_or("one heading")
-            )
-        })
-        .collect();
-    let generated_title = meeting.title.is_none().then(|| {
-        suggest_title(generator, &notes, &cancel)
-            .expect("titling failed")
-            .unwrap_or_default()
-    });
-    let title_missing = generated_title.as_ref().map_or_else(Vec::new, |generated| {
-        meeting
-            .title_words
-            .iter()
-            .filter(|w| !contains_any(generated, w))
-            .cloned()
-            .collect()
-    });
+    let expected = meeting.expect.len();
+    let missing = checks::missing(&notes, &meeting.expect);
+    let fixture_text = fixture_text(title, &meeting.notes, &lines);
     Outcome {
         model: String::new(),
         fixture: fixture::file_name(path),
         title: title.to_owned(),
-        pad_minutes,
-        noisy: noisy_transcript,
+        pad_minutes: options.pad_minutes,
+        noisy: options.noisy,
         load_seconds: 0.0,
         context_size: generator.context_size(),
         prompt_tokens,
-        parts,
-        found_in_parts,
-        first_text_seconds: first_text.map(|d| d.as_secs_f64()),
-        total_seconds: elapsed.as_secs_f64(),
+        parts: written.parts,
+        found_in_parts: (written.parts > 0)
+            .then(|| expected - checks::missing(&written.condensed, &meeting.expect).len()),
+        first_text_seconds: written.first_text.map(|first| first.as_secs_f64()),
+        total_seconds: written.total.as_secs_f64(),
         output_tokens,
-        writing_tokens_per_second,
-        found: meeting.expect.len() - missing.len(),
-        expected: meeting.expect.len(),
+        writing_tokens_per_second: written.first_text.map(|first| {
+            output_tokens as f64 / (written.total - first).as_secs_f64().max(f64::EPSILON)
+        }),
+        found: expected - missing.len(),
+        expected,
         missing,
-        forbidden,
-        landed,
-        invented_tickets,
-        groups_apart,
+        forbidden: checks::forbidden(&notes, &meeting.forbid, &fixture_text),
+        landed: checks::landed(&notes, &meeting.expect),
+        invented_tickets: checks::invented_tickets(&notes, &fixture_text),
+        groups_apart: checks::groups_apart(&notes, &meeting.together),
+        title_missing: generated_title.as_ref().map_or_else(Vec::new, |generated| {
+            checks::missing(generated, &meeting.title_words)
+        }),
         generated_title,
-        title_missing,
-        me_as_name: me_as_name(&notes),
+        me_as_name: checks::me_as_name(&notes),
         doubled_you: notes.to_lowercase().matches("you (you)").count(),
         notes,
     }
 }
-
-fn tickets(text: &str) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    for word in text.split(|c: char| !c.is_ascii_alphanumeric() && c != '-') {
-        let Some((key, number)) = word.split_once('-') else {
-            continue;
-        };
-        let is_ticket = key.len() >= 2
-            && key.starts_with(|c: char| c.is_ascii_uppercase())
-            && key
-                .chars()
-                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-            && !number.is_empty()
-            && number.chars().all(|c| c.is_ascii_digit());
-        if is_ticket && !found.iter().any(|t| t == word) {
-            found.push(word.to_owned());
-        }
-    }
-    found
-}
-
-fn heading(line: &str) -> Option<(usize, &str)> {
-    let line = line.trim_start();
-    let level = line.chars().take_while(|c| *c == '#').count();
-    let text = line[level..].strip_prefix(' ')?;
-    (level > 0).then(|| (level, text.trim()))
-}
-
-fn landings(notes: &str, specific: &str) -> Vec<String> {
-    let mut current = "";
-    let mut found: Vec<String> = Vec::new();
-    for line in notes.lines() {
-        if let Some((_, text)) = heading(line) {
-            current = text;
-        }
-        if contains_any(line, specific) && !found.iter().any(|h| h == current) {
-            found.push(current.to_owned());
-        }
-    }
-    found
-}
-
-struct Section {
-    heading: String,
-    text: String,
-}
-
-impl Section {
-    fn holds(&self, group: &Group) -> bool {
-        group
-            .heading
-            .as_deref()
-            .is_none_or(|h| contains_any(&self.heading, h))
-            && group.expect.iter().all(|e| contains_any(&self.text, e))
-    }
-}
-
-fn sections(notes: &str) -> Vec<Section> {
-    let lines: Vec<&str> = notes.lines().collect();
-    lines
-        .iter()
-        .enumerate()
-        .filter_map(|(start, line)| {
-            let (level, text) = heading(line)?;
-            let end = lines[start + 1..]
-                .iter()
-                .position(|l| heading(l).is_some_and(|(other, _)| other <= level))
-                .map_or(lines.len(), |offset| start + 1 + offset);
-            Some(Section {
-                heading: text.to_owned(),
-                text: lines[start..end].join("\n"),
-            })
-        })
-        .collect()
-}
-
-struct Recorder<'a> {
-    inner: &'a mut LlamaGenerator,
-    outputs: Vec<String>,
-}
-
-impl Generator for Recorder<'_> {
-    fn context_size(&self) -> usize {
-        self.inner.context_size()
-    }
-
-    fn prompt_tokens(&mut self, messages: &[Message]) -> Result<usize, GenerateError> {
-        self.inner.prompt_tokens(messages)
-    }
-
-    fn count_tokens(&mut self, text: &str) -> Result<usize, GenerateError> {
-        self.inner.count_tokens(text)
-    }
-
-    fn generate(
-        &mut self,
-        messages: &[Message],
-        max_tokens: usize,
-        cancel: &AtomicBool,
-        on_text: &mut dyn FnMut(&str),
-    ) -> Result<String, GenerateError> {
-        let reply = self.inner.generate(messages, max_tokens, cancel, on_text)?;
-        self.outputs.push(reply.clone());
-        Ok(reply)
-    }
-}
-
-fn me_as_name(notes: &str) -> usize {
-    notes
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| *word == "Me")
-        .count()
-}
-
-fn options() -> Options {
-    let mut args = std::env::args().skip(1);
-    let mut model = None;
-    let mut sampling = (Sampling::FAITHFUL, "faithful".to_owned());
-    let mut context = None;
-    let mut noisy = false;
-    let mut json = false;
-    let mut pad_minutes = 0;
-    let mut terms = Vec::new();
-    let mut meetings = Vec::new();
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--model" => model = args.next().map(PathBuf::from),
-            "--sampling" => {
-                let name = args.next().expect("--sampling needs a value");
-                let chosen = match name.as_str() {
-                    "faithful" => Sampling::FAITHFUL,
-                    "gemma4" => Sampling::GEMMA_4,
-                    other => panic!("unknown sampling {other}"),
-                };
-                sampling = (chosen, name);
-            }
-            "--context" => {
-                context = args.next().and_then(|v| v.parse().ok());
-            }
-            "--noisy" => noisy = true,
-            "--json" => json = true,
-            "--terms" => {
-                terms = args
-                    .next()
-                    .map(|v| v.split(',').map(|t| t.trim().to_owned()).collect())
-                    .unwrap_or_default();
-            }
-            "--pad" => {
-                pad_minutes = args.next().and_then(|v| v.parse().ok()).unwrap_or(0);
-            }
-            _ => meetings.push(PathBuf::from(arg)),
-        }
-    }
-    Options {
-        model: model.expect("--model is required"),
-        sampling: sampling.0,
-        sampling_name: sampling.1,
-        context,
-        noisy,
-        pad_minutes,
-        terms,
-        json,
-        meetings,
-    }
-}
-
-#[cfg(test)]
-#[path = "summary_eval/tests.rs"]
-mod tests;
