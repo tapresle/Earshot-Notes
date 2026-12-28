@@ -84,3 +84,6 @@ impl Inbox {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

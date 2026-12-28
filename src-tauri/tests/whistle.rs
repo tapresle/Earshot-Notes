@@ -369,6 +369,31 @@ mod worker {
         worker.shutdown(Duration::from_secs(10));
     }
 
+    #[test]
+    fn skips_queued_segments_when_shutting_down() {
+        let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
+        let (worker, events) = worker_with_events();
+        let (busy_tx, busy) = mpsc::channel();
+        let (release, released) = mpsc::channel::<()>();
+        worker
+            .after_queued(move || {
+                busy_tx.send(()).unwrap();
+                released.recv().unwrap();
+            })
+            .unwrap();
+        worker.submit(speech_job(Source::Me, 0)).unwrap();
+        busy.recv_timeout(Duration::from_secs(10)).unwrap();
+
+        start_shutting_down(&worker);
+        release.send(()).unwrap();
+
+        assert_eq!(
+            events.recv_timeout(Duration::from_secs(10)),
+            Err(mpsc::RecvTimeoutError::Disconnected)
+        );
+        worker.shutdown(Duration::from_secs(10));
+    }
+
     fn start_shutting_down(worker: &TranscriptionWorker) {
         worker.shutdown(Duration::ZERO);
     }

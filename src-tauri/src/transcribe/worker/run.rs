@@ -7,7 +7,7 @@ use super::{Job, Message, Preview, Request};
 use crate::transcribe::phantom::is_phantom;
 use crate::transcribe::whistle::Transcription;
 
-pub(super) struct Running<F, P> {
+pub(super) struct WorkerThread<F, P> {
     pub(super) engines: Engines,
     pub(super) inbox: Inbox,
     pub(super) shutting_down: Arc<AtomicBool>,
@@ -15,7 +15,7 @@ pub(super) struct Running<F, P> {
     pub(super) on_preview: P,
 }
 
-impl<F, P> Running<F, P>
+impl<F, P> WorkerThread<F, P>
 where
     F: FnMut(Job, Transcription),
     P: FnMut(Preview),
@@ -25,7 +25,7 @@ where
             match self.inbox.next(&self.shutting_down) {
                 Next::Message(Message::Request(request)) => {
                     if !self.is_shutting_down() {
-                        self.answer(request);
+                        self.handle(request);
                     }
                 }
                 Next::Message(Message::Preload(model)) => self.engines.preload_whisper(&model),
@@ -51,7 +51,7 @@ where
         self.shutting_down.load(Ordering::Acquire)
     }
 
-    fn answer(&mut self, request: Request) {
+    fn handle(&mut self, request: Request) {
         match request {
             Request::Segment(job) => self.transcribe(job),
             Request::ClearPreview {

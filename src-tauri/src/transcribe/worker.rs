@@ -17,7 +17,7 @@ use crate::chunker::Speech;
 use crate::store::Source;
 use engines::{Engines, load_whistle};
 use inbox::Inbox;
-use run::Running;
+use run::WorkerThread;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Job {
@@ -134,7 +134,7 @@ impl TranscriptionWorker {
                     }
                 };
                 let _ = ready_tx.send(Ok(()));
-                Running {
+                WorkerThread {
                     engines: Engines::new(whistle, options),
                     inbox: Inbox::new(inbox),
                     shutting_down: flag,
