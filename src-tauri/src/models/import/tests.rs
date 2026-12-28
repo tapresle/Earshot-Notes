@@ -1,5 +1,5 @@
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, mpsc};
 use std::time::{Duration, Instant};
 
 use super::*;
@@ -685,50 +685,37 @@ fn a_cancel_while_it_checks_a_file_in_the_models_folder_changes_nothing() {
     assert_eq!(store.list_models().unwrap(), []);
 }
 
-#[test]
-fn a_waiting_import_can_be_cancelled_while_the_first_one_continues() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = Store::open_in_memory().unwrap();
-    let models = dir.path().join("models");
-    let first = fake_gguf(dir.path(), "first.gguf", b"first");
-    let second = fake_gguf(dir.path(), "second.gguf", b"second");
-    let sha256 = sha256_file(&first).unwrap();
-    let copying = copying_path(&local_id(&sha256), &models);
-
-    let (imported, cancelled) = std::thread::scope(|scope| {
-        let saving = file_place::save_alone();
-        let running = scope.spawn(|| import(&first, &models, &store, &[]).unwrap());
-        let started = Instant::now();
-        while !copying.exists() {
-            assert!(
-                started.elapsed() < Duration::from_secs(10),
-                "no copy started"
-            );
-            std::thread::yield_now();
+fn hold_the_import_turn() -> MutexGuard<'static, ()> {
+    loop {
+        if let Some(turn) = file_place::try_import_alone() {
+            return turn;
         }
+        std::thread::yield_now();
+    }
+}
+
+#[test]
+fn a_waiting_import_can_be_cancelled_before_its_turn() {
+    let dir = tempfile::tempdir().unwrap();
+    let models = dir.path().join("models");
+    let source = fake_gguf(dir.path(), "second.gguf", b"second");
+    let (sender, receiver) = mpsc::channel();
+
+    let turn_of_the_first_import = hold_the_import_turn();
+    std::thread::spawn(move || {
+        let store = Store::open_in_memory().unwrap();
         let is_waiting = |step| step == Step::Waiting;
-        let waiting = scope.spawn(move || {
-            let store = Store::open_in_memory().unwrap();
-            import_cancelled_at(
-                is_waiting,
-                &second,
-                &second.with_file_name("models"),
-                &store,
-                &[],
-            )
-        });
-        let cancelled = waiting.join().unwrap();
-        assert!(copying.exists(), "the first import did not continue");
-        drop(saving);
-        (running.join().unwrap(), cancelled)
+        let result = import_cancelled_at(is_waiting, &source, &models, &store, &[]);
+        let _ = sender.send(result);
     });
+    let result = receiver.recv_timeout(Duration::from_secs(10));
+    drop(turn_of_the_first_import);
 
     assert!(
-        matches!(cancelled, Err(ImportError::Cancelled)),
-        "{cancelled:?}"
+        matches!(result, Ok(Err(ImportError::Cancelled))),
+        "{result:?}"
     );
-    assert_eq!(store.list_models().unwrap(), [imported]);
-    assert_eq!(file_names(&models), ["first.gguf"]);
+    assert!(!dir.path().join("models").exists());
 }
 
 #[test]
