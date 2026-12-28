@@ -41,7 +41,7 @@
     "resources": {
       "resources/models/whistle.cact": "models/whistle.cact",
       "../LICENSE": "licenses/Earshot-Notes-LICENSE.txt",
-      "resources/licenses/needle-LICENSE.txt": "licenses/needle-LICENSE.txt",
+      "resources/licenses/cactus-LICENSE.txt": "licenses/cactus-LICENSE.txt",
       "resources/licenses/whistle-LICENSE.txt": "licenses/whistle-LICENSE.txt",
       "resources/licenses/llama.cpp-LICENSE.txt": "licenses/llama.cpp-LICENSE.txt",
       "resources/licenses/whisper.cpp-LICENSE.txt": "licenses/whisper.cpp-LICENSE.txt",

@@ -69,16 +69,21 @@ flowchart TB
         models["models<br/>registry, downloads, import"]
         export["export"]
         shell["tray, window, overlay, updates"]
+        calls["call_detection<br/>starts and stops recordings<br/>with your calls"]
+        marks["marks<br/>marked moments"]
+        corrections["corrections<br/>edits to transcript lines"]
+        vault["vault<br/>database key, encryption,<br/>recovery, locked meetings"]
+        mcp["mcp<br/>read-only server for AI apps,<br/>in its own process"]
         speakers["speakers<br/>names from Zoom and Slack"]
         voices["voices<br/>voiceprints and groups"]
         store["store::Store<br/>one SQLite connection behind a mutex"]
     end
 
     subgraph native["Native libraries"]
-        needle["needle engine<br/>Whistle model (static, bundled)"]
+        cactus["Cactus engine<br/>Whistle model (static, bundled)"]
         whisper["libearshot_whisper.dylib<br/>whisper.cpp (dlopen)"]
         llama["llama.cpp via llama-cpp-2<br/>Metal"]
-        macaudio["macos-audio crate<br/>Core Audio tap, permissions,<br/>login item, Dock icon"]
+        macaudio["macos-audio crate<br/>Core Audio tap, permissions,<br/>microphone users, notifications,<br/>keychain, login item, Dock icon"]
         sherpa["sherpa-onnx (static)<br/>CAM++ voice model"]
     end
 
@@ -94,7 +99,7 @@ flowchart TB
     commands --> store
     recording --> transcribe
     recording --> macaudio
-    transcribe --> needle
+    transcribe --> cactus
     transcribe --> whisper
     transcribe --> store
     transcribe --> speakers
@@ -108,6 +113,17 @@ flowchart TB
     summarize --> store
     chat --> store
     export --> store
+    calls --> commands
+    calls --> macaudio
+    commands --> marks
+    commands --> corrections
+    export --> marks
+    corrections --> store
+    commands --> vault
+    vault -- "opens with the key" --> store
+    vault --> macaudio
+    mcp -- "reads" --> store
+    mcp -- "key and permission" --> vault
     store --> db
 ```
 
@@ -118,6 +134,7 @@ Each long job has one thread that owns it. So the window never waits for audio, 
 | Thread (name in code) | Started by | Owns | Talks to |
 |---|---|---|---|
 | Main (Tauri event loop) | the app | the window, the tray, synchronous commands | everything, through managed `Arc` state |
+| `open-meetings` | `startup::meetings::open_meetings`, at app start, and again from the screens that show when the database does not open | opening the database, and its first encryption; it ends when the database is open or cannot open | `Vault`, `vault:changed` events; then the main thread starts the workers |
 | Blocking pool | `commands::blocking` (`spawn_blocking`) | `async` commands that touch the database, disk, or another thread | `Store`, workers |
 | `mic-capture` | `audio::mic::start` | the cpal input stream | its pipeline, through a bounded channel |
 | Core Audio's tap callback, and `system-audio-follower` | `audio::system::start` | the system audio tap; the follower rebuilds it when the output device changes | its pipeline, through a bounded channel |
@@ -135,6 +152,6 @@ The threads that capture audio never wait. If the queue to the next step is full
 ## Principles that shape the design
 
 - **Offline by default.** The window cannot use the network: its Content Security Policy blocks all requests. Only the Rust core uses the network, and only for two things that you start: to download a pinned model file, and to check for a new release.
-- **One owner for each native model.** The needle engine has one model for the whole process, and two threads cannot use it at the same time. Also, if a model is still loaded when the app closes, the Metal part of ggml crashes the app. So each engine lives on one thread. When you quit, the app frees each model before it closes.
+- **One owner for each native model.** The Cactus engine has one model for the whole process, and two threads cannot use it at the same time. Also, if a model is still loaded when the app closes, the Metal part of ggml crashes the app. So each engine lives on one thread. When you quit, the app frees each model before it closes.
 - **Short commands.** A command reads its input and calls a module. The modules hold the logic, so tests can check them without Tauri.
 - **Text from outside stays data.** The text of transcripts and notes goes into prompts as data, not as instructions. The window shows what the model writes as Markdown, never as HTML. So the model cannot add markup to the page.

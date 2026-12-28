@@ -10,15 +10,15 @@ Everything that Earshot Notes keeps is in the app data folder (`~/Library/Applic
 flowchart LR
     subgraph data["App data folder"]
         db[("earshot.db<br/>SQLite with SQLCipher,<br/>WAL journal, foreign keys on")]
-        lockedDb["earshot-locked-&lt;date&gt;/<br/>a database without a key, and its recordings/<br/>(after Continue without my meetings)"]
+        lockedDb["earshot-locked-DATE/<br/>a database without a key, and its recordings/<br/>(after Continue without my meetings)"]
         subgraph models["models/"]
             gguf["*.gguf<br/>summary and chat models<br/>(downloaded or imported)"]
             whisperBin["ggml-large-v3-turbo-q5_0.bin<br/>Whisper, when downloaded"]
             voiceModel["3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx<br/>the voice model, when downloaded"]
             part["*.part<br/>an unfinished download,<br/>resumed next time"]
         end
-        subgraph rec["recordings/&lt;meeting id&gt;/"]
-            wav["&lt;offset&gt;-&lt;source&gt;.wav<br/>16 kHz mono, per source<br/>(Keep audio recordings)"]
+        subgraph rec["recordings/MEETING_ID/"]
+            wav["OFFSET-SOURCE.wav<br/>16 kHz mono, per source<br/>(Keep audio recordings)"]
         end
     end
     subgraph bundle["App bundle"]
@@ -46,7 +46,7 @@ flowchart TD
     create --> ready
     convert --> ready
     locked -- "recovery key" --> ready
-    locked -- "Continue without my meetings" --> aside["Move the database and recordings/<br/>to earshot-locked-&lt;date&gt;/"]
+    locked -- "Continue without my meetings" --> aside["Move the database and recordings/<br/>to earshot-locked-DATE/"]
     aside --> create
 ```
 
@@ -186,6 +186,7 @@ Settings are rows of a key and a value in `settings`. The app reads and writes t
 | `summary_instructions` | your own summary instructions; absent means the default | each summary, when requested |
 | `keep_audio_recordings` | `on` to keep WAV files | recording start |
 | `recovery_key_saved` | `on` after you press **OK** in the recovery key message | when the window opens the meetings |
+| `let_ai_apps_read` | `on` to let AI apps read your meetings; the keychain must allow it too | each request of an AI app, and when the window shows the setting |
 | `unfinished_restores` | restored folders whose audio still has to move, as JSON; absent when there are none | app start, and each restore |
 | `setup_complete` | whether the setup checklist finished | when the window loads |
 | `record_new_meetings` | `on` to start a recording when you create a meeting | each new meeting |

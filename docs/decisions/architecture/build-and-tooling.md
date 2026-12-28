@@ -4,7 +4,7 @@
 
 ### `.github/dependabot.yml`
 
-- Dependabot updates dependencies each week. For each ecosystem, minor and patch updates come together in one pull request. Each major update gets its own pull request. So a release that breaks things cannot hold back the safe updates. The needle engine, Whistle, and the summary models are not packages. The upstream workflow (`.github/workflows/upstream.yml`) tracks those.
+- Dependabot updates dependencies each week. For each ecosystem, minor and patch updates come together in one pull request. Each major update gets its own pull request. So a release that breaks things cannot hold back the safe updates. The Cactus engine, Whistle, and the summary models are not packages. The upstream workflow (`.github/workflows/upstream.yml`) tracks those.
   Code: the whole file
 - Dependabot updates `minijinja` and `minijinja-contrib` together. `minijinja-contrib` is built on `minijinja`. So a major release of one does not compile unless the other changes too. Dependabot uses the first group that matches. So this group must come before the group that catches all other packages.
   Code: `minijinja:`
@@ -47,7 +47,7 @@
 
 ### `.github/workflows/rust.yml`
 
-- This workflow checks the format of the Rust code, runs the linter, and runs the tests. It needs macOS 26 on Apple Silicon. The prebuilt Cactus engine works on nothing else, and the build targets macOS 26. It takes several minutes. So it runs only when the Rust code or its inputs change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux. So a pull request with no Rust changes never waits for a macOS runner.
+- This workflow checks the format of the Rust code, runs the linter, and runs the tests. It runs on macOS 26 on Apple Silicon. Earshot pins only the Apple Silicon build of the Cactus engine, and the build targets macOS 26. It takes several minutes. So it runs only when the Rust code or its inputs change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux. So a pull request with no Rust changes never waits for a macOS runner.
   Code: `if: needs.changes.outputs.rust == 'true'`
 - A push to `main` runs this job only when it changes a file that a shared cache or the job itself depends on. So the workflow also runs every Monday, on all files. That run finds two pull requests that each passed but break `main` together. It also saves the cargo cache on `main` again when the runner image changed or GitHub deleted the cache. Until then, the Rust jobs of pull requests are slower. To save the cache sooner, use **Run workflow** on `main`.
   Code: `- cron: "0 13 * * 1"`
@@ -234,7 +234,7 @@
 ### `scripts/upstream/check.ts`
 
 - This script reports newer versions of what Earshot pins:
-  - the needle engine and Whistle (`scripts/fetch-native.sh`)
+  - the Cactus engine and Whistle (`scripts/fetch-native.sh`)
   - the summary models (`src-tauri/src/models/mod.rs`)
   - whisper.cpp (`scripts/build-whisper.sh`)
   - llama-cpp-2 (`src-tauri/Cargo.lock`)
@@ -245,12 +245,12 @@
   node scripts/upstream/check.ts
   ```
 
-  The script reads each pin from the file that sets it. So you never need to change the script when a pin moves. A Hugging Face pin is out of date only when its pinned file changed on `main`. A commit that changes only a README does not count. The needle engine is different: upstream puts each version in its own folder, so the check compares the pin with the file of the newest version. `scripts/upstream/reviewed.json` lists upstream versions that someone already looked at and declined. The script does not report them again.
+  The script reads each pin from the file that sets it. So you never need to change the script when a pin moves. A Hugging Face pin is out of date only when its pinned file changed on `main`. A commit that changes only a README does not count. The Cactus engine is different: upstream puts each version in its own folder, so the check compares the pin with the file of the newest version. `scripts/upstream/reviewed.json` lists upstream versions that someone already looked at and declined. The script does not report them again.
 
   Code: the whole file
-- Some native pins publish each newer version as a release folder. On 2026-11-05 Cactus Compute removed the engine from needle3. Now it publishes the engine as the Cactus engine, in one folder for each version, and deletes older folders. The check looks there, whichever repository the pin names.
+- Some native pins publish each newer version as a release folder. On 2026-11-05 Cactus Compute removed the engine from needle3. Now it publishes the engine as the Cactus engine, in one folder for each version, and sometimes removes the folder of a replaced version. The check looks there, whichever repository the pin names.
   Code: `const NATIVE_RELEASES: Record<string, ReleaseFolders> =`
-- The link goes to the folder at its commit, because upstream deletes older folders from `main`.
+- The link goes to the folder at its commit, because upstream can remove a folder from `main`.
   Code: `const commit = info.lastCommit;`
 - This reports a repository when its latest release is newer than the pinned tag. GitHub never picks a prerelease as the latest release.
   Code: `export async function checkRelease(`
@@ -366,14 +366,14 @@
 
 #### Context
 
-The window talks to the Rust core through Tauri commands and events. `src/lib/api.ts` writes each command name, each argument name, and each event name by hand. The Rust code has the same names in its own place. Nothing compared the two lists.
+The window talks to the Rust core through Tauri commands and events. `src/lib/api/` writes each command name, each argument name, and each event name by hand. The Rust code has the same names in its own place. Nothing compared the two lists.
 
-The frontend tests use the fake backend in `src/testing/fakeBackend.ts`. The fake uses the names from `api.ts`. So when a name changed on the Rust side only, every Rust test and every frontend test still passed. The app then failed when it ran, with an "unknown command" error or a missing argument.
+The frontend tests use the fake backend in `src/testing/fakeBackend.ts`. The fake uses the names from `src/lib/api/`. So when a name changed on the Rust side only, every Rust test and every frontend test still passed. The app then failed when it ran, with an "unknown command" error or a missing argument.
 
 [#301](https://github.com/tapresle/Earshot-Notes/issues/301) gave two options:
 
 1. **Make the TypeScript from the Rust code.** A tool such as `tauri-specta` or `ts-rs` writes the types and the command calls. This also checks the payload shapes. But it adds a new dependency, and it changes how every command and type is written.
-2. **Add a contract test.** A Rust test writes the names to a JSON file. A frontend test compares the file with `api.ts`. This adds no dependency.
+2. **Add a contract test.** A Rust test writes the names to a JSON file. A frontend test compares the file with `src/lib/api/`. This adds no dependency.
 
 #### Decision
 

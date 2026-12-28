@@ -48,7 +48,7 @@ flowchart LR
     chunker -. "Request::Preview of the open segment<br/>(about once a second, one at a time),<br/>Request::ClearPreview when it closes" .-> worker
 
     subgraph engines["Engines"]
-        whistle["transcribe::whistle<br/>Whistle on needle<br/>keyword biasing"]
+        whistle["transcribe::whistle<br/>Whistle on the Cactus engine<br/>keyword biasing"]
         whisperEng["transcribe::whisper<br/>Whisper large-v3-turbo<br/>strips [BLANK_AUDIO] labels"]
     end
     worker --> whistle
@@ -136,12 +136,12 @@ flowchart TB
     loaded -- "load fails" --> w1
     w1 --> result["Transcription<br/>text, language, engine used"]
     w2 --> result
-    result --> callback["on_segment callback (startup/transcription.rs)<br/>saves and emits"]
+    result --> callback["on_result callback (startup/transcription.rs)<br/>saves and emits"]
 ```
 
 - **Previews wait for final segments.** A preview runs only when no segment waits in the queue. So a final segment waits for at most one preview. Each source keeps only its latest preview. If its segment closes first, the worker drops the preview, also while the preview runs. Each pipeline sends one preview at a time, one second after the last one. It sends none when the open segment did not grow.
 - **Previews get the same cleanup as segments.** The worker removes fillers and invented phrases from a preview, the same as from a segment. `startup/transcription.rs` applies the vocabulary before it sends `transcript:preview` (`{ meetingId, source, startMs, text }`). The app never saves previews, so they never get into an export, a summary, or chat. `TranscriptPanel` shows them after the final segments, outside the live region. A `transcript:preview` with empty text clears them.
-- **Whistle lives on one thread.** needle holds one model for the whole process, and two threads cannot use it at the same time. So Whistle lives only on this thread. The streaming API of the engine keeps one stream for the whole process, with no handle for each stream. So the app does not use it (#91). In engine 4.2.2, `cactus_stream_transcribe_process` accepts keywords, but it still has no handle for each stream.
+- **Whistle lives on one thread.** The Cactus engine holds one model for the whole process, and two threads cannot use it at the same time. So Whistle lives only on this thread. The streaming API of the engine keeps one stream for the whole process, with no handle for each stream. So the app does not use it (#91). In engine 4.2.2, `cactus_stream_transcribe_process` accepts keywords, but it still has no handle for each stream.
 - **Both engines get the same clips.** Whistle and Whisper both get clips of 16 kHz audio with one channel, at most 28 seconds long.
 - **Settings** > **Transcription** loads Whisper when you choose it. It frees Whisper when you choose Whistle or remove the file.
 

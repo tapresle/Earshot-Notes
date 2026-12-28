@@ -88,7 +88,7 @@ const crate = (version: string) => ({
 });
 
 const NEEDLE: FilePin = {
-  name: "needle engine",
+  name: "Cactus engine",
   repo: "Cactus-Compute/needle3",
   revision: "c7c415a3d1b3d929014bc6e866d51ebb971f7089",
   path: "macos-arm64/libneedle.a",
@@ -140,7 +140,7 @@ describe("reading pins", () => {
     const pins = readNativePins(repoFile("scripts/fetch-native.sh"));
 
     expect(pins.map((p) => [p.name, p.repo, p.path])).toEqual([
-      ["needle engine", "Cactus-Compute/cactus", "releases/4.2.2/macos-arm64/libcactus.a"],
+      ["Cactus engine", "Cactus-Compute/cactus", "releases/4.2.2/macos-arm64/libcactus.a"],
       ["Whistle", "Cactus-Compute/whistle", "whistle.cact"],
     ]);
     expect(pins.every((p) => /^[0-9a-f]{40}$/.test(p.revision) && /^[0-9a-f]{64}$/.test(p.sha256))).toBe(true);
@@ -150,7 +150,7 @@ describe("reading pins", () => {
     const pins = readNativePins(repoFile("scripts/fetch-native.sh"));
 
     expect(pins.map((p) => [p.name, p.releases])).toEqual([
-      ["needle engine", CACTUS],
+      ["Cactus engine", CACTUS],
       ["Whistle", undefined],
     ]);
   });
@@ -213,7 +213,7 @@ describe("checking Hugging Face files", () => {
     const update = await checkFile(NEEDLE, fetchJson);
 
     expect(requests).toEqual([{ url: paths(NEEDLE.repo), body: { paths: [NEEDLE.path], expand: true } }]);
-    expect(update?.name).toBe("needle engine");
+    expect(update?.name).toBe("Cactus engine");
     expect(update?.upstream).toContain("2026-10-05");
     expect(update?.upstream).toContain(
       "https://huggingface.co/Cactus-Compute/needle3/commit/80896a6582ec288abc3f39d0026e931975926c60",
@@ -252,7 +252,7 @@ describe("checking release folders", () => {
         },
       },
     ]);
-    expect(update?.name).toBe("needle engine");
+    expect(update?.name).toBe("Cactus engine");
     expect(update?.pinned).toContain("https://huggingface.co/Cactus-Compute/needle3/tree/c7c415a3d1b3d929014bc6e866d51ebb971f7089");
     expect(update?.upstream).toBe(
       "[`4.2.2`](https://huggingface.co/Cactus-Compute/cactus/tree/7a7cdaecce37d83bea9060a1b8be81daba02c00c/releases/4.2.2) in `Cactus-Compute/cactus`, published on 2026-11-29",
@@ -427,7 +427,7 @@ describe("the report", () => {
 
     const rows = report.split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("| Pin") && !line.startsWith("| ---"));
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatch(/^\| needle engine \|/);
+    expect(rows[0]).toMatch(/^\| Cactus engine \|/);
     expect(rows[1]).toMatch(/^\| whisper\.cpp \|/);
     expect(rows[2]).toMatch(/^\| `llama-cpp-2` \|/);
   });

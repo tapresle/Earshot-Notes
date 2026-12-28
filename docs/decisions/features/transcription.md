@@ -98,7 +98,7 @@
 
 ### `src-tauri/src/transcribe/whisper.rs`
 
-- This is a safe wrapper over Whisper, through whisper.cpp (`whisper-sys`). Whisper is the optional transcription model (#25). whisper.cpp does not keep one model for the whole process, as needle does. But one loaded model uses most of a gigabyte. So the transcription worker owns at most one. `Whisper` can move to another thread (`Send`), but two threads cannot share it (not `Sync`). To transcribe takes `&mut self`.
+- This is a safe wrapper over Whisper, through whisper.cpp (`whisper-sys`). Whisper is the optional transcription model (#25). whisper.cpp does not keep one model for the whole process, as the Cactus engine does. But one loaded model uses most of a gigabyte. So the transcription worker owns at most one. `Whisper` can move to another thread (`Send`), but two threads cannot share it (not `Sync`). To transcribe takes `&mut self`.
   Code: the whole file
 - Only one thread uses the model at a time (`&mut self`). whisper.cpp does not tie a context to the thread that made it. So it is safe to move the model to another thread.
   Code: `unsafe impl Send for Whisper {}`
@@ -183,48 +183,36 @@
 
 #### Context
 
-The plan was to build needle from its source code, and to make the Rust bindings with `bindgen`. But the GitHub repository of needle holds only the Python package. The engine itself comes as ready-made files (prebuilt binaries) on Hugging Face (`Cactus-Compute/needle3`, Apache-2.0). For each platform, including `windows-x86_64` and `linux-x86_64`, there is:
-
-- a static library.
-- a shared library.
-- the header, `needle.h`.
+Whistle runs on the Cactus engine, which was called needle before engine 4. The first plan was to build the engine from its source code, and to make the Rust bindings with `bindgen`. But the GitHub repository of needle held only the Python package. The company publishes the engine as ready-made files (prebuilt binaries) on Hugging Face, in `Cactus-Compute/cactus` (Apache-2.0). Each version has its own folder. For each platform, including `windows-x86_64` and `linux-x86_64`, that folder has a static library and the header. The company can remove the folder of a version, as it did for 4.2.0 and 4.2.1. The pinned revision still has its files.
 
 #### Decision
 
-- Link `macos-arm64/libneedle.a` into the app (statically), through a `needle-sys` crate. The crate declares the functions by hand with `extern "C"`. The header has only about 10 functions, so `bindgen` does not earn its cost to the build.
-- `scripts/fetch-native.sh` downloads the library and `whistle.cact`. It gets each at a pinned Hugging Face revision, and checks its SHA-256 checksum. The repository holds neither file. It holds only the header and the license, under `src-tauri/vendor/needle/`.
+- Link `releases/4.2.2/macos-arm64/libcactus.a` into the app (statically), through the `needle-sys` crate. The crate declares the functions by hand with `extern "C"`. The app needs only a few functions, so `bindgen` does not earn its cost to the build.
+- `scripts/fetch-native.sh` downloads the library and `whistle.cact`. It gets each at a pinned Hugging Face revision, and checks its SHA-256 checksum. The repository holds neither file. It holds only the header (`cactus.h`) and the license, under `src-tauri/vendor/cactus/`.
+- The crate keeps the name `needle-sys`. `scripts/fetch-native.sh` keeps the `NEEDLE_` names of its variables, because the weekly check of upstream versions finds the pin of the engine by those names.
 
-#### Findings from the spike
+#### Evidence
 
-- The library runs only on arm64. It needs only libc and libc++. It has no network symbols and no URLs.
-- Results with engine 3.1.0 and Whistle 2.0.0 on an M-series Mac:
+- The first spike used engine 3.1.0 and Whistle 2.0.0 on an M-series Mac:
   - The model loaded in 4 ms.
   - A clip of 4.3 s took about 21 ms.
   - A clip of 30 s took about 99 ms.
-- A clip longer than 30 s gives an error. Silence gives an empty text and an empty language.
-- When the output buffer is too small, `needle_transcribe` cuts the text short, says nothing, and still reports success. The wrapper finds a full buffer, and tries again with a larger one.
+  - A clip longer than 30 s gave an error. Silence gave an empty text and an empty language.
+- The macOS library of engine 4.2.2 runs only on arm64. It has no network symbols and no URLs.
+- Engine 4.2.2 gave the same text and the same invented phrases as engine 3.1 on the test clips, at the same speed (#191).
 
 #### Consequences
 
 - You cannot change or audit the source code of the engine. But the static link and the pinned checksums make sure that each build has the same binary.
-- The macos-arm64 `libneedle.a` (engine 3.1.0) was compiled for macOS 26. So the app needs macOS 26 or later. Before 2026-10-03, the minimum was 14.4. To lower it, you need a build of the engine for an older macOS.
-- To move to a new version, change the pins in `scripts/fetch-native.sh`. The planned update feature uses this.
-
-#### Update: the Cactus engine (#191)
-
-On 2026-11-05 the company removed the needle files from `Cactus-Compute/needle3`. Now it publishes the engine as the Cactus engine, in `Cactus-Compute/cactus`, with one folder for each version. So #191 moved the app to Cactus engine 4.2.2. The decision above stays the same: a prebuilt static library, linked through `needle-sys`, with a pinned checksum. Some details changed:
-
-- The library is now `releases/4.2.2/macos-arm64/libcactus.a`. The header (`cactus.h`) and the license are in `src-tauri/vendor/cactus/`.
-- The functions that the app calls have the same signatures, but their names start with `cactus_`.
-- When the output buffer is too small, engine 4 now fails, and gives the size that it needs. It does not cut the text short. So the Whistle wrapper tries again one time, at that size.
-- Engine 4.2.2 is compiled for macOS 27.2. But it calls only functions of the C and C++ standard libraries that macOS 26 has. So the app still needs only macOS 26.
-- `scripts/fetch-native.sh` keeps the `NEEDLE_` names of its variables, because the weekly check of upstream versions finds the pin of the engine by those names.
+- Engine 4.2.2 is compiled for macOS 27.2. But it calls only functions of the C and C++ standard libraries that macOS 26 has. So the app can run on macOS 26, its minimum. The minimum was 14.4 until 2026-10-03, when the app moved to macOS 26, because engine 3.1.0 was compiled for it. An older minimum needs a build of the engine for an older macOS. Check this again when the pin moves.
+- When the output buffer is too small, the engine fails, and gives the size that it needs. So the Whistle wrapper tries again at that size.
+- To move to a new version, change the pins in `scripts/fetch-native.sh`.
 
 ### Transcription models to offer
 
 #### Context
 
-Earshot Notes comes with Whistle, which runs on the needle engine. Whistle is very small and fast. But it makes many errors in two cases:
+Earshot Notes comes with Whistle, which runs on the Cactus engine. Whistle is very small and fast. But it makes many errors in two cases:
 
 - technical terms.
 - call audio. Call apps make the sound only as good as a phone.
@@ -250,7 +238,7 @@ From [`docs/benchmarks/20261009-transcription-models.md`](../../benchmarks/20261
 
 #### Alternatives considered
 
-- **The main engine of Cactus (Whisper, Moonshine, and Parakeet, as Cactus publishes them):** Only these groups can use it under its license: people, small organizations, schools, and non-profits. So it cannot ship in Earshot, which is GPL-3.0-only. Only Whistle runs on needle.
+- **The main engine of Cactus that #25 found:** It ran Whisper, Moonshine, and Parakeet. Its license let only people, small organizations, schools, and non-profits use it. So it could not ship in Earshot, which is GPL-3.0-only. The engine that Earshot uses for Whistle is a different one, with the Apache 2.0 license. On 2026-12-06, Cactus named only Whistle as a speech model for the engine that Earshot uses. So that engine gives Earshot no other transcription models. See [How to link the transcription engine](transcription.md#how-to-link-the-transcription-engine).
 - **FluidAudio (Parakeet on the Neural Engine of Apple):** It is fast and under Apache 2.0. But it runs only on Apple platforms. So Windows and Linux would need a second engine.
 - **sherpa-onnx (Parakeet, Whisper, and more):** It runs on all three systems and is under Apache 2.0. But it ships ONNX Runtime, which is a large dependency. It was the backup if Whisper did not do well.
 - **Whisper small:** It is 190 MB, and about 3.5 times faster on the CPU. But it makes clearly more errors (17.6% and 19.4%). The Mac does not offer it. Look at it again as the fallback for Windows and Linux computers whose CPUs are too slow for turbo.
@@ -267,10 +255,6 @@ From [`docs/benchmarks/20261009-transcription-models.md`](../../benchmarks/20261
 - On quiet clips, Whisper writes sound labels such as `[BLANK_AUDIO]`. Earshot removes them. Like Whistle, Whisper also invents "Thank you.". The phantom filter that the app already had catches it.
 - The README, the website, and the app describe both models, with the main results from the benchmark.
 
-#### Update: the Cactus engine (#191)
-
-Since #191, the app uses the Cactus engine 4.2.2. This is the new name of needle, not the main Cactus engine that this record rejects. Its license is Apache 2.0, with no limit on who can use it. On 2026-12-06, Cactus named only Whistle as its speech model. So this change does not give Earshot other transcription models. See [How to link the transcription engine](transcription.md#how-to-link-the-transcription-engine).
-
 ### When an edit becomes a vocabulary entry
 
 After you edit a line, the app can offer the change as a **Heard as** entry. It makes the offer only for one short run of words, only when another word of the line stays, and only when the entry makes the same change. The offer shows how many lines and meetings would change. The app adds nothing until you accept.
@@ -285,6 +269,7 @@ Options considered:
 
 - 2026-10-03: Added "How to link the transcription engine".
 - 2026-10-09: Added "Transcription models to offer".
+- 2026-11-30: Changed "How to link the transcription engine": the app links the Cactus engine 4.2.2, not needle 3.1.0. The company removed the needle files (#191).
 - 2026-12-16: Merged from `20261202-transcription-notes.md`, `20261003-needle-prebuilt-static-engine.md`, `20261009-whisper-turbo-option.md`.
 - 2026-12-23: Added "When an edit becomes a vocabulary entry".
 - 2026-12-24: Changed "When an edit becomes a vocabulary entry": an edit that replaces the whole line gets no offer. Before, a line with a short side got one, so "Sounds good" to "That works" could change that reply in every meeting (#399).

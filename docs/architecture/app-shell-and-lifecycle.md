@@ -200,7 +200,7 @@ flowchart LR
         notices["scripts/generate-notices.sh"]
     end
     subgraph app["Earshot Notes.app"]
-        bin["Contents/MacOS: the app binary<br/>Rust core + needle (static)<br/>+ llama.cpp + sherpa-onnx"]
+        bin["Contents/MacOS: the app binary<br/>Rust core + Cactus engine (static)<br/>+ llama.cpp + sherpa-onnx"]
         fw["Frameworks/libearshot_whisper.dylib<br/>opened with dlopen on first use"]
         res["Resources/models/whistle.cact<br/>Resources/licenses/"]
         web["bundled web assets"]
