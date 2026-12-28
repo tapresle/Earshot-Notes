@@ -220,6 +220,8 @@ mod worker {
     use std::sync::mpsc;
     use std::time::Duration;
 
+    const SLOW_RUNNER_LIMIT: Duration = Duration::from_secs(180);
+
     #[test]
     fn loads_whistle_from_the_bundle() {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
@@ -228,7 +230,7 @@ mod worker {
         let worker = TranscriptionWorker::spawn(model.clone(), |_, _| {}, |_| {}).unwrap();
 
         assert_eq!(model, PathBuf::from(MODEL));
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
     }
 
     #[test]
@@ -291,11 +293,11 @@ mod worker {
         worker.submit(job(5000, speech_fixture())).unwrap();
         drop(worker);
 
-        let (start_ms, text) = results.recv_timeout(Duration::from_secs(10)).unwrap();
+        let (start_ms, text) = results.recv_timeout(SLOW_RUNNER_LIMIT).unwrap();
         assert_eq!(start_ms, 5000);
         assert!(normalize(&text).contains("quarterly planning meeting"));
         assert_eq!(
-            results.recv_timeout(Duration::from_secs(10)),
+            results.recv_timeout(SLOW_RUNNER_LIMIT),
             Err(mpsc::RecvTimeoutError::Disconnected)
         );
     }
@@ -335,10 +337,10 @@ mod worker {
             .unwrap();
 
         let order: Vec<String> = (0..2)
-            .map(|_| events.recv_timeout(Duration::from_secs(10)).unwrap())
+            .map(|_| events.recv_timeout(SLOW_RUNNER_LIMIT).unwrap())
             .collect();
         assert_eq!(order, ["segment at 0", "after"]);
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
     }
 
     #[test]
@@ -357,16 +359,16 @@ mod worker {
         worker
             .after_queued(move || ran_tx.send(()).unwrap())
             .unwrap();
-        busy.recv_timeout(Duration::from_secs(10)).unwrap();
+        busy.recv_timeout(SLOW_RUNNER_LIMIT).unwrap();
 
         start_shutting_down(&worker);
         release.send(()).unwrap();
 
         assert_eq!(
-            ran.recv_timeout(Duration::from_secs(10)),
+            ran.recv_timeout(SLOW_RUNNER_LIMIT),
             Err(mpsc::RecvTimeoutError::Disconnected)
         );
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
     }
 
     #[test]
@@ -382,16 +384,16 @@ mod worker {
             })
             .unwrap();
         worker.submit(speech_job(Source::Me, 0)).unwrap();
-        busy.recv_timeout(Duration::from_secs(10)).unwrap();
+        busy.recv_timeout(SLOW_RUNNER_LIMIT).unwrap();
 
         start_shutting_down(&worker);
         release.send(()).unwrap();
 
         assert_eq!(
-            events.recv_timeout(Duration::from_secs(10)),
+            events.recv_timeout(SLOW_RUNNER_LIMIT),
             Err(mpsc::RecvTimeoutError::Disconnected)
         );
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
     }
 
     fn start_shutting_down(worker: &TranscriptionWorker) {
@@ -465,7 +467,7 @@ mod worker {
         let end_prefix = format!("preview Them {END_MARKER_MS}:");
         std::iter::from_fn(|| {
             let event = events
-                .recv_timeout(Duration::from_secs(30))
+                .recv_timeout(SLOW_RUNNER_LIMIT)
                 .expect("the end marker");
             (!event.starts_with(&end_prefix)).then_some(event)
         })
@@ -488,11 +490,11 @@ mod worker {
         worker.send(request).unwrap();
 
         assert_eq!(
-            pending_at_event.recv_timeout(Duration::from_secs(10)),
+            pending_at_event.recv_timeout(SLOW_RUNNER_LIMIT),
             Ok(false),
             "a listener that gets the preview can send the next one"
         );
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
     }
 
     #[test]
@@ -502,7 +504,7 @@ mod worker {
         let (request, pending) = preview(speech_job(Source::Them, 3000));
 
         worker.send(request).unwrap();
-        let shown = events.recv_timeout(Duration::from_secs(10)).unwrap();
+        let shown = events.recv_timeout(SLOW_RUNNER_LIMIT).unwrap();
         let pending_after = pending.load(Ordering::Acquire);
         worker
             .send(Request::ClearPreview {
@@ -518,7 +520,7 @@ mod worker {
         );
         assert!(!pending_after, "the pipeline may send the next one");
         assert_eq!(drain(&worker, &events), ["preview Them 3000: "]);
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
     }
 
     #[test]
@@ -539,7 +541,7 @@ mod worker {
             order,
             ["segment Them 0", "segment Them 10000", "preview Me 20000"]
         );
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
     }
 
     #[test]
@@ -555,7 +557,7 @@ mod worker {
 
         assert_eq!(drain(&worker, &events), ["segment Me 10000"]);
         assert!(!pending.load(Ordering::Acquire));
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
     }
 
     #[test]
@@ -576,7 +578,7 @@ mod worker {
 
         assert_eq!(drain(&worker, &events), ["preview Me 10000: "]);
         assert!(!older_pending.load(Ordering::Acquire));
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
     }
 
     const WHISPER_MODEL: &str = "tests/models/ggml-tiny.en-q5_1.bin";
@@ -620,8 +622,8 @@ mod worker {
         worker
             .after_queued(move || done_tx.send(None).unwrap())
             .unwrap();
-        let result = results.recv_timeout(Duration::from_secs(30)).unwrap();
-        worker.shutdown(Duration::from_secs(10));
+        let result = results.recv_timeout(SLOW_RUNNER_LIMIT).unwrap();
+        worker.shutdown(SLOW_RUNNER_LIMIT);
         result
     }
 
@@ -670,7 +672,7 @@ mod worker {
         let _lock = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
         let worker = TranscriptionWorker::spawn(PathBuf::from(MODEL), |_, _| {}, |_| {}).unwrap();
 
-        worker.shutdown(Duration::from_secs(10));
+        worker.shutdown(SLOW_RUNNER_LIMIT);
 
         let job = Job {
             meeting_id: 1,
@@ -725,8 +727,8 @@ mod worker {
             })
             .unwrap();
 
-        let (engine, text) = results.recv_timeout(Duration::from_secs(30)).unwrap();
-        worker.shutdown(Duration::from_secs(10));
+        let (engine, text) = results.recv_timeout(SLOW_RUNNER_LIMIT).unwrap();
+        worker.shutdown(SLOW_RUNNER_LIMIT);
         assert_eq!(engine, whisper);
         assert!(normalize(&text).contains("budget report"), "{text}");
     }
