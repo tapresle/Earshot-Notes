@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use super::retrieve::{FILLER_WORDS, asks_about_notes, lowercase_words, terms};
+use super::notes_request::{FILLER_WORDS, asks_about_notes};
+use super::words::{lowercase_words, terms};
 
 const GENERAL_WORDS: &str = "decide decided decision agree agreed discuss discussion talk happen \
     cover mention topics come came call around go going conclude speak spoke raise bring brought \
