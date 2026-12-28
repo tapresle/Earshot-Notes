@@ -1,6 +1,6 @@
 use super::testing::{
-    HeadCountKvSpec, ShapeSpec, header_bytes, header_bytes_split, raw_header, string_payload,
-    u32_payload, u64_payload,
+    HeadCountKvSpec, ShapeSpec, array_header, header_bytes, header_bytes_split, raw_header,
+    string_payload, u32_payload, u64_payload,
 };
 use super::{
     GgufError, HeadCountKv, UNKNOWN_MODEL_MEMORY_BUDGET_BYTES, UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES,
@@ -444,118 +444,11 @@ fn a_limit_that_is_not_a_multiple_of_256_rounds_down() {
     );
 }
 
-fn array_header(item_type: u32, count: u64) -> Vec<u8> {
-    let mut payload = Vec::new();
-    payload.extend_from_slice(&item_type.to_le_bytes());
-    payload.extend_from_slice(&count.to_le_bytes());
-    payload
-}
-
-fn bytes_and_entries(parts: &[(&str, u32, Vec<u8>)]) -> (Vec<u8>, Vec<super::shape::Entry>) {
-    let mut bytes = Vec::new();
-    let mut entries = Vec::new();
-    for (key, value_type, payload) in parts {
-        entries.push(super::shape::Entry {
-            key: (*key).to_owned(),
-            value_type: *value_type,
-            offset: bytes.len(),
-        });
-        bytes.extend_from_slice(payload);
-    }
-    (bytes, entries)
-}
-
-fn base_scalar_parts() -> Vec<(&'static str, u32, Vec<u8>)> {
-    vec![
-        ("general.architecture", 8, string_payload("llama")),
-        ("llama.context_length", 4, u32_payload(262_144)),
-        ("llama.block_count", 4, u32_payload(2)),
-        ("llama.attention.head_count", 4, u32_payload(4)),
-        ("llama.embedding_length", 4, u32_payload(1024)),
-    ]
-}
-
 fn parse_raw(entries: &[(String, u32, Vec<u8>)]) -> Result<super::AttentionShape, GgufError> {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("model.gguf");
     std::fs::write(&path, raw_header(entries, 2)).unwrap();
     read_header(&path)
-}
-
-#[test]
-fn decode_at_rejects_an_array_without_reading_its_items() {
-    let entry = super::shape::Entry {
-        key: "llama.block_count".to_owned(),
-        value_type: 9,
-        offset: 0,
-    };
-
-    assert!(matches!(
-        super::shape::decode_at(&array_header(0, u64::MAX), &entry),
-        Err(GgufError::Malformed(_, _))
-    ));
-}
-
-#[test]
-fn shape_from_entries_rejects_an_array_architecture_without_decoding_it() {
-    let parts = vec![("general.architecture", 9, array_header(0, u64::MAX))];
-    let (bytes, entries) = bytes_and_entries(&parts);
-
-    assert!(matches!(
-        super::shape::shape_from_entries(&bytes, &entries),
-        Err(GgufError::Malformed(_, _))
-    ));
-}
-
-#[test]
-fn shape_from_entries_rejects_an_array_block_count_without_decoding_it() {
-    let mut parts = base_scalar_parts();
-    parts.remove(2);
-    parts.push(("llama.block_count", 9, array_header(0, u64::MAX)));
-    let (bytes, entries) = bytes_and_entries(&parts);
-
-    assert!(matches!(
-        super::shape::shape_from_entries(&bytes, &entries),
-        Err(GgufError::Malformed(_, _))
-    ));
-}
-
-#[test]
-fn shape_from_entries_rejects_a_nested_head_count_kv_array_without_decoding_it() {
-    let mut parts = base_scalar_parts();
-    let mut payload = array_header(9, 2);
-    payload.extend_from_slice(&array_header(0, u64::MAX));
-    parts.push(("llama.attention.head_count_kv", 9, payload));
-    let (bytes, entries) = bytes_and_entries(&parts);
-
-    assert!(matches!(
-        super::shape::shape_from_entries(&bytes, &entries),
-        Err(GgufError::Malformed(_, _))
-    ));
-}
-
-#[test]
-fn shape_from_entries_rejects_a_non_integer_head_count_kv_array_without_decoding_it() {
-    let mut parts = base_scalar_parts();
-    parts.push(("llama.attention.head_count_kv", 9, array_header(8, 2)));
-    let (bytes, entries) = bytes_and_entries(&parts);
-
-    assert!(matches!(
-        super::shape::shape_from_entries(&bytes, &entries),
-        Err(GgufError::Malformed(_, _))
-    ));
-}
-
-#[test]
-fn shape_from_entries_rejects_a_string_head_count_kv_without_decoding_it() {
-    let mut parts = base_scalar_parts();
-    parts.push(("llama.attention.head_count_kv", 8, Vec::new()));
-    let (bytes, entries) = bytes_and_entries(&parts);
-
-    assert!(matches!(
-        super::shape::shape_from_entries(&bytes, &entries),
-        Err(GgufError::Malformed(_, _))
-    ));
 }
 
 #[test]
@@ -635,4 +528,115 @@ fn rejects_an_array_block_count() {
         parse_raw(&entries),
         Err(GgufError::Malformed(_, _))
     ));
+}
+
+fn error_with(key: &str, value: Option<(u32, Vec<u8>)>) -> String {
+    let mut entries = vec![(
+        "general.architecture".to_owned(),
+        8,
+        string_payload("llama"),
+    )];
+    entries.extend(shape_entries());
+    entries.retain(|(name, _, _)| name != key);
+    if let Some((value_type, payload)) = value {
+        entries.push((key.to_owned(), value_type, payload));
+    }
+    parse_raw(&entries).unwrap_err().to_string()
+}
+
+#[test]
+fn names_the_missing_field() {
+    for key in [
+        "general.architecture",
+        "llama.block_count",
+        "llama.attention.head_count",
+        "llama.embedding_length",
+        "llama.context_length",
+    ] {
+        assert_eq!(
+            error_with(key, None),
+            format!("the GGUF header has no {key}")
+        );
+    }
+}
+
+#[test]
+fn says_what_is_wrong_with_a_field() {
+    let number = |value: u32| (4, u32_payload(value));
+    let minus_one = (5, (-1i32).to_le_bytes().to_vec());
+    let text = (8, string_payload("4"));
+    let positive = "expected a positive integer";
+    let positive_or_array = "expected a positive integer or an array of positive integers";
+    for (key, value, reason) in [
+        (
+            "general.architecture",
+            (8, string_payload("")),
+            "expected a non-empty string",
+        ),
+        (
+            "general.architecture",
+            number(1),
+            "expected a non-empty string",
+        ),
+        ("llama.block_count", number(0), positive),
+        ("llama.block_count", minus_one.clone(), positive),
+        (
+            "llama.block_count",
+            number(513),
+            "expected an integer of at most 512",
+        ),
+        (
+            "llama.attention.head_count",
+            number(513),
+            "expected an integer of at most 512",
+        ),
+        (
+            "llama.embedding_length",
+            number(32_769),
+            "expected an integer of at most 32768",
+        ),
+        (
+            "llama.context_length",
+            number(16_777_217),
+            "expected an integer of at most 16777216",
+        ),
+        (
+            "llama.attention.head_count_kv",
+            number(0),
+            positive_or_array,
+        ),
+        (
+            "llama.attention.head_count_kv",
+            minus_one,
+            positive_or_array,
+        ),
+        (
+            "llama.attention.head_count_kv",
+            text.clone(),
+            positive_or_array,
+        ),
+        (
+            "llama.attention.head_count_kv",
+            number(513),
+            "expected an integer of at most 512",
+        ),
+        ("llama.attention.key_length", number(0), positive),
+        ("llama.attention.key_length", text.clone(), positive),
+        (
+            "llama.attention.key_length",
+            number(32_769),
+            "expected an integer of at most 32768",
+        ),
+        ("llama.attention.value_length", text, positive),
+        (
+            "llama.attention.value_length",
+            number(32_769),
+            "expected an integer of at most 32768",
+        ),
+    ] {
+        assert_eq!(
+            error_with(key, Some(value)),
+            format!("the GGUF header has a malformed {key}: {reason}")
+        );
+    }
 }

@@ -173,7 +173,7 @@
 ### `src-tauri/src/models/gguf.rs`
 
 - This reads only the metadata header of a GGUF file, up to 64 MiB. It records each non-tokenizer entry's offset and skips its value without building it, then decodes only the fields the estimator needs, so shape entries after the tokenizer still count and unrelated values never use memory. Array nesting is capped, and the per-layer key-value array is capped at the block count. Dimensions above generous maxima are rejected, and a scalar key-value head count is multiplied once instead of looping per layer.
-  Code: `pub fn read_header(path: &Path) -> Result<AttentionShape, GgufError>`, and the whole of `gguf/shape.rs` and `gguf/reader.rs`
+  Code: `pub fn read_header(path: &Path) -> Result<AttentionShape, GgufError>`
 
 ### `src-tauri/src/models/gguf/memory.rs`
 

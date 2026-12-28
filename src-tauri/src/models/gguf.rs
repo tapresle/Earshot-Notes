@@ -10,7 +10,8 @@ pub use memory::{
     MIN_UNKNOWN_CONTEXT, UNKNOWN_MODEL_MEMORY_BUDGET_BYTES, UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES,
     kv_bytes_per_token, unknown_context_limit,
 };
-use shape::parse;
+use reader::{Reader, skip_value};
+use shape::{Entry, shape_from_entries};
 
 const MAX_HEADER_BYTES: usize = 64 * 1024 * 1024;
 
@@ -63,6 +64,33 @@ pub fn read_header(path: &Path) -> Result<AttentionShape, GgufError> {
     let mut bytes = Vec::new();
     file.take(MAX_HEADER_BYTES as u64).read_to_end(&mut bytes)?;
     parse(&bytes)
+}
+
+fn parse(bytes: &[u8]) -> Result<AttentionShape, GgufError> {
+    let mut reader = Reader { bytes, offset: 0 };
+    if reader.take(4)? != b"GGUF" {
+        return Err(GgufError::NotAGguf);
+    }
+    let version = reader.u32()?;
+    if version < 2 {
+        return Err(GgufError::OldVersion(version));
+    }
+    let _tensor_count = reader.u64()?;
+    let metadata_count = reader.u64()?;
+    let mut entries: Vec<Entry> = Vec::new();
+    for _ in 0..metadata_count {
+        let key = reader.string()?;
+        let value_type = reader.u32()?;
+        if !key.starts_with("tokenizer.") {
+            entries.push(Entry {
+                key,
+                value_type,
+                offset: reader.offset,
+            });
+        }
+        skip_value(&mut reader, value_type, 0)?;
+    }
+    shape_from_entries(bytes, &entries)
 }
 
 #[cfg(test)]

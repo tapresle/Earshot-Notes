@@ -1,9 +1,7 @@
-use super::reader::{Reader, Value, is_integer_type, read_value, skip_value};
+use super::reader::{ARRAY_TYPE, Reader, TEXT_TYPE, Value, is_integer_type, read_value};
 use super::{AttentionShape, GgufError, HeadCountKv};
 
 const ARCHITECTURE: &str = "general.architecture";
-const ARRAY_TYPE: u32 = 9;
-const TEXT_TYPE: u32 = 8;
 const MAX_BLOCK_COUNT: u64 = 512;
 const MAX_HEAD_COUNT: u64 = 512;
 const MAX_EMBEDDING_LENGTH: u64 = 32_768;
@@ -16,34 +14,7 @@ pub(super) struct Entry {
     pub(super) offset: usize,
 }
 
-pub(super) fn parse(bytes: &[u8]) -> Result<AttentionShape, GgufError> {
-    let mut reader = Reader { bytes, offset: 0 };
-    if reader.take(4)? != b"GGUF" {
-        return Err(GgufError::NotAGguf);
-    }
-    let version = reader.u32()?;
-    if version < 2 {
-        return Err(GgufError::OldVersion(version));
-    }
-    let _tensor_count = reader.u64()?;
-    let metadata_count = reader.u64()?;
-    let mut entries: Vec<Entry> = Vec::new();
-    for _ in 0..metadata_count {
-        let key = reader.string()?;
-        let value_type = reader.u32()?;
-        if !key.starts_with("tokenizer.") {
-            entries.push(Entry {
-                key,
-                value_type,
-                offset: reader.offset,
-            });
-        }
-        skip_value(&mut reader, value_type, 0)?;
-    }
-    shape_from_entries(bytes, &entries)
-}
-
-pub(super) fn decode_at(bytes: &[u8], entry: &Entry) -> Result<Value, GgufError> {
+fn decode_at(bytes: &[u8], entry: &Entry) -> Result<Value, GgufError> {
     let mut reader = Reader {
         bytes,
         offset: entry.offset,
@@ -205,3 +176,6 @@ impl ModelEntries<'_> {
         Ok(Some(HeadCountKv::Scalar(heads)))
     }
 }
+
+#[cfg(test)]
+mod tests;

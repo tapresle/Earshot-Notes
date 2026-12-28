@@ -1,5 +1,7 @@
 use super::GgufError;
 
+pub(super) const TEXT_TYPE: u32 = 8;
+pub(super) const ARRAY_TYPE: u32 = 9;
 const MAX_ARRAY_DEPTH: usize = 4;
 
 pub(super) enum Value {
@@ -134,8 +136,8 @@ pub(super) fn read_value(
             let _ = reader.take(1)?;
             Ok(Value::Bool)
         }
-        8 => Ok(Value::Text(reader.string()?)),
-        9 => Err(GgufError::Malformed(
+        TEXT_TYPE => Ok(Value::Text(reader.string()?)),
+        ARRAY_TYPE => Err(GgufError::Malformed(
             label.to_owned(),
             "expected a scalar value".to_owned(),
         )),
@@ -159,11 +161,11 @@ pub(super) fn skip_value(
         2 | 3 => reader.skip(2),
         4..=6 => reader.skip(4),
         10..=12 => reader.skip(8),
-        8 => {
+        TEXT_TYPE => {
             let length = usize::try_from(reader.u64()?).map_err(|_| GgufError::Truncated)?;
             reader.skip(length)
         }
-        9 => {
+        ARRAY_TYPE => {
             if depth >= MAX_ARRAY_DEPTH {
                 return Err(GgufError::Malformed(
                     "GGUF metadata".to_owned(),
