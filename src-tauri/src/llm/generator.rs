@@ -12,6 +12,8 @@ pub enum GenerateError {
     Template(#[from] TemplateError),
     #[error("the model failed: {0}")]
     Model(String),
+    #[error("{0}")]
+    Unusable(String),
 }
 
 pub trait Generator {

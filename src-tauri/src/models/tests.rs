@@ -674,7 +674,14 @@ fn resolve_context_limit_refuses_a_file_without_a_gguf_header() {
     let path = dir.path().join("not-a-model.gguf");
     std::fs::write(&path, b"hello").unwrap();
 
-    assert!(resolve_context_limit(&path, &"0".repeat(64)).is_err());
+    let message = resolve_context_limit(&path, &"0".repeat(64))
+        .unwrap_err()
+        .to_string();
+
+    assert_eq!(
+        message,
+        "Earshot Notes can't read this model file. It may be damaged or a kind that isn't supported"
+    );
 }
 
 #[test]

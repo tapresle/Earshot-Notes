@@ -4,6 +4,7 @@ pub(crate) mod found_file;
 pub mod gguf;
 pub mod manager;
 pub mod transcription;
+pub mod usable;
 pub mod voices;
 
 use std::fs::File;
@@ -181,30 +182,7 @@ pub fn resolve_context_limit(path: &Path, sha256: &str) -> Result<usize, Generat
     if let Some(limit) = known_context_limit(sha256) {
         return Ok(limit);
     }
-    let file_size = std::fs::metadata(path).map_err(|e| {
-        GenerateError::Model(format!(
-            "couldn't read the model file {}: {e}",
-            path.display()
-        ))
-    })?;
-    let shape = gguf::read_header(path).map_err(|e| {
-        GenerateError::Model(format!(
-            "couldn't use the unlisted model {}: {e}",
-            path.display()
-        ))
-    })?;
-    gguf::unknown_context_limit(
-        &shape,
-        file_size.len(),
-        gguf::UNKNOWN_MODEL_MEMORY_BUDGET_BYTES,
-        MAX_CONTEXT,
-    )
-    .map_err(|e| {
-        GenerateError::Model(format!(
-            "couldn't use the unlisted model {}: {e}",
-            path.display()
-        ))
-    })
+    usable::measured_context_limit(path).map_err(|e| GenerateError::Unusable(e.to_string()))
 }
 
 #[derive(Debug, thiserror::Error)]

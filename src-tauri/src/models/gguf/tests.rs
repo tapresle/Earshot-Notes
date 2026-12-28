@@ -257,7 +257,37 @@ fn a_budget_allowance_below_the_minimum_fails() {
             UNKNOWN_MODEL_MEMORY_BUDGET_BYTES,
             MAX_CONTEXT,
         ),
-        Err(GgufError::TooSmall { limit: 3840, .. })
+        Err(GgufError::TooLittleMemory { limit: 3840, .. })
+    ));
+}
+
+#[test]
+fn a_file_that_leaves_no_working_memory_fails() {
+    let shape = parse(&ShapeSpec::base()).unwrap();
+
+    assert!(matches!(
+        unknown_context_limit(
+            &shape,
+            UNKNOWN_MODEL_MEMORY_BUDGET_BYTES - UNKNOWN_MODEL_RUNTIME_RESERVE_BYTES,
+            UNKNOWN_MODEL_MEMORY_BUDGET_BYTES,
+            MAX_CONTEXT,
+        ),
+        Err(GgufError::TooLittleMemory { limit: 0, .. })
+    ));
+}
+
+#[test]
+fn a_native_window_below_the_minimum_is_a_short_context_and_not_a_lack_of_memory() {
+    let shape = parse(&ShapeSpec::base().with_context(Some(2_048))).unwrap();
+
+    assert!(matches!(
+        unknown_context_limit(
+            &shape,
+            1_000_000,
+            UNKNOWN_MODEL_MEMORY_BUDGET_BYTES,
+            MAX_CONTEXT,
+        ),
+        Err(GgufError::ShortContext { limit: 2_048, .. })
     ));
 }
 
