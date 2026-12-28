@@ -64,7 +64,7 @@ Whistle is the default. The measurements are in [the transcription model compari
 You decide which model writes your notes.
 
 - **Choose from the list:** in **Settings**, download Qwen3.5 4B (recommended), Gemma 4 E4B, Ministral 3 8B, or Qwen3.5 9B. Each download is pinned to a checksum and verified before use.
-- **Or import your own:** import any GGUF model file you already have.
+- **Or import your own:** import a GGUF model file you already have. The file and its working memory must fit in 10.7 GB. Earshot Notes checks this before it copies the file.
 - **Built for Apple Silicon:** summaries run through [llama.cpp](https://github.com/ggml-org/llama.cpp) with Metal. Every listed model is sized to leave room for your call on a Mac with 16 GB of memory.
 - **One model for summaries and chat:** the selected model writes summaries and answers questions.
 - **Loaded when you need it:** the model loads on your first summary or question and stays loaded for five minutes after the last one, so the next one starts sooner. In **Settings**, choose **Never**, **15 minutes**, or **Always** instead.
