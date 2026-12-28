@@ -139,7 +139,7 @@
 
 ### `src-tauri/src/models/unfinished_copies.rs`
 
-- When you quit the app during an import, the unfinished copy stays in the models folder (#436). It can be several gigabytes. So the app deletes unfinished copies each time it opens the database. The window can't start an import before that, so the cleanup never meets a running import.
+- When you quit the app during an import, the unfinished copy stays in the models folder (#436). It can be several gigabytes. So the app deletes unfinished copies each time it opens the database. The window can't start an import before that, so the cleanup never deletes the copy of a running import in the same app. A second copy of the app on the same data folder isn't supported.
   Code: `pub fn delete_all(models_dir: &Path, store: &Store) -> Result<(), CleanupError>`
 - The cleanup leaves a file that an installed model uses, even if its name ends in `.copying`. It also leaves `.part` files, because a download can continue from them. Version 0.6.1 and older copied straight to the final file name. The cleanup can't tell such a file from one that you put there, so it leaves it.
   Code: `let is_installed = models`
