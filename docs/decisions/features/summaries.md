@@ -16,23 +16,31 @@
 
   - `--json` prints one JSON object for each meeting, not Markdown. Each object has the load time, the time to the first text, the speed of writing, and counts of tokens. The model benchmark uses it (`npm run benchmark`, #8).
   - A known model runs with the context limit from the list of models, as in the app. `--context` sets a different limit. A small value makes the tool condense the meeting in parts, as for a long meeting. That is how to measure the "chunked" approach.
-  - `--noisy` makes each transcript look like real output of speech recognition (see `noisier` in `eval/fixture.rs`). It does not change the planted specifics. Set `SHOW_TRANSCRIPT=1` to print the transcript that each summary came from.
-  - `--pad MINUTES` spreads the meeting across that many minutes of status updates about other things (see `padded` in `eval/fixture.rs`). This tests if the specifics survive a long meeting.
+  - `--noisy` makes each transcript look like real output of speech recognition (see `noisier` in `eval/noise.rs`). It does not change the planted specifics. Set `SHOW_TRANSCRIPT=1` to print the transcript that each summary came from.
+  - `--pad MINUTES` spreads the meeting across that many minutes of status updates about other things (see `padded` in `eval/noise.rs`). This tests if the specifics survive a long meeting.
   - For each meeting, the tool also reports the heading that each specific went under. It can require that groups of specifics share a heading (`together`, #162).
   - A fixture with no `title` has no title. The tool summarizes it under the default title of the app, and then names it with the title code of the app. It then checks the title against `title_words`.
   - The examples in the prompt are forbidden in every meeting that does not contain them. If one is in the notes, the model copied it.
 
   Code: the whole file
+- The parts of this tool are in `examples/summary_eval/`, and each one names its file with `#[path]`. `chat_eval.rs` does the same. A plain `mod options;` here would look for `examples/options.rs`, and cargo builds each file in `examples/` as its own program.
+  Code: `#[path = "summary_eval/options.rs"]`
+
+### `src-tauri/examples/summary_eval/checks.rs`
+
 - These are the examples that the summary prompts give, and the examples they gave before #162. If the notes for a meeting have one that the meeting does not, the model copied it from the prompt.
   Code: `const PROMPT_EXAMPLES: &[&str] = &[`
-- This sends every call on to the model, and keeps each reply. So the tool can check the condensed parts as well as the final notes.
-  Code: `struct Recorder<'a>`
 - This counts "Me" written as a word with a capital M. Notes have no reason to use it, because the notes must call the person who took them "you".
-  Code: `fn me_as_name(notes: &str) -> usize`
+  Code: `pub fn me_as_name(notes: &str) -> usize`
+
+### `src-tauri/examples/summary_eval/recorder.rs`
+
+- This sends every call on to the model, and keeps each reply. So the tool can check the condensed parts as well as the final notes.
+  Code: `pub struct Recorder<'a>`
 
 ### `src-tauri/examples/eval/fixture.rs`
 
-- `summary_eval` and `chat_eval` both use this file, so the two tools read the same transcripts. It holds the padding, the noise, and the loading of the model.
+- `summary_eval` and `chat_eval` both use this file, so the two tools read the same transcripts. It loads the model and prepares the transcript. The padding and the noise are in `eval/noise.rs`.
   Code: the whole file
 - A fixture line is `[source, start in ms, text]`, or `[source, start in ms, text, speaker]` for a participant that Zoom or Slack names (#287). The transcript then shows the name in place of "Meeting Participants", as in the app. A line that the noise adds as an echo is a "Me" line, so it has no name.
   Code: `pub enum Segment {`
@@ -40,15 +48,21 @@
   Code: `pub origin: Option<usize>,`
 - As in the app, a known model runs with the limit from the list of models. The tool finds the model by its file name, so it does not need to hash the model on every run.
   Code: `let limit = context.unwrap_or_else(|| {`
+
+### `src-tauri/examples/eval/noise.rs`
+
+- This is a small random number generator that always starts from the same seed. So the noisy transcripts are the same on every run.
+  Code: `struct Lcg(u64);`
+- This makes a clean transcript look like speech recognition output from a real call. It makes the first letter small, drops punctuation, and adds fillers. It splits sentences across segments, and adds small talk and echo. Echo is when the microphone picks up the words of the other people again, which happens without headphones. The planted facts do not change, so the checks still work.
+  Code: `pub fn noisier(clean: &[Line]) -> Vec<Line>`
+
+### `src-tauri/examples/eval/words.rs`
+
 - An entry such as an `expect` entry matches only a whole word, in any case (#286). Before, it matched any part of a word, so "train" matched "Constraints". Three rules keep real matches:
   - A word can end in "s" or "es", so "hotspot" matches "hotspots".
   - A number can end in "st", "nd", "rd", or "th", so "21" matches "21st".
   - Digits joined by a comma or a point stay together, so "500" does not match "4,500".
   Code: `fn contains_word(text: &str, word: &str) -> bool {`
-- This is a small random number generator that always starts from the same seed. So the noisy transcripts are the same on every run.
-  Code: `struct Lcg(u64);`
-- This makes a clean transcript look like speech recognition output from a real call. It makes the first letter small, drops punctuation, and adds fillers. It splits sentences across segments, and adds small talk and echo. Echo is when the microphone picks up the words of the other people again, which happens without headphones. The planted facts do not change, so the checks still work.
-  Code: `fn noisier(clean: &[Line]) -> Vec<Line>`
 
 ### `src-tauri/src/summarize/instructions.rs`
 
