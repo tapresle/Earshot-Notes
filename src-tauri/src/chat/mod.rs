@@ -5,5 +5,6 @@ pub mod notes_request;
 pub mod passages;
 pub mod prompt;
 pub mod retrieve;
+pub mod time_window;
 pub mod timeframe;
 pub mod words;

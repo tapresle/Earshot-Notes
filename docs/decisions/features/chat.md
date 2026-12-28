@@ -8,12 +8,10 @@
   Code: `const MARGIN_TOKENS: usize = 64;`
 - The answer gets a quarter of the context, and at most 1,024 tokens.
   Code: `pub fn answer_tokens(context: usize) -> usize`
-- A clear question about one period of the meeting, such as "What did we decide at the start?", uses only the transcript in a time window. The window is a quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten. The middle window has its center at the midpoint. If the window is too large for the model, keep the lines nearest the requested point and present them in transcript order. Notes have no timestamps, so the window leaves them out. The notes on `timeframe.rs` say which questions are clear.
-  Code: `struct TimeWindow`
 - Earlier questions and answers get an eighth of the context.
   Code: `fn history_tokens(context: usize) -> usize`
-- For other questions, when the whole meeting fits, the model gets all of it. When it does not fit, the model gets only the parts that match the question. If the question's meaningful words are only ask or explain, as in "What is he asking them?", or it starts with "and" and has no other meaningful words, search with the most recent question that still fits in the prompt. The model still answers the question you asked. When no sources fit or match, Earshot Notes says so without asking the model. The text of the answer goes out through `on_text` while the model writes it. The answer calls the person who took the notes "you".
-  Code: `pub fn answer(`
+- A clear question about one period uses a time window, as the note on `time_window.rs` explains. For other questions, when the whole meeting fits, the model gets all of it. When it does not fit, the model gets only the parts that match the question. If the question's meaningful words are only ask or explain, as in "What is he asking them?", or it starts with "and" and has no other meaningful words, search with the most recent question that still fits in the prompt. The model still answers the question you asked. When no sources fit or match, Earshot Notes says so without asking the model. The text of the answer goes out through `on_text` while the model writes it. The answer calls the person who took the notes "you".
+  Code: `fn choose_sources(` and `pub fn answer(`
 
 ### `src-tauri/src/chat/answer/tests.rs`
 
@@ -50,6 +48,11 @@
 - A group in square brackets longer than 80 bytes is not a citation.
   Code: `const MAX_GROUP_BYTES: usize = 80;`
 
+### `src-tauri/src/chat/notes_request.rs`
+
+- When a question says "notes" or "my note", or asks what you wrote or noted, each passage from your notes also counts as having the word "note". So a question such as "What topics did I list in my notes?" or "What does my note say?" gets your notes, even when no passage has a word of the question. Any "notes" counts, so "Where are the release notes?" also gets all your notes. In "What did Kofi note about the budget?", "note" is a verb, and only the passage about the budget matches. Implicit requests about what you listed, wrote, jotted, noted, or recorded, such as "What topics did I list?" or "What was on my list?", also look up your notes. Words that describe the act of taking notes don't count as transcript matches, but a second clause can still match transcript lines. Filler words, such as "anything", "else", and "during", and the time phrases in `timeframe.rs` don't count as a topic. So "Did I write anything down?" gets all your notes, but "What did I note about the budget?" gets only the notes about the budget.
+  Code: `fn for_question(` in `retrieve.rs`, and the whole file
+
 ### `src-tauri/src/chat/prompt.rs`
 
 - Earlier answers go back to the model without their citations. Their labels pointed to the sources of that earlier question, not this one.
@@ -61,14 +64,12 @@
   Code: the whole file
 - A rare word counts for more than a common word.
   Code: `let mut frequency: HashMap<&str, usize> = HashMap::new();`
-- When a question says "notes" or "my note", or asks what you wrote or noted, each passage from your notes also counts as having the word "note". So a question such as "What topics did I list in my notes?" or "What does my note say?" gets your notes, even when no passage has a word of the question. Any "notes" counts, so "Where are the release notes?" also gets all your notes. In "What did Kofi note about the budget?", "note" is a verb, and only the passage about the budget matches. Implicit requests about what you listed, wrote, jotted, noted, or recorded, such as "What topics did I list?" or "What was on my list?", also look up your notes. Words that describe the act of taking notes don't count as transcript matches, but a second clause can still match transcript lines. Filler words, such as "anything", "else", and "during", and the time phrases in `timeframe.rs` don't count as a topic. So "Did I write anything down?" gets all your notes, but "What did I note about the budget?" gets only the notes about the budget.
-  Code: `pub fn select(`
-- "Notes" and "note" count as the same word. The normal rule for word endings would turn "notes" into "not", and then "Why did we not ship?" would match all your notes. "Not" is also a stop word, so it never counts as a match. A transcript line that says "note" does not match a request such as "What did I write down?", unless another part of the question asks about a note.
-  Code: `fn stem(`
+- A transcript line that says "note" does not match a request such as "What did I write down?", unless another part of the question asks about a note.
+  Code: `lines_about_notes_match: bool,`
 - A transcript match normally brings the line before and after it. When a multi-part question also asks about your notes, keep a matching transcript line on its own if its neighbors don't fit. For other questions, try one matching line on its own when the main pass chose no transcript line, even when it already chose notes passages.
-  Code: `pub fn select(`
-- The highest score comes first. When two scores are the same, the part from earlier in the meeting comes first.
-  Code: `scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));`
+  Code: `keeps_lines_without_neighbors: bool,` and `picker.add_first_that_fits(`
+- The highest score comes first. The sort keeps the order of equal scores. So notes come before the transcript, and an earlier part comes before a later part.
+  Code: `scored.sort_by(|a, b| b.0.total_cmp(&a.0));`
 
 ### `src-tauri/src/chat/timeframe.rs`
 
@@ -88,6 +89,16 @@
   Code: `fn name_the_meeting(` and `fn has_no_topic(`
 - The words initially, finally, early on, and late on count only when the question also names the meeting or call. "Finally" as the first word only introduces the question, so it does not count.
   Code: `fn is_about_the_meeting(`
+
+### `src-tauri/src/chat/time_window.rs`
+
+- A clear question about one period of the meeting, such as "What did we decide at the start?", uses only the transcript in a time window. The window is a quarter of the transcript's elapsed time, with a minimum of one minute and a maximum of ten. The middle window has its center at the midpoint. If the window is too large for the model, keep the lines nearest the requested point and present them in transcript order. Notes have no timestamps, so the window leaves them out. The notes on `timeframe.rs` say which questions are clear.
+  Code: `pub struct TimeWindow`
+
+### `src-tauri/src/chat/words.rs`
+
+- "Notes" and "note" count as the same word. The normal rule for word endings would turn "notes" into "not", and then "Why did we not ship?" would match all your notes. "Not" is also a stop word, so it never counts as a match.
+  Code: `fn stem(`
 
 ## Decisions
 
