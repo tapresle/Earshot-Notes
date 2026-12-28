@@ -86,7 +86,7 @@ fn write(lines: i64, replies: &[&str]) -> Written {
 }
 
 fn too_long_to_join(specific: &str) -> String {
-    format!("- {specific}{}", " detail".repeat(1200))
+    format!("- {specific}{}", " detail".repeat(1400))
 }
 
 #[test]
