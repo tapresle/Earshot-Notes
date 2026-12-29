@@ -43,7 +43,7 @@
         <p class="actions">
           <a class="button" href="https://github.com/tapresle/Earshot-Notes/releases/latest">Download for Mac</a>
         </p>
-        <p class="fine-print">Version 0.6.1 · Free · Apple Silicon and macOS 26 or later</p>
+        <p class="fine-print">Version 1.0.0 · Free · Apple Silicon and macOS 26 or later</p>
       </div>
       <div class="container wide">
         <picture>
@@ -104,6 +104,10 @@
             <p>A live transcript of your microphone and the other participants, labeled <strong>Me</strong> and <strong>Meeting Participants</strong>.</p>
           </li>
           <li>
+            <h3>Who said what</h3>
+            <p>In Zoom calls and Slack huddles, Earshot Notes can put names on the participants' lines. After the recording, it can also group the lines that got no name by the sound of each voice. Click a name to rename that speaker. These settings are off by default, and names need Accessibility access, so that Earshot Notes can read the Zoom or Slack window.</p>
+          </li>
+          <li>
             <h3>A notepad during the meeting</h3>
             <p>Type rough notes as you go. They become the outline of the summary.</p>
           </li>
@@ -113,15 +117,19 @@
           </li>
           <li>
             <h3>Your vocabulary</h3>
-            <p>List the names your meetings use, and what transcription mishears them as, so transcripts and summaries spell them right.</p>
+            <p>List the names your meetings use, and what transcription mishears them as, so transcripts and summaries spell them right. You can also correct a transcript line, and add the fix to your vocabulary for every meeting.</p>
           </li>
           <li>
             <h3>Works with your AI apps, if you want</h3>
             <p>Let an AI app on your Mac, such as Claude Code or Claude Desktop, find and read your meetings through a local MCP server. It can't change anything. In <strong>Settings</strong>, turn on access and copy the setup prompt into your app. The <a href="https://github.com/tapresle/Earshot-Notes#let-ai-apps-read-your-meetings">setup steps</a> cover other apps too. Apps that you connect may send what they read to their own AI provider.</p>
           </li>
           <li>
-            <h3>Find and export</h3>
-            <p>Search titles, notes, and transcripts, and export any meeting to Markdown. Untitled meetings are named from their summaries.</p>
+            <h3>Find, copy, and export</h3>
+            <p>Search titles, notes, summaries, and transcripts, see where each meeting matched, and open it at that place. Copy a summary with one click, correct it before you share it, and export any meeting to Markdown. Untitled meetings are named from their summaries.</p>
+          </li>
+          <li>
+            <h3>Follows your calls</h3>
+            <p>When a call in Zoom, Slack, Discord, Microsoft Teams, or FaceTime ends, the recording stops by itself. To know this, Earshot Notes checks which apps use your microphone while it records. You can turn off <strong>Stop recording when a call ends</strong> for recordings that you start. <strong>Record calls automatically</strong> is off by default. When you turn it on, Earshot Notes also checks between recordings. It asks before it records a call, or records right away if you choose that. Those recordings always stop when the call ends. Earshot Notes doesn't notice calls in a browser or in other apps.</p>
           </li>
           <li>
             <h3>Out of the way</h3>
@@ -166,7 +174,7 @@
           </li>
           <li>
             <h3>Or import your own</h3>
-            <p>Import any GGUF model file you already have.</p>
+            <p>Import a GGUF model file you already have. The file and its working memory must fit in 10.7 GB, and Earshot Notes checks this before it copies the file.</p>
           </li>
           <li>
             <h3>Built for Apple Silicon</h3>
@@ -195,7 +203,7 @@
           </li>
           <li>
             <h3>Encrypted</h3>
-            <p>Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app can't open it. While you let AI apps read your meetings, any program on your Mac that connects to Earshot Notes through the Model Context Protocol (MCP) can read them. Encryption doesn't cover kept audio recordings, exports, or text that you copy.</p>
+            <p>Earshot Notes encrypts the database that holds your meetings, and macOS gives the key only to Earshot Notes. So another app can't open it. A recovery key opens your meetings if your Mac loses its key, or after you move them to a new Mac. While you let AI apps read your meetings, any program on your Mac that connects to Earshot Notes through the Model Context Protocol (MCP) can read them. Encryption doesn't cover kept audio recordings, exports, text that you copy, or backups from before the encryption. It also can't stop a program that sees your screen or that has administrator control of your Mac.</p>
           </li>
           <li>
             <h3>AI apps only if you ask</h3>
@@ -207,7 +215,7 @@
           </li>
           <li>
             <h3>Voiceprints only if you ask</h3>
-            <p><strong>Group speakers by voice</strong> is off by default. When you turn it on, Earshot Notes keeps a voiceprint of each participant's line on your Mac for one day, so it can compare voices. It never exports or logs them, and it deletes them all when you turn the setting off. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or delete it.</p>
+            <p><strong>Group speakers by voice</strong> is off by default. When you turn it on, Earshot Notes keeps a voiceprint of each participant's line on your Mac, so it can compare voices. After one day, it deletes them the next time that it starts or finishes a recording. It never exports or logs them, and it deletes them all when you turn the setting off. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or delete it.</p>
           </li>
         </ul>
         <p class="note">Earshot Notes is free and open source under the GNU General Public License, version 3, so anyone can check these claims in the code. This site has no analytics or cookies either.</p>
@@ -217,11 +225,11 @@
     <section class="section download" aria-labelledby="download-title">
       <div class="container narrow">
         <h2 id="download-title">Get Earshot Notes</h2>
-        <p>Download the disk image, open it, and drag <strong>Earshot Notes</strong> to <strong>Applications</strong>. On first launch, a checklist asks for microphone and system audio access, and helps you download a local AI model.</p>
+        <p>Download the disk image, open it, and drag <strong>Earshot Notes</strong> to <strong>Applications</strong>. On first launch, a checklist asks for microphone and system audio access, and helps you download a local AI model. Earshot Notes also shows your recovery key. Save it somewhere safe, because nobody can get it back for you.</p>
         <p class="actions">
           <a class="button" href="https://github.com/tapresle/Earshot-Notes/releases/latest">Download for Mac</a>
         </p>
-        <p class="fine-print">Version 0.6.1 · Free · Apple Silicon and macOS 26 or later</p>
+        <p class="fine-print">Version 1.0.0 · Free · Apple Silicon and macOS 26 or later</p>
       </div>
     </section>
   </main>
