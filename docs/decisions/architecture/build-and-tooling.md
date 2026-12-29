@@ -34,6 +34,19 @@
 - The license notices list license texts from `node_modules`, so the packages must be installed.
   Code: `- run: npm ci`
 
+### `.github/workflows/macos-checks.yml`
+
+- This workflow sets the `macOS checks` status on pull requests that the owner did not open. It starts each time a Rust or Screenshots run completes. The run that finishes last finds both results, and sets the status.
+  Code: `workflow_run:`
+- A run from a fork pull request can start this workflow. That is safe for the same reasons as in `retry-provisioning.yml`. GitHub uses the workflow file from `main`, and the job checks out `main` only. It uses the pull request only as a commit SHA.
+  Code: `ref: ${{ github.event.repository.default_branch }}`
+- The workflow finds the other two by their names. If one gets a new name, this workflow never starts for it. `scripts/ci/workflows.test.ts` checks the names.
+  Code: `workflows: [Rust, Screenshots]`
+- The Monday runs, the manual runs, and the runs on `main` have no pull request, so they need no status.
+  Code: `if: github.event.workflow_run.event == 'pull_request'`
+- The job must not have the name `macOS checks`. A job is also a check, and its result would look like the status.
+  Code: `name: Report the macOS checks of other authors`
+
 ### `.github/workflows/retry-provisioning.yml`
 
 - Sometimes GitHub has no macOS runner for a job. The job waits, runs no steps, and fails. A retry step inside Rust or Screenshots can never run, because the job runs no steps. So a separate workflow starts when one of those runs completes.
@@ -49,6 +62,8 @@
 
 - This workflow checks the format of the Rust code, runs the linter, and runs the tests. It runs on macOS 26 on Apple Silicon. Earshot pins only the Apple Silicon build of the Cactus engine, and the build targets macOS 26. It takes several minutes. So it runs only when the Rust code or its inputs change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux. So a pull request with no Rust changes never waits for a macOS runner.
   Code: `if: needs.changes.outputs.rust == 'true'`
+- The job skips the owner's pull requests, because `npm run ci:mac` checks them on the owner's Mac. The condition reads who opened the pull request, not who pushed last. So it still runs when the owner pushes to a Dependabot pull request. `scripts/ci/workflows.test.ts` checks this condition here and in `screenshots.yml`.
+  Code: `github.event.pull_request.user.login != github.repository_owner`
 - A push to `main` runs this job only when it changes a file that a shared cache or the job itself depends on. So the workflow also runs every Monday, on all files. That run finds two pull requests that each passed but break `main` together. It also saves the cargo cache on `main` again when the runner image changed or GitHub deleted the cache. Until then, the Rust jobs of pull requests are slower. To save the cache sooner, use **Run workflow** on `main`.
   Code: `- cron: "0 13 * * 1"`
 - The key of the cargo cache includes the version of the runner image. If the runner does not set that version, the job stops here. An empty value would give the same key on every image.
@@ -68,7 +83,7 @@
 
 ### `.github/workflows/screenshots.yml`
 
-- This workflow checks that `docs/screenshots` matches the UI. The UI uses the system font of macOS, and Linux would use a different font. So it runs on macOS. It runs only when the UI, the preview, or the screenshots change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux, so a pull request with no UI changes never waits for a macOS runner.
+- This workflow checks that `docs/screenshots` matches the UI. The UI uses the system font of macOS, and Linux would use a different font. So it runs on macOS. It runs only when the UI, the preview, or the screenshots change, as `scripts/ci/changes.ts` decides. The job that compares the files runs on Linux, so a pull request with no UI changes never waits for a macOS runner. Like the Rust job, it skips the owner's pull requests.
   Code: `if: needs.changes.outputs.screenshots == 'true'`
 - A push to `main` runs this job only when it changes `package-lock.json` or this workflow. So the workflow also runs every Monday, on all files.
   Code: `- cron: "0 13 * * 1"`
@@ -184,7 +199,7 @@
 
 - Each check has a list of the files that it depends on. Pull requests use these lists. A push to `main` uses them too, except for a check that has its own list in `RUN_WHEN_PUSHED`. A `paths:` filter on `pull_request` would stop the whole workflow, so a required check would never report and would block the merge.
   Code: `RUN_WHEN_CHANGED`
-- The two macOS checks have a shorter list for a push to `main`. The pull request already ran them, and macOS runners are scarce. The list has only the files that a shared cache or the job itself depends on. A pull request can read a cache only from its own runs or from `main`. So a push that changes a cache key must run the job on `main`, or later pull requests lose the cache. When you add a file to a cache key in `rust.yml` or `screenshots.yml`, add it here too.
+- The two macOS checks have a shorter list for a push to `main`. They already ran for the pull request, on GitHub or on the owner's Mac, and macOS runners are scarce. The list has only the files that a shared cache or the job itself depends on. A pull request can read a cache only from its own runs or from `main`. So a push that changes a cache key must run the job on `main`, or later pull requests lose the cache. When you add a file to a cache key in `rust.yml` or `screenshots.yml`, add it here too.
   Code: `RUN_WHEN_PUSHED`
 - Each of the four model tests has a list too. The list comes from the `use` lines of the test, and from what those modules use. It also has the fixtures of the test. An entry covers a module and everything in its folder, so a new file in the module is on the list.
   - A list leaves out a module that the test only compiles. For example, `llm/mod.rs` declares `llm::worker`, which uses `chat`. No model test calls the worker, so `chat` is on no list. `lib.rs` declares every module, but it changes no behavior of a model test, so it is on no list either. The `macos-audio` crate is the one exception: `audio` uses it to capture sound, and the whistle test only compiles that part. The crate stays on the list of that test, because the test covers the rest of the path of the audio.
@@ -195,12 +210,36 @@
   Code: `everyModelTest`
 - The push list for Rust is part of what every model test depends on. So when the Rust job runs on a push to `main`, all four model tests run.
   Code: `sharedRustInputs`
-- Some frontend tests read files on the Rust side, such as the command contract, the shared fixtures, `Cargo.lock`, and the model pins. So a change to one of those files also runs the frontend check. The frontend check also typechecks and lints the Playwright files, so a change to them runs it too. When a frontend test starts to read another Rust-side file, add the file here.
+- Some frontend tests read files on the Rust side, such as the command contract, the shared fixtures, `Cargo.lock`, and the model pins. One reads `rust.yml`, `screenshots.yml`, and `macos-checks.yml`. So a change to one of those files also runs the frontend check. The frontend check also typechecks and lints the Playwright files, so a change to them runs it too. When a frontend test starts to read another Rust-side file, add the file here.
   Code: `frontend: [`
 - A pull request compares the merge commit with its first parent, the base. A push compares with the commit before the push, which the shallow checkout does not have, so the script fetches it. A push with no earlier commit, a manual run, and a scheduled run run every check.
   Code: `diffBase`
 - When Git can't compare the files, the script stops with an error and writes no output. Then the comparing job fails, and so does the workflow. The checks never skip without a sign.
   Code: `git`
+
+### `scripts/ci/mac.ts`
+
+- This script runs the macOS checks of the owner's pull request on the owner's Mac, and sets the `macOS checks` status. A command that only prepares a check, such as a download, is separate from the check. When it fails, that says nothing about the code, so the script sets no status.
+  Code: `prepare`
+- The script compares the commit with the point where the branch left `main`, also when the pull request targets another branch. That can run more checks than needed, but never fewer.
+  Code: `FETCH_HEAD...HEAD`
+- With `CI` set, Playwright starts its own server. Without it, Playwright uses any server on the same port, which can belong to another worktree with other files. If port 1430 is busy, the check fails and the script sets a failure. Stop the other server, then run the script again.
+  Code: `env: { CI: "1" }`
+- The branch can change `package-lock.json` or a native pin. So the script first installs the exact packages and the Rust toolchain, and fetches the crates and the pinned files. A failed download then stops the script before a check can fail because of it.
+  Code: `SCREENSHOTS`, `RUST`
+- `--examples` covers every example, so a new example with tests needs no change here.
+  Code: `cargo test --workspace --examples`
+- The script looks at the files and the commit again after the checks, also when a check failed. An edit during the run can cause a pass or a failure that does not belong to the commit.
+  Code: `requireSameFiles`
+
+### `scripts/ci/report.ts`
+
+- On the owner's pull requests, GitHub skips the macOS jobs, and a run with a skipped job ends as `success`. So the script must never use those runs. It also sets nothing when the owner and another person have pull requests at the same commit.
+  Code: `isFromSomeoneElse`
+- The script finds the pull request by its commit. The event of a run from a fork does not name its pull request.
+  Code: `readOpenPullRequests`
+- A run that waits for the owner's approval has the status `completed` and the conclusion `action_required`. It has not run yet, so it does not count as finished.
+  Code: `isFinished`
 
 ### `scripts/ci/provisioning.ts`
 
@@ -440,7 +479,7 @@ So when a name changes on one side only, CI fails on one side or the other.
 
 ### When the macOS jobs run
 
-A pull request runs the Rust and Screenshots jobs when their files change. A push to `main` runs them only when it changes a file that a shared cache or the job itself depends on. Both run every Monday, and by hand before each release ([#405](https://github.com/tapresle/Earshot-Notes/issues/405)).
+A pull request that the owner did not open runs the Rust and Screenshots jobs when their files change. For the owner's pull requests, see [Where the macOS checks of a pull request run](#where-the-macos-checks-of-a-pull-request-run). A push to `main` runs them only when it changes a file that a shared cache or the job itself depends on. Both run every Monday, and by hand before each release ([#405](https://github.com/tapresle/Earshot-Notes/issues/405)).
 
 Options:
 
@@ -470,6 +509,26 @@ Options considered:
 - **The entitlement in `Entitlements.plist`.** Then each build without the profile would not start.
 - **A search for an installed profile.** The build could then take the wrong one without a message.
 
+### Where the macOS checks of a pull request run
+
+The owner's Mac checks the owner's pull requests, through `npm run ci:mac`. GitHub's Macs check all others. Both set the status `macOS checks`, which `main` requires ([#464](https://github.com/tapresle/Earshot-Notes/issues/464)).
+
+GitHub does not have enough Apple Silicon Macs. From 2026-12-23 to 2026-12-28, 74 of 161 finished macOS jobs never got a runner. Of 45 second attempts, 22 also got none.
+
+Options:
+
+1. Keep every check on GitHub's Macs, with more retries. Each retry can wait 15 minutes for a runner and get none.
+2. Make the owner's Mac a self-hosted runner. The repository is public, so a pull request from a fork could then run its code on that Mac.
+3. Stop requiring the macOS checks. Then a broken pull request can merge.
+4. Run the checks with a script on the owner's Mac, and require one status. This is the decision.
+
+The risks:
+
+- The owner's Mac has macOS 27, and the hosted Rust job has macOS 26, the oldest version that the app supports. A problem only on macOS 26 appears in the Monday run or before a release.
+- The script tests the branch, not its merge with `main`.
+- The script runs the code of the branch on the owner's Mac. So the owner never runs it on a pull request from a fork.
+- A fork can fake a pass with a job named `macOS checks`. It can't merge, so the owner reads workflow changes from other people before a merge.
+
 ## Changes
 
 - 2026-12-13: Added "How to check the command names".
@@ -477,3 +536,4 @@ Options considered:
 - 2026-12-25: Added "When the macOS jobs run".
 - 2026-12-25: Added "When each model test runs".
 - 2026-12-27: Added "Where the provisioning profile comes from".
+- 2026-12-29: Added "Where the macOS checks of a pull request run".

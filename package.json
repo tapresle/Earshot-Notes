@@ -15,7 +15,8 @@
     "screenshots": "playwright test --update-snapshots=changed",
     "screenshots:check": "playwright test",
     "benchmark": "node scripts/benchmark/run.ts",
-    "clean:rust": "node scripts/clean/rust.ts"
+    "clean:rust": "node scripts/clean/rust.ts",
+    "ci:mac": "node scripts/ci/mac.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.13.0",

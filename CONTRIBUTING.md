@@ -48,7 +48,7 @@ Under `npm run tauri dev`, macOS asks your terminal app for the microphone and s
 
 ## Run the checks
 
-Every check must pass before a pull request is reviewed. CI runs them too.
+Every check must pass before a pull request is reviewed. CI runs them too. `main` also requires the status `macOS checks`. On your pull request, GitHub sets it after the Rust and Screenshots runs both finish. The owner's pull requests get it from `npm run ci:mac`, which only the owner can use.
 
 | Check | Command |
 | --- | --- |
