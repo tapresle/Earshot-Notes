@@ -40,7 +40,7 @@
 
 ### `src-tauri/src/voices/cleanup.rs`
 
-- The thread waits for an hour, deletes the old embeddings, and starts again. The wait stops while the Mac sleeps, so a check can come up to an hour after the Mac wakes. The check itself compares clock times, so one check deletes everything that got too old during the sleep.
+- The thread waits for an hour, deletes the old embeddings, and starts again. The wait stops while the Mac sleeps, so a check can come up to an hour after the Mac wakes. The check itself compares clock times, so one check deletes everything that got too old during the sleep. The one exception is a meeting that you stopped after the wait began. The next check, an hour later, deletes its embeddings.
   Code: `|| thread::sleep(TIME_BETWEEN_CHECKS),`
 - A stop marks the meeting as ended before its last lines are transcribed and grouped. So the check deletes only the embeddings of meetings that ended before its wait began. Then the Mac was awake for at least an hour after the stop, and the grouping had time to finish. An "ended an hour ago" rule fails when you stop a recording and close the lid at once: after a long sleep, the clock says that the meeting ended days ago, but the grouping did not run.
   Code: `delete_expired(store, now_ms(), wait_began_ms);`
