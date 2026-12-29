@@ -25,6 +25,8 @@ const filesThatRun: Record<Check, string[]> = {
     "src/App.tsx",
     "scripts/ci/changes.ts",
     "scripts/upstream/reviewed.json",
+    ".github/workflows/rust.yml",
+    ".github/workflows/screenshots.yml",
     "package.json",
     "package-lock.json",
     "tsconfig.json",
@@ -93,7 +95,7 @@ const filesThatRun: Record<Check, string[]> = {
 const filesThatSkip: Record<Check, string[]> = {
   rust: ["src/App.tsx", "scripts/upstream/check.ts", "package-lock.json", ".github/workflows/ci.yml"],
   screenshots: ["src-tauri/src/lib.rs", "scripts/ci/changes.ts", "tsconfig.json", ".github/workflows/ci.yml"],
-  frontend: ["src-tauri/src/chunker.rs", "src-tauri/Cargo.toml", "src-tauri/deny.toml", ".github/workflows/rust.yml"],
+  frontend: ["src-tauri/src/chunker.rs", "src-tauri/Cargo.toml", "src-tauri/deny.toml", ".github/workflows/upstream.yml"],
   notices: ["src/App.tsx", "src-tauri/src/lib.rs", "src-tauri/deny.toml", "scripts/upstream/check.ts", "src-tauri/resources/licenses/onnxruntime-LICENSE.txt"],
   deny: ["src/App.tsx", "src-tauri/src/lib.rs", "package-lock.json", "docs/examples/Cargo.toml", "scripts/notices/about.toml", "src-tauri/resources/licenses/third-party-notices.txt"],
   summarize: ["src-tauri/src/voices/mod.rs", "src-tauri/src/transcribe/worker.rs", "src-tauri/src/recording.rs", "src-tauri/tests/voices.rs", "src-tauri/tests/fixtures/speech-en.wav"],

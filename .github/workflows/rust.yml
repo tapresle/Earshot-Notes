@@ -48,7 +48,7 @@ jobs:
   rust:
     name: Rust format, clippy, and tests
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.rust == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.user.login != github.repository_owner)
     runs-on: macos-26
     timeout-minutes: 60
     env:

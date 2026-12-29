@@ -96,6 +96,8 @@ const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
     file("overlay.html"),
     file("preview.html"),
     ciWorkflow,
+    rustWorkflow,
+    screenshotsWorkflow,
     file("src-tauri/ipc-contract.json"),
     folder("src-tauri/tests/fixtures/shared/"),
     cargoLock,

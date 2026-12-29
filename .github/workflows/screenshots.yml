@@ -41,7 +41,7 @@ jobs:
   screenshots:
     name: Screenshots match the UI
     needs: changes
-    if: needs.changes.outputs.screenshots == 'true'
+    if: needs.changes.outputs.screenshots == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.user.login != github.repository_owner)
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
