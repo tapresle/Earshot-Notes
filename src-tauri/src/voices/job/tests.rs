@@ -342,3 +342,32 @@ fn keeps_a_rename_and_a_merge_after_a_break() {
             .all(|speaker| speaker.as_deref() == Some("Cy Park"))
     );
 }
+
+#[test]
+fn a_meeting_continued_after_its_voiceprints_are_gone_keeps_old_labels_and_groups_new_lines() {
+    let store = store_with_names();
+    set_grouping(&store, true).unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    line(&store, meeting.id, 0, Some("Ava Stone"), Some(VOICE_A));
+    line(&store, meeting.id, 1_000, None, Some(VOICE_B));
+    group_meeting(&store, true, meeting.id).unwrap();
+    store.delete_all_voice_embeddings().unwrap();
+
+    line(&store, meeting.id, 60_000, Some("Ava Stone"), Some(VOICE_A));
+    line(&store, meeting.id, 61_000, Some("Ava Stone"), Some(VOICE_A));
+    line(&store, meeting.id, 62_000, None, Some(VOICE_A));
+    line(&store, meeting.id, 63_000, None, Some(VOICE_C));
+    group_meeting(&store, true, meeting.id).unwrap();
+
+    assert_eq!(
+        speakers(&store, meeting.id),
+        vec![
+            Some("Ava Stone".into()),
+            Some("Speaker 1".into()),
+            Some("Ava Stone".into()),
+            Some("Ava Stone".into()),
+            Some("Ava Stone".into()),
+            Some("Speaker 2".into())
+        ]
+    );
+}

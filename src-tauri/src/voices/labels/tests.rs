@@ -10,7 +10,16 @@ fn line(segment_id: i64, speaker: Option<&str>, voice_group: Option<i64>) -> Voi
 }
 
 fn labels(lines: &[VoiceLine], groups: &[usize]) -> Vec<(i64, String)> {
-    label_groups(lines, groups)
+    labels_beside(lines, groups, &[])
+}
+
+fn labels_beside(
+    lines: &[VoiceLine],
+    groups: &[usize],
+    other_names: &[&str],
+) -> Vec<(i64, String)> {
+    let other_names = other_names.iter().map(|&name| name.to_owned()).collect();
+    label_groups(lines, groups, &other_names)
         .into_iter()
         .map(|l| (l.segment_id, l.label))
         .collect()
@@ -126,5 +135,14 @@ fn skips_numbers_that_are_names_already() {
     assert_eq!(
         labels(&lines, &[0, 1, 2]),
         vec![(2, "Speaker 2".into()), (3, "Speaker 3".into())]
+    );
+}
+
+#[test]
+fn skips_numbers_of_lines_that_have_no_voiceprint() {
+    let lines = [line(1, None, None), line(2, None, None)];
+    assert_eq!(
+        labels_beside(&lines, &[0, 1], &["Speaker 1", "Ava Stone"]),
+        vec![(1, "Speaker 2".into()), (2, "Speaker 3".into())]
     );
 }

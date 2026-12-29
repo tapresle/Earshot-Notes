@@ -159,12 +159,53 @@ fn deletes_embeddings_of_finished_meetings_that_started_before_the_cutoff() {
         )
         .unwrap();
     assert_eq!(
-        store.delete_voice_embeddings_started_before(2_000).unwrap(),
+        store
+            .delete_voice_embeddings_of_meetings(2_000, i64::MAX)
+            .unwrap(),
         1
     );
     assert!(store.voice_lines(old.id).unwrap().is_empty());
     assert_eq!(store.voice_lines(recording.id).unwrap().len(), 1);
     assert_eq!(store.voice_lines(recent.id).unwrap().len(), 1);
+}
+
+#[test]
+fn keeps_embeddings_of_an_old_meeting_that_ended_after_the_limit() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let id = segment(&store, meeting.id, Source::Them, 0, None);
+    store.save_voice_embedding(id, &[1.0]).unwrap();
+    store.set_meeting_times(meeting.id, 1_000, 5_000);
+    assert_eq!(
+        store
+            .delete_voice_embeddings_of_meetings(2_000, 4_999)
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        store
+            .delete_voice_embeddings_of_meetings(2_000, 5_000)
+            .unwrap(),
+        1
+    );
+}
+
+#[test]
+fn lists_the_names_of_participant_lines_without_an_embedding() {
+    let store = Store::open_in_memory().unwrap();
+    let meeting = store.create_meeting("Sync").unwrap();
+    let other = store.create_meeting("Retro").unwrap();
+    segment(&store, meeting.id, Source::Them, 0, Some("Speaker 1"));
+    segment(&store, meeting.id, Source::Them, 1_000, Some("Speaker 1"));
+    segment(&store, meeting.id, Source::Them, 2_000, None);
+    segment(&store, meeting.id, Source::Me, 3_000, Some("Speaker 2"));
+    segment(&store, other.id, Source::Them, 0, Some("Speaker 3"));
+    let kept = segment(&store, meeting.id, Source::Them, 4_000, Some("Speaker 4"));
+    store.save_voice_embedding(kept, &[1.0]).unwrap();
+    assert_eq!(
+        store.names_without_voice_embeddings(meeting.id).unwrap(),
+        HashSet::from(["Speaker 1".to_owned()])
+    );
 }
 
 #[test]

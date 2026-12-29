@@ -78,7 +78,11 @@ fn start(app: &AppHandle, store: Arc<Store>) {
         Ok(n) => log::info!("closed {n} recordings interrupted by the last exit"),
         Err(error) => log::error!("couldn't close interrupted recordings: {error}"),
     }
-    voices::job::delete_expired(&store, jiff::Timestamp::now().as_millisecond());
+    let now_ms = jiff::Timestamp::now().as_millisecond();
+    voices::job::delete_expired(&store, now_ms, now_ms);
+    if let Err(error) = voices::cleanup::spawn(store.clone()) {
+        log::error!("couldn't start the hourly voiceprint cleanup: {error}");
+    }
 
     let place = &app.state::<Arc<Vault>>().place;
     let names = Arc::new(SpeakerNames::default());

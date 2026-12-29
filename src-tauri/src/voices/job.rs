@@ -83,7 +83,8 @@ pub fn group_meeting(
     }
     let embeddings: Vec<Vec<f32>> = lines.iter().map(|line| line.embedding.clone()).collect();
     let groups = average_linkage(&embeddings, DEFAULT_THRESHOLD);
-    let labels = label_groups(&lines, &groups);
+    let other_names = store.names_without_voice_embeddings(meeting_id)?;
+    let labels = label_groups(&lines, &groups, &other_names);
     Ok(Outcome::Grouped(
         store.apply_voice_labels(meeting_id, &labels)?,
     ))
@@ -107,7 +108,7 @@ pub fn group_after_stop(
     if let Err(error) = stored {
         log::error!("couldn't save the voice grouping result of meeting {meeting_id}: {error}");
     }
-    delete_expired(store, now_ms);
+    delete_expired(store, now_ms, now_ms);
     match result? {
         Outcome::Grouped(changed) => Ok(Some(changed)),
         Outcome::Off | Outcome::NoCallNames => Ok(None),
@@ -129,8 +130,8 @@ pub fn group_before_summary(
     }
 }
 
-pub fn delete_expired(store: &Store, now_ms: i64) {
-    match store.delete_voice_embeddings_started_before(now_ms - EMBEDDINGS_KEPT_MS) {
+pub fn delete_expired(store: &Store, now_ms: i64, ended_by_ms: i64) {
+    match store.delete_voice_embeddings_of_meetings(now_ms - EMBEDDINGS_KEPT_MS, ended_by_ms) {
         Ok(0) => {}
         Ok(deleted) => log::info!("deleted {deleted} voice embeddings older than a day"),
         Err(error) => log::error!("couldn't delete old voice embeddings: {error}"),

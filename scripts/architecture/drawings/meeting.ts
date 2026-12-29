@@ -127,12 +127,12 @@ export const voices: Diagram = {
   width: 760,
   height: 370,
   description:
-    "While a meeting records, the app makes a voiceprint of each Them line and keeps it for one day. After you press Stop, it groups the voiceprints by voice, names each group, and then writes the summary. You can rename a speaker at any time.",
+    "While a meeting records, the app makes a voiceprint of each Them line and keeps it for about one day. After you press Stop, it groups the voiceprints by voice, names each group, and then writes the summary. You can rename a speaker at any time.",
   body: [
     zone(10, 10, 740, 100, "While the meeting records", "them"),
     box(25, 40, 160, 56, "Them line saved", "from the Transcriber", "them"),
     box(230, 40, 220, 56, "Make a voiceprint", "from the sound it already has", "ai"),
-    box(500, 40, 235, 56, "Save the voiceprint", "in the database, for one day", "db"),
+    box(500, 40, 235, 56, "Save the voiceprint", "in the database, for about a day", "db"),
     arrow([185, 68, 230, 68], { style: "them" }),
     arrow([450, 68, 500, 68]),
     zone(10, 128, 740, 118, "After you press Stop"),

@@ -74,10 +74,10 @@ Code: `src-tauri/src/transcribe/echo.rs`, `src-tauri/src/store/transcribed.rs`
 
 This is off until you turn on Group speakers by voice. It works only while the app reads speaker names from Zoom or Slack, because those names tell you which group is which person.
 
-![While a meeting records, the app makes a voiceprint of each Them line and keeps it for one day. After you press Stop, it groups the voiceprints by voice, names each group, and then writes the summary. You can rename a speaker at any time.](overview/voices.svg)
+![While a meeting records, the app makes a voiceprint of each Them line and keeps it for about one day. After you press Stop, it groups the voiceprints by voice, names each group, and then writes the summary. You can rename a speaker at any time.](overview/voices.svg)
 
 - The voiceprint comes from the sound that the Transcriber already has. The app saves no audio for it.
-- The app deletes each voiceprint one day after its meeting starts. It deletes all of them when you turn the setting off. It never exports or logs them. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or delete it.
+- The app deletes each voiceprint about one day after its meeting starts. If the app is closed then, it deletes the voiceprint the next time it opens. It deletes all of them when you turn the setting off. It never exports or logs them. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or delete it.
 - A name from Zoom or Slack never changes, and a name that you typed never changes. The app labels only lines with no name, or lines that it labeled before.
 - A meeting that you stop and start again is grouped as one meeting.
 
@@ -105,7 +105,7 @@ Everything that Earshot Notes keeps is in one folder on your Mac. Most of it is 
 - A meeting owns its notes, transcript, marks, summaries, and chat. When you delete a meeting, all of these go with it.
 - Search looks at titles, notes, the newest summary, and the transcript at the same time. It shows where each meeting matched. It ignores capital letters and accents.
 - The app keeps one log file of at most 1 MB. The log never holds the words of your meetings.
-- Voiceprints for Group speakers by voice stay in the database for one day. A locked copy keeps them, encrypted, until you restore or delete it.
+- Voiceprints for Group speakers by voice stay in the database for about one day. If the app is closed then, it deletes them the next time it opens. A locked copy keeps them, encrypted, until you restore or delete it.
 - macOS keeps the key of the database, and gives it only to Earshot Notes. If the key is gone, your recovery key opens the database.
 - The recordings folder is not encrypted, so that you can play the files in other apps.
 - If you turn on access for AI apps, the apps that you connect can read your notes, summaries, and transcripts. They can't change them. Those apps may send what they read to their own AI provider. The access is off until you turn it on.

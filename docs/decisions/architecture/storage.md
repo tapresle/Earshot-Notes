@@ -293,7 +293,7 @@ Options considered:
 
 ### How a restore joins two databases
 
-A restore copies the old meetings into the current database, in one transaction, and adds a fixed number to each old ID. Then it moves the kept audio to the new numbers. Your current settings stay. Models and voiceprints are not copied: models have paths that can be wrong, and voiceprints live for only one day. A row in `settings`, written in the same transaction, remembers audio that still has to move.
+A restore copies the old meetings into the current database, in one transaction, and adds a fixed number to each old ID. Then it moves the kept audio to the new numbers. Your current settings stay. Models and voiceprints are not copied: models have paths that can be wrong, and voiceprints live for only about one day. A row in `settings`, written in the same transaction, remembers audio that still has to move.
 
 The vocabulary is a setting, so it stays behind. A restored line keeps its corrected text, and that text becomes the base for later changes of the vocabulary. The cost is that you can no longer undo an old correction on a restored line. Lines that you edited still keep the words that were heard.
 
