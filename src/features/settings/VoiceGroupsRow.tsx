@@ -67,8 +67,8 @@ export function VoiceGroupsRow() {
       <p className="settings-help">
         Puts the lines that Zoom or Slack couldn&apos;t name into groups by the sound of each voice. A group gets a
         name when most of its named lines agree, and otherwise Speaker 1, Speaker 2, and so on. To compare voices,
-        Earshot Notes keeps a voiceprint of each line on this Mac for one day, and deletes them all when you turn this
-        off. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or
+        Earshot Notes keeps a voiceprint of each line on this Mac for about one day. If the app is closed then, it
+        deletes them the next time it opens. It also deletes them all when you turn this off. If you continue without your meetings, the locked copy keeps its encrypted voiceprints until you restore or
         delete it.
       </p>
       {grouping.enabled &&

@@ -31,12 +31,19 @@
   Code: `if !store.has_call_names(meeting_id)? {`
 - Each stop groups all the lines of the meeting again, not only the new ones. So a meeting that you stop for a break and start again gets one set of groups. The embeddings are stored, so the job needs no audio from before the break.
   Code: `let lines = store.voice_lines(meeting_id)?;`
-- The embeddings stay for one day after the meeting starts, then the job deletes them. They are a print of each voice. One day is enough to stop and start again after a break. The app also deletes them when it starts, in case it was closed for a long time.
+- The embeddings stay for about one day after the meeting starts. They are a print of each voice. One day is enough to stop and start again after a break. The app deletes old ones when it starts, after each stop, and every hour while it is open. While the app is closed, nothing deletes them.
   Code: `pub const EMBEDDINGS_KEPT_MS: i64 = 24 * 60 * 60 * 1000;`
 - Turning the setting off deletes every embedding at once. Turning off both call apps also turns the setting off.
   Code: `let deleted = store.delete_all_voice_embeddings()?;`
 - The job runs after the last line of a stop is transcribed and before the summary is queued. The summary copies the transcript when it is queued, so it must see the groups. The summary runs after a failed job too, because the job gives its result to the report and never stops the summary.
   Code: `report(group_after_stop(store, model_installed, meeting_id, now_ms));`
+
+### `src-tauri/src/voices/cleanup.rs`
+
+- The thread waits for an hour, deletes the old embeddings, and starts again. The wait stops while the Mac sleeps, so a check can come up to an hour after the Mac wakes. The check itself compares clock times, so one check deletes everything that got too old during the sleep.
+  Code: `|| thread::sleep(TIME_BETWEEN_CHECKS),`
+- A stop marks the meeting as ended before its last lines are transcribed and grouped. So the check deletes only the embeddings of meetings that ended before its wait began. Then the Mac was awake for at least an hour after the stop, and the grouping had time to finish. An "ended an hour ago" rule fails when you stop a recording and close the lid at once: after a long sleep, the clock says that the meeting ended days ago, but the grouping did not run.
+  Code: `delete_expired(store, now_ms(), wait_began_ms);`
 
 ### `src-tauri/src/voices/labels.rs`
 
@@ -46,8 +53,10 @@
   Code: `.filter(|(line, _)| !has_fixed_name(line))`
 - Fixed names count as votes, even when one looks like `Speaker 2`. A label that the job wrote does not count, because the numbers can change when the job runs again.
   Code: `.filter(|name| has_fixed_name(line) || !is_automatic(name))`
-- A number that is already a fixed name is skipped. Without this, a merge into `Speaker 1` can leave two groups with the name `Speaker 1`. Only a group with a line to label gets a number, so the numbers have no gaps.
+- A number that is already a fixed name is skipped. Without this, a merge into `Speaker 1` can leave two groups with the name `Speaker 1`. Only a group with a line to label gets a number, so the numbers have no gaps, except for the skipped numbers.
   Code: `if !taken.contains(label.as_str()) {`
+- The names on lines without an embedding are taken too. When you continue a meeting after its embeddings are deleted, the job can't compare the old `Speaker 1` with the new voices. Without this, a different person could also become `Speaker 1`. An extra number is easy to correct with a rename. A wrong shared name is not.
+  Code: `.chain(other_names.iter().map(String::as_str))`
 
 ### `src-tauri/src/store/voices.rs`
 
@@ -79,6 +88,19 @@
 - `libbz2-rs-sys` has the short bzip2 license, which is permissive. The build script of sherpa-onnx uses it to unpack files. It is not in the app. So it gets an exception for that one crate, not a place in the list of allowed licenses.
   Code: `crate = "libbz2-rs-sys"`
 
+## Decisions
+
+### When the app deletes voiceprints
+
+The app deletes the voiceprints of a meeting about one day after the meeting starts. It checks when it starts, after each stop, and every hour while it is open. The texts in the app say "about one day", and say what happens when the app is closed.
+
+Options considered:
+
+- **Only at the start and after a stop.** The app can stay open in the menu bar for days with no recording. Then the voiceprints stay for days too (#467).
+- **A daily timer.** The timer stops while the Mac sleeps. On a laptop, a check could come days late.
+- **Deletion while the app is closed.** This needs a second program that runs in the background. The next start of the app deletes the voiceprints instead.
+
 ## Changes
 
 - 2026-12-16: Merged from `20261214-voice-groups-notes.md`.
+- 2026-12-29: Added "When the app deletes voiceprints". Before, the app checked only at the start and after a stop, so voiceprints could stay longer than a day while the app was open.

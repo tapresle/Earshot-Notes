@@ -23,7 +23,7 @@ sequenceDiagram
     Tauri->>Store: read the key, encrypt an old database,<br/>open earshot.db, apply migrations
     Note over Tauri,Store: This runs on its own thread. The window shows<br/>"Encrypting your meetings" when it encrypts.
     Tauri->>Store: close_interrupted_recordings
-    Tauri->>Store: delete voiceprints older than a day
+    Tauri->>Store: delete voiceprints older than a day,<br/>then again every hour on its own thread
     Tauri->>TW: spawn: load Whistle from the app bundle
     Note over TW: If Whistle won't load, recording<br/>is unavailable, but the rest still works.
     Tauri->>Store: read transcription_model

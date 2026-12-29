@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use rusqlite::params;
 
 use super::{Store, StoreError};
@@ -136,15 +138,32 @@ impl Store {
         Ok(self.conn().execute("DELETE FROM voice_embeddings", [])?)
     }
 
-    pub fn delete_voice_embeddings_started_before(
+    pub fn names_without_voice_embeddings(
         &self,
-        cutoff_ms: i64,
+        meeting_id: i64,
+    ) -> Result<HashSet<String>, StoreError> {
+        let conn = self.conn();
+        let mut names = conn.prepare(
+            "SELECT DISTINCT speaker FROM transcript_segments
+             WHERE meeting_id = ?1 AND source = 'them' AND speaker IS NOT NULL
+               AND id NOT IN (SELECT segment_id FROM voice_embeddings)",
+        )?;
+        let names = names
+            .query_map([meeting_id], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(names)
+    }
+
+    pub fn delete_voice_embeddings_of_meetings(
+        &self,
+        started_before_ms: i64,
+        ended_by_ms: i64,
     ) -> Result<usize, StoreError> {
         Ok(self.conn().execute(
             "DELETE FROM voice_embeddings WHERE segment_id IN (
                  SELECT s.id FROM transcript_segments s JOIN meetings m ON m.id = s.meeting_id
-                 WHERE m.started_at < ?1 AND m.ended_at IS NOT NULL)",
-            [cutoff_ms],
+                 WHERE m.started_at < ?1 AND m.ended_at <= ?2)",
+            [started_before_ms, ended_by_ms],
         )?)
     }
 }

@@ -195,7 +195,7 @@ Without headphones, the microphone hears the words of the other people again, an
 flowchart TB
     line["Saved Them line<br/>and the 16 kHz clip the worker holds"]
     embed["voices::live::LineEmbedder<br/>CAM++ on sherpa-onnx, loaded on first use"]
-    vdb[("voice_embeddings<br/>one row per line, kept for one day")]
+    vdb[("voice_embeddings<br/>one row per line, kept for about one day")]
     line --> embed --> vdb
     stop["commands::recording stop"]
     job["voices::job::group_before_summary"]
@@ -214,7 +214,7 @@ flowchart TB
 ```
 
 - **No audio on disk.** The embedder uses the clip that the worker already holds for the line. A line gets no voiceprint when its clip is too short for the voice model.
-- **A break doesn't split the groups.** The job clusters every stored voiceprint of the meeting, so a meeting that you stop and resume gets one set of groups.
+- **A break doesn't split the groups.** The job clusters every stored voiceprint of the meeting, so a meeting that you stop and resume gets one set of groups. The app deletes voiceprints about one day after the meeting starts. If you continue the meeting later, the job groups only the new lines, and a new voice never gets a number that an old line has.
 - **Names from people win.** A name from Zoom or Slack never changes. `voices::rename` renames a speaker in one meeting and clears `voice_group`, so the job treats your name the same as a name from Zoom or Slack. A rename to a name that is already in the meeting merges the two.
 - **A failure still summarizes.** The job stores a failure, such as a missing voice model, in `meetings.voice_groups_error`, sends `voice:groups`, and queues the summary anyway.
 

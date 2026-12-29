@@ -11,7 +11,11 @@ pub fn is_automatic(label: &str) -> bool {
         .is_some_and(|number| number.parse::<u32>().is_ok())
 }
 
-pub fn label_groups(lines: &[VoiceLine], groups: &[usize]) -> Vec<VoiceLabel> {
+pub fn label_groups(
+    lines: &[VoiceLine],
+    groups: &[usize],
+    other_names: &HashSet<String>,
+) -> Vec<VoiceLabel> {
     let group_count = groups.iter().max().map_or(0, |last| last + 1);
     let mut votes: Vec<HashMap<&str, usize>> = vec![HashMap::new(); group_count];
     for (line, &group) in lines.iter().zip(groups) {
@@ -25,6 +29,7 @@ pub fn label_groups(lines: &[VoiceLine], groups: &[usize]) -> Vec<VoiceLabel> {
         .filter(|line| has_fixed_name(line))
         .filter_map(|line| line.speaker.as_deref())
         .chain(names.iter().flatten().copied())
+        .chain(other_names.iter().map(String::as_str))
         .collect();
     let mut group_labels: Vec<Option<String>> = vec![None; group_count];
     let mut next = 0;
