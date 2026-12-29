@@ -13,6 +13,7 @@ const RUST_COMMANDS = [
   "cargo test --workspace",
   "cargo test --workspace --examples",
 ];
+const RUST_PREPARATION = ["fetch-native.sh ", "rustup toolchain install --no-self-update", "cargo fetch --locked"];
 const SCREENSHOT_COMMAND = "npm run screenshots:check";
 
 let folder: string;
@@ -84,6 +85,7 @@ beforeEach(() => {
   const recordAndAct = 'echo "$(basename "$0") $*" >> "$LOG"\nif [ "$(basename "$0") $*" = "$DURING_COMMAND" ]; then eval "$DURING_SHELL"; fi';
   writeProgram(join(folder, "bin", "npm"), `${recordAndAct}\n[ "$1" != run ] || echo "CI=$CI" >> "$LOG"`);
   writeProgram(join(folder, "bin", "npx"), recordAndAct);
+  writeProgram(join(folder, "bin", "rustup"), `${recordAndAct}\n[ "$(basename "$PWD")" = src-tauri ]`);
   writeProgram(join(folder, "bin", "cargo"), `${recordAndAct}\n[ "$(basename "$PWD")" = src-tauri ]`);
   writeProgram(join(folder, "bin", "gh"), 'if [ "$1" = pr ]; then echo "$PULL_REQUESTS"; else echo "gh $*" >> "$LOG"; fi');
 
@@ -104,7 +106,7 @@ describe("which checks run", () => {
     const result = run();
     expect(result.status, result.stderr).toBe(0);
     expect(checks()).toEqual(RUST_COMMANDS);
-    expect(logged()[0]).toBe("fetch-native.sh ");
+    expect(logged().slice(0, 3)).toEqual(RUST_PREPARATION);
     expectStatus(head(), "success");
   });
 
@@ -204,10 +206,12 @@ describe("a result that the script can't trust", () => {
     expectNoStatus(run({ during: { command: "cargo test --workspace", shell: "echo changed > src/lib.rs; exit 1" } }), "changed during the run");
   });
 
-  it("sets nothing when the native files can't be fetched", () => {
-    expectNoStatus(run({ during: { command: "fetch-native.sh ", shell: "exit 1" } }), "Could not prepare");
-    expect(checks()).toEqual([]);
-  });
+  for (const command of RUST_PREPARATION) {
+    it(`sets nothing when a download fails in ${command}`, () => {
+      expectNoStatus(run({ during: { command, shell: "exit 1" } }), "Could not prepare");
+      expect(checks()).toEqual([]);
+    });
+  }
 
   it("sets nothing when a signal stops a check", () => {
     expectNoStatus(run({ during: { command: "cargo test --workspace", shell: "kill -TERM $$" } }), "stopped before it finished");

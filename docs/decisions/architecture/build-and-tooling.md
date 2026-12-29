@@ -40,6 +40,8 @@
   Code: `workflow_run:`
 - A run from a fork pull request can start this workflow. That is safe for the same reasons as in `retry-provisioning.yml`. GitHub uses the workflow file from `main`, and the job checks out `main` only. It uses the pull request only as a commit SHA.
   Code: `ref: ${{ github.event.repository.default_branch }}`
+- The workflow finds the other two by their names. If one gets a new name, this workflow never starts for it. `scripts/ci/workflows.test.ts` checks the names.
+  Code: `workflows: [Rust, Screenshots]`
 - The Monday runs, the manual runs, and the runs on `main` have no pull request, so they need no status.
   Code: `if: github.event.workflow_run.event == 'pull_request'`
 - The job must not have the name `macOS checks`. A job is also a check, and its result would look like the status.
@@ -197,7 +199,7 @@
 
 - Each check has a list of the files that it depends on. Pull requests use these lists. A push to `main` uses them too, except for a check that has its own list in `RUN_WHEN_PUSHED`. A `paths:` filter on `pull_request` would stop the whole workflow, so a required check would never report and would block the merge.
   Code: `RUN_WHEN_CHANGED`
-- The two macOS checks have a shorter list for a push to `main`. The pull request already ran them, and macOS runners are scarce. The list has only the files that a shared cache or the job itself depends on. A pull request can read a cache only from its own runs or from `main`. So a push that changes a cache key must run the job on `main`, or later pull requests lose the cache. When you add a file to a cache key in `rust.yml` or `screenshots.yml`, add it here too.
+- The two macOS checks have a shorter list for a push to `main`. They already ran for the pull request, on GitHub or on the owner's Mac, and macOS runners are scarce. The list has only the files that a shared cache or the job itself depends on. A pull request can read a cache only from its own runs or from `main`. So a push that changes a cache key must run the job on `main`, or later pull requests lose the cache. When you add a file to a cache key in `rust.yml` or `screenshots.yml`, add it here too.
   Code: `RUN_WHEN_PUSHED`
 - Each of the four model tests has a list too. The list comes from the `use` lines of the test, and from what those modules use. It also has the fixtures of the test. An entry covers a module and everything in its folder, so a new file in the module is on the list.
   - A list leaves out a module that the test only compiles. For example, `llm/mod.rs` declares `llm::worker`, which uses `chat`. No model test calls the worker, so `chat` is on no list. `lib.rs` declares every module, but it changes no behavior of a model test, so it is on no list either. The `macos-audio` crate is the one exception: `audio` uses it to capture sound, and the whistle test only compiles that part. The crate stays on the list of that test, because the test covers the rest of the path of the audio.
@@ -208,7 +210,7 @@
   Code: `everyModelTest`
 - The push list for Rust is part of what every model test depends on. So when the Rust job runs on a push to `main`, all four model tests run.
   Code: `sharedRustInputs`
-- Some frontend tests read files on the Rust side, such as the command contract, the shared fixtures, `Cargo.lock`, and the model pins. One reads the two macOS workflows. So a change to one of those files also runs the frontend check. The frontend check also typechecks and lints the Playwright files, so a change to them runs it too. When a frontend test starts to read another Rust-side file, add the file here.
+- Some frontend tests read files on the Rust side, such as the command contract, the shared fixtures, `Cargo.lock`, and the model pins. One reads `rust.yml`, `screenshots.yml`, and `macos-checks.yml`. So a change to one of those files also runs the frontend check. The frontend check also typechecks and lints the Playwright files, so a change to them runs it too. When a frontend test starts to read another Rust-side file, add the file here.
   Code: `frontend: [`
 - A pull request compares the merge commit with its first parent, the base. A push compares with the commit before the push, which the shallow checkout does not have, so the script fetches it. A push with no earlier commit, a manual run, and a scheduled run run every check.
   Code: `diffBase`
@@ -221,9 +223,9 @@
   Code: `prepare`
 - The script compares the commit with the point where the branch left `main`, also when the pull request targets another branch. That can run more checks than needed, but never fewer.
   Code: `FETCH_HEAD...HEAD`
-- With `CI` set, Playwright starts its own server. Without it, Playwright uses any server on the same port, which can belong to another worktree with other files.
+- With `CI` set, Playwright starts its own server. Without it, Playwright uses any server on the same port, which can belong to another worktree with other files. If port 1430 is busy, the check fails and the script sets a failure. Stop the other server, then run the script again.
   Code: `env: { CI: "1" }`
-- The branch can change `package-lock.json` or a native pin. So the script first installs the exact packages and fetches the pinned files, as the hosted jobs do.
+- The branch can change `package-lock.json` or a native pin. So the script first installs the exact packages and the Rust toolchain, and fetches the crates and the pinned files. A failed download then stops the script before a check can fail because of it.
   Code: `SCREENSHOTS`, `RUST`
 - `--examples` covers every example, so a new example with tests needs no change here.
   Code: `cargo test --workspace --examples`
@@ -524,6 +526,7 @@ The risks:
 
 - The owner's Mac has macOS 27, and the hosted Rust job has macOS 26, the oldest version that the app supports. A problem only on macOS 26 appears in the Monday run or before a release.
 - The script tests the branch, not its merge with `main`.
+- The script runs the code of the branch on the owner's Mac. So the owner never runs it on a pull request from a fork.
 - A fork can fake a pass with a job named `macOS checks`. It can't merge, so the owner reads workflow changes from other people before a merge.
 
 ## Changes

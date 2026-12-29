@@ -22,7 +22,11 @@ const SCREENSHOTS: MacCheck = {
 };
 
 const RUST: MacCheck = {
-  prepare: [{ line: "./scripts/fetch-native.sh", folder: "." }],
+  prepare: [
+    { line: "./scripts/fetch-native.sh", folder: "." },
+    { line: "rustup toolchain install --no-self-update", folder: "src-tauri" },
+    { line: "cargo fetch --locked", folder: "src-tauri" },
+  ],
   run: [
     { line: "cargo fmt --check", folder: "src-tauri" },
     { line: "cargo clippy --workspace --all-targets -- -D warnings", folder: "src-tauri" },

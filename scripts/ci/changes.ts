@@ -98,6 +98,7 @@ const RUN_WHEN_CHANGED: Record<Check, Matches[]> = {
     ciWorkflow,
     rustWorkflow,
     screenshotsWorkflow,
+    file(".github/workflows/macos-checks.yml"),
     file("src-tauri/ipc-contract.json"),
     folder("src-tauri/tests/fixtures/shared/"),
     cargoLock,

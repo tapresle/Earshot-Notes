@@ -27,6 +27,7 @@ const filesThatRun: Record<Check, string[]> = {
     "scripts/upstream/reviewed.json",
     ".github/workflows/rust.yml",
     ".github/workflows/screenshots.yml",
+    ".github/workflows/macos-checks.yml",
     "package.json",
     "package-lock.json",
     "tsconfig.json",
